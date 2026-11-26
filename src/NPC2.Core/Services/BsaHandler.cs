@@ -371,7 +371,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
     {
         if (convertSlashes)
         {
-            path = path.Replace('/', '\\');
+            path = NormalizeBsaPath(path);
         }
         lock (_bsaContentsLock)
         {
@@ -386,7 +386,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         bsaPath = null;
         if (convertSlashes)
         {
-            path = path.Replace('/', '\\');
+            path = NormalizeBsaPath(path);
         }
 
         lock (_bsaContentsLock)
@@ -413,7 +413,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         modKey = null;
         if (convertSlashes)
         {
-            path = path.Replace('/', '\\');
+            path = NormalizeBsaPath(path);
         }
 
         lock (_bsaContentsLock)
@@ -451,7 +451,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
     {
         if (convertSlashes)
         {
-            path = path.Replace('/', '\\');
+            path = NormalizeBsaPath(path);
         }
 
         var matches = new List<(ModKey, string)>();
@@ -529,12 +529,33 @@ public class BsaHandler : OptionalUIModule, IDisposable
         return best;
     }
 
+    // Mutagen reports '/' separators on Linux; game paths use backslashes.
+    private static string NormalizeBsaPath(string path) => path.Replace('/', '\\');
+
+    private static bool SameBsaPath(string candidate, string normalized)
+    {
+        if (candidate.Length != normalized.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < candidate.Length; i++)
+        {
+            char c = candidate[i] == '/' ? '\\' : candidate[i];
+            if (c != normalized[i] && char.ToUpperInvariant(c) != char.ToUpperInvariant(normalized[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static bool TryGetFileFromSingleReader(string subpath, IArchiveReader bsaReader, out IArchiveFile? file)
     {
         file = null;
-        // Use OrdinalIgnoreCase for path comparison in BSA lookups
-        IArchiveFile? foundFile = bsaReader.Files.FirstOrDefault(candidate =>
-            candidate.Path.Equals(subpath, StringComparison.OrdinalIgnoreCase));
+        string wanted = NormalizeBsaPath(subpath);
+        IArchiveFile? foundFile = bsaReader.Files.FirstOrDefault(candidate => SameBsaPath(candidate.Path, wanted));
         if (foundFile != null)
         {
             file = foundFile;
@@ -737,7 +758,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
 
         if (convertSlashes)
         {
-            path = path.Replace('/', '\\');
+            path = NormalizeBsaPath(path);
         }
 
         lock (_bsaContentsLock)
@@ -934,7 +955,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         foreach (KeyValuePair<string, IArchiveReader> entry in readers)
         {
             (string? bsaPath, IArchiveReader? reader) = entry;
-            var containedFiles = new HashSet<string>(reader.Files.Select(x => x.Path),
+            var containedFiles = new HashSet<string>(reader.Files.Select(x => NormalizeBsaPath(x.Path)),
                 StringComparer.OrdinalIgnoreCase);
             filesInArchives.Add(bsaPath, containedFiles);
         }
@@ -1086,7 +1107,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
             foreach (KeyValuePair<string, IArchiveReader> entry in readers)
             {
                 (string? bsaPath, IArchiveReader? reader) = entry;
-                var containedFiles = new HashSet<string>(reader.Files.Select(x => x.Path),
+                var containedFiles = new HashSet<string>(reader.Files.Select(x => NormalizeBsaPath(x.Path)),
                     StringComparer.OrdinalIgnoreCase);
                 currentContents.UnionWith(containedFiles);
             }

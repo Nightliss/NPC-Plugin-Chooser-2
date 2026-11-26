@@ -14,9 +14,9 @@ public static class CliComposition
     public static IContainer Build(Settings settings, EnvironmentStateProvider environment, ConsolePatchHost host)
     {
         var builder = new ContainerBuilder();
-        builder.RegisterInstance(settings).AsSelf().SingleInstance();
-        builder.RegisterInstance(environment).AsSelf().SingleInstance();
-        builder.RegisterInstance(host).AsSelf().As<IRunLog>().As<IPatchRunHost>();
+        builder.RegisterInstance(settings).AsSelf().ExternallyOwned().SingleInstance();
+        builder.RegisterInstance(environment).AsSelf().ExternallyOwned().SingleInstance();
+        builder.RegisterInstance(host).AsSelf().As<IRunLog>().As<IPatchRunHost>().ExternallyOwned();
         builder.RegisterType<NoOpSettingsSaveRequester>().As<ISettingsSaveRequester>().SingleInstance();
 
         builder.RegisterType<Auxilliary>().AsSelf().SingleInstance();
@@ -32,6 +32,8 @@ public static class CliComposition
         builder.RegisterType<HeadPartWigConverter>().AsSelf().SingleInstance();
         builder.RegisterType<NpcConsistencyProvider>().AsSelf().SingleInstance();
         builder.RegisterType<PluginProvider>().AsSelf().SingleInstance();
+        builder.RegisterType<GuestAppearanceReconciler>().AsSelf().SingleInstance();
+        builder.RegisterType<ModScanService>().AsSelf().SingleInstance();
         builder.RegisterType<SurrogateNpcRegistry>().AsSelf().SingleInstance();
         builder.RegisterType<SkyPatcherInterface>().AsSelf().SingleInstance();
         builder.RegisterType<RecastInterface>().AsSelf().SingleInstance();

@@ -13,7 +13,9 @@ public static class Cli
         Usage: NPC2.Cli <command> [options]
 
         Commands:
+          scan     Scan the Mods folder and save each mod's NPCs into Settings.json
           patch    Generate the output plugin and assets from the saved selections
+          settings Show a Settings.json summary, or import NPC appearance choices into it
 
         Run 'NPC2.Cli <command> --help' for a command's options.
         """;
@@ -28,8 +30,12 @@ public static class Cli
 
         switch (args[0])
         {
+            case "scan":
+                return await ScanCommand.RunAsync(args[1..]);
             case "patch":
                 return await PatchCommand.RunAsync(args[1..]);
+            case "settings":
+                return SettingsCommand.Run(args[1..]);
             default:
                 Console.Error.WriteLine($"ERROR: unknown command '{args[0]}'");
                 Console.Error.WriteLine(Usage);

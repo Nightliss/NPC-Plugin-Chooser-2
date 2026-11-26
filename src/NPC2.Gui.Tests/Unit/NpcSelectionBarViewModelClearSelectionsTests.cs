@@ -11,9 +11,8 @@ namespace NPC2.Gui.Tests.Unit;
 /// <summary>
 /// <see cref="NpcSelectionBarViewModel.ClearSelectionsFromMod"/> and
 /// <see cref="NpcSelectionBarViewModel.CountNpcStateFromMod"/> — the deselection half of what happens
-/// when a mod entry is deleted in the Mods menu (the share half is
-/// <see cref="NpcSelectionBarViewModel.PruneStaleGuestAppearances"/>, covered by
-/// <see cref="NpcSelectionBarViewModelGuestPruneTests"/>). Same harness: the VM is allocated with
+/// when a mod entry is deleted in the Mods menu (the share half is <c>GuestAppearanceReconciler.PruneStaleGuestAppearances</c>).
+/// The VM is allocated with
 /// <see cref="Reflect.Uninitialized{T}"/> and only <c>_settings</c> / <c>_consistencyProvider</c>
 /// are poked in, with a real <see cref="NpcConsistencyProvider"/> so the clearing runs end-to-end.
 /// </summary>

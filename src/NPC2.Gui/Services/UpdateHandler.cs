@@ -1378,7 +1378,7 @@ public class UpdateHandler
     /// <c>IsGuestAppearance == false</c> and the "Unshare from this NPC" menu item never appears —
     /// leaving the user no way to remove it. Sharing is now blocked at every entry point
     /// (<see cref="NpcSelectionBarViewModel.AddGuestAppearance"/>,
-    /// <c>ModsViewModel.AddGuestAppearanceToSettings</c>, and the picker itself), so this only has to
+    /// <c>ModScanService.AddGuestAppearanceToSettings</c>, and the picker itself), so this only has to
     /// clean up what earlier versions persisted.
     /// <para>Runs in the Initial pass, i.e. before the NPC/Mods VMs are built, so the bad entries
     /// are gone before anything reads them. Selections are deliberately left alone: the removed

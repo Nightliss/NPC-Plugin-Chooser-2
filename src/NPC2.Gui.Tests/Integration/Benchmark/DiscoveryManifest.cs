@@ -34,8 +34,8 @@ internal static class DiscoveryManifest
         IReadOnlyList<string> dialogs)
     {
         ModsViewModel mods = harness.ModsVm;
-        Task<(Dictionary<string, HashSet<string>> loose, Dictionary<string, HashSet<string>> bsa)> task = Reflect.Invoke<Task<(Dictionary<string, HashSet<string>> loose, Dictionary<string, HashSet<string>> bsa)>>(
-            mods, "CacheFaceGenPathsOnLoadAsync", null, null)!;
+        Task<(Dictionary<string, HashSet<string>> loose, Dictionary<string, HashSet<string>> bsa)> task =
+            mods.ScanService.CacheFaceGenPathsOnLoadAsync(null, null);
         (Dictionary<string, HashSet<string>>? loose, Dictionary<string, HashSet<string>>? bsa) = await task;
 
         var root = new JObject

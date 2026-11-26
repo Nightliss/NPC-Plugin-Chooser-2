@@ -9,7 +9,7 @@ using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.Benchmark;
-using NPC2.Gui.Tests.Integration.GoldenOutput;
+using NPC2.Core.Tests.GoldenOutput;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;

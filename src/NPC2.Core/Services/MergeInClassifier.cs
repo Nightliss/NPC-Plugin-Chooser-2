@@ -14,8 +14,8 @@ namespace NPC2.Core.Services;
 /// subrecord data (e.g. a FootstepSet whose DATA disagrees with its XCNT counts, or a
 /// zero-length INCC) cannot abort classification.
 ///
-/// Used by BOTH <c>ModSettingViewModel.CheckMergeInSuitability</c> (the "Merge Dependencies"
-/// default) and <c>ModsViewModel.IsMasterAppearanceMod</c> (the dependency-folder keep logic).
+/// Used by BOTH <c>ModScanService.CheckMergeInSuitability</c> (the "Merge Dependencies"
+/// default) and <c>ModScanService.IsMasterAppearanceMod</c> (the dependency-folder keep logic).
 /// Those two must never diverge — route any change through this class.
 ///
 /// Validated 2026-07-12 against six libraries (~1,130 ModSettings) cross-checked against each

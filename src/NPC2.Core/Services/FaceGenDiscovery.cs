@@ -52,7 +52,7 @@ internal readonly record struct ArchiveFolderProbe(
 ///     the full Mutagen enumeration the original implementation used.</item>
 /// </list>
 /// Output strings are byte-for-byte the ones the original implementation produced, so every consumer
-/// (<c>FaceGenScanner</c>, <c>ModSettingViewModel.FaceGenExists</c>) sees identical data.
+/// (<c>FaceGenScanner</c>, <c>ModScanService.FaceGenExists</c>) sees identical data.
 ///
 /// <para>This answers FaceGen questions only. Rendering and patching keep resolving every other asset
 /// through <see cref="BsaHandler"/>'s own on-demand archive indexing, which this class does not touch.</para>

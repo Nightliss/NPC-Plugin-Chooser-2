@@ -4,7 +4,7 @@ namespace NPC2.Core.Services;
 /// Re-inserts locked mod folders into a folder list that a Refresh has just rebuilt, preserving
 /// each locked folder's position <em>relative to the folders around it</em> rather than a raw index.
 ///
-/// <para>A Refresh (<c>ModsViewModel.CleanupCorrespondingFolders</c>) resets a mod's
+/// <para>A Refresh (<c>ModScanService.CleanupCorrespondingFolders</c>) resets a mod's
 /// <c>CorrespondingFolderPaths</c> to its primary folder and lets the master-chain detector re-add
 /// whatever it can find. Folders with no plugin — the "silent" resource dependencies locking exists
 /// for — are never re-added, and the detector inserts everything it does find at index 0, so raw
@@ -18,6 +18,18 @@ namespace NPC2.Core.Services;
 /// </summary>
 public static class LockedFolderOrdering
 {
+    /// <summary>True when the leaf folder name of <paramref name="path"/> matches the mod's <paramref name="displayName"/>: the root folder that always survives a Refresh.</summary>
+    public static bool IsPrimaryFolderPath(string? path, string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        string name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        return string.Equals(name, displayName, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// Returns <paramref name="rebuilt"/> with every path in <paramref name="lockedPaths"/> present
     /// exactly once, positioned per the anchoring rule above. Locked paths already in

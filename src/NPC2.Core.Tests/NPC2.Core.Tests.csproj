@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <PackageReference Include="Mutagen.Bethesda.Serialization.SourceGenerator">
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
         <ProjectReference Include="..\NPC2.Cli\NPC2.Cli.csproj" />
     </ItemGroup>

@@ -7,7 +7,7 @@ namespace NPC2.Core.Services;
 /// entries behind for mods that no longer exist, were renamed, or no longer reject anything.
 ///
 /// <para>Two folders are covered, both keyed by the path-safe form of a mod's display name:
-/// "Rejected NPCs" (written by <c>ModSettingViewModel.RefreshNpcLists</c>) and "LoadingErrors"
+/// "Rejected NPCs" (written by <c>ModScanService.RefreshNpcLists</c>) and "LoadingErrors"
 /// (exception dumps from plugin scanning / injected-record checks, which <em>append</em>, so
 /// without this they accumulate indefinitely).</para>
 ///

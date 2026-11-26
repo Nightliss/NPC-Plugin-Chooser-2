@@ -5,7 +5,7 @@ using Xunit;
 
 namespace NPC2.Core.Tests;
 
-[Collection("UserNotification")]
+[Collection("CaseInsensitivePath")]
 public sealed class SettingsPathCheckTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"Npc2SettingsPaths_{Guid.NewGuid():N}.json");

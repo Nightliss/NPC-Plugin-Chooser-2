@@ -1,8 +1,6 @@
-using Mutagen.Bethesda.Skyrim;
-
 namespace NPC2.Cli;
 
-public sealed class PatchOptions
+public sealed class PatchOptions : CommonOptions
 {
     public const string Help = """
         Usage: NPC2.Cli patch [options]
@@ -27,98 +25,35 @@ public sealed class PatchOptions
         Diagnostic files (PatchWarnings.html, per-NPC logs) are written next to the executable.
         """;
 
-    public string? SettingsPath { get; private set; }
-    public string? DataFolder { get; private set; }
-    public string? LoadOrderFile { get; private set; }
     public string? OutputDirectory { get; private set; }
-    public SkyrimRelease? Release { get; private set; }
     public string? Group { get; private set; }
-    public bool Strict { get; private set; }
-    public bool Verbose { get; private set; }
-    public bool ShowHelp { get; private set; }
 
-    /// <summary>Returns an error message, or null when the arguments parse.</summary>
-    public static string? TryParse(string[] args, out PatchOptions options)
+    protected override string CommandName => "patch";
+
+    protected override string HelpText => Help;
+
+    protected override bool TryParseOther(string arg, Func<string?> value, out string? problem)
     {
-        options = new PatchOptions();
-        for (int i = 0; i < args.Length; i++)
+        problem = null;
+        if (arg is not ("-o" or "--output" or "-g" or "--group"))
         {
-            string arg = args[i];
-            string? Value()
-            {
-                if (i + 1 >= args.Length)
-                {
-                    return null;
-                }
-
-                return args[++i];
-            }
-
-            switch (arg)
-            {
-                case "-h" or "--help":
-                    options.ShowHelp = true;
-                    break;
-                case "--strict":
-                    options.Strict = true;
-                    break;
-                case "-v" or "--verbose":
-                    options.Verbose = true;
-                    break;
-                case "-s" or "--settings":
-                    if ((options.SettingsPath = Value()) == null)
-                    {
-                        return $"{arg} needs a value";
-                    }
-
-                    break;
-                case "-d" or "--data":
-                    if ((options.DataFolder = Value()) == null)
-                    {
-                        return $"{arg} needs a value";
-                    }
-
-                    break;
-                case "-l" or "--load-order":
-                    if ((options.LoadOrderFile = Value()) == null)
-                    {
-                        return $"{arg} needs a value";
-                    }
-
-                    break;
-                case "-o" or "--output":
-                    if ((options.OutputDirectory = Value()) == null)
-                    {
-                        return $"{arg} needs a value";
-                    }
-
-                    break;
-                case "-g" or "--group":
-                    if ((options.Group = Value()) == null)
-                    {
-                        return $"{arg} needs a value";
-                    }
-
-                    break;
-                case "-r" or "--release":
-                    string? text = Value();
-                    if (text == null)
-                    {
-                        return $"{arg} needs a value";
-                    }
-
-                    if (!Enum.TryParse<SkyrimRelease>(text, ignoreCase: true, out SkyrimRelease release))
-                    {
-                        return $"unknown release '{text}'; one of {string.Join(", ", Enum.GetNames<SkyrimRelease>())}";
-                    }
-
-                    options.Release = release;
-                    break;
-                default:
-                    return $"unknown option '{arg}'";
-            }
+            return false;
         }
 
-        return null;
+        string? text = value();
+        if (text == null)
+        {
+            problem = $"{arg} needs a value";
+        }
+        else if (arg is "-o" or "--output")
+        {
+            OutputDirectory = text;
+        }
+        else
+        {
+            Group = text;
+        }
+
+        return true;
     }
 }

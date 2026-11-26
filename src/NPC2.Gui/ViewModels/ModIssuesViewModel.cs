@@ -1410,18 +1410,14 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
                 foreach (string? imagePath in candidateFolders
                              .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
-                             .Where(f => ModsViewModel.MugshotNameRegex.IsMatch(Path.GetFileName(f))))
+                             .Where(f => ModScanService.MugshotNameRegex.IsMatch(Path.GetFileName(f))))
                 {
                     if (token.IsCancellationRequested)
                     {
                         return;
                     }
 
-                    Match match = ModsViewModel.MugshotNameRegex.Match(Path.GetFileName(imagePath));
-                    string hexPart = match.Groups["hex"].Value;
-                    string pluginName = new DirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
-                    string tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
-                    if (FormKey.TryFactory($"{tail6}:{pluginName}", out FormKey npcFormKey) &&
+                    if (ModScanService.TryParseMugshotFormKey(imagePath, out FormKey npcFormKey) &&
                         !existingMugshots.ContainsKey(npcFormKey))
                     {
                         existingMugshots[npcFormKey] = imagePath;

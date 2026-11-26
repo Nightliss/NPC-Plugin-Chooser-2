@@ -4,7 +4,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// One parsed line from a "Rejected NPCs" log. The logs are free text written by
-/// <c>ModSettingViewModel.RefreshNpcLists</c>, so everything here is best-effort: whatever cannot be
+/// <c>ModScanService.RefreshNpcLists</c>, so everything here is best-effort: whatever cannot be
 /// split out stays available verbatim in <see cref="RawText"/>.
 /// </summary>
 public sealed class RejectedNpcRecord
@@ -32,7 +32,7 @@ public sealed class RejectedNpcRecord
 /// Reads the per-mod "Rejected NPCs\{mod}.txt" logs back into structured records for the
 /// Settings &gt; Mod Import Settings &gt; Rejected NPCs viewer.
 ///
-/// The writer emits three line shapes (see <c>ModSettingViewModel.RefreshNpcLists</c>):
+/// The writer emits three line shapes (see <c>ModScanService.RefreshNpcLists</c>):
 ///   "Discarded {npc} from {mod} because {reason}."
 ///   "ERROR for ModSetting '{mod}': NPC {formKey} found in multiple associated plugins: ..."
 ///   "Error loading NPC data for ModSetting '{mod}': " followed by a multi-line stack trace.

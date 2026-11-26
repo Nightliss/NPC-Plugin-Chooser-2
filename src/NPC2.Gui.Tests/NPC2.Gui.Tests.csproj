@@ -27,16 +27,21 @@
 
     <ItemGroup>
         <ProjectReference Include="..\NPC2.Gui\NPC2.Gui.csproj" />
+        <ProjectReference Include="..\NPC2.Cli\NPC2.Cli.csproj" />
     </ItemGroup>
 
-    <!-- Committed test-data fixtures (minimal Settings.json, fake mod folders,
-         EasyNPC profile samples) copied next to the test assembly so harness
-         code can clone them into throwaway temp directories. -->
     <ItemGroup>
-        <None Include="TestData\**\*">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <Link>TestData\%(RecursiveDir)%(Filename)%(Extension)</Link>
-        </None>
+        <Using Include="NPC2.Core.Tests" />
+        <Using Include="System.IO" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\NPC2.Core.Tests\TempDir.cs" Link="TestSupport\TempDir.cs" />
+        <Compile Include="..\NPC2.Core.Tests\MutagenFixtures.cs" Link="TestSupport\MutagenFixtures.cs" />
+        <Compile Include="..\NPC2.Core.Tests\BsaFixtureWriter.cs" Link="TestSupport\BsaFixtureWriter.cs" />
+        <Compile Include="..\NPC2.Core.Tests\StaticStateGuard.cs" Link="TestSupport\StaticStateGuard.cs" />
+        <Compile Include="..\NPC2.Core.Tests\GoldenOutput\GoldenPatchRunner.cs" Link="Integration\Lab\GoldenPatchRunner.cs" />
+        <Compile Include="..\NPC2.Core.Tests\GoldenOutput\SkyPatcherIniComparer.cs" Link="Integration\Lab\SkyPatcherIniComparer.cs" />
     </ItemGroup>
 
 </Project>

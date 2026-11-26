@@ -92,6 +92,11 @@ public class ModSettingConverter : JsonConverter
             }
         }
 
+        foreach (string retired in new[] { "MugShotFolderPath", "MergeInLabelColor", "HandleInjectedRecordsLabelColor" })
+        {
+            modSetting.ExtensionData?.Remove(retired);
+        }
+
         // Migrate MergeInLabelColor to HasAlteredMergeLogic
         // If the old color property exists and is not null, it implies the logic was altered.
         if (jo.TryGetValue("MergeInLabelColor", StringComparison.OrdinalIgnoreCase, out JToken? mergeColorToken) && mergeColorToken != null && mergeColorToken.Type != JTokenType.Null)

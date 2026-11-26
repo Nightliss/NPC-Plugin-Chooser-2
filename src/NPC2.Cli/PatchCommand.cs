@@ -8,35 +8,17 @@ public static class PatchCommand
 {
     public static async Task<int> RunAsync(string[] args)
     {
-        string? parseError = PatchOptions.TryParse(args, out PatchOptions? options);
-        if (options.ShowHelp)
+        if (!CommonOptions.TryParse(args, out PatchOptions options, out int exitCode))
         {
-            Console.Out.WriteLine(PatchOptions.Help);
-            return Cli.ExitOk;
-        }
-        if (parseError != null)
-        {
-            Console.Error.WriteLine($"ERROR: {parseError}");
-            Console.Error.WriteLine("Run 'NPC2.Cli patch --help' for the options.");
-            return Cli.ExitUsage;
+            return exitCode;
         }
 
-        string settingsPath = options.SettingsPath ?? Path.Combine(AppContext.BaseDirectory, "Settings.json");
-        if (!File.Exists(settingsPath))
+        Settings? settings = CliSettings.TryLoad(options.SettingsPath, "patch", out string settingsPath);
+        if (settings == null)
         {
-            Console.Error.WriteLine($"ERROR: settings file not found: {settingsPath}");
             return Cli.ExitFailure;
         }
 
-        FormKeyTypeConverter.Register();
-        var notifier = new RecordingUserNotifier();
-        UserNotification.Current = notifier;
-        Settings settings = SettingsLoader.Load(Path.GetFullPath(settingsPath), out _);
-        if (notifier.Count > 0)
-        {
-            Console.Error.WriteLine($"ERROR: could not load {settingsPath}; refusing to patch with default settings.");
-            return Cli.ExitFailure;
-        }
         if (options.DataFolder != null)
         {
             settings.SkyrimGamePath = Path.GetFullPath(options.DataFolder);
@@ -69,40 +51,21 @@ public static class PatchCommand
             settings.OutputPluginName = EnvironmentStateProvider.DefaultPluginName;
         }
 
-        var host = new ConsolePatchHost(options.Verbose || settings.LogVerbose, options.Strict);
-        var environment = new EnvironmentStateProvider
+        using var cli = CliEnvironment.Open(settings, options, settingsPath, ResolveOutputModFolder(settings),
+            $"Output: {settings.OutputDirectory}");
+        if (cli == null)
         {
-            LoadOrderFileOverride = options.LoadOrderFile == null ? null : Path.GetFullPath(options.LoadOrderFile)
-        };
-        environment.SetEnvironmentTarget(
-            settings.SkyrimRelease, settings.SkyrimGamePath, settings.OutputPluginName,
-            ResolveOutputModFolder(settings));
-
-        host.Log($"Settings: {settingsPath}", forceLog: true);
-        host.Log($"Data folder: {settings.SkyrimGamePath}", forceLog: true);
-        host.Log($"Output: {settings.OutputDirectory}", forceLog: true);
-        environment.UpdateEnvironment();
-        if (environment.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)
-        {
-            host.Log($"ERROR: the game environment is not valid (status {environment.Status}). {environment.EnvironmentBuilderError}", true);
             return Cli.ExitFailure;
         }
-        host.Log($"Load order: {environment.NumActivePlugins} active of {environment.NumPlugins} plugins from {environment.LoadOrderFilePath}", forceLog: true);
 
-        using var cts = new CancellationTokenSource();
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            cts.Cancel();
-        };
-
-        using IContainer container = CliComposition.Build(settings, environment, host);
+        ConsolePatchHost host = cli.Host;
+        using IContainer container = CliComposition.Build(settings, cli.Environment, host);
         PatchRunService service = container.Resolve<PatchRunService>();
         service.ConnectToUILogger(host.Log, host.UpdateProgress, host.ResetProgress, () => { });
 
         try
         {
-            PatchRunOutcome outcome = await service.RunAsync(options.Group ?? Patcher.AllNpcsGroup, host, cts.Token);
+            PatchRunOutcome outcome = await service.RunAsync(options.Group ?? Patcher.AllNpcsGroup, host, cli.Token);
             host.Log($"Result: {outcome}, {host.ErrorCount} error(s), {host.WarningCount} warning(s).", forceLog: true);
             return outcome == PatchRunOutcome.Completed && host.ErrorCount == 0 ? Cli.ExitOk : Cli.ExitFailure;
         }

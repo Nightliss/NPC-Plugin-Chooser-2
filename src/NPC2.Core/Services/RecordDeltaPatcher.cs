@@ -658,7 +658,30 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
             return true;
         }
 
+        if (TryGetGenderedPair(val1, out object? male1, out object? female1) &&
+            TryGetGenderedPair(val2, out object? male2, out object? female2))
+        {
+            return ValuesAreEqual(male1, male2) && ValuesAreEqual(female1, female2);
+        }
+
         return false;
+    }
+
+    // GenderedItem has reference equality, so an unchanged pair would otherwise overwrite the winner's.
+    private static bool TryGetGenderedPair(object value, out object? male, out object? female)
+    {
+        male = null;
+        female = null;
+        Type? genderedInterface = value.GetType().GetInterfaces()
+            .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IGenderedItemGetter<>));
+        if (genderedInterface == null)
+        {
+            return false;
+        }
+
+        male = genderedInterface.GetProperty(nameof(IGenderedItemGetter<object>.Male))?.GetValue(value);
+        female = genderedInterface.GetProperty(nameof(IGenderedItemGetter<object>.Female))?.GetValue(value);
+        return true;
     }
 
     /// <summary>

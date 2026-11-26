@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace NPC2.Core.Models;
 
@@ -39,6 +40,9 @@ public class NpcWigSource
 [DebuggerDisplay("{DisplayName}")]
 public class ModSetting
 {
+    [JsonExtensionData]
+    public IDictionary<string, JToken>? ExtensionData { get; set; }
+
     public string DisplayName { get; set; } = string.Empty;
     public List<ModKey> CorrespondingModKeys { get; set; } = new();
     public HashSet<ModKey> ResourceOnlyModKeys { get; set; } = new();
@@ -48,8 +52,8 @@ public class ModSetting
     /// Subset of <see cref="CorrespondingFolderPaths"/> that a Refresh must never drop.
     ///
     /// <para>Some mods have "silent" dependencies — folders that supply meshes/textures but carry no
-    /// plugin, so nothing in the master chain that <c>ModsViewModel.FindAndAddMissingMasters</c> walks points
-    /// at them. <c>ModsViewModel.CleanupCorrespondingFolders</c> rebuilds the folder list from that chain and
+    /// plugin, so nothing in the master chain that <c>ModScanService.FindAndAddMissingMasters</c> walks points
+    /// at them. <c>ModScanService.CleanupCorrespondingFolders</c> rebuilds the folder list from that chain and
     /// would silently discard them. Locking pins a folder through the rebuild, at its original relative
     /// position (see <c>LockedFolderOrdering</c>).</para>
     ///

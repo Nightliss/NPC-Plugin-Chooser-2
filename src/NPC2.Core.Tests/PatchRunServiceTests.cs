@@ -169,4 +169,25 @@ public sealed class PatchRunServiceTests : IDisposable
         using ISkyrimModDisposableGetter output = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
         output.Npcs.Select(n => n.EditorID).Should().Contain("Npc2TestNpc");
     }
+
+    [Fact]
+    public async Task DisposingTheContainerLeavesTheCallersEnvironmentUsable()
+    {
+        FormKey npcKey = WriteGame();
+        Settings settings = SelfSelectedSettings(npcKey);
+        EnvironmentStateProvider env = NewEnvironment(settings);
+        var host = new ConsolePatchHost(verbose: false, strict: false);
+
+        using (Autofac.IContainer first = CliComposition.Build(settings, env, host))
+        {
+            (await first.Resolve<PatchRunService>().RunAsync(Patcher.AllNpcsGroup, host, CancellationToken.None)).Should().Be(PatchRunOutcome.Completed);
+        }
+
+        using Autofac.IContainer second = CliComposition.Build(settings, env, host);
+        second.Resolve<Auxilliary>();
+        Action subscribe = () => env.OnEnvironmentUpdated.Subscribe(_ => { }).Dispose();
+        subscribe.Should().NotThrow();
+        env.UpdateEnvironment();
+        await Task.Delay(200);
+    }
 }

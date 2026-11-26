@@ -47,6 +47,11 @@ public static class SettingsLoader
                     : string.Empty;
 
                 string backupPath = settingsPath + ".bak";
+                if (!File.Exists(backupPath))
+                {
+                    backupPath = SettingsFile.Backups(settingsPath).FirstOrDefault() ?? backupPath;
+                }
+
                 Settings? backup = File.Exists(backupPath)
                     ? JSONhandler.LoadJSONFile<Settings>(backupPath, out bool backupOk, out _)
                     : null;

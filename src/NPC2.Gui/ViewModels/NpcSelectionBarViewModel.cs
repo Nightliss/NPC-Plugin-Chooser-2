@@ -5176,25 +5176,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// sources, so nothing is lost by ignoring it.</para></summary>
     public void AddGuestAppearance(FormKey targetNpcKey, string guestModName, FormKey guestNpcKey, string guestDisplayStr)
     {
-        if (targetNpcKey.Equals(guestNpcKey))
+        if (GuestAppearanceReconciler.AddGuestAppearance(_settings, targetNpcKey, guestModName, guestNpcKey, guestDisplayStr)
+            && SelectedNpc != null && SelectedNpc.NpcFormKey.Equals(targetNpcKey))
         {
-            Debug.WriteLine($"Ignoring self-share of {targetNpcKey} from mod '{guestModName}': " +
-                            "an NPC cannot be shared with itself.");
-            return;
-        }
-
-        if (!_settings.GuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet))
-        {
-            guestSet = new HashSet<(string, FormKey, string)>();
-            _settings.GuestAppearances[targetNpcKey] = guestSet;
-        }
-
-        if (guestSet.Add((guestModName, guestNpcKey, guestDisplayStr)))
-        {
-            if (SelectedNpc != null && SelectedNpc.NpcFormKey.Equals(targetNpcKey))
-            {
-                RefreshCurrentNpcAppearanceSources();
-            }
+            RefreshCurrentNpcAppearanceSources();
         }
     }
 
@@ -5212,43 +5197,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     public void RemoveGuestAppearance(FormKey targetNpcKey, string guestModName, FormKey guestNpcKey, string guestDisplayStr)
     {
-        // Keep the randomized-share tracking in sync: if this guest was randomizer-created,
-        // drop it from the tracking set too (also covers manual unshares of a randomized face).
-        if (_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? randomizedSet)
-            && randomizedSet.Remove((guestModName, guestNpcKey, guestDisplayStr))
-            && randomizedSet.Count == 0)
+        if (new GuestAppearanceReconciler(_settings, _consistencyProvider)
+                .RemoveGuestAppearance(targetNpcKey, guestModName, guestNpcKey, guestDisplayStr)
+            && SelectedNpc != null && SelectedNpc.NpcFormKey.Equals(targetNpcKey))
         {
-            _settings.RandomizedGuestAppearances.Remove(targetNpcKey);
-        }
-
-        if (_settings.GuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet))
-        {
-            (string guestModName, FormKey guestNpcKey, string guestDisplayStr) guestToRemove = (guestModName, guestNpcKey, guestDisplayStr);
-            if (guestSet.Remove(guestToRemove))
-            {
-                // Check if the removed guest was the active selection for the target NPC.
-                (string? ModName, FormKey SourceNpcFormKey) currentSelection = _consistencyProvider.GetSelectedMod(targetNpcKey);
-                if (currentSelection.ModName == guestModName && currentSelection.SourceNpcFormKey.Equals(guestNpcKey))
-                {
-                    // If it was, clear the selection to prevent a dangling reference.
-                    _consistencyProvider.ClearSelectedMod(targetNpcKey);
-                    Debug.WriteLine($"Cleared active selection for NPC {targetNpcKey} because its guest appearance was removed.");
-                }
-                Debug.WriteLine($"Removed guest appearance {guestToRemove} from NPC {targetNpcKey}");
-
-                // If this was the last guest for this NPC, remove the entry entirely.
-                if (!guestSet.Any())
-                {
-                    _settings.GuestAppearances.Remove(targetNpcKey);
-                }
-
-                // If the NPC whose appearances were just modified is currently selected, refresh the view.
-                // This will cause the unshared mugshot to disappear.
-                if (SelectedNpc != null && SelectedNpc.NpcFormKey.Equals(targetNpcKey))
-                {
-                    RefreshCurrentNpcAppearanceSources();
-                }
-            }
+            RefreshCurrentNpcAppearanceSources();
         }
     }
 
@@ -5282,57 +5235,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         IReadOnlySet<FormKey> freshDonorKeys,
         IReadOnlySet<(FormKey Target, FormKey Donor)>? freshImportPairs = null)
     {
-        var freshImportTargets = freshImportPairs?.Select(p => p.Target).ToHashSet();
-
-        // Snapshot first: RemoveGuestAppearance mutates GuestAppearances mid-enumeration otherwise.
-        var staleGuests = new List<(FormKey TargetKey, string ModName, FormKey DonorKey, string DonorDisplay)>();
-        foreach ((FormKey targetKey, HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet) in _settings.GuestAppearances)
+        int removed = new GuestAppearanceReconciler(_settings, _consistencyProvider)
+            .PruneStaleGuestAppearances(modName, liveDonorKeys, freshDonorKeys, freshImportPairs);
+        if (removed > 0 && SelectedNpc != null)
         {
-            foreach ((string? guestModName, FormKey donorKey, string? donorDisplay) in guestSet)
-            {
-                if (!guestModName.Equals(modName, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                bool donorExists = liveDonorKeys.Contains(donorKey) || freshDonorKeys.Contains(donorKey);
-                bool carrierRepointed = freshImportPairs != null
-                                        && freshImportTargets!.Contains(targetKey)
-                                        && _settings.CachedSkyPatcherTemplates.Contains(donorKey)
-                                        && !freshImportPairs.Contains((targetKey, donorKey));
-                if (donorExists && !carrierRepointed)
-                {
-                    continue;
-                }
-
-                staleGuests.Add((targetKey, guestModName, donorKey, donorDisplay));
-            }
+            RefreshCurrentNpcAppearanceSources();
         }
 
-        foreach ((FormKey targetKey, string? guestModName, FormKey donorKey, string? donorDisplay) in staleGuests)
-        {
-            RemoveGuestAppearance(targetKey, guestModName, donorKey, donorDisplay);
-        }
-
-        // The template flag exists to hide a donor-only NPC from the list while shares point
-        // at it; once the last share is gone it would orphan-hide the FormKey indefinitely.
-        foreach (FormKey donorKey in staleGuests.Select(g => g.DonorKey).Distinct())
-        {
-            bool stillReferenced = _settings.GuestAppearances.Values
-                .Any(set => set.Any(g => g.NpcFormKey.Equals(donorKey)));
-            if (!stillReferenced)
-            {
-                _settings.CachedSkyPatcherTemplates.Remove(donorKey);
-            }
-        }
-
-        if (staleGuests.Count > 0)
-        {
-            Debug.WriteLine(
-                $"PruneStaleGuestAppearances: removed {staleGuests.Count} stale share(s) sourced from '{modName}'.");
-        }
-
-        return staleGuests.Count;
+        return removed;
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NPC2.Core.Services;
 using SkyRender;
 
@@ -10,6 +11,9 @@ namespace NPC2.Core.Models;
 
 public class Settings
 {
+    [JsonExtensionData]
+    public IDictionary<string, JToken>? ExtensionData { get; set; }
+
     public string ProgramVersion { get; set; } = string.Empty;
     public bool HasBeenLaunched { get; set; }
 
@@ -209,7 +213,7 @@ public class Settings
     // keyword (e.g. non-intelligible names the scan can't detect). Keyed by
     // EditorID with (mod, NPC) provenance so ManualAntlerBlockScope can restrict
     // blocking. Stored on the root Settings (not ModSetting) so it survives
-    // ModsViewModel.SaveModSettingsToModel, which rebuilds ModSettings from the VM list.
+    // ModScanService.SaveToSettings, which rebuilds ModSettings from the in-memory entries.
     // Eligibility only — actual removal still requires the mod's Antler Handling
     // Mode to be Remove (see IsAntlerHeadPart consumers).
     public AntlerBlockScope ManualAntlerBlockScope { get; set; } = AntlerBlockScope.AllNpcs;
@@ -222,7 +226,7 @@ public class Settings
     // with (mod, NPC) provenance, scope-filtered by ManualWigBlockScope
     // (reuses the AntlerBlockScope enum TYPE — the semantics are identical).
     // Stored on the root Settings (not ModSetting) so they survive
-    // ModsViewModel.SaveModSettingsToModel. Eligibility only — what actually happens
+    // ModScanService.SaveToSettings. Eligibility only — what actually happens
     // to an effective wig ARMA is gated by the mod's effective wig mode.
     public AntlerBlockScope ManualWigBlockScope { get; set; } = AntlerBlockScope.AllNpcs;
     public List<ManualWigArmature> ManualWigArmatures { get; set; } = new();

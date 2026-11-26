@@ -1,3 +1,4 @@
+using NPC2.Core.Services;
 using System.Collections.Concurrent;
 using System.Diagnostics; // Required for Stopwatch
 using System.Reactive;

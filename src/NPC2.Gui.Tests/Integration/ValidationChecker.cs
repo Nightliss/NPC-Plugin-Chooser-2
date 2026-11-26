@@ -6,7 +6,7 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Gui.Tests.Integration.GoldenOutput;
+using NPC2.Core.Tests.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
 

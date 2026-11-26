@@ -336,6 +336,8 @@ public partial class App : Application
         builder.RegisterType<BsaHandler>().AsSelf().SingleInstance();
         builder.RegisterType<DataFolderAssetAttributor>().AsSelf().SingleInstance();
         builder.RegisterType<RecordHandler>().AsSelf().SingleInstance();
+        builder.RegisterType<GuestAppearanceReconciler>().AsSelf().SingleInstance();
+        builder.RegisterType<ModScanService>().AsSelf().SingleInstance();
         builder.RegisterType<RecordDeltaPatcher>().AsSelf().SingleInstance();
         builder.RegisterType<WigForwarder>().AsSelf().SingleInstance();
         builder.RegisterType<HeadPartWigConverter>().AsSelf().SingleInstance();
