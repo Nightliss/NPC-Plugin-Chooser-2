@@ -15,10 +15,10 @@
 
     <!-- AssetHandler reads these from <exe dir>/Resources; without them it ignores no paths. -->
     <ItemGroup>
-        <Content Include="..\Resources\Paths To Ignore.json" Link="Resources\Paths To Ignore.json">
+        <Content Include="..\NPC2.Gui\Resources\Paths To Ignore.json" Link="Resources\Paths To Ignore.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-        <Content Include="..\Resources\Warnings To Suppress.json" Link="Resources\Warnings To Suppress.json">
+        <Content Include="..\NPC2.Gui\Resources\Warnings To Suppress.json" Link="Resources\Warnings To Suppress.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>

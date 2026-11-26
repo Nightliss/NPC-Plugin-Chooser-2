@@ -43,7 +43,7 @@ Valid combinations — each writes to its own output folder, so nothing is overw
 ## Objective check (no before-run needed)
 
 ```powershell
-dotnet test "Tests\NPC Plugin Chooser 2.Tests.csproj" --filter "FullyQualifiedName~ValidationChecker"
+dotnet test NPC2.Gui.Tests --filter "FullyQualifiedName~ValidationChecker"
 ```
 It sweeps every run folder you produced and prints PASS/FAIL per specimen, per mode, reading the
 output plugin and (in SkyPatcher mode) the .ini. Tests for runs you haven't done skip themselves
