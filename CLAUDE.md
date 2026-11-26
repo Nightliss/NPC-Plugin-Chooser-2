@@ -30,6 +30,21 @@ the full end-user feature walkthrough and UI semantics.
   than it looks. End-to-end behaviour against real mods is still verified
   manually; the logs below are the primary diagnostic tool for that.
 
+### Projects and the Linux CLI
+- **`NPC2.Core`** (`net10.0`, no WPF): `BackEnd/` and `Models/`, same namespaces as before. Anything
+  needing WPF, Windows or `SkyRender.Character` (net8.0-windows only) stays in the app's own
+  `BackEnd/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
+  `ISettingsSaveRequester`, `IPatchRunHost`). Do not add `System.Windows` types to the library;
+  settings use `RgbaColor` and `PersistedWindowState`.
+- **`NPC2.Cli`** (`net10.0`): `patch -s Settings.json -d <Data> -l <plugins.txt> -o <output>`, the Run tab's
+  patch without a GUI. The patch run itself is `PatchRunService`; `VM_Run` and the CLI both call it.
+- **Build and test on Linux:** `nix shell nixpkgs#dotnet-sdk_10 -c dotnet build NPC2.Cli` and
+  `... dotnet test NPC2.Core.Tests`. The WPF app and `Tests/` only build there with
+  `-p:EnableWindowsTargeting=true`, and the NPC Portrait Creator `Content` items then fail
+  with MSB3030 unless that sibling folder exists.
+- Data-relative paths are built with `\` in places (`Auxilliary.GetFaceGenSubPathStrings`,
+  `AssetHandler`), so loose files are not found on Linux yet.
+
 ### External/sibling dependencies
 - **`CharacterViewer.Rendering`** — the offscreen OpenGL 3D renderer used for
   in-app mugshot generation. It lives in the SynthEBD repo and is published to
@@ -215,8 +230,8 @@ immediate flush, so a crashed/hung session still leaves a renderable file:
 - **The version-bump commit must always be the LAST commit before a release
   upload.** Do not author further commits on top of a version bump intended for
   release — that release would silently include the later changes under the
-  bumped version. The version is defined centrally in `App.ProgramVersion`
-  (App.xaml.cs) and mirrored into `Settings.ProgramVersion`.
+  bumped version. The version is defined centrally in `AppInfo.ProgramVersion`
+  (`NPC2.Core/BackEnd/AppInfo.cs`, aliased as `App.ProgramVersion`) and mirrored into `Settings.ProgramVersion`.
 - If commits are needed after a version bump, treat the bump as stale and make a
   fresh version-bump commit so it is again the final pre-release commit.
 - When committing on top of an existing version-bump commit, flag it to the user
