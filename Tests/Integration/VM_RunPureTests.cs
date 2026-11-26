@@ -69,6 +69,14 @@ public class VM_RunPureTests
         return vm;
     }
 
+    private static PatchRunService MakeService(Settings settings, EnvironmentStateProvider? env = null)
+    {
+        var service = Reflect.Uninitialized<PatchRunService>();
+        Reflect.SetField(service, "_settings", settings);
+        Reflect.SetField(service, "_environmentStateProvider", env ?? NullEnvProvider());
+        return service;
+    }
+
     /// <summary>
     /// Builds a list of (FormKey -> ScreeningResult) selections from freshly-created in-memory NPCs.
     /// Each NPC is its own WinningNpcOverride; gender is driven by the <paramref name="female"/> flags.
@@ -95,7 +103,7 @@ public class VM_RunPureTests
         Reflect.GetField<IList>(batch, "<Selections>k__BackingField");
 
     private static List<object> InvokeCreateBatches(
-        VM_Run vm, List<KeyValuePair<FormKey, ScreeningResult>> selections)
+        PatchRunService vm, List<KeyValuePair<FormKey, ScreeningResult>> selections)
     {
         var result = Reflect.Invoke<IEnumerable>(vm, "CreatePatchingBatches", selections)!;
         return result.Cast<object>().ToList();
@@ -124,7 +132,7 @@ public class VM_RunPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = MakeVm(new Settings { SplitOutputByGender = false, SplitOutputByRace = false });
+            var vm = MakeService(new Settings { SplitOutputByGender = false, SplitOutputByRace = false });
 
             var batches = InvokeCreateBatches(vm, new List<KeyValuePair<FormKey, ScreeningResult>>());
 
@@ -140,7 +148,7 @@ public class VM_RunPureTests
             using var _ = new StaticStateGuard();
             var mod = MutagenFixtures.NewMod("App.esp");
             // No gender/race split, no max -> everything lands in one batch with an empty suffix.
-            var vm = MakeVm(new Settings
+            var vm = MakeService(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
@@ -164,7 +172,7 @@ public class VM_RunPureTests
             using var _ = new StaticStateGuard();
             var mod = MutagenFixtures.NewMod("App.esp");
             // 5 NPCs, max 2 per plugin, no gender/race -> chunks of [2,2,1] each suffixed 1/2/3.
-            var vm = MakeVm(new Settings
+            var vm = MakeService(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
@@ -194,7 +202,7 @@ public class VM_RunPureTests
             using var _ = new StaticStateGuard();
             var mod = MutagenFixtures.NewMod("App.esp");
             // Exactly 2 NPCs with max 2: totalInGroup (2) is NOT > max (2) -> single batch, no suffix.
-            var vm = MakeVm(new Settings
+            var vm = MakeService(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
@@ -218,7 +226,7 @@ public class VM_RunPureTests
             using var _ = new StaticStateGuard();
             var mod = MutagenFixtures.NewMod("App.esp");
             // 3 male + 2 female, gender split only -> two batches keyed "Male" / "Female".
-            var vm = MakeVm(new Settings
+            var vm = MakeService(new Settings
             {
                 SplitOutputByGender = true,
                 SplitOutputByRace = false,
@@ -247,7 +255,7 @@ public class VM_RunPureTests
             using var _ = new StaticStateGuard();
             var mod = MutagenFixtures.NewMod("App.esp");
             // 3 males, max 2 -> the male group splits into Male_1 (2 NPCs) and Male_2 (1 NPC).
-            var vm = MakeVm(new Settings
+            var vm = MakeService(new Settings
             {
                 SplitOutputByGender = true,
                 SplitOutputByRace = false,
@@ -278,7 +286,7 @@ public class VM_RunPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = MakeVm(new Settings { NpcsToLog = null! });
+            var vm = MakeService(new Settings { NpcsToLog = null! });
 
             var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
             targets.Count.Should().Be(0);
@@ -291,7 +299,7 @@ public class VM_RunPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = MakeVm(new Settings { NpcsToLog = new List<FormKey>() });
+            var vm = MakeService(new Settings { NpcsToLog = new List<FormKey>() });
 
             var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
             targets.Count.Should().Be(0);
@@ -310,7 +318,7 @@ public class VM_RunPureTests
                 NpcsToLog = new List<FormKey> { FormKey.Null, fk, FormKey.Null }
             };
             // Null LinkCache -> display falls back to FormKey.ToString().
-            var vm = MakeVm(settings, env: NullEnvProvider());
+            var vm = MakeService(settings, env: NullEnvProvider());
 
             var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
 
@@ -330,7 +338,7 @@ public class VM_RunPureTests
             using var _ = new StaticStateGuard();
             var fk1 = MutagenFixtures.Fk("000ABC:A.esp");
             var fk2 = MutagenFixtures.Fk("000DEF:B.esp");
-            var vm = MakeVm(
+            var vm = MakeService(
                 new Settings { NpcsToLog = new List<FormKey> { fk1, fk2 } },
                 env: NullEnvProvider());
 

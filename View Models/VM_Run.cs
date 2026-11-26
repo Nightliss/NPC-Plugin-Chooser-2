@@ -35,13 +35,8 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
     private readonly VM_Settings _vmSettings;
     private readonly VM_Validate _vmValidate;
     private readonly Lazy<VM_Mods> _lazyVmMods;
-    private readonly Patcher _patcher;
-    private readonly Validator _validator;
-    private readonly AssetHandler _assetHandler;
+    private readonly PatchRunService _patchRun;
     private readonly BsaHandler _bsaHandler;
-    private readonly SkyPatcherInterface _skyPatcherInterface;
-    private readonly RecastInterface _recastInterface;
-    private readonly RecordDeltaPatcher _recordDeltaPatcher;
     private readonly PluginProvider _pluginProvider;
     private readonly RecordHandler _recordHandler;
     private readonly Auxilliary _aux;
@@ -115,18 +110,12 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
         VM_Settings vmSettings,
         VM_Validate vmValidate,
         Lazy<VM_Mods> lazyVmMods,
-        Patcher patcher,
-        Validator validator,
-        AssetHandler assetHandler,
         BsaHandler bsaHandler,
-        SkyPatcherInterface skyPatcherInterface,
-        RecastInterface recastInterface,
-        RecordDeltaPatcher recordDeltaPatcher,
         Auxilliary aux,
         PluginProvider pluginProvider,
         RecordHandler recordHandler,
         MasterAnalyzer masterAnalyzer,
-        NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution.ForwardedOutfitDistributor forwardedOutfitDistributor,
+        PatchRunService patchRun,
         Lazy<IOffscreenRenderer> offscreenRenderer)
     {
         _environmentStateProvider = environmentStateProvider;
@@ -134,27 +123,15 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
         _vmSettings = vmSettings;
         _vmValidate = vmValidate;
         _lazyVmMods = lazyVmMods;
-        _patcher = patcher;
-        _validator = validator;
-        _assetHandler = assetHandler;
         _bsaHandler = bsaHandler;
-        _skyPatcherInterface = skyPatcherInterface;
-        _recastInterface = recastInterface;
-        _recordDeltaPatcher = recordDeltaPatcher;
         _aux = aux;
         _pluginProvider = pluginProvider;
         _recordHandler = recordHandler;
         _masterAnalyzer = masterAnalyzer;
         _offscreenRenderer = offscreenRenderer;
 
-        _patcher.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        _validator.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        _assetHandler.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        _bsaHandler.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        _recordDeltaPatcher.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        _skyPatcherInterface.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        _recastInterface.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
-        forwardedOutfitDistributor.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
+        _patchRun = patchRun;
+        _patchRun.ConnectToUILogger(AppendLog, UpdateProgress, ResetProgress, ResetLog);
 
         this.WhenAnyValue(x => x.IsRunning)
             .Select(isRunning => isRunning ? "Cancel Patching" : "Run Patch Generation")
@@ -367,217 +344,8 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
             }
 
             // --- *** End Save Mod Settings *** ---
-            if (_settings.ModSettings == null || !_settings.ModSettings.Any())
-            {
-                AppendLog("ERROR: No Mod Settings configured. Aborting.", true);
-                return; // Abort
-            }
-
-            var modSettingsMap = _patcher.BuildModSettingsMap();
-
-            // Last gate on the SkyPatcher + Forward To Outfit naked-NPC combination (see
-            // HandlingModeDisplay.SkyPatcherForwardToOutfitWarning). The Settings dropdowns
-            // only see the GLOBAL default, so this is the check that catches a per-mod
-            // override — and the one that catches ForwardToSkin's silent per-NPC fallback to
-            // ForwardToOutfit for appearance plugins that assign no WNAM. Raised before any
-            // real work so declining costs nothing.
-            if (_settings.SkyPatcherDirectivesAvailable && !_settings.SuppressPopupWarnings)
-            {
-                var outfitForwardingMods = modSettingsMap.Values
-                    .Where(ms => _settings.GetEffectiveWigMode(ms) == WigHandlingMode.ForwardToOutfit)
-                    .Select(ms => ms.DisplayName)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                if (outfitForwardingMods.Any())
-                {
-                    CurrentProgressMessage = "Waiting for user input...";
-
-                    var warning = new StringBuilder(HandlingModeDisplay.SkyPatcherForwardToOutfitWarning);
-                    warning.AppendLine().AppendLine();
-                    warning.AppendLine($"Wigs forward to outfits for {outfitForwardingMods.Count} mod(s):");
-                    foreach (var modName in outfitForwardingMods)
-                    {
-                        warning.AppendLine("    " + modName);
-                    }
-                    warning.Append("\nContinue patching anyway?");
-
-                    bool proceed = true;
-                    Application.Current?.Dispatcher.Invoke(() =>
-                    {
-                        proceed = ScrollableMessageBox.Confirm(warning.ToString(),
-                            HandlingModeDisplay.SkyPatcherForwardToOutfitWarningTitle, MessageBoxImage.Warning);
-                    });
-
-                    if (!proceed)
-                    {
-                        AppendLog("Patching aborted: SkyPatcher mode with wigs forwarded to outfits.", true);
-                        return; // Abort
-                    }
-                }
-            }
-
-            // Recast-only drops whatever only SkyPatcher can deliver. Say what, once, and offer
-            // Hybrid, which keeps the Recast face and adds an ini for the rest.
-            if (_settings.UsesRecast && _settings.RecastMode == RecastMode.RecastOnly && !_settings.SuppressPopupWarnings)
-            {
-                var outfitMods = modSettingsMap.Values.Where(ms => ms.IncludeOutfits)
-                    .Select(ms => ms.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-                var keywordMods = modSettingsMap.Values.Where(ms => ms.Keywords.Any(k => !string.IsNullOrWhiteSpace(k)))
-                    .Select(ms => ms.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-
-                if (outfitMods.Any() || keywordMods.Any())
-                {
-                    CurrentProgressMessage = "Waiting for user input...";
-
-                    var message = new StringBuilder(
-                        "Recast-only output applies faces but cannot deliver race changes, outfits or keywords. " +
-                        "Cross-race selections that would not render correctly are skipped during screening.");
-                    message.AppendLine().AppendLine();
-                    if (outfitMods.Any())
-                    {
-                        message.AppendLine($"Include Outfits is on for {outfitMods.Count} mod(s); their outfits will not be applied:");
-                        foreach (var name in outfitMods) message.AppendLine("    " + name);
-                        message.AppendLine();
-                    }
-                    if (keywordMods.Any())
-                    {
-                        message.AppendLine($"{keywordMods.Count} mod(s) add keywords, which will not be applied:");
-                        foreach (var name in keywordMods) message.AppendLine("    " + name);
-                        message.AppendLine();
-                    }
-                    message.Append("Hybrid keeps the Recast faces and delivers these through SkyPatcher.");
-
-                    bool? switchToHybrid = null;
-                    Application.Current?.Dispatcher.Invoke(() =>
-                    {
-                        switchToHybrid = ScrollableMessageBox.ChooseWithCancel(message.ToString(),
-                            "Recast-only output", "Switch to Hybrid", "Continue Recast-only", MessageBoxImage.Warning);
-                    });
-
-                    if (switchToHybrid == null)
-                    {
-                        AppendLog("Patching aborted at the Recast-only warning.", true);
-                        return; // Abort
-                    }
-                    if (switchToHybrid == true)
-                    {
-                        Application.Current?.Dispatcher.Invoke(() => _vmSettings.SelectedRecastMode = RecastMode.Hybrid);
-                        _settings.RecastMode = RecastMode.Hybrid;
-                        AppendLog("Recast mode switched to Hybrid for this and later runs.", false, true);
-                    }
-                }
-            }
-
-            await _patcher.PreInitializationLogicAsync();
-
-            // Arm per-NPC diagnostic logging for the user-selected NPCs. This
-            // overwrites last run's files and stays armed across validation and all
-            // patch batches; the handles are closed in the finally below.
-            NpcDiagnosticLogger.Configure(BuildNpcLogTargets());
-
-            ValidationStartTime = DateTime.Now;
-
-            var validationReport = await _validator.ScreenSelectionsAsync(modSettingsMap, SelectedNpcGroup, token);
-            FinalValidationTime = DateTime.Now - ValidationStartTime.Value;
-
-            // Hand the rejections to the patcher so they reach NPC_Token.json. Done before the
-            // confirmation dialog: if the user backs out there is no run and no token to pollute,
-            // and if they continue the map is already in place for the token written at the end.
-            _patcher.RecordScreenedOutNpcs(_validator.GetRejectedSelections());
-
-            bool continuePatching = true;
-            if (validationReport.InvalidSelections.Any())
-            {
-                CurrentProgressMessage = "Waiting for user input...";
-
-                // Presented as an issue -> mod -> NPC tree: a load order can reject hundreds of
-                // NPCs for one shared reason, and repeating that reason on every line makes the
-                // dialog unreadable. Reports built without structured entries (callers predating
-                // them) are lifted into one catch-all issue so the tree still has something to
-                // show rather than silently going empty.
-                var details = validationReport.DetailedSelections;
-                if (!details.Any())
-                {
-                    details = validationReport.InvalidSelections
-                        .Select(line => new Validator.InvalidSelection(line, "(unspecified)", "Invalid selection"))
-                        .ToList();
-                }
-
-                Application.Current?.Dispatcher.Invoke(() =>
-                {
-                    continuePatching = InvalidSelectionsWindow.Confirm(details);
-                });
-            }
-
-            if (continuePatching)
-            {
-                PatchingStartTime = DateTime.Now;
-
-                var validSelections = _validator.GetScreeningCache().Where(kv => kv.Value.SelectionIsValid).ToList();
-                
-                // Reiniitialize the output mod in case the user is re-running the patcher in the current session
-                _environmentStateProvider.OutputMod = new SkyrimMod(
-                    ModKey.FromName(_environmentStateProvider.OutputPluginName, ModType.Plugin), _environmentStateProvider.SkyrimVersion);
-
-                // --- NEW: Splitting Logic ---
-                if (_settings.SplitOutput && validSelections.Any())
-                {
-                    AppendLog($"\nSplitting output based on user settings...", forceLog: true);
-                    var batches = CreatePatchingBatches(validSelections);
-                    AppendLog($"Created {batches.Count} patching batches.", forceLog: true);
-
-                    for (int i = 0; i < batches.Count; i++)
-                    {
-                        var batch = batches[i];
-                        token.ThrowIfCancellationRequested();
-
-                        string originalPluginName =
-                            Path.GetFileNameWithoutExtension(_environmentStateProvider.OutputPluginName);
-                        string newPluginName = string.IsNullOrWhiteSpace(batch.Suffix)
-                            ? originalPluginName
-                            : $"{originalPluginName}_{batch.Suffix}";
-
-                        AppendLog(
-                            $"\n--- Processing Batch {i + 1}/{batches.Count}: {newPluginName} ({batch.Selections.Count} NPCs) ---",
-                            forceLog: true);
-
-                        // Update environment with the new output mod name for this batch run
-                        _environmentStateProvider.OutputMod = new SkyrimMod(
-                            ModKey.FromName(newPluginName, ModType.Plugin), _environmentStateProvider.SkyrimVersion);
-
-                        // Call patcher with just the NPCs for this specific batch
-                        await _patcher.RunPatchingLogic(batch.Selections, false, i == 0, token);
-                    }
-                    
-                    // Write unified NPC token file after all batches are complete
-                    _patcher.WriteUnifiedTokenFile();
-                }
-                else
-                {
-                    // If not splitting, run the patcher once with all valid selections
-                    await _patcher.RunPatchingLogic(validSelections, false, true, token);
-                    
-                    // Write unified NPC token file after patching is complete
-                    _patcher.WriteUnifiedTokenFile();
-                }
-                // --- END: Splitting Logic ---
-
-                if (PatchingStartTime.HasValue && FinalValidationTime.HasValue)
-                {
-                    var patchingDuration = DateTime.Now - PatchingStartTime.Value;
-                    var totalDuration = FinalValidationTime.Value + patchingDuration;
-                    AppendLog($"\nPatch generation process completed in {totalDuration:hh\\:mm\\:ss}.", forceLog: true);
-                }
-            }
-            else
-            {
-                AppendLog("Patching cancelled by user due to invalid selections.");
-                ResetProgress();
-            }
+            var outcome = await _patchRun.RunAsync(SelectedNpcGroup, new PatchHost(this), token);
+            if (outcome == PatchRunOutcome.DeclinedByUser) ResetProgress();
         }
         catch (OperationCanceledException)
         {
@@ -594,9 +362,6 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
         }
         finally
         {
-            // Close per-NPC diagnostic files opened for this run.
-            NpcDiagnosticLogger.Shutdown();
-
             // Drop the offscreen renderer's caches after any run that reached
             // patching (PatchingStartTime is set right before the first
             // RunPatchingLogic call and stays null on the abort paths). The
@@ -625,35 +390,6 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
             _patchingCts?.Dispose();
             _patchingCts = null;
         }
-    }
-
-    /// <summary>
-    /// Resolves the user-selected "NPCs to log" (<see cref="Settings.NpcsToLog"/>)
-    /// into (FormKey, display-string) pairs for <see cref="NpcDiagnosticLogger"/>.
-    /// The display string is the NPC's name (falling back to EditorID/FormKey) and
-    /// becomes the per-NPC log filename; the FormKey is appended for uniqueness.
-    /// </summary>
-    private List<(FormKey FormKey, string DisplayString)> BuildNpcLogTargets()
-    {
-        var targets = new List<(FormKey, string)>();
-        var toLog = _settings.NpcsToLog;
-        if (toLog == null || toLog.Count == 0) return targets;
-
-        var lang = _settings.LocalizationLanguage;
-        var linkCache = _environmentStateProvider.LinkCache;
-
-        foreach (var formKey in toLog)
-        {
-            if (formKey.IsNull) continue;
-            string display = formKey.ToString();
-            if (linkCache != null && linkCache.TryResolve<INpcGetter>(formKey, out var npc) && npc != null)
-            {
-                display = Auxilliary.GetLogString(npc, lang);
-            }
-            targets.Add((formKey, display));
-        }
-
-        return targets;
     }
 
     private async Task GenerateSpawnBatFileAsync()
@@ -931,73 +667,68 @@ public class VM_Run : ReactiveObject, IDisposable, IRunLog
         });
     }
 
-    private record PatchingBatch(string Suffix, List<KeyValuePair<FormKey, ScreeningResult>> Selections);
-
-    /// <summary>
-    /// Creates virtual groups ("batches") of NPCs to be processed into separate plugin files.
-    /// </summary>
-    private List<PatchingBatch> CreatePatchingBatches(List<KeyValuePair<FormKey, ScreeningResult>> validSelections)
+    private sealed class PatchHost : IPatchRunHost
     {
-        var batches = new List<PatchingBatch>();
-        if (!validSelections.Any()) return batches;
+        private readonly VM_Run _vm;
+        public PatchHost(VM_Run vm) => _vm = vm;
 
-        // Group selections by the chosen criteria (gender and/or race).
-        var groupedByCriteria = validSelections.GroupBy(kvp =>
+        public void Log(string message, bool isError = false, bool forceLog = false) => _vm.AppendLog(message, isError, forceLog);
+
+        public void WaitingForUser() => _vm.CurrentProgressMessage = "Waiting for user input...";
+
+        public bool ConfirmWigOutfitForwarding(string message, string title)
         {
-            var npc = kvp.Value.WinningNpcOverride;
-
-            string genderKey = _settings.SplitOutputByGender ? Auxilliary.GetGender(npc).ToString() : string.Empty;
-            string raceKey = string.Empty;
-            if (_settings.SplitOutputByRace)
+            bool proceed = true;
+            Application.Current?.Dispatcher.Invoke(() =>
             {
-                raceKey = npc.Race.TryResolve(_environmentStateProvider.LinkCache, out var raceRecord)
-                    ? (raceRecord.EditorID ?? "UnknownRace")
-                    : "UnknownRace";
-            }
-
-            // Sanitize raceKey to be filename-friendly
-            raceKey = Regex.Replace(raceKey, @"[^a-zA-Z0-9]", "");
-
-            return (Gender: genderKey, Race: raceKey);
-        });
-
-        int maxNpcsPerPlugin = _settings.SplitOutputMaxNpcs ?? int.MaxValue;
-
-        // Process each criteria group (e.g., all Male Nords).
-        foreach (var group in groupedByCriteria)
-        {
-            var npcsInGroup = group.ToList();
-            int totalInGroup = npcsInGroup.Count;
-            int currentOffset = 0;
-            int subBatchCounter = 1;
-
-            // Sub-divide the criteria group by the max number of NPCs.
-            while (currentOffset < totalInGroup)
-            {
-                var chunk = npcsInGroup.Skip(currentOffset).Take(maxNpcsPerPlugin).ToList();
-
-                var nameParts = new List<string>();
-                if (_settings.SplitOutputByGender && !string.IsNullOrEmpty(group.Key.Gender))
-                    nameParts.Add(group.Key.Gender);
-                if (_settings.SplitOutputByRace && !string.IsNullOrEmpty(group.Key.Race))
-                    nameParts.Add(group.Key.Race);
-
-                // Only add a numeric suffix if the group was large enough to be split.
-                if (totalInGroup > maxNpcsPerPlugin)
-                {
-                    nameParts.Add(subBatchCounter.ToString());
-                }
-
-                string batchSuffix = string.Join("_", nameParts.Where(s => !string.IsNullOrEmpty(s)));
-
-                batches.Add(new PatchingBatch(batchSuffix, chunk));
-
-                currentOffset += maxNpcsPerPlugin;
-                subBatchCounter++;
-            }
+                proceed = ScrollableMessageBox.Confirm(message, title, MessageBoxImage.Warning);
+            });
+            return proceed;
         }
 
-        return batches;
+        public RecastOnlyChoice ChooseRecastOnly(string message)
+        {
+            bool? switchToHybrid = null;
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                switchToHybrid = ScrollableMessageBox.ChooseWithCancel(message,
+                    "Recast-only output", "Switch to Hybrid", "Continue Recast-only", MessageBoxImage.Warning);
+            });
+            return switchToHybrid switch
+            {
+                null => RecastOnlyChoice.Cancel,
+                true => RecastOnlyChoice.SwitchToHybrid,
+                _ => RecastOnlyChoice.ContinueRecastOnly
+            };
+        }
+
+        public void SwitchRecastModeToHybrid() =>
+            Application.Current?.Dispatcher.Invoke(() => _vm._vmSettings.SelectedRecastMode = RecastMode.Hybrid);
+
+        public bool ConfirmInvalidSelections(IReadOnlyList<Validator.InvalidSelection> details)
+        {
+            bool continuePatching = true;
+            Application.Current?.Dispatcher.Invoke(() =>
+            {
+                continuePatching = InvalidSelectionsWindow.Confirm(details);
+            });
+            return continuePatching;
+        }
+
+        public void ValidationStarted()
+        {
+            _vm.ValidationStartTime = DateTime.Now;
+        }
+
+        public void ValidationFinished(TimeSpan elapsed)
+        {
+            _vm.FinalValidationTime = elapsed;
+        }
+
+        public void PatchingStarted()
+        {
+            _vm.PatchingStartTime = DateTime.Now;
+        }
     }
 
     private void ResetProgress()

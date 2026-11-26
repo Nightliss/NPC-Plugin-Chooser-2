@@ -134,7 +134,8 @@ public sealed class FrontendVmHarness : IDisposable
         builder.RegisterType<VM_MainWindow>().AsSelf().SingleInstance();
         builder.RegisterType<VM_NpcSelectionBar>().AsSelf().SingleInstance();
         builder.RegisterType<VM_Settings>().AsSelf().SingleInstance();
-        builder.RegisterType<VM_Run>().AsSelf().SingleInstance();
+        builder.RegisterType<VM_Run>().AsSelf().As<IRunLog>().SingleInstance();
+        builder.RegisterType<PatchRunService>().AsSelf().SingleInstance();
         builder.RegisterType<VM_Validate>().AsSelf().SingleInstance();
         builder.RegisterType<VM_Mods>().AsSelf().SingleInstance();
         builder.RegisterType<VM_ModIssues>().AsSelf().SingleInstance();

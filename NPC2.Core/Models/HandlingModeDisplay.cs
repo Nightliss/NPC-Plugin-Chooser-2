@@ -1,6 +1,6 @@
 using NPC_Plugin_Chooser_2.Models;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC_Plugin_Chooser_2.Models;
 
 /// <summary>
 /// Display metadata for the wig/antler handling dropdowns, shared by the global
