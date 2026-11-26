@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+      <InternalsVisibleTo Include="npc2" />
+      <InternalsVisibleTo Include="NPC2.Gui.Tests" />
+      <InternalsVisibleTo Include="NPC2.Cli" />
+      <InternalsVisibleTo Include="NPC2.Core.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Autofac" />
+      <PackageReference Include="Hjg.Pngcs" />
+      <PackageReference Include="HtmlAgilityPack" />
+      <PackageReference Include="Microsoft.Extensions.Http" />
+      <PackageReference Include="Mutagen.Bethesda.FormKeys.SkyrimSE" />
+      <PackageReference Include="Mutagen.Bethesda.Json" />
+      <PackageReference Include="Mutagen.Bethesda.Serialization.SourceGenerator" />
+      <PackageReference Include="Mutagen.Bethesda.Serialization.Yaml" />
+      <PackageReference Include="Mutagen.Bethesda.Skyrim" />
+      <PackageReference Include="Mutagen.Bethesda.Synthesis" />
+      <PackageReference Include="SkyRender" />
+      <PackageReference Include="Nifly" />
+      <PackageReference Include="ReactiveUI" />
+      <PackageReference Include="ReactiveUI.Fody" />
+      <PackageReference Include="System.IO.Hashing" />
+      <PackageReference Include="Tomlyn" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Content Include="Resources\Paths To Ignore.json" CopyToOutputDirectory="PreserveNewest" />
+      <Content Include="Resources\Warnings To Suppress.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+</Project>

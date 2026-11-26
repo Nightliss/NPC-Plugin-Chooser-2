@@ -7,7 +7,7 @@
             "command": "dotnet",
             "args": [
                 "build",
-                "${workspaceFolder}/NPC2.Gui/NPC2.Gui.csproj",
+                "${workspaceFolder}/src/NPC2.Gui/NPC2.Gui.csproj",
                 "-c",
                 "Debug"
             ],

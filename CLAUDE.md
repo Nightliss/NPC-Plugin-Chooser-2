@@ -13,11 +13,11 @@ the full end-user feature walkthrough and UI semantics.
 
 ## Build & run
 
-- **IDE/SDK:** .NET 10. Solution: `NPC2.sln`; WPF app project `NPC2.Gui/NPC2.Gui.csproj`
+- **IDE/SDK:** .NET 10. Solution: `NPC2.slnx`; WPF app project `src/NPC2.Gui/NPC2.Gui.csproj`
   (`net10.0-windows10.0.19041.0`, `WinExe`, assembly `npc2`) plus the test project
-  `NPC2.Gui.Tests/NPC2.Gui.Tests.csproj`. The fork is Linux-only: the WPF app is frozen and
+  `tests/NPC2.Gui.Tests/NPC2.Gui.Tests.csproj`. The fork is Linux-only: the WPF app is frozen and
   not built or run.
-- **Tests:** `NPC2.Gui.Tests` (xUnit; see `NPC2.Gui.Tests/README.md`) targets Windows with the
+- **Tests:** `NPC2.Gui.Tests` (xUnit; see `tests/NPC2.Gui.Tests/README.md`) targets Windows with the
   app. Many integration tests need a resolvable Skyrim SE install
   and, by repo convention, **print a SKIPPED note and return green without one**
   rather than failing — so a clean run on a machine without the game proves less
@@ -27,13 +27,13 @@ the full end-user feature walkthrough and UI semantics.
 ### Projects and the Linux CLI
 - **`NPC2.Core`** (`net10.0`, no WPF): `Services/` and `Models/`. Anything
   needing WPF, Windows or `SkyRender.Character` (net8.0-windows only) stays in the app's own
-  `NPC2.Gui/Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
+  `src/NPC2.Gui/Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
   `ISettingsSaveRequester`, `IPatchRunHost`). Do not add `System.Windows` types to the library;
   settings use `RgbaColor` and `PersistedWindowState`.
 - **`NPC2.Cli`** (`net10.0`): `patch -s Settings.json -d <Data> -l <plugins.txt> -o <output>`, the Run tab's
   patch without a GUI. The patch run itself is `PatchRunService`; `VM_Run` and the CLI both call it.
-- **Build and test on Linux:** `nix develop -c dotnet build NPC2.Cli` and
-  `nix develop -c dotnet test NPC2.Core.Tests`. The WPF app and `NPC2.Gui.Tests/` only build
+- **Build and test on Linux:** `nix develop -c dotnet build src/NPC2.Cli` and
+  `nix develop -c dotnet test tests/NPC2.Core.Tests`. The WPF app and `tests/NPC2.Gui.Tests/` only build
   there with `-p:EnableWindowsTargeting=true`, and the NPC Portrait Creator `Content` items
   then fail with MSB3030 unless that sibling folder exists.
 - Data-relative paths are built with `\` in places (`Auxilliary.GetFaceGenSubPathStrings`,
@@ -55,7 +55,7 @@ the full end-user feature walkthrough and UI semantics.
   a misleading "unexpected $end" error).
 - **NPC Portrait Creator** native binaries (`NPCPortraitCreator.exe`, `glfw3`,
   `libbsarch`, shaders, `lighting.json`) are copied from
-  `../../../NPC Portrait Creator/out/build/x64-Release` by `NPC2.Gui/NPC2.Gui.csproj`; the external
+  `../../../../NPC Portrait Creator/out/build/x64-Release` by `src/NPC2.Gui/NPC2.Gui.csproj`; the external
   portrait renderer won't work without them.
 - **Mutagen.Bethesda** (Skyrim) is the core library for reading/writing
   Bethesda plugins and resolving the load order. Versions are pinned to specific
@@ -65,19 +65,19 @@ the full end-user feature walkthrough and UI semantics.
 ## Architecture
 
 MVVM with **ReactiveUI** (+ `ReactiveUI.Fody` `[Reactive]` properties),
-**Autofac** DI, and **Splat** for view location. `NPC2.Gui/App.xaml.cs` is the
+**Autofac** DI, and **Splat** for view location. `src/NPC2.Gui/App.xaml.cs` is the
 composition root: it loads `Settings`, runs `UpdateHandler` migrations, registers
 everything, then resolves `VM_Settings` and runs the startup pipeline. Backend
 services and the primary VMs are registered `SingleInstance()`; per-item VMs
 (e.g. `VM_ModSetting`, mugshot tile VMs) are transient and created via injected
-factory delegates. Themes (`NPC2.Gui/Themes/*.xaml`) are loaded from disk at runtime by
+factory delegates. Themes (`src/NPC2.Gui/Themes/*.xaml`) are loaded from disk at runtime by
 `ThemeManager` (deliberately excluded from BAML compilation in the csproj).
 
-Layers: `NPC2.Gui/Views/` (XAML) ↔ `NPC2.Gui/ViewModels/` (`VM_*`) ↔ `NPC2.Core/Services/` and
-`NPC2.Gui/Services/` ↔ `NPC2.Core/Models/` (plain serializable state).
+Layers: `src/NPC2.Gui/Views/` (XAML) ↔ `src/NPC2.Gui/ViewModels/` (`VM_*`) ↔ `src/NPC2.Core/Services/` and
+`src/NPC2.Gui/Services/` ↔ `src/NPC2.Core/Models/` (plain serializable state).
 
 ### Central state model
-`NPC2.Core/Models/Settings.cs` is the persisted root (serialized to `Settings.json` next to
+`src/NPC2.Core/Models/Settings.cs` is the persisted root (serialized to `Settings.json` next to
 the exe). Key pieces:
 - **`ModSettings: List<ModSetting>`** — each `ModSetting` represents one selectable
   "mod": a `DisplayName`, the plugins it owns (`CorrespondingModKeys`), where its
@@ -99,7 +99,7 @@ from `Settings.ModSettings` → scan mugshot-only folders → scan mod folders �
 consolidate → `AddBaseAndCreationClubMods` → `AnalyzeModSettingsAsync`. Analysis
 runs `VM_ModSetting.RefreshNpcLists` per mod (loading the mod's plugins to map
 which NPCs it provides; gated on `HasModPathsAssigned || IsAutoGenerated`). An
-analysis cache (`LastKnownState` snapshot, `NPC2.Core/Models/StateSnapshot.cs`) skips
+analysis cache (`LastKnownState` snapshot, `src/NPC2.Core/Models/StateSnapshot.cs`) skips
 re-analysis on a cache hit — null the snapshot to force re-analysis.
 Note the two-list pattern: **`_allModSettingsInternal`** is the full in-memory VM
 list; **`_settings.ModSettings`** is the persisted subset. `SaveModSettingsToModel`
@@ -107,14 +107,14 @@ syncs in-memory → model (dropping entries with no keys/folders), and is guarde
 an Invalid environment can't overwrite good persisted settings.
 
 ### Environment
-`NPC2.Core/Services/EnvironmentStateProvider.cs` wraps Mutagen's `GameEnvironment`
+`src/NPC2.Core/Services/EnvironmentStateProvider.cs` wraps Mutagen's `GameEnvironment`
 (load order, link cache, data folder). `SetEnvironmentTarget` +
 `UpdateEnvironment` (re)resolve it from `SkyrimRelease` + game path;
 `BaseGamePlugins`/`CreationClubPlugins` derive from the version via Mutagen
 `Implicits`. Changing the release/path re-resolves the environment but must **not**
 delete the user's mod settings (only a mods-folder change does that).
 
-### Patching (`NPC2.Core/Services/Patcher.cs`)
+### Patching (`src/NPC2.Core/Services/Patcher.cs`)
 `RunPatchingLogic` is the entry point. Three behaviors driven by `PatchingMode` /
 `UseSkyPatcherMode`: *Create* (splice selected appearances into a standalone
 plugin), *Create and Patch* (delta into the conflict-winning load order, like
@@ -126,7 +126,7 @@ to a path via the mod's folders, then falls back to the game Data folder),
 `BsaHandler`/`PluginArchiveIndex` (BSA reading), `Validator` (pre-patch screening
 of masters/races), `SkyPatcherInterface`, `EasyNpcTranslator` (profile import/export).
 
-**Override-discovery roots (`NPC2.Core/Services/NpcRootFieldCatalog.cs`).** Under Include /
+**Override-discovery roots (`src/NPC2.Core/Services/NpcRootFieldCatalog.cs`).** Under Include /
 Include As New the patcher searches for records the appearance mod overrides by
 walking outward from the NPC record. It roots that walk only at the NPC *fields*
 the user has ticked in the per-mod **Override Roots** dialog — defaulting to the
@@ -161,7 +161,7 @@ Mutagen then refuses to write the plugin at all (`Route5_AntlerRemove_AllThreeSo
 it). Judging the finished output cannot make that mistake. Pinned end-to-end by Routes 4 and 5 in
 `WigRouteTwoModeTests`.
 
-### Mugshot generation (`NPC2.Gui/Services/CharacterViewerHost/`)
+### Mugshot generation (`src/NPC2.Gui/Services/CharacterViewerHost/`)
 `InternalMugshotGenerator` / `BatchMugshotGenerator` drive the `IOffscreenRenderer`
 from `CharacterViewer.Rendering`. NPC2's services are bound behind the renderer's
 interfaces by the **`Adapters/`** (e.g. `NpcChooserBsaProviderAdapter` →
@@ -175,7 +175,7 @@ sees Mutagen or NPC2 types directly. The renderer is a singleton (its GLFW windo
 ## Diagnostics (use these first)
 The app emits several opt-in logs next to the exe — prefer reading them over
 speculating from code. The human-readable diagnostics are **self-contained HTML
-files** (shared infrastructure in `NPC2.Core/Services/Logging/`: `HtmlLog` markup/theme,
+files** (shared infrastructure in `src/NPC2.Core/Services/Logging/`: `HtmlLog` markup/theme,
 streaming `HtmlLogWriter`, buffered `HtmlLogDocument`); rows stream out with
 immediate flush, so a crashed/hung session still leaves a renderable file:
 - **`StartupLog.html`** (`StartupLogger`) — phased startup trace incl. environment
@@ -225,7 +225,7 @@ immediate flush, so a crashed/hung session still leaves a renderable file:
   upload.** Do not author further commits on top of a version bump intended for
   release — that release would silently include the later changes under the
   bumped version. The version is defined centrally in `AppInfo.ProgramVersion`
-  (`NPC2.Core/Services/AppInfo.cs`, aliased as `App.ProgramVersion`) and mirrored into `Settings.ProgramVersion`.
+  (`src/NPC2.Core/Services/AppInfo.cs`, aliased as `App.ProgramVersion`) and mirrored into `Settings.ProgramVersion`.
 - If commits are needed after a version bump, treat the bump as stale and make a
   fresh version-bump commit so it is again the final pre-release commit.
 - When committing on top of an existing version-bump commit, flag it to the user

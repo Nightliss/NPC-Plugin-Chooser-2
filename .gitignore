@@ -3,19 +3,19 @@ obj/
 /.idea/
 
 # Test project build outputs + working artifacts
-NPC2.Gui.Tests/.seam-catalog.json
+tests/NPC2.Gui.Tests/.seam-catalog.json
 
 # Golden-output patcher test: the machine-specific environment map is local-only (paths to the user's
 # mods / Skyrim install / reference-output root). The committed EnvironmentMap.example.json documents the
-# schema, and the small reference text artifacts under NPC2.Gui.Tests/TestData/GoldenReference ARE committed; only
+# schema, and the small reference text artifacts under tests/NPC2.Gui.Tests/TestData/GoldenReference ARE committed; only
 # the reference *assets* (meshes/textures) are kept out of the repo.
-NPC2.Gui.Tests/TestData/*.local.json
+tests/NPC2.Gui.Tests/TestData/*.local.json
 
 # Full reference-output set (NPC.esp + meshes/textures per combo, ~1.6 GB) kept in-repo so it survives
 # outside Downloads but never committed (asset licensing). Point ReferenceOutputRoot in the local map here.
-NPC2.Gui.Tests/ReferenceOutputs/
+tests/NPC2.Gui.Tests/ReferenceOutputs/
 
-NPC2.sln.DotSettings.user
+*.DotSettings.user
 
 FodyWeavers.xsd
 
