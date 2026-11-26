@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Mutagen.Bethesda.Skyrim;
 
 namespace NPC2.Core.Services.SetupValidation;
@@ -16,8 +15,7 @@ public static class SetupValidators
 
     // ---------------------------------------------------------------- install location
 
-    public static List<SetupFinding> InstallLocation(string exeDirectory, string? dataFolder, string? modsFolder,
-        SetupModManager manager, bool runningUnderMo2)
+    public static List<SetupFinding> InstallLocation(string exeDirectory, string? dataFolder, string? modsFolder)
     {
         var findings = new List<SetupFinding>();
 
@@ -27,35 +25,11 @@ public static class SetupValidators
             findings.Add(SetupFinding.Warning(insideWarning));
         }
 
-        if (IsUnderSpecialFolder(exeDirectory, Environment.SpecialFolder.ProgramFiles) ||
-            IsUnderSpecialFolder(exeDirectory, Environment.SpecialFolder.ProgramFilesX86))
-        {
-            findings.Add(SetupFinding.Warning(
-                "N.P.C.2 is installed under Program Files, where Windows blocks programs from saving files next " +
-                "to themselves. Move the N.P.C.2 folder somewhere like C:\\Modding\\NPC2."));
-        }
-
-        if (IsUnderOneDrive(exeDirectory))
-        {
-            findings.Add(SetupFinding.Warning(
-                "N.P.C.2 is inside a OneDrive folder. OneDrive can lock or offload files while N.P.C.2 is using " +
-                "them, which can corrupt Settings.json. A local folder such as C:\\Modding\\NPC2 is safer."));
-        }
-
         if (!CanWriteTo(exeDirectory))
         {
             findings.Add(SetupFinding.Error(
                 $"N.P.C.2 cannot write to its own folder ({exeDirectory}), so it cannot save your settings. " +
-                "Move it to a folder you own, or add an antivirus exclusion for it. Running as administrator " +
-                "is not recommended."));
-        }
-
-        if (manager == SetupModManager.MO2 && !runningUnderMo2)
-        {
-            findings.Add(SetupFinding.Warning(
-                "N.P.C.2 does not appear to have been launched through Mod Organizer 2. Without MO2, N.P.C.2 sees " +
-                "only the base game's plugins and patches against the wrong records. Close N.P.C.2, add it to " +
-                "MO2's executables list, and launch it from there."));
+                "Move it to a folder you own."));
         }
 
         if (findings.Count == 0)
@@ -64,24 +38,6 @@ public static class SetupValidators
         }
 
         return findings;
-    }
-
-    /// <summary>
-    /// MO2 launches its executables with its virtual file system DLL (usvfs) injected, which is the
-    /// only reliable in-process sign of an MO2 launch. A heuristic: false never blocks anything.
-    /// </summary>
-    public static bool IsRunningUnderMo2()
-    {
-        try
-        {
-            using var process = Process.GetCurrentProcess();
-            return process.Modules.Cast<ProcessModule>()
-                .Any(m => m.ModuleName.StartsWith("usvfs", StringComparison.OrdinalIgnoreCase));
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     // ---------------------------------------------------------------- Skyrim version
@@ -100,8 +56,8 @@ public static class SetupValidators
         if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
         {
             findings.Add(SetupFinding.Info(
-                "No install of this version was found in its default location. That is normal for Stock Game, " +
-                "Root Builder and modlist installs. You will point N.P.C.2 at the game's Data folder on the next page."));
+                "No install of this version was found in its default location. That is normal for modlist installs. " +
+                "You will point N.P.C.2 at the game's Data folder on the next page."));
             return findings;
         }
 
@@ -132,9 +88,8 @@ public static class SetupValidators
     // ---------------------------------------------------------------- game data path
 
     /// <summary>
-    /// Data folders of portable game copies (Stock Game, Game Root, ...) near the N.P.C.2 exe. Modlists
-    /// keep one inside the MO2 instance and usually install tools next to it, so this walks up a few
-    /// levels from the exe and looks one folder down for a Data folder holding Skyrim.esm.
+    /// Data folders of portable game copies near the N.P.C.2 exe: walks up a few levels from the exe and
+    /// looks one folder down for a Data folder holding Skyrim.esm.
     /// </summary>
     public static List<string> FindPortableGameDataFolders(string startDirectory, int levelsUp = 4)
     {
@@ -195,7 +150,7 @@ public static class SetupValidators
 
     // ---------------------------------------------------------------- mods folder
 
-    public static List<SetupFinding> ModsFolder(string? modsFolder, string? dataFolder, SetupModManager manager)
+    public static List<SetupFinding> ModsFolder(string? modsFolder, string? dataFolder)
     {
         var findings = new List<SetupFinding>();
         if (string.IsNullOrWhiteSpace(modsFolder))
@@ -210,11 +165,10 @@ public static class SetupValidators
         }
 
         if (!string.IsNullOrWhiteSpace(dataFolder) &&
-            (PathsEqual(modsFolder, dataFolder) || InstallLocationCheck.IsInside(modsFolder, dataFolder)))
+            InstallLocationCheck.IsInside(modsFolder, dataFolder))
         {
             findings.Add(SetupFinding.Error(
-                "This is the game's Data folder. Select your mod manager's mods folder instead " +
-                "(MO2: the 'mods' folder of your instance; Vortex: the staging folder)."));
+                "This is the game's Data folder. Select the 'mods' folder of your Amethyst profile or instance instead."));
             return findings;
         }
         if (File.Exists(Path.Combine(modsFolder, "Data", "Skyrim.esm")) || File.Exists(Path.Combine(modsFolder, "Skyrim.esm")))
@@ -255,40 +209,40 @@ public static class SetupValidators
             findings.Add(SetupFinding.Info($"Found {subfolders.Count} mod folders; {modLike} contain plugins or meshes/textures."));
         }
 
-        bool isMo2 = IsMo2ModsFolder(modsFolder);
-        bool isVortex = IsVortexStagingFolder(modsFolder);
-        if (isMo2)
+        AmethystProfile? profile = AmethystLayout.ProfileOwningModsFolder(modsFolder);
+        string? instance = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(modsFolder));
+        if (profile != null)
         {
-            findings.Add(SetupFinding.Info("Recognized as a Mod Organizer 2 mods folder."));
+            findings.Add(SetupFinding.Info("Recognized as the mods folder of an Amethyst profile."));
+            findings.AddRange(AmethystDataFolder(profile, dataFolder));
         }
-
-        if (isVortex)
+        else if (instance != null && AmethystLayout.IsInstance(instance))
         {
-            findings.Add(SetupFinding.Info("Recognized as a Vortex staging folder."));
-        }
-
-        if (manager == SetupModManager.Vortex && isMo2)
-        {
-            findings.Add(SetupFinding.Info("You chose Vortex, but this is an MO2 mods folder. That's fine if your appearance mods live in a separate MO2 instance."));
-        }
-        if (manager == SetupModManager.MO2 && isVortex)
-        {
-            findings.Add(SetupFinding.Info("You chose MO2, but this is a Vortex staging folder. That's fine if your appearance mods live in a separate Vortex setup."));
+            findings.Add(SetupFinding.Info("Recognized as the mods folder of an Amethyst instance."));
         }
         return findings;
     }
 
-    /// <summary>An MO2 instance keeps ModOrganizer.ini (portable) or profiles\ next to its mods folder.</summary>
-    public static bool IsMo2ModsFolder(string modsFolder)
+    /// <summary>Which Data folder to use for a profile: its VFS view when it has one, else the game's own.</summary>
+    public static List<SetupFinding> AmethystDataFolder(AmethystProfile profile, string? dataFolder)
     {
-        string? parent = Path.GetDirectoryName(modsFolder.TrimEnd('\\', '/'));
-        return parent != null &&
-               (File.Exists(Path.Combine(parent, "ModOrganizer.ini")) || Directory.Exists(Path.Combine(parent, "profiles")));
-    }
+        if (profile.VfsDataFolder == null)
+        {
+            return new();
+        }
 
-    /// <summary>Vortex marks its staging folder with a <c>__vortex_staging_folder</c> file.</summary>
-    public static bool IsVortexStagingFolder(string modsFolder) =>
-        File.Exists(Path.Combine(modsFolder, "__vortex_staging_folder"));
+        if (!string.IsNullOrWhiteSpace(dataFolder) && PathsEqual(dataFolder, profile.VfsDataFolder))
+        {
+            return new() { SetupFinding.Info("The Data folder is this profile's VFS view, as it should be.") };
+        }
+
+        return new()
+        {
+            SetupFinding.Warning(
+                $"This profile has Amethyst's VFS enabled, so the game's own Data folder is vanilla. Use {profile.VfsDataFolder} " +
+                "as the Data folder."),
+        };
+    }
 
     private static bool LooksLikeSingleMod(string folder)
     {
@@ -304,10 +258,10 @@ public static class SetupValidators
         }
     }
 
-    // ---------------------------------------------------------------- MO2 modlist filter
+    // ---------------------------------------------------------------- modlist filter
 
-    /// <summary>The modlist.txt of each profile of the MO2 instance that owns <paramref name="modsFolder"/>.</summary>
-    public static List<string> FindMo2ProfileModlists(string? modsFolder)
+    /// <summary>The modlist.txt of the profile that owns <paramref name="modsFolder"/>, or of each profile of the instance that does.</summary>
+    public static List<string> FindProfileModlists(string? modsFolder)
     {
         if (string.IsNullOrWhiteSpace(modsFolder))
         {
@@ -316,18 +270,16 @@ public static class SetupValidators
 
         try
         {
-            string? instance = Path.GetDirectoryName(modsFolder.TrimEnd('\\', '/'));
-            string profiles = instance == null ? string.Empty : Path.Combine(instance, "profiles");
-            if (!Directory.Exists(profiles))
+            string? parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(modsFolder));
+            if (parent == null)
             {
                 return new();
             }
 
-            return Directory.EnumerateDirectories(profiles)
-                .Select(p => Path.Combine(p, "modlist.txt"))
-                .Where(File.Exists)
-                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            AmethystProfile? own = AmethystLayout.TryReadProfile(parent);
+            return own != null
+                ? new() { own.ModlistPath }
+                : AmethystLayout.FindProfiles(parent).Select(p => p.ModlistPath).ToList();
         }
         catch
         {
@@ -363,7 +315,7 @@ public static class SetupValidators
         if (enabled.Count > 0 && matched == 0)
         {
             findings.Add(SetupFinding.Error(
-                "None of the mods enabled in this modlist.txt are in your mods folder. It probably belongs to a different MO2 instance."));
+                "None of the mods enabled in this modlist.txt are in your mods folder. It probably belongs to a different Amethyst instance."));
         }
         else
         {
@@ -539,8 +491,7 @@ public static class SetupValidators
         return string.IsNullOrWhiteSpace(modsFolder) ? null : Path.Combine(modsFolder, outputDirectory);
     }
 
-    public static List<SetupFinding> OutputDirectory(string? outputDirectory, string? modsFolder, string? dataFolder,
-        SetupModManager manager)
+    public static List<SetupFinding> OutputDirectory(string? outputDirectory, string? modsFolder, string? dataFolder)
     {
         var findings = new List<SetupFinding>();
         if (string.IsNullOrWhiteSpace(outputDirectory))
@@ -555,7 +506,7 @@ public static class SetupValidators
         var invalid = Path.GetInvalidFileNameChars().Where(c => c != '\\' && c != '/').ToHashSet();
         if (withoutDrive.Any(invalid.Contains))
         {
-            findings.Add(SetupFinding.Error("The path contains characters Windows does not allow in folder names."));
+            findings.Add(SetupFinding.Error("The path contains characters not allowed in folder names."));
             return findings;
         }
         if (outputDirectory.Contains('{') || outputDirectory.Contains('}'))
@@ -572,9 +523,9 @@ public static class SetupValidators
         }
 
         if (!string.IsNullOrWhiteSpace(dataFolder) &&
-            (PathsEqual(resolved, dataFolder) || InstallLocationCheck.IsInside(resolved, dataFolder)))
+            InstallLocationCheck.IsInside(resolved, dataFolder))
         {
-            findings.Add(SetupFinding.Error("Output must not go into the game's Data folder. Write it to a mod folder your mod manager manages."));
+            findings.Add(SetupFinding.Error("Output must not go into the game's Data folder. Write it to a mod folder your Amethyst profile manages."));
             return findings;
         }
         if (!string.IsNullOrWhiteSpace(modsFolder) && PathsEqual(resolved, modsFolder))
@@ -598,18 +549,6 @@ public static class SetupValidators
         }
 
         findings.Add(SetupFinding.Info($"Output will be written to: {resolved}"));
-        if (manager == SetupModManager.Vortex)
-        {
-            if (!string.IsNullOrWhiteSpace(modsFolder) && !InstallLocationCheck.IsInside(resolved, modsFolder))
-            {
-                findings.Add(SetupFinding.Warning("Vortex only deploys mods from its staging folder. Put the output inside your staging folder."));
-            }
-            findings.Add(SetupFinding.Info("After each run, deploy in Vortex so the game sees the new output."));
-        }
-        else if (manager == SetupModManager.MO2)
-        {
-            findings.Add(SetupFinding.Info("After each run, enable the output in MO2 and let it win all file conflicts."));
-        }
         return findings;
     }
 
@@ -623,7 +562,7 @@ public static class SetupValidators
         }
         if (pluginName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            findings.Add(SetupFinding.Error("The name contains characters Windows does not allow in file names."));
+            findings.Add(SetupFinding.Error("The name contains characters not allowed in file names."));
             return findings;
         }
 
@@ -655,7 +594,7 @@ public static class SetupValidators
         try
         {
             return string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.Ordinal);
         }
         catch
         {
@@ -705,18 +644,5 @@ public static class SetupValidators
     {
         try { return Directory.EnumerateDirectories(folder).ToList(); }
         catch { return new(); }
-    }
-
-    private static bool IsUnderSpecialFolder(string path, Environment.SpecialFolder folder)
-    {
-        string root = Environment.GetFolderPath(folder);
-        return !string.IsNullOrEmpty(root) && InstallLocationCheck.IsInside(path, root);
-    }
-
-    private static bool IsUnderOneDrive(string path)
-    {
-        string? oneDrive = Environment.GetEnvironmentVariable("OneDrive");
-        return (!string.IsNullOrEmpty(oneDrive) && InstallLocationCheck.IsInside(path, oneDrive)) ||
-               path.Contains(@"\OneDrive\", StringComparison.OrdinalIgnoreCase);
     }
 }

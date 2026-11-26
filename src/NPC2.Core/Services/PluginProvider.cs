@@ -57,8 +57,8 @@ public class PluginProvider : IDisposable
         {
             foreach (string modFolderPath in fallBackModFolderPaths)
             {
-                string candidatePath = Path.Combine(modFolderPath, modKey.ToString());
-                if (File.Exists(candidatePath))
+                string? candidatePath = CaseInsensitivePath.ResolveFile(modFolderPath, modKey.ToString());
+                if (candidatePath != null)
                 {
                     return candidatePath;
                 }
@@ -67,8 +67,8 @@ public class PluginProvider : IDisposable
 
         if (_environmentStateProvider.DataFolderPath.Exists)
         {
-            string candidatePath = Path.Combine(_environmentStateProvider.DataFolderPath, modKey.ToString());
-            if (File.Exists(candidatePath))
+            string? candidatePath = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, modKey.ToString());
+            if (candidatePath != null)
             {
                 return candidatePath;
             }

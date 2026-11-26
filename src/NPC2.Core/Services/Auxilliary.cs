@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -1745,7 +1746,7 @@ public class Auxilliary : IDisposable
             return false;
         }
 
-        string normalized = relativePath.Replace('/', '\\').TrimStart('\\');
+        string normalized = GamePath.Normalize(relativePath);
         return normalized.StartsWith(@"meshes\actors\character\facegendata\", StringComparison.OrdinalIgnoreCase)
                || normalized.StartsWith(@"textures\actors\character\facegendata\", StringComparison.OrdinalIgnoreCase);
     }
@@ -1842,14 +1843,14 @@ public class Auxilliary : IDisposable
         if (path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) &&
             !path.StartsWith("textures", StringComparison.OrdinalIgnoreCase))
         {
-            return Path.Combine("Textures", path);
+            return "Textures\\" + path;
         }
 
         if ((path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) ||
             path.EndsWith(".tri", StringComparison.OrdinalIgnoreCase)) &&
             !path.StartsWith("meshes", StringComparison.OrdinalIgnoreCase))
         {
-            return Path.Combine("Meshes", path);
+            return "Meshes\\" + path;
         }
 
         return path;
@@ -1946,7 +1947,7 @@ public class Auxilliary : IDisposable
         {
             try
             {
-                Process.Start(new ProcessStartInfo(folderPath) { UseShellExecute = true });
+                XdgOpen(Path.GetFullPath(folderPath));
             }
             catch (Exception ex)
             {
@@ -1959,18 +1960,7 @@ public class Auxilliary : IDisposable
         }
     }
 
-    /// <summary>
-    /// Opens the given URL in the default web browser.
-    /// </summary>
-    /// <remarks>
-    /// Uses explorer.exe to open the URL rather than ShellExecuteEx directly.
-    /// When launched from a standalone .exe (outside an IDE), ShellExecuteEx can cause
-    /// Chromium-based browsers (Edge, Chrome) to crash immediately with STATUS_ACCESS_VIOLATION
-    /// (0xC0000005) due to problematic handle/job-object inheritance from the parent process.
-    /// Routing through explorer.exe avoids this because it launches the browser from its own
-    /// clean process context.
-    /// </remarks>
-    /// <param name="url">The URL to open.</param>
+    /// <summary>Opens the given URL in the default web browser.</summary>
     public static void OpenUrl(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -1979,19 +1969,34 @@ public class Auxilliary : IDisposable
             return;
         }
 
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            Debug.WriteLine($"OpenUrl ignored '{url}': only absolute http and https URLs are opened.");
+            return;
+        }
+
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = $"\"{url}\"",
-                UseShellExecute = false
-            });
+            XdgOpen(uri.AbsoluteUri);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"Error opening URL '{url}': {ex.Message}");
             throw;
+        }
+    }
+
+    private static void XdgOpen(string target)
+    {
+        var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+        startInfo.ArgumentList.Add(target);
+        try
+        {
+            Process.Start(startInfo)?.Dispose();
+        }
+        catch (Win32Exception)
+        {
+            UserNotification.Current.ShowWarning($"xdg-open is not installed, so '{target}' was not opened.", "Cannot Open");
         }
     }
 

@@ -36,8 +36,7 @@ the full end-user feature walkthrough and UI semantics.
   `nix develop -c dotnet test src/NPC2.Core.Tests` and `nix develop -c dotnet format NPC2.slnx --verify-no-changes`.
   The WPF app and `src/NPC2.Gui.Tests/` build there too, but their NPC Portrait Creator `Content` items
   fail with MSB3030 unless that sibling folder exists.
-- Data-relative paths are built with `\` in places (`Auxilliary.GetFaceGenSubPathStrings`,
-  `AssetHandler`), so loose files are not found on Linux yet.
+- Game paths stay `\`; convert with `GamePath.ToDiskRelative`, look up loose files with `CaseInsensitivePath`.
 
 ### External/sibling dependencies
 - **`CharacterViewer.Rendering`** — the offscreen OpenGL 3D renderer used for

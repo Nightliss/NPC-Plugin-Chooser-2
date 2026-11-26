@@ -106,7 +106,7 @@ public class OutputValidator
         // --- Deploy gate (user chose "require deploy first") ---
         // skyPatcherNpcRoot / npc2IniPath are also reused below for the SkyPatcher index + .ini parse.
         string outputModName = Path.GetFileNameWithoutExtension(_environmentStateProvider.OutputPluginName ?? EnvironmentStateProvider.DefaultPluginName);
-        string skyPatcherNpcRoot = Path.Combine(dataFolder, "SKSE", "Plugins", "SkyPatcher", "npc");
+        string skyPatcherNpcRoot = CaseInsensitivePath.ResolveOrCombine(dataFolder, @"SKSE\Plugins\SkyPatcher\npc");
         string npc2IniPath = Path.Combine(skyPatcherNpcRoot, "NPC Plugin Chooser", outputModName + ".ini");
         string npc2TomlPath = Path.Combine(RecastInterface.GetOutputDir(dataFolder), outputModName + ".toml");
 
@@ -316,7 +316,7 @@ public class OutputValidator
         var listings = env.LoadOrder.ListedOrder.ToList();
         string dataFolder = env.DataFolderPath.Path;
         string outputModName = Path.GetFileNameWithoutExtension(_environmentStateProvider.OutputPluginName ?? EnvironmentStateProvider.DefaultPluginName);
-        string npc2IniPath = Path.Combine(dataFolder, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser", outputModName + ".ini");
+        string npc2IniPath = Path.Combine(CaseInsensitivePath.ResolveOrCombine(dataFolder, @"SKSE\Plugins\SkyPatcher\npc"), "NPC Plugin Chooser", outputModName + ".ini");
         string npc2TomlPath = Path.Combine(RecastInterface.GetOutputDir(dataFolder), outputModName + ".toml");
 
         string? block = EvaluateDeployGate(listings, npc2IniPath, npc2TomlPath, log: null);
@@ -743,7 +743,7 @@ public class OutputValidator
             {
                 try
                 {
-                    if (File.Exists(Path.Combine(dataFolder, rel)))
+                    if (CaseInsensitivePath.ResolveFile(dataFolder, rel) != null)
                     {
                         present.Add(rel);
                     }
@@ -1146,8 +1146,8 @@ public class OutputValidator
             // Nothing to compare the template against, but the head-part scan needs no selection
             // and is exactly the check that would otherwise have run against the wrong .nif.
             (string? relMesh, string _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
-            string nifPath = Path.Combine(dataFolder, relMesh);
-            if (File.Exists(nifPath))
+            string? nifPath = CaseInsensitivePath.ResolveFile(dataFolder, relMesh);
+            if (nifPath != null)
             {
                 // subjectFk is the TEMPLATE here, whose FaceGen renders on this NPC — a preset in
                 // that seat keeps the full warning, so the stand-in flag is false.
@@ -1658,8 +1658,8 @@ public class OutputValidator
                 // No mod-side counterpart to compare against, but the head-part scan needs none.
                 // The subject is the surrogate's TEMPLATE root, so it does not stand in for npcFk.
                 (string? relMesh, string _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
-                string nifPath = Path.Combine(dataFolder, relMesh);
-                if (File.Exists(nifPath))
+                string? nifPath = CaseInsensitivePath.ResolveFile(dataFolder, relMesh);
+                if (nifPath != null)
                 {
                     using (ContextualPerformanceTracer.Trace("FaceGenConsistency"))
                     {
@@ -2442,7 +2442,7 @@ public class OutputValidator
         (string? targetMeshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
         (string? donorMeshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(donorFk, regularized: true);
 
-        string subjectPath = Path.Combine(dataFolder, targetMeshRel);
+        string subjectPath = CaseInsensitivePath.ResolveOrCombine(dataFolder, targetMeshRel);
         bool subjectExists = File.Exists(subjectPath);
 
         // Resolve the expected source: loose first, then the selected mod's BSAs (extract to temp).
@@ -3096,8 +3096,8 @@ public class OutputValidator
         // Reverse so the last folder wins, matching AssetHandler's loose-file resolution.
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            string candidate = Path.Combine(modSetting.CorrespondingFolderPaths[i], regularizedRelPath);
-            if (File.Exists(candidate))
+            string? candidate = CaseInsensitivePath.ResolveFile(modSetting.CorrespondingFolderPaths[i], regularizedRelPath);
+            if (candidate != null)
             {
                 return candidate;
             }
@@ -3130,8 +3130,8 @@ public class OutputValidator
                 continue;
             }
 
-            string candidate = Path.Combine(modDir, regularizedRelPath);
-            if (File.Exists(candidate) && FilesEqual(candidate, subjectPath))
+            string? candidate = CaseInsensitivePath.ResolveFile(modDir, regularizedRelPath);
+            if (candidate != null && FilesEqual(candidate, subjectPath))
             {
                 matches.Add(Path.GetFileName(modDir));
                 if (matches.Count >= 5)
@@ -3169,7 +3169,6 @@ public class OutputValidator
 
         foreach (ModKey modKey in candidateKeys)
         {
-            // Through the mod manager the active plugin's BSAs are visible in the (virtual) Data folder.
             HashSet<string> bsaPaths;
             try { bsaPaths = _bsaHandler.GetBsaPathsForPluginInDir(modKey, dataFolder, run.Release); }
             catch { continue; }
@@ -3983,7 +3982,7 @@ public class OutputValidator
             return index;
         }
 
-        foreach (string iniPath in Directory.EnumerateFiles(skyPatcherNpcRoot, "*.ini", SearchOption.AllDirectories))
+        foreach (string iniPath in ModFolderScan.EnumerateFiles(skyPatcherNpcRoot, "*.ini"))
         {
             string sortKey = MakeSortKey(skyPatcherNpcRoot, iniPath);
             string relPath = Path.GetRelativePath(skyPatcherNpcRoot, iniPath);

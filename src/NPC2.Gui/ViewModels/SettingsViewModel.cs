@@ -2336,9 +2336,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         string modsFolder = ModsFolder ?? string.Empty;
         var initial = new SetupWizardDraft
         {
-            ModManager = Directory.Exists(modsFolder) && SetupValidators.IsVortexStagingFolder(modsFolder)
-                ? SetupModManager.Vortex
-                : SetupModManager.MO2,
+            ModManager = SetupModManager.MO2,
             SkyrimRelease = SkyrimRelease,
             SkyrimGamePath = SkyrimGamePath ?? string.Empty,
             ModsFolder = modsFolder,

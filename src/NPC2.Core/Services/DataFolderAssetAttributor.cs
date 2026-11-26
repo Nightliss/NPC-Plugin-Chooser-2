@@ -74,7 +74,7 @@ public sealed class DataFolderAssetAttributor
             return Empty;
         }
 
-        string rel = relPath.Replace('/', '\\').TrimStart('\\').Trim();
+        string rel = GamePath.Normalize(relPath).Trim();
 
         ModsFolderAssetLocator locator = GetCurrentLocator();
         if (!locator.IsAvailable)

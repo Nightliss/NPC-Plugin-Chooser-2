@@ -181,6 +181,17 @@ public class Patcher : OptionalUIModule
         _outfitDisplayResolver = outfitDisplayResolver;
     }
 
+    private string? OutputPathOrFlag(string gamePath, string npcIdentifier)
+    {
+        string? path = GamePath.Combine(_currentRunOutputAssetPath, gamePath);
+        if (path == null)
+        {
+            AppendLog($"WARNING: {npcIdentifier}: FaceGen path '{gamePath}' leaves the output folder; its post-copy edit is skipped.", false, true);
+        }
+
+        return path;
+    }
+
     public async Task PreInitializationLogicAsync()
     {
         AppendLog("Pre-Indexing loose file paths...", false, true);
@@ -526,7 +537,7 @@ public class Patcher : OptionalUIModule
 
             DirectoryPath dataPath = _environmentStateProvider.DataFolderPath;
             if (!string.IsNullOrWhiteSpace(dataPath.Path) &&
-                File.Exists(Path.Combine(dataPath.Path, missing.FileName.String)))
+                CaseInsensitivePath.ResolveFile(dataPath.Path, missing.FileName.String) != null)
             {
                 return "  — present in your game's Data folder but NOT enabled in your load order";
             }
@@ -2168,9 +2179,11 @@ public class Patcher : OptionalUIModule
                                 {
                                     (string? wigFaceGenNifRelPath, string _) =
                                         Auxilliary.GetFaceGenSubPathStrings(patchNpc.FormKey, true);
-                                    _pendingWigNifEdits.Add((
-                                        Path.Combine(_currentRunOutputAssetPath, wigFaceGenNifRelPath),
-                                        wigForward.FaceGenShapeNamesToStrip, npcIdentifier));
+                                    string? wigNifPath = OutputPathOrFlag(wigFaceGenNifRelPath, npcIdentifier);
+                                    if (wigNifPath != null)
+                                    {
+                                        _pendingWigNifEdits.Add((wigNifPath, wigForward.FaceGenShapeNamesToStrip, npcIdentifier));
+                                    }
                                 }
 
                                 (string _, string? faceTintPath) = Auxilliary.GetFaceGenSubPathStrings(appearanceNpcRecord.FormKey, true);
@@ -2189,9 +2202,11 @@ public class Patcher : OptionalUIModule
 
                                     (string? bakeFaceGenRelPath, string _) =
                                         Auxilliary.GetFaceGenSubPathStrings(patchNpc.FormKey, true);
-                                    _pendingWigBakes.Add((
-                                        Path.Combine(_currentRunOutputAssetPath, bakeFaceGenRelPath),
-                                        wigConvert, npcIdentifier));
+                                    string? bakePath = OutputPathOrFlag(bakeFaceGenRelPath, npcIdentifier);
+                                    if (bakePath != null)
+                                    {
+                                        _pendingWigBakes.Add((bakePath, wigConvert, npcIdentifier));
+                                    }
                                 }
 
                                 // Head parts this run duplicated under a new EditorID need their
@@ -2202,9 +2217,11 @@ public class Patcher : OptionalUIModule
                                 {
                                     (string? renameFaceGenRelPath, string _) =
                                         Auxilliary.GetFaceGenSubPathStrings(patchNpc.FormKey, true);
-                                    _pendingHeadPartRenames.Add((
-                                        Path.Combine(_currentRunOutputAssetPath, renameFaceGenRelPath),
-                                        headPartRenames, npcIdentifier));
+                                    string? renamePath = OutputPathOrFlag(renameFaceGenRelPath, npcIdentifier);
+                                    if (renamePath != null)
+                                    {
+                                        _pendingHeadPartRenames.Add((renamePath, headPartRenames, npcIdentifier));
+                                    }
                                 }
 
                                 await _assetHandler.ScheduleCopyAssetLinkFiles(assetLinks, appearanceModSetting,

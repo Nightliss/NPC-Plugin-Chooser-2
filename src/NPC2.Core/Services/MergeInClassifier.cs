@@ -130,9 +130,9 @@ public static class MergeInClassifier
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string folder in modFolderPaths)
         {
-            string iniDir = Path.Combine(folder, "SKSE", "Plugins", "SkyPatcher", "npc");
-            IEnumerable<string> iniFiles = Directory.Exists(iniDir)
-                ? Directory.EnumerateFiles(iniDir, "*.ini", SearchOption.AllDirectories)
+            string? iniDir = CaseInsensitivePath.ResolveDirectory(folder, @"SKSE\Plugins\SkyPatcher\npc");
+            IEnumerable<string> iniFiles = iniDir != null
+                ? ModFolderScan.EnumerateFiles(iniDir, "*.ini")
                 : Enumerable.Empty<string>();
 
             foreach (string iniFile in iniFiles)

@@ -1246,7 +1246,7 @@ public class HeadPartWigConverter
     {
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            if (File.Exists(Path.Combine(modSetting.CorrespondingFolderPaths[i], dataRelPath)))
+            if (CaseInsensitivePath.ResolveFile(modSetting.CorrespondingFolderPaths[i], dataRelPath) != null)
             {
                 return true;
             }
@@ -1263,8 +1263,8 @@ public class HeadPartWigConverter
     {
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            string candidate = Path.Combine(modSetting.CorrespondingFolderPaths[i], dataRelPath);
-            if (File.Exists(candidate))
+            string? candidate = CaseInsensitivePath.ResolveFile(modSetting.CorrespondingFolderPaths[i], dataRelPath);
+            if (candidate != null)
             {
                 return candidate;
             }
@@ -1273,7 +1273,12 @@ public class HeadPartWigConverter
         if (_bsaHandler.FileExists(dataRelPath, modSetting.CorrespondingModKeys, out _, out string? bsaPath) &&
             bsaPath != null)
         {
-            string dest = Path.Combine(GetTempExtractDir(), dataRelPath);
+            string? dest = GamePath.Combine(GetTempExtractDir(), dataRelPath);
+            if (dest == null)
+            {
+                return null;
+            }
+
             if (File.Exists(dest))
             {
                 return dest; // already extracted this run

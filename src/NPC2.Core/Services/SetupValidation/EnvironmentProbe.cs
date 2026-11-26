@@ -1,7 +1,4 @@
 using System.Text.RegularExpressions;
-using GameFinder.RegistryUtils;
-using GameFinder.StoreHandlers.Steam;
-using GameFinder.StoreHandlers.Steam.Models.ValueTypes;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Environments;
 using Mutagen.Bethesda.Installs;
@@ -41,6 +38,11 @@ public sealed class EnvironmentProbe
         {
             var gameRelease = release.ToGameRelease();
             string? mutagenFolder = GameLocations.TryGetGameFolder(gameRelease, out DirectoryPath folder) ? folder.Path : null;
+            if (gameRelease == GameRelease.SkyrimSE)
+            {
+                return mutagenFolder ?? SteamLibraryLocator.FindGameFolder(SteamLibraryLocator.SkyrimSpecialEditionAppId);
+            }
+
             if (gameRelease is not (GameRelease.EnderalLE or GameRelease.EnderalSE or GameRelease.EnderalSEGog))
             {
                 return mutagenFolder;
@@ -49,7 +51,7 @@ public sealed class EnvironmentProbe
             // Mutagen falls back to Skyrim's own Steam app (489830 / 72850) for Enderal, which reports every
             // Skyrim install as Enderal. Enderal's master is the only marker that tells the two apart, so a
             // folder only counts with it — and the standalone Steam release (976620) is looked up as well.
-            return new[] { mutagenFolder, gameRelease == GameRelease.EnderalSE ? FindSteamGameFolder(EnderalSESteamAppId) : null }
+            return new[] { mutagenFolder, gameRelease == GameRelease.EnderalSE ? SteamLibraryLocator.FindGameFolder(EnderalSESteamAppId) : null }
                 .FirstOrDefault(f => f != null && File.Exists(Path.Combine(f, "Data", EnderalMasterFileName)));
         }
         catch
@@ -60,17 +62,6 @@ public sealed class EnvironmentProbe
 
     private const string EnderalMasterFileName = "Enderal - Forgotten Stories.esm";
     private const uint EnderalSESteamAppId = 976620;
-
-    private static string? FindSteamGameFolder(uint appId)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
-        var steam = new SteamHandler(NexusMods.Paths.FileSystem.Shared, WindowsRegistry.Shared, null);
-        return steam.FindOneGameById(AppId.From(appId), out _)?.Path.GetFullPath();
-    }
 
     public static EnvironmentProbe Run(SkyrimRelease release, string? dataFolder)
     {
@@ -97,8 +88,8 @@ public sealed class EnvironmentProbe
             if (dataFolder.IsNullOrWhitespace())
             {
                 failed.Findings.Add(SetupFinding.Info(
-                    "The Data folder was left blank, so the standard install was used. If you play from a Stock Game or " +
-                    "Root Builder copy, select that copy's Data folder instead."));
+                    "The Data folder was left blank, so the standard install was used. If your profile publishes a merged game " +
+                    "(.amethyst-vfs/view), select that view's Data folder instead."));
             }
             return failed;
         }
@@ -134,9 +125,8 @@ public sealed class EnvironmentProbe
         {
             probe.Findings.Add(SetupFinding.Error(
                 $"Your load order file (plugins.txt) was not found{(string.IsNullOrEmpty(loadOrderFile) ? "" : $" at {loadOrderFile}")}. " +
-                "Launch the game once through its launcher (needed after a fresh install or a downgrade), then launch N.P.C.2 " +
-                "through your mod manager. Copying a plugins.txt into the Data folder does not help: the game and mod managers " +
-                "read it from your AppData folder."));
+                "Point N.P.C.2 at your Amethyst profile's plugins.txt (the CLI's -l option); a native process does not see a " +
+                "load order that Amethyst only exposes to the processes it launches."));
             return probe;
         }
         if (!probe.IsValid)
@@ -153,9 +143,9 @@ public sealed class EnvironmentProbe
         if (EnvironmentStateProvider.IsVanillaOnlyLoadOrder(active, baseGame, cc, null))
         {
             probe.Findings.Add(SetupFinding.Warning(
-                "Only base-game and Creation Club plugins are active. This almost always means N.P.C.2 was not launched " +
-                "through your mod manager, so it is reading the game launcher's plugin list instead of your profile's. " +
-                "Relaunch N.P.C.2 from your mod manager. (A genuinely unmodded load order is fine to continue with.)"));
+                "Only base-game and Creation Club plugins are active. This almost always means the game's own plugins.txt " +
+                "was read instead of your Amethyst profile's. Point N.P.C.2 at the profile's plugins.txt. " +
+                "(A genuinely unmodded load order is fine to continue with.)"));
         }
 
         if (string.IsNullOrEmpty(cccFile) || !File.Exists(cccFile))
@@ -166,12 +156,12 @@ public sealed class EnvironmentProbe
         {
             probe.Findings.Add(SetupFinding.Info($"Creation Club list: {cccFile}"));
             var activeSet = active.ToHashSet();
-            var inactive = cc.Where(k => !activeSet.Contains(k) && File.Exists(Path.Combine(dataFolder, k.FileName))).ToList();
+            var inactive = cc.Where(k => !activeSet.Contains(k) && CaseInsensitivePath.ResolveFile(dataFolder, k.FileName) != null).ToList();
             if (inactive.Count > 0)
             {
                 probe.Findings.Add(SetupFinding.Warning(
                     $"{inactive.Count} Creation Club plugin(s) are in the Data folder but not active (e.g. {inactive[0].FileName}). " +
-                    "Mods that require them will fail. Enable them in your mod manager, or verify game files if the game moved drives."));
+                    "Mods that require them will fail. Enable them in your Amethyst profile, or verify game files in Steam."));
             }
         }
 

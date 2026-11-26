@@ -2541,10 +2541,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             // 3. Snapshot Directories (for loose FaceGen)
             foreach (string modPath in CorrespondingFolderPaths)
             {
-                string faceGeomPath = Path.Combine(modPath, "meshes", "actors", "character", "facegendata",
-                    "facegeom");
-                string faceTintPath = Path.Combine(modPath, "textures", "actors", "character", "facegendata",
-                    "facetint");
+                string faceGeomPath = CaseInsensitivePath.ResolveOrCombine(modPath, @"meshes\actors\character\facegendata\facegeom");
+                string faceTintPath = CaseInsensitivePath.ResolveOrCombine(modPath, @"textures\actors\character\facegendata\facetint");
 
                 foreach (string? dirPath in new[] { faceGeomPath, faceTintPath })
                 {
@@ -2661,8 +2659,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         string? pluginFilePath = null;
         foreach (string dirPath in CorrespondingFolderPaths)
         {
-            string potentialPath = Path.Combine(dirPath, newGlobalSourcePlugin.FileName);
-            if (File.Exists(potentialPath))
+            string? potentialPath = CaseInsensitivePath.ResolveFile(dirPath, newGlobalSourcePlugin.FileName);
+            if (potentialPath != null)
             {
                 pluginFilePath = potentialPath;
                 break;
@@ -3068,8 +3066,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         foreach (string modPath in CorrespondingFolderPaths)
         {
-            string skyPatcherNpcDir = Path.Combine(modPath, "SKSE", "Plugins", "SkyPatcher", "npc");
-            if (Directory.Exists(skyPatcherNpcDir))
+            string? skyPatcherNpcDir = CaseInsensitivePath.ResolveDirectory(modPath, @"SKSE\Plugins\SkyPatcher\npc");
+            if (skyPatcherNpcDir != null)
             {
                 iniFiles.AddRange(Directory.EnumerateFiles(skyPatcherNpcDir, "*.ini", SearchOption.AllDirectories));
             }
@@ -3200,8 +3198,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         foreach (string modPath in CorrespondingFolderPaths)
         {
-            string skyPatcherNpcDir = Path.Combine(modPath, "SKSE", "Plugins", "SkyPatcher", "npc");
-            if (Directory.Exists(skyPatcherNpcDir))
+            string? skyPatcherNpcDir = CaseInsensitivePath.ResolveDirectory(modPath, @"SKSE\Plugins\SkyPatcher\npc");
+            if (skyPatcherNpcDir != null)
             {
                 iniFiles.AddRange(Directory.EnumerateFiles(skyPatcherNpcDir, "*.ini", SearchOption.AllDirectories));
             }

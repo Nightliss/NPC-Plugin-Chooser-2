@@ -16,6 +16,7 @@ namespace NPC2.Core.Tests;
 /// a Data folder holding a one-record Skyrim.esm and one NPC plugin, a plugins.txt, no registry
 /// and no Skyrim install. Pins the -d / -l / -o seams and that a headless patch writes a plugin.
 /// </summary>
+[Collection("CaseInsensitivePath")]
 public sealed class PatchRunServiceTests : IDisposable
 {
     private static readonly ModKey SkyrimEsm = ModKey.FromFileName("Skyrim.esm");
@@ -73,7 +74,7 @@ public sealed class PatchRunServiceTests : IDisposable
         (string? meshSub, string? texSub) = Auxilliary.GetFaceGenSubPathStrings(npc.FormKey, regularized: true);
         foreach (string? sub in new[] { meshSub, texSub })
         {
-            string path = Path.Combine(ModFolder, sub);
+            string path = GamePath.Combine(ModFolder, sub ?? string.Empty) ?? throw new InvalidOperationException(sub);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, "placeholder");
         }
@@ -106,6 +107,26 @@ public sealed class PatchRunServiceTests : IDisposable
         return env;
     }
 
+    private Settings SelfSelectedSettings(FormKey npcKey)
+    {
+        Settings settings = NewSettings();
+        settings.ModSettings = new List<ModSetting>
+        {
+            new()
+            {
+                DisplayName = "TestMod",
+                CorrespondingModKeys = new List<ModKey> { NpcPlugin },
+                CorrespondingFolderPaths = new List<string> { ModFolder },
+                MergeInDependencyRecords = false,
+                IncludeOutfits = false,
+                CopyAssets = true,
+                ModRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
+            }
+        };
+        settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)> { [npcKey] = ("TestMod", npcKey) };
+        return settings;
+    }
+
     [Fact]
     public async Task NoModSettingsReportsErrorAndWritesNothing()
     {
@@ -128,21 +149,7 @@ public sealed class PatchRunServiceTests : IDisposable
     public async Task SelfSelectionWritesOutputPluginFromTheGivenDataFolderAndLoadOrder()
     {
         FormKey npcKey = WriteGame();
-        Settings settings = NewSettings();
-        settings.ModSettings = new List<ModSetting>
-        {
-            new()
-            {
-                DisplayName = "TestMod",
-                CorrespondingModKeys = new List<ModKey> { NpcPlugin },
-                CorrespondingFolderPaths = new List<string> { ModFolder },
-                MergeInDependencyRecords = false,
-                IncludeOutfits = false,
-                CopyAssets = true,
-                ModRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
-            }
-        };
-        settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)> { [npcKey] = ("TestMod", npcKey) };
+        Settings settings = SelfSelectedSettings(npcKey);
 
         EnvironmentStateProvider env = NewEnvironment(settings);
         env.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Valid, env.EnvironmentBuilderError);

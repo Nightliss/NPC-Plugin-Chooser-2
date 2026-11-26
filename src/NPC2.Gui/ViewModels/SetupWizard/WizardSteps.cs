@@ -99,8 +99,6 @@ public sealed class ModManagerStep : WizardStep
 
 public sealed class InstallLocationStep : WizardStep
 {
-    private readonly bool _runningUnderMo2 = SetupValidators.IsRunningUnderMo2();
-
     public InstallLocationStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Install Location";
     public override string Explanation =>
@@ -108,7 +106,7 @@ public sealed class InstallLocationStep : WizardStep
         "so it needs its own folder outside the game, the Mods folder and protected locations.";
 
     protected override Task<List<SetupFinding>> ValidateAsync() => Done(SetupValidators.InstallLocation(
-        AppContext.BaseDirectory, Wizard.EffectiveDataFolder, Wizard.ModsFolder, Wizard.ModManager, _runningUnderMo2));
+        AppContext.BaseDirectory, Wizard.EffectiveDataFolder, Wizard.ModsFolder));
 }
 
 public sealed class GameVersionStep : WizardStep
@@ -198,7 +196,7 @@ public sealed class ModsFolderStep : WizardStep
         "folder. It does not have to belong to the mod manager you launch N.P.C.2 from. The first scan of a new folder can take a while.";
 
     protected override Task<List<SetupFinding>> ValidateAsync() =>
-        Done(SetupValidators.ModsFolder(Wizard.ModsFolder, Wizard.EffectiveDataFolder, Wizard.ModManager));
+        Done(SetupValidators.ModsFolder(Wizard.ModsFolder, Wizard.EffectiveDataFolder));
 }
 
 public sealed class ModlistFilterStep : WizardStep
@@ -224,7 +222,7 @@ public sealed class ModlistFilterStep : WizardStep
 
     protected override Task<List<SetupFinding>> ValidateAsync()
     {
-        ProfileModlists = SetupValidators.FindMo2ProfileModlists(Wizard.ModsFolder);
+        ProfileModlists = SetupValidators.FindProfileModlists(Wizard.ModsFolder);
         HasProfileModlists = ProfileModlists.Count > 0;
         if (!Wizard.FilterByActiveModsMO2)
         {
@@ -352,7 +350,7 @@ public sealed class OutputDirectoryStep : WizardStep
         "your mods folder; a full path puts it anywhere.";
 
     protected override Task<List<SetupFinding>> ValidateAsync() => Done(SetupValidators.OutputDirectory(
-        Wizard.OutputDirectory, Wizard.ModsFolder, Wizard.EffectiveDataFolder, Wizard.ModManager));
+        Wizard.OutputDirectory, Wizard.ModsFolder, Wizard.EffectiveDataFolder));
 }
 
 public sealed class OutputPluginNameStep : WizardStep

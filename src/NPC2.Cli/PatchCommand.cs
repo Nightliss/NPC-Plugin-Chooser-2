@@ -52,6 +52,18 @@ public static class PatchCommand
             settings.SkyrimRelease = options.Release.Value;
         }
 
+        List<UnusablePath> blocking = NeededUnusablePaths(settings);
+        if (blocking.Count > 0)
+        {
+            foreach (UnusablePath p in blocking)
+            {
+                Console.Error.WriteLine($"ERROR: {SettingsPathCheck.Describe(p)}");
+            }
+
+            Console.Error.WriteLine($"ERROR: fix the setting(s) above in {settingsPath} ({blocking.Count} unusable path(s) the patch needs).");
+            return Cli.ExitFailure;
+        }
+
         if (string.IsNullOrWhiteSpace(settings.OutputPluginName))
         {
             settings.OutputPluginName = EnvironmentStateProvider.DefaultPluginName;
@@ -105,6 +117,15 @@ public static class PatchCommand
             host.Log("ERROR: Patching failed.", true);
             return Cli.ExitFailure;
         }
+    }
+
+    private static List<UnusablePath> NeededUnusablePaths(Settings settings)
+    {
+        var selectedMods = settings.SelectedAppearanceMods.Values.Select(v => v.ModName).ToHashSet();
+        return SettingsPathCheck.Find(settings).Where(p => !p.Hint && (
+            p.Setting is nameof(Settings.SkyrimGamePath) or nameof(Settings.OutputDirectory)
+            || (p.Setting == nameof(Settings.ModsFolder) && !Path.IsPathRooted(settings.OutputDirectory))
+            || selectedMods.Any(m => p.Setting == $"ModSettings[{m}].{nameof(ModSetting.CorrespondingFolderPaths)}"))).ToList();
     }
 
     private static string? ResolveOutputModFolder(Settings settings)

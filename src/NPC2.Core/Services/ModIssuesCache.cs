@@ -211,7 +211,7 @@ public sealed class ModIssuesCache
                 DateTime maxWrite = DateTime.MinValue;
                 try
                 {
-                    foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                    foreach (string file in ModFolderScan.EnumerateFiles(root))
                     {
                         var info = new FileInfo(file);
                         count++;

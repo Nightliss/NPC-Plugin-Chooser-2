@@ -218,7 +218,7 @@ public class MasterAnalyzer
     /// of the selected master plugins. Detection is by the link's FormKey.ModKey alone — any
     /// link whose FormKey originates in a master forces that master into the plugin's masters
     /// list, whether or not the record resolves — so it needs no load order and cannot
-    /// false-negative when a master isn't loadable (e.g. a direct launch outside the MO2 VFS).
+    /// false-negative when a master isn't loadable.
     /// </summary>
     private void FindMasterReferences(
         object? currentObject,

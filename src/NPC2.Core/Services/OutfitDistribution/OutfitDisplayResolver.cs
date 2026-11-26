@@ -310,12 +310,9 @@ public class OutfitDisplayResolver
     public const string SkyPatcherDllRelativePath = @"SKSE\Plugins\SkyPatcher.dll";
     public const string SpidDllRelativePath = @"SKSE\Plugins\po3_SpellPerkItemDistributor.dll";
 
-    /// <summary>File existence probe for the distributor DLLs. Under MO2 the
-    /// process sees the virtual data folder, so a plain File.Exists on the data
-    /// path resolves through the VFS like every other data-folder read here.</summary>
     private bool IsDataFilePresent(string relativePath)
     {
-        try { return File.Exists(Path.Combine(_env.DataFolderPath.ToString(), relativePath)); }
+        try { return CaseInsensitivePath.ResolveFile(_env.DataFolderPath.ToString(), relativePath) != null; }
         catch { return false; }
     }
 
@@ -675,7 +672,7 @@ public class OutfitDisplayResolver
                 continue;
             }
 
-            string dataRelative = Path.Combine("SKSE", "Plugins", "SkyPatcher", "npc", instruction.SourceFile);
+            string dataRelative = @"SKSE\Plugins\SkyPatcher\npc\" + instruction.SourceFile;
             if (modSetting != null && !ModShipsDataFile(modSetting, dataRelative))
             {
                 continue;
@@ -720,7 +717,7 @@ public class OutfitDisplayResolver
 
             try
             {
-                if (File.Exists(Path.Combine(folder, dataRelativePath)))
+                if (CaseInsensitivePath.ResolveFile(folder, dataRelativePath) != null)
                 {
                     return true;
                 }
@@ -1524,7 +1521,7 @@ public class OutfitDisplayResolver
         }
     }
 
-    private string SkyPatcherNpcRoot => Path.Combine(_env.DataFolderPath.ToString(), "SKSE", "Plugins", "SkyPatcher", "npc");
+    private string SkyPatcherNpcRoot => CaseInsensitivePath.ResolveOrCombine(_env.DataFolderPath.ToString(), @"SKSE\Plugins\SkyPatcher\npc");
 
     private (List<SkyPatcherOutfitConfigParser.DiscoveredConfig> Sky, List<string> Spid) DiscoverConfigInputs()
     {

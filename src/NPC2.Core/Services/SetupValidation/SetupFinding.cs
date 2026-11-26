@@ -17,14 +17,3 @@ public sealed record SetupFinding(SetupSeverity Severity, string Message)
     public static SetupFinding Warning(string message) => new(SetupSeverity.Warning, message);
     public static SetupFinding Error(string message) => new(SetupSeverity.Error, message);
 }
-
-/// <summary>
-/// The mod manager the user says they launch N.P.C.2 from. Wizard-only: never persisted, it only
-/// tailors the hints and checks on the later pages.
-/// </summary>
-public enum SetupModManager
-{
-    MO2,
-    Vortex,
-    Other,
-}

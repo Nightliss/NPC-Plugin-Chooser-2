@@ -72,20 +72,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     [Reactive] public int CreationClubPluginsCount { get; private set; }
     [Reactive] public int CreationClubPluginsInLoadOrderCount { get; private set; }
 
-    // True when the resolved load order contains ONLY base-game and Creation Club plugins - i.e. not
-    // a single third-party plugin. Purely advisory: the environment is still Valid (data folder,
-    // Plugins.txt and Skyrim.esm all resolved), so nothing is gated off this flag.
-    //
-    // The usual cause is launching outside a mod manager. Mutagen resolves the load order from
-    // %LOCALAPPDATA%\<Game>\Plugins.txt; under MO2/Vortex the VFS redirects that path to the active
-    // profile, but without the manager in the loop it reads the vanilla launcher's file instead. Every
-    // check in UpdateEnvironmentCore still passes, so the app reports a healthy environment while
-    // seeing a handful of plugins.
-    //
-    // Note what this does NOT break: appearance mods are still discovered, because ModsViewModel scans the
-    // Mods folder directly rather than going through the load order. What breaks is everything
-    // downstream of it - the output plugin gets patched against the wrong conflict winners, and any
-    // NPC outside the base game / Creation Club never reaches the NPCs menu.
+    // Advisory: the load order holds only base-game and Creation Club plugins. The environment stays Valid; nothing is gated on it.
     [Reactive] public bool LoadOrderIsVanillaOnly { get; private set; }
 
     public enum CreationClubListingsSourceKind

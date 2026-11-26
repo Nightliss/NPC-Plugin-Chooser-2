@@ -100,7 +100,7 @@ public static class DiskSpaceGuard
         try
         {
             string? root = Path.GetPathRoot(Path.GetFullPath(path));
-            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(root))
             {
                 return null;
             }

@@ -94,34 +94,15 @@ public sealed class SetupValidatorsTests : IDisposable
     public void ModsFolder_DataFolderPicked_IsError()
     {
         string data = Dir("Game", "Data");
-        Errors(SetupValidators.ModsFolder(data, data, SetupModManager.MO2)).Should().NotBeEmpty();
+        Errors(SetupValidators.ModsFolder(data, data)).Should().NotBeEmpty();
     }
 
     [Fact]
     public void ModsFolder_SingleModPicked_PointsAtParent()
     {
         File("MO2", "mods", "Some Mod", "SomeMod.esp");
-        List<SetupFinding> findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods", "Some Mod"), null, SetupModManager.MO2);
+        List<SetupFinding> findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods", "Some Mod"), null);
         Errors(findings).Should().ContainSingle().Which.Message.Should().Contain(Path.Combine(_root, "MO2", "mods"));
-    }
-
-    [Fact]
-    public void ModsFolder_Mo2Instance_IsRecognised()
-    {
-        File("MO2", "ModOrganizer.ini");
-        File("MO2", "mods", "Some Mod", "SomeMod.esp");
-        List<SetupFinding> findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods"), null, SetupModManager.MO2);
-        Errors(findings).Should().BeEmpty();
-        findings.Should().Contain(f => f.Message.Contains("Mod Organizer 2"));
-    }
-
-    [Fact]
-    public void ModsFolder_VortexStaging_IsRecognised()
-    {
-        File("Staging", "__vortex_staging_folder");
-        File("Staging", "Some Mod", "meshes", "x.nif");
-        SetupValidators.ModsFolder(Path.Combine(_root, "Staging"), null, SetupModManager.Vortex)
-            .Should().Contain(f => f.Message.Contains("Vortex staging"));
     }
 
     // ---- modlist filter
@@ -144,15 +125,6 @@ public sealed class SetupValidatorsTests : IDisposable
         System.IO.File.WriteAllLines(modlist, new[] { "+a", "-B" });
         SetupValidators.ModlistFilter(modlist, Path.Combine(_root, "mods"))
             .Should().ContainSingle(f => f.Message.StartsWith("1 of the 2"));
-    }
-
-    [Fact]
-    public void Mo2Profiles_AreFound()
-    {
-        File("MO2", "profiles", "Default", "modlist.txt");
-        Dir("MO2", "mods");
-        SetupValidators.FindMo2ProfileModlists(Path.Combine(_root, "MO2", "mods"))
-            .Should().ContainSingle().Which.Should().EndWith(Path.Combine("Default", "modlist.txt"));
     }
 
     // ---- mugshots
@@ -209,13 +181,13 @@ public sealed class SetupValidatorsTests : IDisposable
 
     [Fact]
     public void Output_CurlyBraces_IsError() =>
-        Errors(SetupValidators.OutputDirectory("NPC {Output}", Dir("mods"), null, SetupModManager.MO2)).Should().NotBeEmpty();
+        Errors(SetupValidators.OutputDirectory("NPC {Output}", Dir("mods"), null)).Should().NotBeEmpty();
 
     [Fact]
     public void Output_IntoDataFolder_IsError()
     {
         string data = Dir("Game", "Data");
-        Errors(SetupValidators.OutputDirectory(Path.Combine(data, "NPC"), Dir("mods"), data, SetupModManager.MO2))
+        Errors(SetupValidators.OutputDirectory(Path.Combine(data, "NPC"), Dir("mods"), data))
             .Should().NotBeEmpty();
     }
 
@@ -223,26 +195,18 @@ public sealed class SetupValidatorsTests : IDisposable
     public void Output_ModsFolderItself_IsError()
     {
         string mods = Dir("mods");
-        Errors(SetupValidators.OutputDirectory(mods, mods, null, SetupModManager.MO2)).Should().NotBeEmpty();
+        Errors(SetupValidators.OutputDirectory(mods, mods, null)).Should().NotBeEmpty();
     }
 
     [Fact]
     public void Output_BareNameWithoutModsFolder_IsError() =>
-        Errors(SetupValidators.OutputDirectory("NPC Output", "", null, SetupModManager.MO2)).Should().NotBeEmpty();
-
-    [Fact]
-    public void Output_VortexOutsideStaging_Warns()
-    {
-        string mods = Dir("staging");
-        string elsewhere = Dir("elsewhere", "NPC Output");
-        Warnings(SetupValidators.OutputDirectory(elsewhere, mods, null, SetupModManager.Vortex)).Should().NotBeEmpty();
-    }
+        Errors(SetupValidators.OutputDirectory("NPC Output", "", null)).Should().NotBeEmpty();
 
     [Fact]
     public void Output_NewFolderInsideModsFolder_IsFine()
     {
         string mods = Dir("mods");
-        List<SetupFinding> findings = SetupValidators.OutputDirectory("NPC Output", mods, null, SetupModManager.MO2);
+        List<SetupFinding> findings = SetupValidators.OutputDirectory("NPC Output", mods, null);
         Errors(findings).Should().BeEmpty();
         Warnings(findings).Should().BeEmpty();
     }

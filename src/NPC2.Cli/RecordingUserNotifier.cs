@@ -2,7 +2,7 @@ using NPC2.Core.Services;
 
 namespace NPC2.Cli;
 
-/// <summary>Writes the dialogs the GUI would show to stderr and counts them, so the caller can fail on one.</summary>
+/// <summary>Writes the dialogs the GUI would show to stderr and counts them, so the caller can fail on one. Path warnings are printed but not counted: the caller judges those.</summary>
 public sealed class RecordingUserNotifier : IUserNotifier
 {
     public int Count { get; private set; }
@@ -12,7 +12,11 @@ public sealed class RecordingUserNotifier : IUserNotifier
 
     private void Write(string level, string message, string title)
     {
-        Count++;
+        if (title != SettingsPathCheck.WarningTitle)
+        {
+            Count++;
+        }
+
         Console.Error.WriteLine($"{level}: {title}: {message}");
     }
 }

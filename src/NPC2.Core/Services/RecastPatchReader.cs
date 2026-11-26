@@ -68,13 +68,13 @@ public static class RecastPatchReader
     /// </summary>
     public static List<string> EnumeratePatchFiles(string dataOrModRoot)
     {
-        string dir = GetPatchesDir(dataOrModRoot);
-        if (!Directory.Exists(dir))
+        string? dir = CaseInsensitivePath.ResolveDirectory(dataOrModRoot, @"SKSE\Plugins\Recast\Patches");
+        if (dir == null)
         {
             return new List<string>();
         }
 
-        var files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+        var files = ModFolderScan.EnumerateFiles(dir)
             .Where(f => string.Equals(Path.GetExtension(f), ".toml", StringComparison.OrdinalIgnoreCase))
             .ToList();
         files.Sort(StringComparer.Ordinal);

@@ -314,3 +314,10 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
 
     public void Dispose() => _disposables.Dispose();
 }
+
+public enum SetupModManager
+{
+    MO2,
+    Vortex,
+    Other,
+}

@@ -7,10 +7,8 @@ namespace NPC2.Core.Services;
 /// top-level mod folders of the user's parent Mods folder (<c>Settings.ModsFolder</c>,
 /// the mod manager's physical store) to name which installed mod(s) supply them.
 ///
-/// <para>Under a mod manager the game's Data folder is a merged (virtual) view, so an
-/// asset that resolves "from the data folder" cannot be attributed by its resolved
-/// disk path — through the VFS everything appears to live in Data. The physical store
-/// can: a loose asset is supplied by every mod folder shipping the same relative path
+/// <para>A path in the game's Data folder does not say which mod supplied the asset; the
+/// physical store does: a loose asset is supplied by every mod folder shipping the same relative path
 /// (the manager's profile order decides the winner, which this app cannot see), and an
 /// archive-supplied asset by whichever mod folder ships the archive file at its root.</para>
 ///
@@ -81,7 +79,7 @@ public sealed class ModsFolderAssetLocator
             return Empty;
         }
 
-        string rel = relativePath.Replace('/', '\\').TrimStart('\\');
+        string rel = GamePath.Normalize(relativePath);
         return _looseMemo.GetOrAdd(rel, key =>
         {
             IReadOnlyList<string> dirs = _modDirs.Value;
@@ -95,7 +93,7 @@ public sealed class ModsFolderAssetLocator
             {
                 try
                 {
-                    if (File.Exists(Path.Combine(dir, key)))
+                    if (CaseInsensitivePath.ResolveFile(dir, key) != null)
                     {
                         (matches ??= new List<string>()).Add(Path.GetFileName(dir));
                     }
@@ -143,7 +141,7 @@ public sealed class ModsFolderAssetLocator
             {
                 try
                 {
-                    if (File.Exists(Path.Combine(dir, key)))
+                    if (CaseInsensitivePath.ResolveFile(dir, key) != null)
                     {
                         (matches ??= new List<string>()).Add(Path.GetFileName(dir));
                     }

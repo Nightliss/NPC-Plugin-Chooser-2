@@ -84,6 +84,8 @@ public class PatchRunService
     /// <summary>Throws on failure and on cancellation; the caller owns reporting both.</summary>
     public async Task<PatchRunOutcome> RunAsync(string selectedNpcGroup, IPatchRunHost host, CancellationToken token)
     {
+        CaseInsensitivePath.Clear();
+        CaseInsensitivePath.Warn = message => host.Log($"WARNING: {message}", forceLog: true);
         try
         {
             if (_settings.ModSettings == null || _settings.ModSettings.Count == 0)
@@ -185,6 +187,8 @@ public class PatchRunService
         finally
         {
             NpcDiagnosticLogger.Shutdown();
+            CaseInsensitivePath.Clear();
+            CaseInsensitivePath.Warn = null;
         }
     }
 

@@ -175,6 +175,7 @@ public static class SettingsLoader
         }
         loadedSettings.SchemaVersion = Settings.CurrentSchemaVersion;
 
+        SettingsPathCheck.Report(loadedSettings);
         return loadedSettings;
     }
 }

@@ -541,10 +541,7 @@ public class NpcMeshResolver
                 continue;
             }
 
-            string candidate;
-            try { candidate = Path.Combine(scope.FolderPath, facegenPath); }
-            catch { continue; }
-            if (File.Exists(candidate))
+            if (CaseInsensitivePath.ResolveFile(scope.FolderPath, facegenPath) != null)
             {
                 return true;
             }
@@ -596,7 +593,7 @@ public class NpcMeshResolver
         // entries in BuildDiagnosticScopes) rather than to this backstop.
         try
         {
-            if (File.Exists(Path.Combine(_env.DataFolderPath, facegenPath)))
+            if (CaseInsensitivePath.ResolveFile(_env.DataFolderPath, facegenPath) != null)
             {
                 return true;
             }
@@ -2282,7 +2279,7 @@ public class NpcMeshResolver
         string dataFolder = _env.DataFolderPath;
         List<string> unreachable = CollectUnreachableFallbackAssetPaths(
             overrides,
-            p => !string.IsNullOrWhiteSpace(dataFolder) && File.Exists(Path.Combine(dataFolder, p)),
+            p => !string.IsNullOrWhiteSpace(dataFolder) && CaseInsensitivePath.ResolveFile(dataFolder, p) != null,
             p => _bsaHandler.LocateAllInBsas(p).Count > 0);
         if (unreachable.Count == 0)
         {
@@ -2963,10 +2960,8 @@ public class NpcMeshResolver
                 continue;
             }
 
-            string candidate;
-            try { candidate = Path.Combine(scope.FolderPath, path); }
-            catch { continue; }
-            if (File.Exists(candidate))
+            string? candidate = CaseInsensitivePath.ResolveFile(scope.FolderPath, path);
+            if (candidate != null)
             {
                 string sourceLabel = (i == 0) ? "vanilla loose" : "mod loose";
                 WriteTrace($"[AssetResolution]   [{label}] OK ({sourceLabel}): {candidate}");
@@ -3020,9 +3015,7 @@ public class NpcMeshResolver
                 continue;
             }
 
-            string candidate;
-            try { candidate = Path.Combine(scope.FolderPath, path); }
-            catch { continue; }
+            string candidate = CaseInsensitivePath.ResolveOrCombine(scope.FolderPath, path);
             missSb.Append("      ").Append(candidate).Append('\n');
         }
         missSb.Append("    BSA scopes checked (highest-priority first):\n");
@@ -3263,15 +3256,11 @@ public class NpcMeshResolver
                 continue;
             }
 
-            try
+            string? candidate = CaseInsensitivePath.ResolveFile(folder, gameRelativePath);
+            if (candidate != null)
             {
-                string candidate = Path.Combine(folder, gameRelativePath);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
+                return candidate;
             }
-            catch { /* malformed path; skip and let vanilla resolution try */ }
         }
         return gameRelativePath;
     }

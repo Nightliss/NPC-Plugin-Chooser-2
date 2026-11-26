@@ -146,8 +146,8 @@ internal static class FaceGenDiscovery
                      ("Meshes", MeshSegments, "*.nif"),
                  })
         {
-            string top = Path.Combine(folder, topFolder);
-            if (!Directory.Exists(top))
+            string? top = CaseInsensitivePath.ResolveDirectory(folder, topFolder);
+            if (top == null)
             {
                 continue;
             }
@@ -157,7 +157,7 @@ internal static class FaceGenDiscovery
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
                 // Recursive below the FaceGen root, like the original: nested layouts (backup folders inside a
                 // plugin folder, files directly in facegeom) are kept here and judged by the consumers.
-                foreach (string file in Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories))
+                foreach (string file in ModFolderScan.EnumerateFiles(root, pattern, ignoreCase: true))
                 {
                     candidates++;
                     files.Add(Path.GetRelativePath(folder, file).Replace('\\', '/'));
@@ -185,16 +185,16 @@ internal static class FaceGenDiscovery
                 continue;
             }
 
-            string textures = Path.Combine(folder, "Textures");
-            if (Directory.Exists(textures) &&
-                Directory.EnumerateFiles(textures, "*.dds", SearchOption.AllDirectories).Any())
+            string? textures = CaseInsensitivePath.ResolveDirectory(folder, "Textures");
+            if (textures != null &&
+                ModFolderScan.EnumerateFiles(textures, "*.dds", ignoreCase: true).Any())
             {
                 return true;
             }
 
-            string meshes = Path.Combine(folder, "Meshes");
-            if (Directory.Exists(meshes) &&
-                Directory.EnumerateFiles(meshes, "*.nif", SearchOption.AllDirectories).Any())
+            string? meshes = CaseInsensitivePath.ResolveDirectory(folder, "Meshes");
+            if (meshes != null &&
+                ModFolderScan.EnumerateFiles(meshes, "*.nif", ignoreCase: true).Any())
             {
                 return true;
             }
@@ -216,7 +216,7 @@ internal static class FaceGenDiscovery
             var next = new List<string>();
             foreach (string dir in current)
             {
-                next.AddRange(Directory.EnumerateDirectories(dir, segment, SearchOption.TopDirectoryOnly));
+                next.AddRange(Directory.EnumerateDirectories(dir, segment, CaseInsensitivePath.TopLevelIgnoreCase));
             }
             if (next.Count == 0)
             {

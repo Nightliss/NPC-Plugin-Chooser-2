@@ -2203,7 +2203,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         try
         {
             HashSet<string> enabledMods = ParseEnabledModNames(File.ReadLines(_settings.MO2ModlistPath));
-            StartupLogger.Log($"MO2 modlist filter: {enabledMods.Count} enabled mods loaded from {_settings.MO2ModlistPath}");
+            StartupLogger.Log($"modlist filter: {enabledMods.Count} enabled mods loaded from {_settings.MO2ModlistPath}");
             return enabledMods;
         }
         catch (Exception ex)
@@ -2231,7 +2231,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         }
 
         var filtered = allDirs.Where(dir => enabledMods.Contains(Path.GetFileName(dir))).ToList();
-        StartupLogger.Log($"MO2 modlist filter: {filtered.Count}/{allDirs.Count} mod folders passed filter");
+        StartupLogger.Log($"modlist filter: {filtered.Count}/{allDirs.Count} mod folders passed filter");
         return filtered;
     }
 
@@ -2653,8 +2653,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
                     }
 
                     // Does this folder contain the plugin?
-                    string potentialPluginPath = Path.Combine(folderPath, modKey.FileName.String);
-                    if (File.Exists(potentialPluginPath))
+                    if (CaseInsensitivePath.ResolveFile(folderPath, modKey.FileName.String) != null)
                     {
                         // Does it NOT have the token file?
                         if (!File.Exists(Path.Combine(folderPath, tokenFileName)))
@@ -3332,22 +3331,22 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
             var looseFilesInMod = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            string texturesPath = Path.Combine(modPath, "Textures");
-            if (Directory.Exists(texturesPath))
+            string? texturesPath = CaseInsensitivePath.ResolveDirectory(modPath, "Textures");
+            if (texturesPath != null)
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
-                foreach (string file in Directory.EnumerateFiles(texturesPath, "*.dds", SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(texturesPath, "*.dds", CaseInsensitivePath.RecursiveIgnoreCase))
                 {
                     candidatePaths++;
                     looseFilesInMod.Add(Path.GetRelativePath(modPath, file).Replace('\\', '/'));
                 }
             }
 
-            string meshesPath = Path.Combine(modPath, "Meshes");
-            if (Directory.Exists(meshesPath))
+            string? meshesPath = CaseInsensitivePath.ResolveDirectory(modPath, "Meshes");
+            if (meshesPath != null)
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
-                foreach (string file in Directory.EnumerateFiles(meshesPath, "*.nif", SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(meshesPath, "*.nif", CaseInsensitivePath.RecursiveIgnoreCase))
                 {
                     candidatePaths++;
                     looseFilesInMod.Add(Path.GetRelativePath(modPath, file).Replace('\\', '/'));
@@ -3700,8 +3699,8 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             var candidates = new List<(string Path, DateTime LastWrite)>();
             foreach (string? folder in foldersToSearch)
             {
-                string pluginPath = Path.Combine(folder, master.FileName.String);
-                if (File.Exists(pluginPath))
+                string? pluginPath = CaseInsensitivePath.ResolveFile(folder, master.FileName.String);
+                if (pluginPath != null)
                 {
                     candidates.Add((folder, File.GetLastWriteTimeUtc(pluginPath)));
                 }
@@ -4234,7 +4233,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         }
         if (_modlistFilteredOutSettings?.Count > 0)
         {
-            StartupLogger.Log($"MO2 modlist filter: kept {_modlistFilteredOutSettings.Count} hidden mod entries in settings");
+            StartupLogger.Log($"modlist filter: kept {_modlistFilteredOutSettings.Count} hidden mod entries in settings");
         }
 
         BsaContentsDiag.Log($"SaveModSettingsToModel EXIT — _settings.ModSettings.Count={_settings.ModSettings.Count} (was {before}, internal source {internalCount})");

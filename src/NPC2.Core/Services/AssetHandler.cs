@@ -161,6 +161,20 @@ public class AssetHandler : OptionalUIModule, IDisposable
     private void RunLog(string message, bool isError = false, bool forceLog = false)
         => _runVM.Value?.AppendLog(message, isError, forceLog);
 
+    private void FlagUnsafePath(string gamePath)
+        => RunLog($"WARNING: skipped asset '{gamePath}': the path leaves its folder ('..', absolute or drive path).", false, true);
+
+    private string? CombineOrFlag(string root, string gamePath)
+    {
+        string? path = GamePath.Combine(root, gamePath);
+        if (path == null)
+        {
+            FlagUnsafePath(gamePath);
+        }
+
+        return path;
+    }
+
     public void Initialize()
     {
         _potentialCopyFailures.Clear();
@@ -246,16 +260,18 @@ public class AssetHandler : OptionalUIModule, IDisposable
 
                 foreach (string? dataFolder in mod.Folders)
                 {
-                    if (Directory.Exists(dataFolder))
+                    if (!Directory.Exists(dataFolder))
                     {
-                        // This is the blocking call that we are moving to a background thread.
-                        string[] allFilePaths = Directory.GetFiles(
-                            dataFolder,
-                            "*",
-                            SearchOption.AllDirectories);
+                        continue;
+                    }
 
-                        var fileSet = new HashSet<string>(allFilePaths, StringComparer.OrdinalIgnoreCase);
-                        subDict.Add(dataFolder, fileSet);
+                    try
+                    {
+                        subDict.Add(dataFolder, new HashSet<string>(ModFolderScan.EnumerateFiles(dataFolder), StringComparer.OrdinalIgnoreCase));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        RunLog($"WARNING: skipped mod folder '{dataFolder}' of '{mod.DisplayName}': {ex.Message}", false, true);
                     }
                 }
             }
@@ -264,12 +280,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             if (!_modContentPaths.ContainsKey(GameDataKey))
             {
                 var gameDatasubDict = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-                string[] allFilePathsDataFolder = Directory.GetFiles(
-                    _environmentStateProvider.DataFolderPath,
-                    "*",
-                    SearchOption.AllDirectories);
-
-                var gameFileSet = new HashSet<string>(allFilePathsDataFolder, StringComparer.OrdinalIgnoreCase);
+                var gameFileSet = new HashSet<string>(ModFolderScan.EnumerateFiles(_environmentStateProvider.DataFolderPath), StringComparer.OrdinalIgnoreCase);
                 gameDatasubDict.Add(_environmentStateProvider.DataFolderPath, gameFileSet);
                 _modContentPaths.Add(GameDataKey, gameDatasubDict);
             }
@@ -384,9 +395,8 @@ public class AssetHandler : OptionalUIModule, IDisposable
 
     /// <summary>
     /// Whether anything in the live load order currently supplies <paramref name="relativePath"/> —
-    /// the "conflict winner". Under a mod manager the Data folder IS the merged virtual view, so a
-    /// single existence check answers it correctly; BSAs are consulted as the fallback the game
-    /// itself would use.
+    /// the "conflict winner". A loose Data-folder file answers it;
+    /// BSAs are consulted as the fallback the game itself would use.
     ///
     /// <para>A file this app wrote on a previous run does not count: if the output mod still holds
     /// an identical copy, the apparent winner is our own stale output and treating it as an
@@ -395,12 +405,12 @@ public class AssetHandler : OptionalUIModule, IDisposable
     public bool WinningAssetExists(string relativePath, out string? ownerModName)
     {
         ownerModName = null;
-        string rel = relativePath.Replace('/', '\\').TrimStart('\\');
+        string rel = GamePath.Normalize(relativePath);
 
         try
         {
-            string dataPath = Path.Combine(_environmentStateProvider.DataFolderPath, rel);
-            if (File.Exists(dataPath))
+            string? dataPath = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, rel);
+            if (dataPath != null)
             {
                 if (IsOurOwnPriorOutput(rel, dataPath))
                 {
@@ -480,12 +490,12 @@ public class AssetHandler : OptionalUIModule, IDisposable
     /// </summary>
     public async Task<string?> MaterializeWinningAssetAsync(string relativePath, string tempDir)
     {
-        string rel = relativePath.Replace('/', '\\').TrimStart('\\');
+        string rel = GamePath.Normalize(relativePath);
 
         try
         {
-            string dataPath = Path.Combine(_environmentStateProvider.DataFolderPath, rel);
-            if (File.Exists(dataPath))
+            string? dataPath = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, rel);
+            if (dataPath != null)
             {
                 return IsOurOwnPriorOutput(rel, dataPath) ? null : dataPath;
             }
@@ -523,9 +533,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
     {
         try
         {
-            string path = Path.Combine(_environmentStateProvider.DataFolderPath,
-                relativePath.Replace('/', '\\').TrimStart('\\'));
-            return File.Exists(path) ? path : null;
+            return CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, relativePath);
         }
         catch
         {
@@ -545,8 +553,8 @@ public class AssetHandler : OptionalUIModule, IDisposable
 
         try
         {
-            string ourCopy = Path.Combine(outputFolder, relativePath);
-            if (!File.Exists(ourCopy))
+            string? ourCopy = GamePath.Combine(outputFolder, relativePath);
+            if (ourCopy == null || !File.Exists(ourCopy))
             {
                 return false;
             }
@@ -762,8 +770,8 @@ public class AssetHandler : OptionalUIModule, IDisposable
 
                 // Some mod DID deliver this exact path into the output after the miss that
                 // registered it (two mods sharing a path) — no dependency.
-                string destAbs = Path.Combine(outputBasePath, rel);
-                if (_claimedDestinations.ContainsKey(destAbs))
+                string? destAbs = CombineOrFlag(outputBasePath, rel);
+                if (destAbs == null || _claimedDestinations.ContainsKey(destAbs))
                 {
                     continue;
                 }
@@ -777,10 +785,10 @@ public class AssetHandler : OptionalUIModule, IDisposable
                 string? scanSourcePath = null;
 
                 bool looseHit = false;
-                string looseAbs = Path.Combine(dataFolder, rel);
+                string? looseAbs = CaseInsensitivePath.ResolveFile(dataFolder, rel);
                 try
                 {
-                    looseHit = File.Exists(looseAbs) && !IsOurOwnPriorOutput(rel, looseAbs);
+                    looseHit = looseAbs != null && !IsOurOwnPriorOutput(rel, looseAbs);
                 }
                 catch
                 {
@@ -926,7 +934,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         {
             foreach (string dir in Directory.EnumerateDirectories(modsFolder))
             {
-                if (File.Exists(Path.Combine(dir, relativePath)))
+                if (CaseInsensitivePath.ResolveFile(dir, relativePath) != null)
                 {
                     return Path.GetFileName(dir);
                 }
@@ -1023,10 +1031,10 @@ public class AssetHandler : OptionalUIModule, IDisposable
                     explicitSourceAbsolutePath != null && File.Exists(explicitSourceAbsolutePath)
                         ? (AssetSourceType.LooseFile, explicitSourceAbsolutePath, string.Empty)
                         : FindAssetSource(relativePath, modSetting);
-                string destPath = Path.Combine(outputBasePath, relativePath);
-                if (overrideDestinationRelativePath != null)
+                string? destPath = CombineOrFlag(outputBasePath, destRel);
+                if (destPath == null)
                 {
-                    destPath = Path.Combine(outputBasePath, overrideDestinationRelativePath);
+                    return;
                 }
 
                 // Single-writer-per-destination guard (see _claimedDestinations). Claimed only once
@@ -1359,14 +1367,13 @@ public class AssetHandler : OptionalUIModule, IDisposable
     /// same insertion.</summary>
     public static string InsertIsolationPrefix(string dataRelativePath, string modTag)
     {
-        int sep = dataRelativePath.IndexOf(Path.DirectorySeparatorChar);
+        int sep = dataRelativePath.IndexOf('\\');
         if (sep <= 0)
         {
-            return Path.Combine(IsolationRootFolderName, modTag, dataRelativePath);
+            return $"{IsolationRootFolderName}\\{modTag}\\{dataRelativePath}";
         }
 
-        return Path.Combine(dataRelativePath.Substring(0, sep), IsolationRootFolderName, modTag,
-            dataRelativePath.Substring(sep + 1));
+        return $"{dataRelativePath.Substring(0, sep)}\\{IsolationRootFolderName}\\{modTag}\\{dataRelativePath.Substring(sep + 1)}";
     }
 
     /// <summary>
@@ -1688,7 +1695,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             {
                 if (FindAssetSource(rel, modSetting).Item1 != AssetSourceType.NotFound ||
                     vanillaAssetPaths.Contains(rel) ||
-                    (!string.IsNullOrWhiteSpace(dataFolder) && File.Exists(Path.Combine(dataFolder, rel))) ||
+                    (!string.IsNullOrWhiteSpace(dataFolder) && CaseInsensitivePath.ResolveFile(dataFolder, rel) != null) ||
                     // An enabled load-order plugin's archive counts as resolved: the engine
                     // loads it, and the runtime-dependency post-pass masters the output to
                     // its loader plugin so it STAYS loaded. Warning here would flag assets
@@ -1901,10 +1908,10 @@ public class AssetHandler : OptionalUIModule, IDisposable
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
             string dirPath = modSetting.CorrespondingFolderPaths[i];
-            string candidatePath = Path.Combine(dirPath, relativePath);
-            if (FileExists(candidatePath, modSetting.DisplayName, dirPath))
+            string? candidatePath = GamePath.Combine(dirPath, relativePath);
+            if (candidatePath != null && FileExists(candidatePath, modSetting.DisplayName, dirPath))
             {
-                return (AssetSourceType.LooseFile, candidatePath, string.Empty);
+                return (AssetSourceType.LooseFile, CaseInsensitivePath.ResolveFile(dirPath, relativePath) ?? candidatePath, string.Empty);
             }
         }
 
@@ -2161,9 +2168,8 @@ public class AssetHandler : OptionalUIModule, IDisposable
 
             case FaceGenSourceChoice.Winner:
                 {
-                    string absolute = Path.Combine(_environmentStateProvider.DataFolderPath,
-                        sourceRelPath.Replace('/', '\\').TrimStart('\\'));
-                    if (!File.Exists(absolute))
+                    string? absolute = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, sourceRelPath);
+                    if (absolute == null)
                     {
                         RunLog($"      WARNING: the face file already installed for {npcIdentifier} could not be " +
                                $"read back, so nothing was copied.", false, true);
@@ -2190,7 +2196,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
     /// <see cref="Auxilliary.GetFaceGenSubPathStrings"/>).</summary>
     private static ModKey GetSubjectModKey(string faceGenRelPath)
     {
-        string[] segments = faceGenRelPath.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        string[] segments = GamePath.Normalize(faceGenRelPath).Split('\\', StringSplitOptions.RemoveEmptyEntries);
         return segments.Length >= 2 ? ModKey.FromFileName(segments[^2]) : ModKey.Null;
     }
 
@@ -2282,7 +2288,12 @@ public class AssetHandler : OptionalUIModule, IDisposable
         {
             try
             {
-                string destPath = Path.Combine(outputBasePath, destRel);
+                string? destPath = CombineOrFlag(outputBasePath, destRel);
+                if (destPath == null)
+                {
+                    return;
+                }
+
                 int renamed = SmpXmlRewriter.RewriteShapeNames(sourcePath, destPath, renames);
                 AssetProvenanceDiag.RecordSource(destRel, appearanceModSetting.DisplayName,
                     "Generated", sourcePath);
@@ -2588,7 +2599,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         return Directory // 1️⃣  list immediate sub-folders
             .EnumerateDirectories(rootDir, "*", SearchOption.TopDirectoryOnly)
             .Where(subDir => // 2️⃣  keep those that contain the file
-                File.Exists(Path.Combine(subDir, relativeFilePath)))
+                CaseInsensitivePath.ResolveFile(subDir, relativeFilePath) != null)
             .ToArray(); // 3️⃣  materialise as string[]
     }
 
@@ -2623,12 +2634,19 @@ public class AssetHandler : OptionalUIModule, IDisposable
                 continue;
             }
 
+            string? diskRelative = GamePath.ToDiskRelative(relativePath);
+            if (diskRelative == null)
+            {
+                FlagUnsafePath(relativePath);
+                continue;
+            }
+
             string? foundSourcePath = null;
             // Check Source Directories
             foreach (string sourcePathBase in sourceDataDirPaths)
             {
-                string potentialPath = Path.Combine(sourcePathBase, assetType, relativePath);
-                if (File.Exists(potentialPath))
+                string? potentialPath = CaseInsensitivePath.ResolveFile(sourcePathBase, Path.Combine(assetType, diskRelative));
+                if (potentialPath != null)
                 {
                     foundSourcePath = potentialPath;
                     break; // Found it
@@ -2639,9 +2657,8 @@ public class AssetHandler : OptionalUIModule, IDisposable
             bool isFaceGen = relativePath.Contains("facegendata", StringComparison.OrdinalIgnoreCase);
             if (foundSourcePath == null && _getMissingExtraAssetsFromAvailableWinners && !isFaceGen)
             {
-                string gameDataPath = Path.Combine(_environmentStateProvider.DataFolderPath.ToString(), assetType,
-                    relativePath);
-                if (File.Exists(gameDataPath))
+                string? gameDataPath = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, Path.Combine(assetType, diskRelative));
+                if (gameDataPath != null)
                 {
                     foundSourcePath = gameDataPath;
                     RunLog(
@@ -2670,7 +2687,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             else
             {
                 // Copy the found file
-                string destPath = Path.Combine(outputBase, relativePath);
+                string destPath = Path.Combine(outputBase, diskRelative);
                 try
                 {
                     FileInfo fileInfo = Auxilliary.CreateDirectoryIfNeeded(destPath, Auxilliary.PathType.File);
