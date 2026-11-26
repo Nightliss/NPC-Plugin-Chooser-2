@@ -330,10 +330,10 @@ public class RuntimeAssetDependencyTests
             }
         };
 
-        JSONhandler<NpcToken>.SaveJSONFile(token, path, out bool saved, out string saveError);
+        JSONhandler.SaveJSONFile<NpcToken>(token, path, out bool saved, out string saveError);
         saved.Should().BeTrue(saveError);
 
-        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string loadError);
+        NpcToken? loaded = JSONhandler.LoadJSONFile<NpcToken>(path, out bool ok, out string loadError);
         ok.Should().BeTrue(loadError);
 
         loaded!.AssetDependencies.Should().NotBeNull(
@@ -353,7 +353,7 @@ public class RuntimeAssetDependencyTests
         // A token written by an app version that predates the ledger field.
         File.WriteAllText(path, "{\"CreationDate\":\"2025-01-01\",\"CreatedPlugins\":[]}");
 
-        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string error);
+        NpcToken? loaded = JSONhandler.LoadJSONFile<NpcToken>(path, out bool ok, out string error);
 
         ok.Should().BeTrue(error);
         loaded!.AssetDependencies.Should().BeNull("readers must treat old tokens as 'unknown', never as 'no dependencies'");

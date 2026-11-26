@@ -11,7 +11,7 @@ namespace NPC2.Core.Models;
 public class Settings
 {
     public string ProgramVersion { get; set; } = string.Empty;
-    public bool HasBeenLaunched { get; set; } = false;
+    public bool HasBeenLaunched { get; set; }
 
     /// <summary>Bumped whenever a pixel-affecting render toggle is added that
     /// would otherwise invalidate every existing autogen mugshot. The C#
@@ -98,7 +98,7 @@ public class Settings
             ? GetDefaultAutogenMugshotsFolder()
             : s.AutogenMugshotsFolder;
 
-    public bool FilterByActiveModsMO2 { get; set; } = false;
+    public bool FilterByActiveModsMO2 { get; set; }
     public string MO2ModlistPath { get; set; } = string.Empty;
     public Dictionary<string, string> CachedNonAppearanceMods { get; set; } = new(); // These have been examined and determined to not have NPC mods. Used to speed up startup
     // Path -> list of master plugin filenames that were not found in any mod folder
@@ -114,7 +114,7 @@ public class Settings
 
     // Output Settings
     public string OutputDirectory { get; set; } = "NPC Output";
-    public bool AppendTimestampToOutputDirectory { get; set; } = false;
+    public bool AppendTimestampToOutputDirectory { get; set; }
     public string OutputPluginName { get; set; } = string.Empty;
     public PatchingMode PatchingMode { get; set; } = PatchingMode.CreateAndPatch;
     public OutputBackend OutputBackend { get; set; } = OutputBackend.ESP;
@@ -164,10 +164,10 @@ public class Settings
     // if it would otherwise exceed Skyrim's 255-master limit. Only triggers on overflow.
     public bool AutoSplitOutput { get; set; } = true;
     // --- NEW: Split Output Settings ---
-    public bool SplitOutput { get; set; } = false;
-    public bool SplitOutputByGender { get; set; } = false;
-    public bool SplitOutputByRace { get; set; } = false;
-    public int? SplitOutputMaxNpcs { get; set; } = null;
+    public bool SplitOutput { get; set; }
+    public bool SplitOutputByGender { get; set; }
+    public bool SplitOutputByRace { get; set; }
+    public int? SplitOutputMaxNpcs { get; set; }
 
 
     // Default Overrideable Settings
@@ -183,10 +183,10 @@ public class Settings
     /// upgrading into the fix is the intent. An EMPTY set is honoured literally as "root at
     /// nothing" and is distinct from null.
     /// </summary>
-    public HashSet<NpcRootField>? DefaultOverrideTraversalRoots { get; set; } = null;
+    public HashSet<NpcRootField>? DefaultOverrideTraversalRoots { get; set; }
 
     public int DefaultMaxNestedIntervalDepth { get; set; } = 2;
-    public bool DefaultIncludeAllOverrides { get; set; } = false;
+    public bool DefaultIncludeAllOverrides { get; set; }
     // Default None ("Leave As Is") — wig handling is opt-in per mod; the patcher
     // does not restructure outfits/skins unless the user asks it to.
     public WigHandlingMode DefaultWigHandlingMode { get; set; } = WigHandlingMode.None;
@@ -284,6 +284,7 @@ public class Settings
     /// per NPC and the output validator did not, which reported every one of those conversions
     /// as an appearance mismatch.</para>
     /// </summary>
+    /// <param name="modSetting">The mod supplying the NPC; null yields <see cref="WigHandlingMode.None"/>.</param>
     /// <param name="writtenRecord">The record whose outfit field the run writes — the winning
     /// override in Create-and-Patch, the appearance record in plain Create.</param>
     public WigHandlingMode GetEffectiveWigModeForNpc(ModSetting? modSetting, INpcGetter? writtenRecord)
@@ -702,7 +703,7 @@ public class Settings
     public bool ShowNpcDescriptions { get; set; } = true;
     public bool ShowSingleOptionNpcs { get; set; } = true;
     public bool ShowUnloadedNpcs { get; set; } = true;
-    public bool ShowSkyPatcherTemplates { get; set; } = false;
+    public bool ShowSkyPatcherTemplates { get; set; }
     public bool ShowUninstalledMods { get; set; } = true;
     public bool AutoAdvanceAfterSelection { get; set; } = true;
     public List<ModSetting> ModSettings { get; set; } = new();
@@ -795,11 +796,11 @@ public class Settings
     // not round-trip through Newtonsoft (it would be ToString()'d on write). Absent
     // from pre-feature Settings.json, so it simply deserializes to an empty list.
     public List<FavoriteFaceGroupAssignment> FavoriteFacesGroupAssignments { get; set; } = new();
-    public bool NormalizeImageDimensions { get; set; } = false;
+    public bool NormalizeImageDimensions { get; set; }
     public int MaxMugshotsToFit { get; set; } = 50;
     public int MaxNpcsPerPageSummaryView { get; set; } = 100;
-    public bool SuppressPopupWarnings { get; set; } = false;
-    public Language? LocalizationLanguage { get; set; } = null;
+    public bool SuppressPopupWarnings { get; set; }
+    public Language? LocalizationLanguage { get; set; }
     public bool IsDarkMode { get; set; } = true;
     public string? ThemeName { get; set; }
     public string TabStyle { get; set; } = "Underline";
@@ -825,7 +826,7 @@ public class Settings
     // EasyNPC Interchangeability / Settings
     public Dictionary<FormKey, ModKey> EasyNpcDefaultPlugins { get; set; } = new();
     public HashSet<ModKey> EasyNpcDefaultPluginExclusions { get; set; } = new() { ModKey.FromFileName("Synthesis.esp") };
-    public bool AddMissingNpcsOnUpdate { get; set; } = false;
+    public bool AddMissingNpcsOnUpdate { get; set; }
 
     // Bat File Settings
     public string BatFilePreCommands { get; set; } = string.Empty;
@@ -833,19 +834,19 @@ public class Settings
 
     // Zoom Control Settings
     public double NpcsViewZoomLevel { get; set; } = 100.0;
-    public bool NpcsViewIsZoomLocked { get; set; } = false;
+    public bool NpcsViewIsZoomLocked { get; set; }
     public double ModsViewZoomLevel { get; set; } = 100.0;
-    public bool ModsViewIsZoomLocked { get; set; } = false;
+    public bool ModsViewIsZoomLocked { get; set; }
     public double SummaryViewZoomLevel { get; set; } = 100.0;
-    public bool SummaryViewIsZoomLocked { get; set; } = false;
+    public bool SummaryViewIsZoomLocked { get; set; }
 
     // Splitter Positions — pixel width of each view's left panel, remembered across
     // sessions. 0 means "the user has never dragged it", in which case the view keeps
     // its own default (NPCs: the XAML's 250px; Mods: 25% of the available width).
     // Restored positions are re-clamped on load, so a width saved on a wider monitor
     // can't squeeze the right pane below its MinWidth.
-    public double NpcsViewLeftPanelWidth { get; set; } = 0;
-    public double ModsViewLeftPanelWidth { get; set; } = 0;
+    public double NpcsViewLeftPanelWidth { get; set; }
+    public double ModsViewLeftPanelWidth { get; set; }
 
     // Collapsed header group boxes in the NPCs view's settings bar, keyed by the group's
     // caption. Only collapsed groups are stored, so an absent key means expanded and any
@@ -1016,12 +1017,12 @@ public class Settings
     public float HeadBottomOffset { get; set; } = -0.05f;
 
     // Fixed camera position properties
-    public float CamX { get; set; } = 0.0f;
-    public float CamY { get; set; } = 0.0f;
-    public float CamZ { get; set; } = 0.0f;
+    public float CamX { get; set; }
+    public float CamY { get; set; }
+    public float CamZ { get; set; }
     public float CamPitch { get; set; } = 2.0f;
     public float CamYaw { get; set; } = 90.0f;
-    public float CamRoll { get; set; } = 0.0f;
+    public float CamRoll { get; set; }
 
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(750)]
     public int ImageXRes { get; set; } = 750;
@@ -1036,10 +1037,10 @@ public class Settings
     // size) to surface authoring metrics — chiefly for spotting absurdly heavy
     // hair / head meshes. Persisted stats live in FaceGenAnalysisCache below,
     // SHA-keyed so a mod re-install / author update auto-invalidates the entry.
-    public bool EnableFaceGenAnalysis { get; set; } = false;
+    public bool EnableFaceGenAnalysis { get; set; }
     public bool ReportFaceGenSize { get; set; } = true;
     public bool ReportFaceGenPolys { get; set; } = true;
-    public bool ReportFaceGenVerts { get; set; } = false;
+    public bool ReportFaceGenVerts { get; set; }
     public FaceGenAnalysisDisplayMode FaceGenDisplayMode { get; set; } = FaceGenAnalysisDisplayMode.TextOverlay;
     public double FaceGenTextHeightPercent { get; set; } = 8.0;
     public FaceGenTooltipPosition FaceGenTooltipPosition { get; set; } = FaceGenTooltipPosition.CenterLeft;
@@ -1081,15 +1082,15 @@ public class Settings
     public List<ModIssueIgnoreEntry> ModIssuesIgnored { get; set; } = new();
 
     // --- Troubleshooting / Logging ---
-    public bool LogActivity { get; set; } = false;
-    public bool LogStartup { get; set; } = false;
+    public bool LogActivity { get; set; }
+    public bool LogStartup { get; set; }
     // When on, a patch run writes RecordProvenance.csv (every non-NPC record merged into the
     // output plugin + the reference chain that pulled it in). Applied at runtime via
     // RecordProvenanceDiag.SetEnabled.
-    public bool LogRecordProvenance { get; set; } = false;
+    public bool LogRecordProvenance { get; set; }
     // When on, a patch run writes AssetProvenance.log (why each output asset was copied + which
     // NPCs/mods pulled it in). Applied at runtime via AssetProvenanceDiag.SetEnabled.
-    public bool LogAssetProvenance { get; set; } = false;
+    public bool LogAssetProvenance { get; set; }
     // When on, each patching batch emits its ContextualPerformanceTracer report ("PERFORMANCE
     // REPORT for Group: [...]") to the Run tab log, and the Validate Output report includes its
     // phase timings + detailed tracer report. Toggled by the Run tab's "Performance Logging"
@@ -1099,7 +1100,7 @@ public class Settings
     // When on, the Run tab logs routine per-NPC narration, not just errors and forced messages.
     // Toggled by the Run tab's "Verbose Logging" checkbox; the gate itself lives in
     // RunViewModel.AppendLog, which reads the mirrored VM property rather than this field.
-    public bool LogVerbose { get; set; } = false;
+    public bool LogVerbose { get; set; }
     public bool FixGarbledText { get; set; } = true;
 
     // NPCs (by FormKey) for which the Validator and Patcher emit a full per-NPC
@@ -1187,9 +1188,9 @@ public sealed class CachedFaceGenStats
 /// </summary>
 public sealed class NpcRenderOverride
 {
-    public bool OverrideGlobalAttire { get; set; } = false;
-    public bool IncludeDefaultOutfit { get; set; } = false;
-    public bool IncludeHeadgear { get; set; } = false;
+    public bool OverrideGlobalAttire { get; set; }
+    public bool IncludeDefaultOutfit { get; set; }
+    public bool IncludeHeadgear { get; set; }
 }
 
 public sealed class InternalMugshotSettings
@@ -1198,19 +1199,19 @@ public sealed class InternalMugshotSettings
 
     // Auto-mode tunables (mirror Portrait Creator's existing knobs).
     public float HeadTopFraction { get; set; } = 1.0f;
-    public float HeadBottomFraction { get; set; } = 0.0f;
+    public float HeadBottomFraction { get; set; }
     public float Yaw { get; set; } = 180f;
     public float Pitch { get; set; } = 4.5f;
-    public float HairAbovePadding { get; set; } = 0f;
+    public float HairAbovePadding { get; set; }
     public bool IncludeAccessories { get; set; } = true;
 
     // Manual-mode camera state — saved on every drag-end in the live preview.
     public float ManualDistance { get; set; } = 200f;
     public float ManualAzimuth { get; set; } = 180f;
-    public float ManualElevation { get; set; } = 0f;
-    public float ManualTargetX { get; set; } = 0f;
+    public float ManualElevation { get; set; }
+    public float ManualTargetX { get; set; }
     public float ManualTargetY { get; set; } = 120f;
-    public float ManualTargetZ { get; set; } = 0f;
+    public float ManualTargetZ { get; set; }
 
     // Lighting: named preset selected in the preview's lighting dropdown.
     public string LightingLayoutName { get; set; } = "";
@@ -1226,7 +1227,7 @@ public sealed class InternalMugshotSettings
     public int OutputHeight { get; set; } = 750;
 
     // Verbose log toggle bound through the settings adapter.
-    public bool VerboseLog { get; set; } = false;
+    public bool VerboseLog { get; set; }
 
     // --- Decode-cache budget ---
     // Controls how the renderer's in-RAM decode caches (decoded DDS textures + parsed NIF geometry) size
@@ -1245,7 +1246,7 @@ public sealed class InternalMugshotSettings
     // a mugshot tile fails to render but the live preview shows the same NPC
     // fine, so the two traces can be diffed. Off by default; the toggle lives
     // next to "Reset Settings" in the Internal-renderer panel header.
-    public bool LogRenderLogic { get; set; } = false;
+    public bool LogRenderLogic { get; set; }
 
     // Advanced asset-resolution toggles. Pushed onto every OffscreenRenderRequest
     // and per-load on VM_CharacterViewer (CharacterViewer.Rendering 2.3.0+).
@@ -1258,7 +1259,7 @@ public sealed class InternalMugshotSettings
     // mod-specific previews. The FaceGenData tree is excluded regardless so the
     // mod's actual face overrides aren't defeated by vanilla copies.
     public bool VanillaLooseOverridesBsa { get; set; } = true;
-    public bool VanillaLooseOverridesModLoose { get; set; } = false;
+    public bool VanillaLooseOverridesModLoose { get; set; }
 
     // When true (default), shapes whose diffuse texture failed to load are
     // rendered as a green wireframe placeholder so the missing-texture state
@@ -1335,7 +1336,7 @@ public sealed class InternalMugshotSettings
     //   is the dominant toggle; see GetEffectiveAttireFlags). The defaults depict
     //   an NPC clothed but bareheaded.
     public bool IncludeDefaultOutfit { get; set; } = true;
-    public bool IncludeHeadgear { get; set; } = false;
+    public bool IncludeHeadgear { get; set; }
 
     // Dev/harness overrides for the renderer's wig / antler handling modes (see
     // Settings.GetEffectiveRenderWigMode / GetEffectiveRenderAntlerMode): when set
@@ -1343,8 +1344,8 @@ public sealed class InternalMugshotSettings
     // mode regardless of the patching-mode gate. Not exposed in the UI;
     // RenderHarness variants set them by property name via reflection for per-mode
     // A/B renders.
-    public WigHandlingMode? WigModeOverride { get; set; } = null;
-    public AntlerHandlingMode? AntlerModeOverride { get; set; } = null;
+    public WigHandlingMode? WigModeOverride { get; set; }
+    public AntlerHandlingMode? AntlerModeOverride { get; set; }
 
     // Portrait-quality rendering toggles (CharacterViewer.Rendering 2.5.9+).
     // Each gates a feature in the in-process renderer that improves the
@@ -1373,10 +1374,10 @@ public sealed class InternalMugshotSettings
     //   C (TightShadowFrustum): shrink the light frustum so the bias resolves
     //     to fewer world units.
     // Pixel-affecting -> included in the mugshot staleness hash (schema v15).
-    public bool ExcludeHairShadowCaster { get; set; } = false;
+    public bool ExcludeHairShadowCaster { get; set; }
     public bool SoftenShadowEdges { get; set; } = true;
     public float ShadowPcfRadius { get; set; } = 1.5f;
-    public bool TightShadowFrustum { get; set; } = false;
+    public bool TightShadowFrustum { get; set; }
     public float ShadowFrustumRadius { get; set; } = 100f;
 
     // Screen-space ambient occlusion toggle (2.5.11+). Adds soft shadowing

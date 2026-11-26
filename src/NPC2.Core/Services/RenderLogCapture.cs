@@ -26,10 +26,10 @@ namespace NPC2.Core.Services.CharacterViewerHost;
 /// </summary>
 public static class RenderLogCapture
 {
-    private static readonly object _globalLock = new();
+    private static readonly object GlobalLock = new();
     private static StreamWriter? _globalWriter;
 
-    private static readonly AsyncLocal<StreamWriter?> _flowWriter = new();
+    private static readonly AsyncLocal<StreamWriter?> FlowWriter = new();
 
     /// <summary>Opens a global single-session capture. Closes any prior global
     /// session first. Returns an <see cref="IDisposable"/> that ends the
@@ -37,7 +37,7 @@ public static class RenderLogCapture
     public static IDisposable BeginCapture(string filePath, string headerLine)
     {
         StreamWriter? writer = TryOpen(filePath, headerLine);
-        lock (_globalLock)
+        lock (GlobalLock)
         {
             EndGlobalLocked();
             _globalWriter = writer;
@@ -58,8 +58,8 @@ public static class RenderLogCapture
             return EmptyDisposable.Instance;
         }
 
-        StreamWriter? prev = _flowWriter.Value;
-        _flowWriter.Value = writer;
+        StreamWriter? prev = FlowWriter.Value;
+        FlowWriter.Value = writer;
         return new FlowScope(writer, prev);
     }
 
@@ -68,7 +68,7 @@ public static class RenderLogCapture
     /// session. No-op when neither is active. Thread-safe.</summary>
     public static void Write(string message)
     {
-        StreamWriter? flow = _flowWriter.Value;
+        StreamWriter? flow = FlowWriter.Value;
         if (flow != null)
         {
             try
@@ -81,7 +81,7 @@ public static class RenderLogCapture
             catch { /* writer may be closing */ }
             return;
         }
-        lock (_globalLock)
+        lock (GlobalLock)
         {
             if (_globalWriter == null)
             {
@@ -100,12 +100,12 @@ public static class RenderLogCapture
     {
         get
         {
-            if (_flowWriter.Value != null)
+            if (FlowWriter.Value != null)
             {
                 return true;
             }
 
-            lock (_globalLock)
+            lock (GlobalLock)
             {
                 return _globalWriter != null;
             }
@@ -117,7 +117,7 @@ public static class RenderLogCapture
     /// the caller pass the resulting delegate to code paths that run on a
     /// thread which doesn't inherit the calling AsyncLocal context — e.g.
     /// the offscreen renderer's dedicated render thread, which would
-    /// otherwise see <see cref="_flowWriter"/>'s null on its own logical
+    /// otherwise see <see cref="FlowWriter"/>'s null on its own logical
     /// call context and silently drop log lines.
     ///
     /// <para>Returns null when no session is active. The returned closure
@@ -127,7 +127,7 @@ public static class RenderLogCapture
     /// keep around.</para></summary>
     public static Action<string>? SnapshotWriter()
     {
-        StreamWriter? flow = _flowWriter.Value;
+        StreamWriter? flow = FlowWriter.Value;
         if (flow != null)
         {
             return msg =>
@@ -143,7 +143,7 @@ public static class RenderLogCapture
             };
         }
         StreamWriter? global;
-        lock (_globalLock)
+        lock (GlobalLock)
         {
             global = _globalWriter;
         }
@@ -152,7 +152,7 @@ public static class RenderLogCapture
         {
             return msg =>
             {
-                try { lock (_globalLock) { if (_globalWriter == global) { global.WriteLine(msg); } } }
+                try { lock (GlobalLock) { if (_globalWriter == global) { global.WriteLine(msg); } } }
                 catch { /* writer may be closing */ }
             };
         }
@@ -214,7 +214,7 @@ public static class RenderLogCapture
             }
 
             _disposed = true;
-            lock (_globalLock)
+            lock (GlobalLock)
             {
                 EndGlobalLocked();
             }
@@ -242,7 +242,7 @@ public static class RenderLogCapture
             CloseWriter(_writer);
             // Restore outer flow's writer (or null). Setting AsyncLocal here
             // only affects the current flow, so concurrent peers are intact.
-            _flowWriter.Value = _prev;
+            FlowWriter.Value = _prev;
         }
     }
 

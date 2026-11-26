@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
@@ -68,8 +69,8 @@ public class OutputValidator
         var result = new ValidationRunResult();
         var log = new StringBuilder();
         log.AppendLine("=== Validate Output ===");
-        log.AppendLine($"Mode: {(_settings.OutputBackend switch { OutputBackend.SkyPatcher => "SkyPatcher", OutputBackend.Recast => $"Recast ({_settings.RecastMode})", _ => _settings.PatchingMode.ToString() })}");
-        log.AppendLine($"NPCs requested: {npcsToValidate.Count}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Mode: {(_settings.OutputBackend switch { OutputBackend.SkyPatcher => "SkyPatcher", OutputBackend.Recast => $"Recast ({_settings.RecastMode})", _ => _settings.PatchingMode.ToString() })}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"NPCs requested: {npcsToValidate.Count}");
 
         // Opt-in performance breakdown: phase timings go to the validation log, and a
         // hierarchical per-check report (aggregated across NPCs) is appended at the end.
@@ -159,7 +160,7 @@ public class OutputValidator
         if (DescribeModeMismatch(lastRun, _settings) is { } modeMismatch)
         {
             result.Notes.Add(modeMismatch);
-            log.AppendLine($"MODE MISMATCH: {modeMismatch}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"MODE MISMATCH: {modeMismatch}");
         }
 
         // Runtime asset dependencies recorded by the last run (assets the output references but
@@ -229,7 +230,7 @@ public class OutputValidator
                         Issue = "Validation threw an exception for this NPC and was skipped.",
                         Details = ex.Message
                     });
-                    log.AppendLine($"  EXCEPTION for {npcFk}: {ex}");
+                    log.AppendLine(CultureInfo.InvariantCulture, $"  EXCEPTION for {npcFk}: {ex}");
                 }
             }
         }
@@ -246,7 +247,7 @@ public class OutputValidator
 
         result.NpcsChecked = total;
         progress?.Report((total, total, "Validation complete."));
-        log.AppendLine($"Done. NPCs checked: {total}. Issues: {result.Issues.Count}.");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Done. NPCs checked: {total}. Issues: {result.Issues.Count}.");
         AppendPerfLine(log, $"[perf] Per-NPC validation phase: {swPhase.ElapsedMilliseconds} ms for {total} NPC(s).");
         if (_settings.LogPerformance)
         {
@@ -347,7 +348,7 @@ public class OutputValidator
 
             return l.ModKey.FileName.String.Equals(outputPluginFileName, StringComparison.OrdinalIgnoreCase);
         });
-        log?.AppendLine($"Output plugin '{outputPluginFileName}' active in load order: {outputPluginActive}");
+        log?.AppendLine(CultureInfo.InvariantCulture, $"Output plugin '{outputPluginFileName}' active in load order: {outputPluginActive}");
 
         if (!outputPluginActive)
         {
@@ -410,7 +411,7 @@ public class OutputValidator
             ? Auxilliary.GetLogString(recipientRecord, _settings.LocalizationLanguage)
             : npcFk.ToString();
 
-        log.AppendLine($"NPC {displayName} [{npcFk}] -> '{selectedModName}' (donor {donorFk}, winner {winningModKey.FileName})");
+        log.AppendLine(CultureInfo.InvariantCulture, $"NPC {displayName} [{npcFk}] -> '{selectedModName}' (donor {donorFk}, winner {winningModKey.FileName})");
 
         // Did the last run take responsibility for this NPC at all? Everything below grades the
         // output against the selection, which only means something once the answer is yes.
@@ -706,7 +707,7 @@ public class OutputValidator
                               "mod must stay activated. To carry the assets inside the output instead, add its folder " +
                               "to the appearance mod's Corresponding Folder Paths and re-run."
                 });
-                log.AppendLine($"Asset-dependency master OK: {dep.Plugin.FileName} " +
+                log.AppendLine(CultureInfo.InvariantCulture, $"Asset-dependency master OK: {dep.Plugin.FileName} " +
                                $"({dep.Assets.Count} asset(s) from {string.Join(", ", dep.Archives)}).{providerLog}");
                 continue;
             }
@@ -730,7 +731,7 @@ public class OutputValidator
                           ", or add its mod to the appearance mod's Corresponding Folder " +
                           "Paths and re-run so the assets are copied instead."
             });
-            log.AppendLine($"ASSET DEPENDENCY: master {dep.Plugin.FileName} {state} " +
+            log.AppendLine(CultureInfo.InvariantCulture, $"ASSET DEPENDENCY: master {dep.Plugin.FileName} {state} " +
                            $"({dep.Assets.Count} asset(s) from {string.Join(", ", dep.Archives)}).{providerLog}");
         }
 
@@ -759,7 +760,7 @@ public class OutputValidator
 
             if (missing.Count == 0)
             {
-                log.AppendLine($"All {ledger.LooseFiles.Count} loose asset dependencies still present.");
+                log.AppendLine(CultureInfo.InvariantCulture, $"All {ledger.LooseFiles.Count} loose asset dependencies still present.");
             }
 
             // Healthy loose dependencies: one Info row per supplying mod set, so the
@@ -793,7 +794,7 @@ public class OutputValidator
                                   "Corresponding Folder Paths and re-run."
                     });
                 }
-                log.AppendLine($"OUT-OF-SCOPE ASSETS: {present.Count} loose runtime dependency(ies) still present:");
+                log.AppendLine(CultureInfo.InvariantCulture, $"OUT-OF-SCOPE ASSETS: {present.Count} loose runtime dependency(ies) still present:");
                 foreach (string rel in present)
                 {
                     IReadOnlyList<string> fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
@@ -858,7 +859,7 @@ public class OutputValidator
                               " — full list in the validation log. Re-enable the supplying mod(s), or re-run " +
                               "the patcher against the current setup."
                 });
-                log.AppendLine($"ASSET DEPENDENCY: {missing.Count} recorded loose file(s) no longer present:");
+                log.AppendLine(CultureInfo.InvariantCulture, $"ASSET DEPENDENCY: {missing.Count} recorded loose file(s) no longer present:");
                 foreach (string rel in missing)
                 {
                     IReadOnlyList<string> fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
@@ -907,14 +908,14 @@ public class OutputValidator
         string tokenPath = Path.Combine(dataFolder, "NPC_Token.json");
         if (!File.Exists(tokenPath))
         {
-            log.AppendLine($"No NPC_Token.json in the data folder ({tokenPath}); last-run coverage unknown.");
+            log.AppendLine(CultureInfo.InvariantCulture, $"No NPC_Token.json in the data folder ({tokenPath}); last-run coverage unknown.");
             return null;
         }
 
-        NpcToken? token = JSONhandler<NpcToken>.LoadJSONFile(tokenPath, out bool success, out string exception);
+        NpcToken? token = JSONhandler.LoadJSONFile<NpcToken>(tokenPath, out bool success, out string exception);
         if (!success || token == null)
         {
-            log.AppendLine($"Could not read NPC_Token.json: {exception}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"Could not read NPC_Token.json: {exception}");
             return null;
         }
 
@@ -925,7 +926,7 @@ public class OutputValidator
         // breaks silently, so restore the comparer here rather than at each use.
         token.EditedFaceGen = new HashSet<string>(token.EditedFaceGen, StringComparer.OrdinalIgnoreCase);
 
-        log.AppendLine($"Deployed NPC_Token.json: {token.ProcessedNpcs.Count} processed, " +
+        log.AppendLine(CultureInfo.InvariantCulture, $"Deployed NPC_Token.json: {token.ProcessedNpcs.Count} processed, " +
                        $"{token.SkippedNpcs.Count} skipped, {token.EditedFaceGen.Count} edited FaceGen, " +
                        $"written {token.CreationDate}, plugins [{string.Join(", ", token.CreatedPlugins)}].");
         return token;
@@ -989,7 +990,7 @@ public class OutputValidator
     /// notice of it, and it does change the face they get.</item>
     /// </list>
     /// </summary>
-    private bool CheckLastRunCoverage(
+    private static bool CheckLastRunCoverage(
         FormKey npcFk,
         string displayName,
         string selectedModName,
@@ -1006,7 +1007,7 @@ public class OutputValidator
         if (coverage == LastRunCoverage.SelectionChanged)
         {
             NpcAppearanceData processed = lastRun.ProcessedNpcs[npcFk];
-            log.AppendLine($"  STALE: last run patched this NPC with '{detail}', now selected '{selectedModName}'.");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  STALE: last run patched this NPC with '{detail}', now selected '{selectedModName}'.");
             result.Issues.Add(new ValidationIssue
             {
                 Severity = ValidationSeverity.Warning,
@@ -1024,7 +1025,7 @@ public class OutputValidator
             return false;
         }
 
-        log.AppendLine($"  NOT PATCHED by the last run{(detail == null ? string.Empty : $": {detail}")}.");
+        log.AppendLine(CultureInfo.InvariantCulture, $"  NOT PATCHED by the last run{(detail == null ? string.Empty : $": {detail}")}.");
         result.Issues.Add(new ValidationIssue
         {
             Severity = ValidationSeverity.Info,
@@ -1071,7 +1072,7 @@ public class OutputValidator
         (INpcGetter? templateRecord, ModKey templateModKey, List<FormKey>? chain, string? failure) = ResolveTraitsAppearanceSource(recipientRecord, linkCache);
         string chainText = "Template chain: " + string.Join(" -> ", chain.Prepend(npcFk));
 
-        const string preamble =
+        const string Preamble =
             "This NPC takes its appearance from another NPC (the Traits template flag), so the game shows the " +
             "template's face and ignores this NPC's own head parts and FaceGen — whatever you select here has no effect. ";
 
@@ -1084,10 +1085,10 @@ public class OutputValidator
                 NpcDisplayName = displayName,
                 NpcFormKey = npcFk.ToString(),
                 SelectedMod = selectedModName,
-                Issue = preamble + "Its appearance could not be checked because " + failure + ".",
+                Issue = Preamble + "Its appearance could not be checked because " + failure + ".",
                 Details = chainText,
             });
-            log.AppendLine($"  TEMPLATE unresolved ({failure}); {chainText}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  TEMPLATE unresolved ({failure}); {chainText}");
             return false;
         }
 
@@ -1129,7 +1130,7 @@ public class OutputValidator
                 Details = chainText,
             });
         }
-        log.AppendLine($"  TEMPLATE -> {templateName} [{templateFk}] (inReport={templateInReport}, hasSelection={templateHasSelection}, honoured={selectionHonoured})");
+        log.AppendLine(CultureInfo.InvariantCulture, $"  TEMPLATE -> {templateName} [{templateFk}] (inReport={templateInReport}, hasSelection={templateHasSelection}, honoured={selectionHonoured})");
 
         if (templateInReport)
         {
@@ -1221,7 +1222,7 @@ public class OutputValidator
                         "The chain could not be followed: " + failure + ".",
                 Details = chainText,
             });
-            log.AppendLine($"  TEMPLATE unresolved for {npcFk} ({failure})");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  TEMPLATE unresolved for {npcFk} ({failure})");
             return;
         }
 
@@ -1231,7 +1232,7 @@ public class OutputValidator
         if (hasSelection && string.Equals(templateSelection.ModName, selectedModName, StringComparison.OrdinalIgnoreCase))
         {
             // Template carries the same choice — the user gets what they picked. Nothing to say.
-            log.AppendLine($"  TEMPLATE -> {templateName} (same selection '{selectedModName}'); no row");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  TEMPLATE -> {templateName} (same selection '{selectedModName}'); no row");
             return;
         }
 
@@ -1252,7 +1253,7 @@ public class OutputValidator
             WinningSource = $"{templateName} [{templateRecord.FormKey}]",
             Details = chainText,
         });
-        log.AppendLine($"  TEMPLATE -> {templateName} [{templateRecord.FormKey}] (hasSelection={hasSelection}); warned");
+        log.AppendLine(CultureInfo.InvariantCulture, $"  TEMPLATE -> {templateName} [{templateRecord.FormKey}] (hasSelection={hasSelection}); warned");
     }
 
     /// <summary>What <see cref="RedirectSurrogateToTemplate"/> decided about a SkyPatcher surrogate.</summary>
@@ -1321,7 +1322,7 @@ public class OutputValidator
         if (rootRec == null)
         {
             AddRow("Its appearance could not be checked because " + failure + ".", string.Empty);
-            log.AppendLine($"  SURROGATE template unresolved ({failure}); {chainText}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  SURROGATE template unresolved ({failure}); {chainText}");
             return SurrogateRedirect.Unresolved;
         }
 
@@ -1338,14 +1339,14 @@ public class OutputValidator
                    $"so the appearance could not be compared against '{selectedModName}' — only its FaceGen was checked. " +
                    "That usually means the selected mod does not change the face this NPC actually shows.",
                    $"{rootName} [{subjectFk}]");
-            log.AppendLine($"  SURROGATE -> {rootName} [{subjectFk}]; donor root unresolved in '{selectedModName}'");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  SURROGATE -> {rootName} [{subjectFk}]; donor root unresolved in '{selectedModName}'");
             return SurrogateRedirect.ConsistencyOnly;
         }
 
         // Both sides resolved: the checks below now look at the right record and the right .nif,
         // and will speak up if either is wrong. A redirect that worked is not news — stay silent.
         subjectDonorFk = donorRootFk;
-        log.AppendLine($"  SURROGATE -> {rootName} [{subjectFk}]; donor root {donorRootFk}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"  SURROGATE -> {rootName} [{subjectFk}]; donor root {donorRootFk}");
         return SurrogateRedirect.Redirected;
     }
 
@@ -1641,7 +1642,7 @@ public class OutputValidator
                             WinningSource = DescribeWinner(subjectModKey, modSetting, listings),
                             Details = "Differing fields: " + string.Join(" | ", diffs),
                         });
-                        log.AppendLine($"  SURROGATE mismatch ({string.Join(" | ", diffs)})");
+                        log.AppendLine(CultureInfo.InvariantCulture, $"  SURROGATE mismatch ({string.Join(" | ", diffs)})");
                     }
                 }
             }
@@ -1709,7 +1710,7 @@ public class OutputValidator
         long resolveMs = swResolve.ElapsedMilliseconds;
         if (resolveMs > 1000)
         {
-            log.AppendLine($"[perf] SLOW ResolveSourceNpc: {displayName} [{npcFk}] -> '{selectedModName}' (donor {donorFk}) took {resolveMs} ms.");
+            log.AppendLine(CultureInfo.InvariantCulture, $"[perf] SLOW ResolveSourceNpc: {displayName} [{npcFk}] -> '{selectedModName}' (donor {donorFk}) took {resolveMs} ms.");
         }
 
         if (sourceRecord == null)
@@ -1742,7 +1743,7 @@ public class OutputValidator
         long compareMs = swCompare.ElapsedMilliseconds;
         if (compareMs > 1000)
         {
-            log.AppendLine($"[perf] SLOW CompareAppearance: {displayName} [{npcFk}] -> '{selectedModName}' took {compareMs} ms.");
+            log.AppendLine(CultureInfo.InvariantCulture, $"[perf] SLOW CompareAppearance: {displayName} [{npcFk}] -> '{selectedModName}' took {compareMs} ms.");
         }
 
         if (diffs.Count == 0)
@@ -1764,7 +1765,7 @@ public class OutputValidator
             WinningSource = winnerDesc,
             Details = "Differing fields: " + string.Join(" | ", diffs),
         });
-        log.AppendLine($"  RECORD mismatch ({string.Join(" | ", diffs)}); winner={winnerDesc}");
+        log.AppendLine(CultureInfo.InvariantCulture, $"  RECORD mismatch ({string.Join(" | ", diffs)}); winner={winnerDesc}");
     }
 
     /// <summary>
@@ -1819,7 +1820,7 @@ public class OutputValidator
             return donorFk;
         }
 
-        log.AppendLine($"  FLATTENED donor {donorFk} -> terminus {terminusFk} (grading against the terminus)");
+        log.AppendLine(CultureInfo.InvariantCulture, $"  FLATTENED donor {donorFk} -> terminus {terminusFk} (grading against the terminus)");
         return terminusFk;
     }
 
@@ -1849,7 +1850,7 @@ public class OutputValidator
             return disNpc;
         }
 
-        if (modSetting.CorrespondingModKeys != null && modSetting.CorrespondingModKeys.Any() &&
+        if (modSetting.CorrespondingModKeys != null && modSetting.CorrespondingModKeys.Count > 0 &&
             _recordHandler.TryGetRecordFromMods(donorLink, modSetting.CorrespondingModKeys, folders, RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? modRec, reverseOrder: true) &&
             modRec is INpcGetter modNpc)
         {
@@ -1923,12 +1924,12 @@ public class OutputValidator
 
         if (Math.Abs(a.Height - b.Height) > FloatEpsilon)
         {
-            diffs.Add($"Height: expected {b.Height.ToString("0.###")}, got {a.Height.ToString("0.###")}");
+            diffs.Add($"Height: expected {b.Height.ToString("0.###", CultureInfo.InvariantCulture)}, got {a.Height.ToString("0.###", CultureInfo.InvariantCulture)}");
         }
 
         if (Math.Abs(a.Weight - b.Weight) > FloatEpsilon)
         {
-            diffs.Add($"Weight: expected {b.Weight.ToString("0.###")}, got {a.Weight.ToString("0.###")}");
+            diffs.Add($"Weight: expected {b.Weight.ToString("0.###", CultureInfo.InvariantCulture)}, got {a.Weight.ToString("0.###", CultureInfo.InvariantCulture)}");
         }
 
         bool aFemale = a.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
@@ -2684,7 +2685,7 @@ public class OutputValidator
                 WinningSource = winningSource,
                 Details = $"{targetMeshRel} (deployed {SafeFileLength(subjectPath)} bytes vs selected {SafeFileLength(sourcePath!)} bytes)",
             });
-            log.AppendLine($"  FACEGEN mismatch; provider={winningSource}");
+            log.AppendLine(CultureInfo.InvariantCulture, $"  FACEGEN mismatch; provider={winningSource}");
         }
         finally
         {
@@ -2814,7 +2815,7 @@ public class OutputValidator
                     WinningSource = DescribeBsaCandidates(candidates),
                     Details = targetMeshRel,
                 });
-                log.AppendLine($"  FACEGEN missing from selection; BSA fallback: {DescribeBsaCandidates(candidates)}");
+                log.AppendLine(CultureInfo.InvariantCulture, $"  FACEGEN missing from selection; BSA fallback: {DescribeBsaCandidates(candidates)}");
                 return;
             }
 
@@ -2860,6 +2861,7 @@ public class OutputValidator
     /// consistent (the mismatch was introduced on the way into the game — the conflict
     /// remedies apply with certainty). Null (or a null return) leaves the verdict
     /// undiscriminated, preserving the previous behavior.</param>
+    /// <param name="relMeshPath">Data-relative path of the FaceGen .nif.</param>
     private void CheckFaceGenHeadPartConsistency(
         FormKey npcFk, FormKey subjectFk, bool subjectStandsInForNpc, string nifPath, string relMeshPath,
         string displayName, string selectedModName, ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache,
@@ -3295,7 +3297,7 @@ public class OutputValidator
         string temp = NewTempPath(run);
         try
         {
-            (bool ok, string _) = _bsaHandler.ExtractFileAsync(bsaPath, relPath, temp).GetAwaiter().GetResult();
+            (bool ok, _) = _bsaHandler.ExtractFileAsync(bsaPath, relPath, temp).GetAwaiter().GetResult();
             if (ok && File.Exists(temp))
             {
                 return temp;
@@ -3616,7 +3618,7 @@ public class OutputValidator
             bool isNpc2 = path.StartsWith(npc2Dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
             foreach (string error in file.Errors)
             {
-                log.AppendLine($"Recast: {error}");
+                log.AppendLine(CultureInfo.InvariantCulture, $"Recast: {error}");
             }
 
             if (!file.IsLoaded)
@@ -3636,7 +3638,7 @@ public class OutputValidator
             }
         }
 
-        log.AppendLine($"Recast: indexed {files.Count} patch file(s), {index.Count} face entr(ies).");
+        log.AppendLine(CultureInfo.InvariantCulture, $"Recast: indexed {files.Count} patch file(s), {index.Count} face entr(ies).");
         return index;
     }
 
@@ -3644,6 +3646,7 @@ public class OutputValidator
     private sealed class RecastIndex
     {
         /// <param name="IsNpc2">Lives in this app's own patch subfolder (any output plugin's file).</param>
+        /// <param name="RelPath">Data-relative path of the patch file.</param>
         public sealed record Hit(RecastPatchFile File, RecastFaceEntry Entry, string RelPath, bool IsNpc2);
 
         private readonly Dictionary<FormKey, List<Hit>> _byFormKey = new();
@@ -3699,7 +3702,7 @@ public class OutputValidator
     /// with only exclusion clauses ("apply to everyone except...") matches any non-excluded NPC.
     /// <paramref name="matchedBy"/> reports which dimension(s) captured it (for the issue message).
     /// </summary>
-    private bool MatchesBroadFilter(
+    private static bool MatchesBroadFilter(
         BroadFilterRule rule,
         FormKey npcFk,
         INpcGetter? npc,
@@ -3739,7 +3742,7 @@ public class OutputValidator
 
     /// <summary>Evaluates a single filter clause's positive condition against the NPC (ignoring the
     /// excluded flag, which <see cref="MatchesBroadFilter"/> applies).</summary>
-    private bool EvaluateClause(
+    private static bool EvaluateClause(
         FilterClause clause,
         FormKey npcFk,
         INpcGetter? npc,
@@ -3867,7 +3870,7 @@ public class OutputValidator
         foreach (string raw in lines)
         {
             string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith(";"))
+            if (line.Length == 0 || line.StartsWith(';'))
             {
                 continue;
             }
@@ -3920,7 +3923,7 @@ public class OutputValidator
                 Surrogate = surrogate,
                 HasSurrogate = hasSurrogate,
                 ClearsTraitsTemplate = clearsTraits,
-                RawLine = line.Length > 400 ? line.Substring(0, 400) + "..." : line
+                RawLine = line.Length > 400 ? string.Concat(line.AsSpan(0, 400), "...") : line
             };
 
             foreach (string token in filterParts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -3967,7 +3970,7 @@ public class OutputValidator
         catch { return false; }
     }
 
-    private SkyPatcherIndex BuildSkyPatcherIndex(string skyPatcherNpcRoot, string npc2IniPath, StringBuilder log)
+    private static SkyPatcherIndex BuildSkyPatcherIndex(string skyPatcherNpcRoot, string npc2IniPath, StringBuilder log)
     {
         var index = new SkyPatcherIndex
         {
@@ -3993,7 +3996,7 @@ public class OutputValidator
             foreach (string raw in lines)
             {
                 string line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith(";"))
+                if (line.Length == 0 || line.StartsWith(';'))
                 {
                     continue;
                 }
@@ -4022,7 +4025,7 @@ public class OutputValidator
                             targets.Add(t);
                         }
                     }
-                    else if (key.StartsWith("filterby"))
+                    else if (key.StartsWith("filterby", StringComparison.Ordinal))
                     {
                         hasBroadFilter = true;
                     }
@@ -4044,7 +4047,7 @@ public class OutputValidator
                         IniRelPath = relPath,
                         SortKey = sortKey,
                         IsNpc2 = isNpc2,
-                        RawLine = line.Length > 400 ? line.Substring(0, 400) + "..." : line
+                        RawLine = line.Length > 400 ? string.Concat(line.AsSpan(0, 400), "...") : line
                     };
 
                     foreach (string t in targets)
@@ -4096,7 +4099,7 @@ public class OutputValidator
             IniRelPath = relPath,
             SortKey = sortKey,
             IsNpc2 = isNpc2,
-            RawLine = line.Length > 400 ? line.Substring(0, 400) + "..." : line
+            RawLine = line.Length > 400 ? string.Concat(line.AsSpan(0, 400), "...") : line
         };
 
         foreach (string seg in line.Split(':'))
@@ -4110,14 +4113,14 @@ public class OutputValidator
             string key = (eq >= 0 ? seg.Substring(0, eq) : seg).Trim().ToLowerInvariant();
             string val = eq >= 0 ? seg.Substring(eq + 1).Trim() : string.Empty;
 
-            if (!key.StartsWith("filterby"))
+            if (!key.StartsWith("filterby", StringComparison.Ordinal))
             {
                 continue; // an action directive (copyVisualStyle=, skin=, setFlags=, ...) — not a filter.
             }
 
             string dimToken = key.Substring("filterby".Length);
             bool excluded = false;
-            if (dimToken.EndsWith("excluded"))
+            if (dimToken.EndsWith("excluded", StringComparison.Ordinal))
             {
                 excluded = true;
                 dimToken = dimToken.Substring(0, dimToken.Length - "excluded".Length);
@@ -4283,7 +4286,7 @@ public class OutputValidator
 
     private static string FormKeyToSkyPatcherKey(FormKey fk)
     {
-        string id = fk.ID.ToString("X").TrimStart('0').ToLowerInvariant();
+        string id = fk.ID.ToString("X", CultureInfo.InvariantCulture).TrimStart('0').ToLowerInvariant();
         if (id.Length == 0)
         {
             id = "0";
@@ -4384,11 +4387,11 @@ public class OutputValidator
 
             using FileStream sa = a.OpenRead();
             using FileStream sb = b.OpenRead();
-            const int bufSize = 64 * 1024;
-            byte[] ba = new byte[bufSize];
-            byte[] bb = new byte[bufSize];
+            const int BufSize = 64 * 1024;
+            byte[] ba = new byte[BufSize];
+            byte[] bb = new byte[BufSize];
             int readA;
-            while ((readA = sa.Read(ba, 0, bufSize)) > 0)
+            while ((readA = sa.Read(ba, 0, BufSize)) > 0)
             {
                 int offset = 0;
                 while (offset < readA)
@@ -4477,7 +4480,7 @@ public class OutputValidator
         // them into the document metadata before the prologue is rendered.
         var meta = new List<KeyValuePair<string, string>>
         {
-            new("Generated", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+            new("Generated", LogClock.Stamp()),
         };
         while (lines.Count > 0)
         {
@@ -4517,7 +4520,7 @@ public class OutputValidator
                 : HtmlLogSeverity.Warning;
             (string? title, List<KeyValuePair<string, string>>? headingFields) = DecomposeNpcHeading(npcHeading);
             doc.BeginSection(title,
-                badge: flagged > 0 ? flagged.ToString() : null, badgeSeverity: badgeSeverity);
+                badge: flagged > 0 ? flagged.ToString(CultureInfo.InvariantCulture) : null, badgeSeverity: badgeSeverity);
             if (headingFields != null)
             {
                 doc.AddRow(HtmlLogSeverity.Muted, string.Empty, fields: headingFields);
@@ -4597,7 +4600,7 @@ public class OutputValidator
         string rest = heading[(arrow + " -> '".Length)..];
 
         int donorSep = rest.LastIndexOf("' (donor ", StringComparison.Ordinal);
-        if (donorSep <= 0 || !rest.EndsWith(")", StringComparison.Ordinal))
+        if (donorSep <= 0 || !rest.EndsWith(')'))
         {
             return (heading, null);
         }
@@ -4681,7 +4684,7 @@ public class OutputValidator
         }
 
         // Trailing parenthesized group: "(k=v, ...)" → labeled chips; "(a | b)" → a diff list.
-        if (msg.EndsWith(")", StringComparison.Ordinal))
+        if (msg.EndsWith(')'))
         {
             int open = msg.LastIndexOf('(');
             if (open > 0)

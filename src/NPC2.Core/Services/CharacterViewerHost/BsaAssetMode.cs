@@ -1,3 +1,4 @@
+using System.Globalization;
 using NPC2.Core.Models;
 
 namespace NPC2.Core.Services.CharacterViewerHost;
@@ -28,13 +29,15 @@ public static class BsaAssetMode
     /// <summary>The extraction folder of the pre-SkyRender CharacterViewer renderer.</summary>
     public static string LegacyExtractionCacheFolder => Path.Combine(AppContext.BaseDirectory, "CharacterViewerCache");
 
+    /// <param name="ExtractToDisk">True writes archive files to the extraction cache; false serves them from memory.</param>
     /// <param name="BudgetBytes">Null keeps SkyRender's default budget.</param>
+    /// <param name="Source">Where the mode came from: settings, the trigger file or an environment variable.</param>
     public sealed record Options(bool ExtractToDisk, long? BudgetBytes, string Source);
 
     public static Options Read(InternalMugshotSettings settings)
     {
         string? mode = settings.ServeArchiveAssetsFromMemory ? "memory" : "extract";
-        string? budget = settings.ArchiveMemoryBudgetMB.ToString();
+        string? budget = settings.ArchiveMemoryBudgetMB.ToString(CultureInfo.InvariantCulture);
         string source = "settings";
         try
         {

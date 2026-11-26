@@ -102,6 +102,12 @@ public enum FaceGenSourceChoice
 /// decision itself stays a pure function of its inputs and can be unit-tested without an
 /// environment, a mod list, or a disk.
 /// </summary>
+/// <param name="WinnerNifExists">Whether the load-order winner supplies a mesh at the subject's path.</param>
+/// <param name="WinnerNifOwner">The mod that supplies that winning mesh, when known.</param>
+/// <param name="WinnerDdsExists">Whether the load-order winner supplies a tint texture at the subject's path.</param>
+/// <param name="WinnerNifCompatible">Whether the winning mesh fits the record that ships; null when not evaluated.</param>
+/// <param name="LegacyDonorNif">How the donor's own mesh was found, as the pre-ladder code path sees it.</param>
+/// <param name="LegacyDonorDds">How the donor's own tint texture was found, as the pre-ladder code path sees it.</param>
 /// <param name="SubjectFormKey">
 /// The NPC whose FaceGen the engine actually loads: the appearance donor, or the end of its
 /// Traits template chain. Every source lookup below is measured at THIS FormKey's paths.

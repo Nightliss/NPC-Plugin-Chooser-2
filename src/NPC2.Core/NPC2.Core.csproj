@@ -17,7 +17,6 @@
       <PackageReference Include="Mutagen.Bethesda.Serialization.SourceGenerator" />
       <PackageReference Include="Mutagen.Bethesda.Serialization.Yaml" />
       <PackageReference Include="Mutagen.Bethesda.Skyrim" />
-      <PackageReference Include="Mutagen.Bethesda.Synthesis" />
       <PackageReference Include="SkyRender" />
       <PackageReference Include="Nifly" />
       <PackageReference Include="ReactiveUI" />

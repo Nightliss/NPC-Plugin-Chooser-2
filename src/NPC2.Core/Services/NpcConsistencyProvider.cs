@@ -20,7 +20,7 @@ public class NpcSelectionChangedEventArgs : EventArgs
 }
 
 // Manages the state of which mod is selected for each NPC
-public class NpcConsistencyProvider
+public class NpcConsistencyProvider : IDisposable
 {
     private readonly Settings _settingsModel;
     private readonly Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> _selectedMods; // Internal cache
@@ -35,6 +35,12 @@ public class NpcConsistencyProvider
         _settingsModel = settings;
         _lazyVmSettings = lazyVmSettings;
         _selectedMods = new Dictionary<FormKey, (string, FormKey)>(_settingsModel.SelectedAppearanceMods ?? new());
+    }
+
+    public void Dispose()
+    {
+        _npcSelectionChanged.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public void SetSelectedMod(FormKey npcFormKey, string selectedMod, FormKey sourceNpcFormKey, bool suppressSaveRequest = false)
@@ -67,12 +73,10 @@ public class NpcConsistencyProvider
 
     public void ClearSelectedMod(FormKey npcFormKey)
     {
-        bool changed = false;
-        if (_selectedMods.ContainsKey(npcFormKey))
+        bool changed = _selectedMods.Remove(npcFormKey);
+        if (changed)
         {
-            _selectedMods.Remove(npcFormKey);
             _settingsModel.SelectedAppearanceMods.Remove(npcFormKey);
-            changed = true;
         }
 
         if (changed)

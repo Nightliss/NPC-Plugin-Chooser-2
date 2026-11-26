@@ -1,5 +1,6 @@
 using System.Text;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
 
@@ -61,7 +62,7 @@ public static class RecordProvenanceDiag
     // the log stays on regardless of the user setting, so SetEnabled(false) can't turn it off.
     private static bool _fileTriggerPresent;
 
-    private static readonly object _lock = new();
+    private static readonly object Lock = new();
 
     // The NPC currently being patched (patching is strictly sequential). Chains whose walk root
     // is not this NPC get its node prepended, so every history starts at the root NPC record.
@@ -73,16 +74,16 @@ public static class RecordProvenanceDiag
 
     // Output FormKey -> its row. First discovery wins (output FormKeys are unique anyway;
     // overrides can be reported twice — delta-patch then forward — and the first report sticks).
-    private static readonly Dictionary<FormKey, Row> _rowsByOutput = new();
+    private static readonly Dictionary<FormKey, Row> RowsByOutput = new();
 
     // Full formatted chain (INCLUDING the record's own node as last element), keyed by BOTH the
     // source and the output FormKey. Later walks rooted at an already-merged record (e.g. the
     // sub-record sweep that follows override merge-in) join onto this instead of starting fresh.
-    private static readonly Dictionary<FormKey, List<string>> _chainByFormKey = new();
+    private static readonly Dictionary<FormKey, List<string>> ChainByFormKey = new();
 
     // Chains captured at override-DISCOVERY time (CollectOverriddenDependencyRecords), keyed by
     // the override's FormKey. Consumed when the override is actually written to the output.
-    private static readonly Dictionary<FormKey, List<string>> _pendingOverrideChains = new();
+    private static readonly Dictionary<FormKey, List<string>> PendingOverrideChains = new();
 
     /// <summary>Call once during app startup, before <see cref="SetEnabled"/>. Presence of
     /// <c>LogRecordProvenance.txt</c> next to the exe force-enables the log (a dev fallback).
@@ -124,11 +125,11 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            _rowsByOutput.Clear();
-            _chainByFormKey.Clear();
-            _pendingOverrideChains.Clear();
+            RowsByOutput.Clear();
+            ChainByFormKey.Clear();
+            PendingOverrideChains.Clear();
             _currentNpcFormKey = FormKey.Null;
             _currentNpcEditorId = null;
         }
@@ -144,7 +145,7 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             _currentNpcFormKey = npcFormKey;
             _currentNpcEditorId = editorId;
@@ -188,18 +189,18 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            if (_rowsByOutput.ContainsKey(outputFormKey))
+            if (RowsByOutput.ContainsKey(outputFormKey))
             {
                 return;
             }
 
             List<string> chain = BuildChain(parentChain, sourceFormKey, sourceEditorId);
-            _rowsByOutput[outputFormKey] = new Row(outputFormKey, sourceFormKey, sourceEditorId,
+            RowsByOutput[outputFormKey] = new Row(outputFormKey, sourceFormKey, sourceEditorId,
                 recordType, kind, string.Join(" -> ", chain));
-            _chainByFormKey.TryAdd(sourceFormKey, chain);
-            _chainByFormKey.TryAdd(outputFormKey, chain);
+            ChainByFormKey.TryAdd(sourceFormKey, chain);
+            ChainByFormKey.TryAdd(outputFormKey, chain);
         }
     }
 
@@ -216,9 +217,9 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            _pendingOverrideChains.TryAdd(formKey, BuildChain(parentChain, formKey, editorId));
+            PendingOverrideChains.TryAdd(formKey, BuildChain(parentChain, formKey, editorId));
         }
     }
 
@@ -237,15 +238,15 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            if (_rowsByOutput.ContainsKey(formKey))
+            if (RowsByOutput.ContainsKey(formKey))
             {
                 return;
             }
 
             List<string> chain;
-            if (_pendingOverrideChains.TryGetValue(formKey, out List<string>? discovered))
+            if (PendingOverrideChains.TryGetValue(formKey, out List<string>? discovered))
             {
                 chain = discovered;
             }
@@ -258,9 +259,9 @@ public static class RecordProvenanceDiag
                 chain = BuildChain(null, formKey, editorId);
             }
 
-            _rowsByOutput[formKey] = new Row(formKey, formKey, editorId, recordType,
+            RowsByOutput[formKey] = new Row(formKey, formKey, editorId, recordType,
                 deltaPatched ? "DeltaPatchedOverride" : "Override", string.Join(" -> ", chain));
-            _chainByFormKey.TryAdd(formKey, chain);
+            ChainByFormKey.TryAdd(formKey, chain);
         }
     }
 
@@ -278,9 +279,9 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            if (_rowsByOutput.ContainsKey(outputFormKey))
+            if (RowsByOutput.ContainsKey(outputFormKey))
             {
                 return;
             }
@@ -290,10 +291,10 @@ public static class RecordProvenanceDiag
                 $"(bulk override import from {scannedPlugin.FileName})",
                 FormatNode(sourceFormKey, sourceEditorId),
             };
-            _rowsByOutput[outputFormKey] = new Row(outputFormKey, sourceFormKey, sourceEditorId,
+            RowsByOutput[outputFormKey] = new Row(outputFormKey, sourceFormKey, sourceEditorId,
                 recordType, "BulkOverrideImport", string.Join(" -> ", chain));
-            _chainByFormKey.TryAdd(sourceFormKey, chain);
-            _chainByFormKey.TryAdd(outputFormKey, chain);
+            ChainByFormKey.TryAdd(sourceFormKey, chain);
+            ChainByFormKey.TryAdd(outputFormKey, chain);
         }
     }
 
@@ -306,15 +307,15 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            if (_rowsByOutput.ContainsKey(outputFormKey))
+            if (RowsByOutput.ContainsKey(outputFormKey))
             {
                 return;
             }
 
             var chain = new List<string> { "(generated by NPC2)", FormatNode(outputFormKey, editorId) };
-            _rowsByOutput[outputFormKey] = new Row(outputFormKey, FormKey.Null, editorId,
+            RowsByOutput[outputFormKey] = new Row(outputFormKey, FormKey.Null, editorId,
                 recordType, "Generated", string.Join(" -> ", chain));
         }
     }
@@ -329,9 +330,9 @@ public static class RecordProvenanceDiag
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
-            _rowsByOutput.Remove(outputFormKey);
+            RowsByOutput.Remove(outputFormKey);
         }
     }
 
@@ -350,9 +351,9 @@ public static class RecordProvenanceDiag
         try
         {
             List<Row> rows;
-            lock (_lock)
+            lock (Lock)
             {
-                rows = _rowsByOutput.Values
+                rows = RowsByOutput.Values
                     .OrderBy(r => r.OutputFormKey.ToString(), StringComparer.OrdinalIgnoreCase)
                     .ToList();
             }
@@ -361,12 +362,12 @@ public static class RecordProvenanceDiag
             sb.Append("OutputFormKey,SourceFormKey,EditorID,Type,Kind,ProvenanceHistory\r\n");
             foreach (Row r in rows)
             {
-                sb.Append(Csv(r.OutputFormKey.ToString())).Append(',')
-                  .Append(Csv(r.SourceFormKey.IsNull ? string.Empty : r.SourceFormKey.ToString())).Append(',')
-                  .Append(Csv(r.EditorId)).Append(',')
-                  .Append(Csv(r.RecordType)).Append(',')
-                  .Append(Csv(r.Kind)).Append(',')
-                  .Append(Csv(r.History)).Append("\r\n");
+                sb.Append(CsvField.Escape(r.OutputFormKey.ToString())).Append(',')
+                  .Append(CsvField.Escape(r.SourceFormKey.IsNull ? string.Empty : r.SourceFormKey.ToString())).Append(',')
+                  .Append(CsvField.Escape(r.EditorId)).Append(',')
+                  .Append(CsvField.Escape(r.RecordType)).Append(',')
+                  .Append(CsvField.Escape(r.Kind)).Append(',')
+                  .Append(CsvField.Escape(r.History)).Append("\r\n");
             }
 
             string outPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CsvFileName);
@@ -387,7 +388,7 @@ public static class RecordProvenanceDiag
     /// If the walk's root (first parent) is itself a record whose chain is already known, that
     /// chain replaces the root node (joining sub-walks onto their originating walk); otherwise
     /// the current NPC's node is prepended unless the root already IS the current NPC.
-    /// Caller must hold <see cref="_lock"/>.
+    /// Caller must hold <see cref="Lock"/>.
     /// </summary>
     private static List<string> BuildChain(IReadOnlyList<Node>? parentChain, FormKey selfFormKey,
         string? selfEditorId)
@@ -396,7 +397,7 @@ public static class RecordProvenanceDiag
         if (parentChain != null && parentChain.Count > 0)
         {
             Node root = parentChain[0];
-            if (_chainByFormKey.TryGetValue(root.FormKey, out List<string>? knownRootChain))
+            if (ChainByFormKey.TryGetValue(root.FormKey, out List<string>? knownRootChain))
             {
                 chain.AddRange(knownRootChain); // already ends with the root's own node
             }
@@ -431,15 +432,4 @@ public static class RecordProvenanceDiag
     private static string FormatNode(FormKey formKey, string? editorId)
         => $"{formKey} ({(string.IsNullOrEmpty(editorId) ? "NULL" : editorId)})";
 
-    /// <summary>Escapes a field per RFC 4180: quote when it contains a comma, quote, or newline,
-    /// doubling any embedded quotes.</summary>
-    private static string Csv(string? field)
-    {
-        field ??= string.Empty;
-        if (field.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0)
-        {
-            return "\"" + field.Replace("\"", "\"\"") + "\"";
-        }
-        return field;
-    }
 }

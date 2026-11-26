@@ -40,17 +40,17 @@ public class PatcherEnumsAndConstantsTests
     [Fact]
     public void AllNpcsGroup_PatcherAndVmRunAgree()
     {
-        // Patcher.ALL_NPCS_GROUP is defined as `= RunViewModel.ALL_NPCS_GROUP`; assert the two
+        // Patcher.AllNpcsGroup is defined as `= RunViewModel.ALL_NPCS_GROUP`; assert the two
         // surfaces stay in lockstep so a future edit to one cannot diverge from the other.
-        Patcher.ALL_NPCS_GROUP.Should().Be(RunViewModel.ALL_NPCS_GROUP);
-        Patcher.ALL_NPCS_GROUP.Should().Be("<All NPCs>");
+        Patcher.AllNpcsGroup.Should().Be(RunViewModel.ALL_NPCS_GROUP);
+        Patcher.AllNpcsGroup.Should().Be("<All NPCs>");
     }
 
     [Fact]
     public void AllNpcsGroup_IsNonEmpty()
     {
         RunViewModel.ALL_NPCS_GROUP.Should().NotBeNullOrWhiteSpace();
-        Patcher.ALL_NPCS_GROUP.Should().NotBeNullOrWhiteSpace();
+        Patcher.AllNpcsGroup.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -58,6 +58,6 @@ public class PatcherEnumsAndConstantsTests
     {
         // Sanity: the two distinct constants must never collide (they live in different
         // namespaces of meaning — a group token vs. a plugin header stamp).
-        Patcher.ALL_NPCS_GROUP.Should().NotBe(Patcher.PluginDescriptionSignature);
+        Patcher.AllNpcsGroup.Should().NotBe(Patcher.PluginDescriptionSignature);
     }
 }

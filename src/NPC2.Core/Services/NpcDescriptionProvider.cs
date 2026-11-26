@@ -23,6 +23,10 @@ public class NpcDescriptionProvider
         "Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"
     };
 
+    private static readonly char[] KeywordSeparators = { ' ', '-' };
+    private static readonly char[] WordSeparators = { ' ', '\r', '\n' };
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
     // Common articles/words to ignore when validating description
     private static readonly HashSet<string> IgnoredWords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -55,21 +59,21 @@ public class NpcDescriptionProvider
             }
 
             // If newly created or empty, seed with example file
-            if (newDir || !Directory.GetFiles(overridesDir).Any())
+            if (newDir || Directory.GetFiles(overridesDir).Length == 0)
             {
                 string samplePath = Path.Combine(overridesDir, "ExampleOverride.json");
                 var sampleDict = new Dictionary<FormKey, string>
                 {
                     { FormKey.Factory("123456:ModName.esp"), "Description goes here." }
                 };
-                JSONhandler<Dictionary<FormKey, string>>.SaveJSONFile(sampleDict, samplePath, out _, out _);
+                JSONhandler.SaveJSONFile<Dictionary<FormKey, string>>(sampleDict, samplePath, out _, out _);
             }
 
             // Load all override files into master dictionary
             _overrideDescriptions.Clear();
             foreach (string jsonPath in Directory.EnumerateFiles(overridesDir, "*.json"))
             {
-                Dictionary<FormKey, string>? currentDictionary = JSONhandler<Dictionary<FormKey, string>>.LoadJSONFile(jsonPath, out _, out _);
+                Dictionary<FormKey, string>? currentDictionary = JSONhandler.LoadJSONFile<Dictionary<FormKey, string>>(jsonPath, out _, out _);
                 if (currentDictionary != null)
                 {
                     foreach (KeyValuePair<FormKey, string> kvp in currentDictionary)
@@ -114,11 +118,11 @@ public class NpcDescriptionProvider
             return null;
         }
 
-        var searchKeywords = searchTermRaw.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries)
+        var searchKeywords = searchTermRaw.Split(KeywordSeparators, StringSplitOptions.RemoveEmptyEntries)
                                           .Where(word => !IgnoredWords.Contains(word))
                                           .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        if (!searchKeywords.Any())
+        if (searchKeywords.Count == 0)
         {
             Debug.WriteLine($"[DescProvider] No significant keywords found for '{searchTermRaw}'. Cannot validate.");
             return null; // Cannot validate if no keywords
@@ -207,9 +211,9 @@ public class NpcDescriptionProvider
     }
 
     // --- ValidateDescription Method ---
-    private bool ValidateDescription(string? description, HashSet<string> keywords)
+    private static bool ValidateDescription(string? description, HashSet<string> keywords)
     {
-        if (string.IsNullOrWhiteSpace(description) || !keywords.Any())
+        if (string.IsNullOrWhiteSpace(description) || keywords.Count == 0)
         {
             return false;
         }
@@ -247,9 +251,8 @@ public class NpcDescriptionProvider
                 return null;
             }
 
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            MediaWikiQueryResult? searchResult = JsonSerializer.Deserialize<MediaWikiQueryResult>(jsonResponse, options);
-            if (searchResult?.Query?.Search == null || !searchResult.Query.Search.Any())
+            MediaWikiQueryResult? searchResult = JsonSerializer.Deserialize<MediaWikiQueryResult>(jsonResponse, CaseInsensitiveJson);
+            if (searchResult?.Query?.Search == null || searchResult.Query.Search.Count == 0)
             {
                 Debug.WriteLine($"[DescProvider][Search] JSON parsed but 'search' array is null or empty from {apiUrl}");
                 return null;
@@ -303,7 +306,7 @@ public class NpcDescriptionProvider
                 HtmlNode metaNode = htmlDoc.DocumentNode.SelectSingleNode("//meta[@name='description']");
                 if (metaNode != null)
                 {
-                    rawDescription = metaNode.GetAttributeValue("content", null);
+                    rawDescription = metaNode.GetAttributeValue("content", string.Empty);
                     if (!string.IsNullOrWhiteSpace(rawDescription))
                     {
                         Debug.WriteLine($"[DescProvider][Parse] Fandom: Found meta description.");
@@ -355,11 +358,11 @@ public class NpcDescriptionProvider
                 else
                 {
                     Debug.WriteLine($"[DescProvider][Parse] Could not extract first sentence from '{cleaned.Substring(0, Math.Min(cleaned.Length, 50))}...'. Using cleaned paragraph.");
-                    finalSentenceOrCleanedParagraph = cleaned.Length > 300 ? cleaned.Substring(0, 300) + "..." : cleaned; // Use cleaned paragraph as fallback
+                    finalSentenceOrCleanedParagraph = cleaned.Length > 300 ? string.Concat(cleaned.AsSpan(0, 300), "...") : cleaned; // Use cleaned paragraph as fallback
                 }
 
                 // *** NEW: Word Count Validation ***
-                string[] words = finalSentenceOrCleanedParagraph.Split(new[] { ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                string[] words = finalSentenceOrCleanedParagraph.Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries);
                 if (words.Length < 5)
                 {
                     Debug.WriteLine($"[DescProvider][Validation] Description rejected due to low word count ({words.Length}): '{finalSentenceOrCleanedParagraph}'");

@@ -4244,7 +4244,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
         // Saving the main settings file is handled by SettingsViewModel on App Exit
         // string settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json");
-        // JSONhandler<Settings>.SaveJSONFile(_settings, settingsPath, out bool success, out string exception);
+        // JSONhandler.SaveJSONFile<Settings>(_settings, settingsPath, out bool success, out string exception);
         // if (!success) { MessageBox.Show($"Error saving settings: {exception}", "Save Error", MessageBoxButton.OK, MessageBoxImage.Error); }
         // else { System.Diagnostics.Debug.WriteLine("DEBUG: Settings successfully updated in memory by SaveModSettingsToModel."); }
     }

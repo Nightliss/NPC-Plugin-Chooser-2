@@ -161,10 +161,10 @@ public class OutputValidatorLastRunCoverageTests
         string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
         try
         {
-            JSONhandler<NpcToken>.SaveJSONFile(ledger, path, out bool saved, out string saveError);
+            JSONhandler.SaveJSONFile<NpcToken>(ledger, path, out bool saved, out string saveError);
             saved.Should().BeTrue(saveError);
 
-            NpcToken? reloaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loaded, out string loadError);
+            NpcToken? reloaded = JSONhandler.LoadJSONFile<NpcToken>(path, out bool loaded, out string loadError);
             loaded.Should().BeTrue(loadError);
             reloaded.Should().NotBeNull();
 
@@ -195,7 +195,7 @@ public class OutputValidatorLastRunCoverageTests
         ledger.EditedFaceGen.Add(@"meshes\actors\character\facegendata\facegeom\skyrim.esm\0001c18a.nif");
 
         using var dir = new TempDir("ledger");
-        JSONhandler<NpcToken>.SaveJSONFile(ledger, Path.Combine(dir.Path, "NPC_Token.json"),
+        JSONhandler.SaveJSONFile<NpcToken>(ledger, Path.Combine(dir.Path, "NPC_Token.json"),
             out bool saved, out string saveError);
         saved.Should().BeTrue(saveError);
 
@@ -235,7 +235,7 @@ public class OutputValidatorLastRunCoverageTests
                 }
                 """);
 
-            NpcToken? reloaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loaded, out string loadError);
+            NpcToken? reloaded = JSONhandler.LoadJSONFile<NpcToken>(path, out bool loaded, out string loadError);
 
             loaded.Should().BeTrue(loadError);
             reloaded!.SkippedNpcs.Should().NotBeNull().And.BeEmpty();

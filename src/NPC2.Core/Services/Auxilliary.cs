@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reactive.Disposables;
@@ -24,12 +25,11 @@ namespace NPC2.Core.Services;
 public class Auxilliary : IDisposable
 {
     private readonly EnvironmentStateProvider _environmentStateProvider;
-    private IAssetLinkCache _assetLinkCache;
+    private IAssetLinkCache? _assetLinkCache;
 
     private readonly CompositeDisposable _disposables = new();
 
-    // caches to speed up building
-    public Dictionary<FormKey, string> FormIDCache = new();
+    public Dictionary<FormKey, string> FormIDCache { get; } = new();
 
     /// <summary>
     /// Session cache of per-race appearance verdicts, keyed by race FormKey. Holds ONLY verdicts for
@@ -52,7 +52,7 @@ public class Auxilliary : IDisposable
     // order — see TemplateChainTerminatesInLeveledNpc.
     private readonly ConcurrentDictionary<FormKey, bool> _leveledNpcChainCache = new();
 
-    public static HashSet<string> ValidPluginExtensions = new(StringComparer.OrdinalIgnoreCase)
+    public static readonly HashSet<string> ValidPluginExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".esp",
         ".esm",
@@ -90,8 +90,8 @@ public class Auxilliary : IDisposable
 
     public void Dispose()
     {
-        // Clean up all subscriptions when this object is disposed
         _disposables.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public void ReinitializeModDependentProperties()
@@ -131,7 +131,7 @@ public class Auxilliary : IDisposable
         return false;
     }
 
-    private static readonly Lazy<Encoding> _windows1252 = new(() =>
+    private static readonly Lazy<Encoding> Windows1252 = new(() =>
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         return Encoding.GetEncoding(1252);
@@ -163,7 +163,7 @@ public class Auxilliary : IDisposable
             }
 
             // Attempt Windows-1252 → bytes → UTF-8 round-trip
-            byte[] rawBytes = _windows1252.Value.GetBytes(input);
+            byte[] rawBytes = Windows1252.Value.GetBytes(input);
             string candidate = Encoding.UTF8.GetString(rawBytes);
 
             // U+FFFD means the bytes weren't valid UTF-8 — not mojibake
@@ -403,6 +403,9 @@ public class Auxilliary : IDisposable
     /// humans, DefaultRace on guards). Supply <paramref name="resolveNpc"/> so that walk can be
     /// made; without it the NPC's own race is used, which is only correct for untemplated NPCs.</para>
     /// </summary>
+    /// <param name="rejectionMessage">Why the race was rejected; empty when valid.</param>
+    /// <param name="resolvedRace">The race the verdict was reached on, when one resolved.</param>
+    /// <param name="sourcePluginRace">The race on the NPC's own record when it comes from a plugin outside the load order.</param>
     /// <param name="resolveNpc">
     /// Resolver for each hop of the Traits chain. Should consult the mod's own plugins first and
     /// fall back to the load order, so a chain is only reported unfollowable when its target
@@ -475,7 +478,7 @@ public class Auxilliary : IDisposable
                     return GetLogString(raceForLabel, language, true);
                 }
                 if (!raceFormKey.IsNull &&
-                    _environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceFormKey, out IRaceGetter? rg) && rg != null)
+                    _environmentStateProvider.RequiredLinkCache.TryResolve<IRaceGetter>(raceFormKey, out IRaceGetter? rg) && rg != null)
                 {
                     return GetLogString(rg, language, true);
                 }
@@ -579,7 +582,7 @@ public class Auxilliary : IDisposable
         }
     }
 
-    public List<ModKey> GetModKeysInDirectory(string modFolderPath, List<string>? warnings, bool onlyEnabled)
+    public List<ModKey> GetModKeysInDirectory(string modFolderPath, List<string> warnings, bool onlyEnabled)
     {
         List<ModKey> foundEnabledKeysInFolder = new();
         string modFolderName = Path.GetFileName(modFolderPath);
@@ -648,7 +651,7 @@ public class Auxilliary : IDisposable
                     continue; // past FD: same
                 }
 
-                prefixes[listing.ModKey] = fullMasterIndex.ToString("X2");
+                prefixes[listing.ModKey] = fullMasterIndex.ToString("X2", CultureInfo.InvariantCulture);
                 fullMasterIndex++;
             }
         }
@@ -714,7 +717,7 @@ public class Auxilliary : IDisposable
             string formId = FormKeyToFormIDString(npcFormKey);
             if (!string.IsNullOrEmpty(formId))
             {
-                sb.AppendLine($"player.placeatme {formId}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"player.placeatme {formId}");
                 successCount++;
             }
             else
@@ -803,7 +806,7 @@ public class Auxilliary : IDisposable
     /// hair.</summary>
     public const string MintedHeadPartValidRacesEditorId = "NPC2_HeadPartValidRaces";
 
-    private static readonly object _mintedValidRacesLock = new();
+    private static readonly object MintedValidRacesLock = new();
 
     /// <summary>
     /// The output plugin's own ValidRaces FormList, extended to contain <paramref name="raceKey"/>.
@@ -825,7 +828,7 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static FormKey GetOrCreateMintedHeadPartValidRaces(ISkyrimMod outputMod, FormKey? raceKey)
     {
-        lock (_mintedValidRacesLock)
+        lock (MintedValidRacesLock)
         {
             FormList? list = outputMod.FormLists.FirstOrDefault(f =>
                 string.Equals(f.EditorID, MintedHeadPartValidRacesEditorId, StringComparison.OrdinalIgnoreCase));
@@ -918,7 +921,7 @@ public class Auxilliary : IDisposable
     public static (string Term, bool Exact) ParseRaceSearchTerm(string? searchText)
     {
         string trimmed = (searchText ?? string.Empty).Trim();
-        bool exact = trimmed.EndsWith("~", StringComparison.Ordinal);
+        bool exact = trimmed.EndsWith('~');
         if (exact)
         {
             trimmed = trimmed.TrimEnd('~').Trim();
@@ -1045,6 +1048,14 @@ public class Auxilliary : IDisposable
 
             return string.CompareOrdinal(HairColor, other.HairColor);
         }
+
+        public static bool operator <(NpcGroupingKey left, NpcGroupingKey right) => left.CompareTo(right) < 0;
+
+        public static bool operator <=(NpcGroupingKey left, NpcGroupingKey right) => left.CompareTo(right) <= 0;
+
+        public static bool operator >(NpcGroupingKey left, NpcGroupingKey right) => left.CompareTo(right) > 0;
+
+        public static bool operator >=(NpcGroupingKey left, NpcGroupingKey right) => left.CompareTo(right) >= 0;
     }
 
     public static NpcGroupingKey BuildNpcGroupingKey(INpcGetter npc)
@@ -1211,6 +1222,8 @@ public class Auxilliary : IDisposable
     /// need the distinction, and it is recoverable: a validly-templated NPC always advances at
     /// least one hop on success, so an unchanged FormKey means the walk failed.</para>
     /// </summary>
+    /// <param name="terminus">The NPC at the end of the chain; the donor itself when it is not templated or the walk failed.</param>
+    /// <param name="maxDepth">Hop limit past which the chain is reported unfollowable.</param>
     /// <param name="isLeveledNpc">
     /// Recognises a Leveled NPC link. Without it, a levelled terminus is indistinguishable from a
     /// broken chain — and it is by far the commoner of the two, so callers that act on the result
@@ -1343,7 +1356,7 @@ public class Auxilliary : IDisposable
     /// </summary>
     public sealed class TemplateChainScope
     {
-        private readonly IReadOnlyList<ISkyrimModGetter> _plugins;
+        private readonly List<ISkyrimModGetter> _plugins;
         private HashSet<FormKey>? _leveledNpcKeys;
         private Dictionary<FormKey, INpcGetter>? _npcs;
 
@@ -1441,7 +1454,7 @@ public class Auxilliary : IDisposable
 
             // --- Leveled NPC first (cheapest decisive check): the scope's plugins, then the load order ---
             if (scope.IsLeveledNpc(templateFormKey) ||
-                _environmentStateProvider.LinkCache.TryResolve<ILeveledNpcGetter>(templateFormKey, out _))
+                _environmentStateProvider.RequiredLinkCache.TryResolve<ILeveledNpcGetter>(templateFormKey, out _))
             {
                 result = true;
                 break;
@@ -1451,7 +1464,7 @@ public class Auxilliary : IDisposable
             INpcGetter? nextNpc = scope.ResolveNpc(templateFormKey);
             if (nextNpc == null)
             {
-                _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(templateFormKey, out nextNpc);
+                _environmentStateProvider.RequiredLinkCache.TryResolve<INpcGetter>(templateFormKey, out nextNpc);
             }
 
             if (nextNpc == null || !IsValidTemplatedNpc(nextNpc))
@@ -1699,7 +1712,7 @@ public class Auxilliary : IDisposable
         string pluginFileName = npcFormKey.ModKey.FileName.String; // Use .String property
 
         // Get the Form ID and format it as an 8-character uppercase hex string (X8)
-        string formIDHex = npcFormKey.ID.ToString("X8"); // e.g., 0001A696
+        string formIDHex = npcFormKey.ID.ToString("X8", CultureInfo.InvariantCulture);
 
         // Construct the paths
         string meshPath = $"actors\\character\\facegendata\\facegeom\\{pluginFileName}\\{formIDHex}.nif";
@@ -1746,7 +1759,7 @@ public class Auxilliary : IDisposable
         formIDstr = string.Empty;
         if (_environmentStateProvider.TryGetPluginIndex(formKey.ModKey, out string? prefix))
         {
-            if (prefix.StartsWith("FE"))
+            if (prefix.StartsWith("FE", StringComparison.Ordinal))
             {
                 // For ESLs, the local ID is the last 12 bits (3 hex characters).
                 formIDstr = $"{prefix}{formKey.ID & 0xFFF:X3}";
@@ -1771,7 +1784,7 @@ public class Auxilliary : IDisposable
         if (type == PathType.File)
         {
             var file = new FileInfo(path);
-            file.Directory.Create(); // If the directory already exists, this method does nothing.
+            (file.Directory ?? throw new InvalidOperationException($"'{path}' has no parent directory.")).Create();
             return file;
         }
         else
@@ -1847,9 +1860,9 @@ public class Auxilliary : IDisposable
     ///     textures\arbitrary\file.dds     – or –
     ///     meshes\arbitrary\file.nif
     /// The method accepts                             
-    ///   • absolute paths that contain “…\data\<type>\…”
-    ///   • relative paths that already start with <type>\
-    ///   • bare “arbitrary\file.ext”, inferring <type> from the extension.
+    ///   • absolute paths that contain “…\data\&lt;type&gt;\…”
+    ///   • relative paths that already start with &lt;type&gt;\
+    ///   • bare “arbitrary\file.ext”, inferring &lt;type&gt; from the extension.
     /// </summary>
     /// <returns>
     /// True if the path was guaranteed to be regularized (e.g., a "data" prefix was removed
@@ -1880,7 +1893,7 @@ public class Auxilliary : IDisposable
 
         // Split into components.
         List<string> segments = path
-            .Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries)
+            .Split('\\', StringSplitOptions.RemoveEmptyEntries)
             .ToList();
 
         // The return value will be true if we perform an action that guarantees regularization.
@@ -2063,6 +2076,7 @@ public class Auxilliary : IDisposable
         Type? getterType = GetRecordGetterType(recordGetter);
         try
         {
+            ArgumentNullException.ThrowIfNull(getterType);
             group = outputMod.GetTopLevelGroup(getterType);
             return true;
         }
@@ -2080,7 +2094,7 @@ public class Auxilliary : IDisposable
         {
             return LoquiRegistration.GetRegister(recordGetter.GetType()).GetterType;
         }
-        catch (Exception e)
+        catch (Exception)
         {
             return null;
         }
@@ -2122,14 +2136,14 @@ public class Auxilliary : IDisposable
         return assetLinks;
     }
 
-    private void CollectDeepAssetLinks(IFormLinkGetter formLinkGetter, List<IAssetLinkGetter> assetLinkGetters, List<ModKey> relevantContextKeys, IAssetLinkCache assetLinkCache, HashSet<FormKey>? searchedFormKeys = null)
+    private void CollectDeepAssetLinks(IFormLinkGetter formLinkGetter, List<IAssetLinkGetter> assetLinkGetters, List<ModKey> relevantContextKeys, IAssetLinkCache? assetLinkCache, HashSet<FormKey>? searchedFormKeys = null)
     {
         if (searchedFormKeys == null)
         {
             searchedFormKeys = new HashSet<FormKey>();
         }
         searchedFormKeys.Add(formLinkGetter.FormKey);
-        IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> contexts = _environmentStateProvider.LinkCache.ResolveAllContexts(formLinkGetter);
+        IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> contexts = _environmentStateProvider.RequiredLinkCache.ResolveAllContexts(formLinkGetter);
         foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> context in contexts)
         {
             if (relevantContextKeys.Contains(context.ModKey))
@@ -2153,10 +2167,7 @@ public class Auxilliary : IDisposable
      * -------------------------------------------------------------------- */
     public static (int Length, string CheapHash) GetCheapFileEqualityIdentifiers(string filePath)
     {
-        if (filePath is null)
-        {
-            throw new ArgumentNullException(nameof(filePath));
-        }
+        ArgumentNullException.ThrowIfNull(filePath);
 
         var info = new FileInfo(filePath);
         if (!info.Exists)
@@ -2177,15 +2188,9 @@ public class Auxilliary : IDisposable
                                             int targetFileLength,
                                             string targetFileCheapHash)
     {
-        if (candidateFilePath is null)
-        {
-            throw new ArgumentNullException(nameof(candidateFilePath));
-        }
+        ArgumentNullException.ThrowIfNull(candidateFilePath);
 
-        if (targetFileCheapHash is null)
-        {
-            throw new ArgumentNullException(nameof(targetFileCheapHash));
-        }
+        ArgumentNullException.ThrowIfNull(targetFileCheapHash);
 
         var info = new FileInfo(candidateFilePath);
         if (!info.Exists)

@@ -1745,7 +1745,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // This keeps the UI responsive and makes the method truly async.
             bool success = await Task.Run(() =>
             {
-                JSONhandler<Dictionary<string, NpcChoiceDto>>.SaveJSONFile(
+                JSONhandler.SaveJSONFile<Dictionary<string, NpcChoiceDto>>(
                     selectionsToExport,
                     dialog.FileName,
                     out bool wasSuccessful,

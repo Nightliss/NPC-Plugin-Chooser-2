@@ -294,7 +294,7 @@ public sealed class BatchMugshotGenerator
             string? metaExternalUrl = null;
             if (_settings.CacheFaceFinderImages && existingCachedFile != null)
             {
-                FaceFinderClient.FaceFinderMetadata? metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
+                FaceFinderClient.FaceFinderMetadata? metadata = await FaceFinderClient.ReadMetadataAsync(existingCachedFile);
                 metaExternalUrl = metadata?.ExternalUrl;
 
                 bool isStale = await _faceFinderClient.IsCacheStaleAsync(
@@ -421,7 +421,7 @@ public sealed class BatchMugshotGenerator
             string? existingCachedFile = Auxilliary.FindExistingCachedImage(baseSavePath);
             if (_settings.CacheFaceFinderImages && existingCachedFile != null)
             {
-                FaceFinderClient.FaceFinderMetadata? metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
+                FaceFinderClient.FaceFinderMetadata? metadata = await FaceFinderClient.ReadMetadataAsync(existingCachedFile);
                 if (metadata != null && metadata.UpdatedAt >= serverUpdatedAt)
                 {
                     return new GenerationResult(

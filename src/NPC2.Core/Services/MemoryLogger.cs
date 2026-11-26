@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
@@ -27,7 +28,7 @@ public static class MemoryLogger
     private const int ForcedGcEvery = 20;
 
     private static HtmlLogWriter? _writer;
-    private static readonly object _lock = new();
+    private static readonly object Lock = new();
     private static bool _isEnabled;
     private static int _sampleIndex;
 
@@ -52,7 +53,7 @@ public static class MemoryLogger
 
     private static void Enable()
     {
-        lock (_lock)
+        lock (Lock)
         {
             if (_isEnabled)
             {
@@ -65,7 +66,7 @@ public static class MemoryLogger
                 _writer = new HtmlLogWriter(logPath, "NPC Plugin Chooser 2 — Memory Log",
                     meta: new[]
                     {
-                        new KeyValuePair<string, string>("Started", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                        new KeyValuePair<string, string>("Started", LogClock.Stamp()),
                         new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
                         new KeyValuePair<string, string>("How to read",
                             "Watch the Retained MB column: steadily rising = managed leak; flat while the " +
@@ -98,7 +99,7 @@ public static class MemoryLogger
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             try
             {
@@ -117,15 +118,15 @@ public static class MemoryLogger
 
                 _writer?.WriteTableRow(HtmlLogSeverity.Info, new[]
                 {
-                    DateTime.Now.ToString("HH:mm:ss"),
-                    idx.ToString(),
+                    DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+                    idx.ToString(CultureInfo.InvariantCulture),
                     Mb(managed),
                     retained,
                     Mb(workingSet),
-                    GC.CollectionCount(0).ToString(),
-                    GC.CollectionCount(1).ToString(),
-                    GC.CollectionCount(2).ToString(),
-                    tileCount.ToString(),
+                    GC.CollectionCount(0).ToString(CultureInfo.InvariantCulture),
+                    GC.CollectionCount(1).ToString(CultureInfo.InvariantCulture),
+                    GC.CollectionCount(2).ToString(CultureInfo.InvariantCulture),
+                    tileCount.ToString(CultureInfo.InvariantCulture),
                     context,
                 });
             }
@@ -133,5 +134,5 @@ public static class MemoryLogger
         }
     }
 
-    private static string Mb(long bytes) => (bytes / (1024.0 * 1024.0)).ToString("F1");
+    private static string Mb(long bytes) => (bytes / (1024.0 * 1024.0)).ToString("F1", CultureInfo.InvariantCulture);
 }

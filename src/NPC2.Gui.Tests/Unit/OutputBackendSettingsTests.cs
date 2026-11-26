@@ -14,7 +14,7 @@ public class OutputBackendSettingsTests
 {
     private static Settings Load(string json)
     {
-        Settings? settings = JSONhandler<Settings>.Deserialize(json, out bool success, out string exception);
+        Settings? settings = JSONhandler.Deserialize<Settings>(json, out bool success, out string exception);
         success.Should().BeTrue(exception);
         return settings!;
     }
@@ -50,7 +50,7 @@ public class OutputBackendSettingsTests
             RecastPatchPriority = 250,
         };
 
-        string json = JSONhandler<Settings>.Serialize(original, out bool success, out string exception);
+        string json = JSONhandler.Serialize<Settings>(original, out bool success, out string exception);
         success.Should().BeTrue(exception);
         json.Should().Contain("\"OutputBackend\": \"Recast\"")
             .And.Contain("\"RecastMode\": \"RecastOnly\"")

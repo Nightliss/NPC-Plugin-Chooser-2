@@ -2231,7 +2231,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             return;
         }
 
-        Settings? restored = JSONhandler<Settings>.LoadJSONFile(dialog.FileName, out bool ok, out string error);
+        Settings? restored = JSONhandler.LoadJSONFile<Settings>(dialog.FileName, out bool ok, out string error);
         if (!ok || restored == null)
         {
             ScrollableMessageBox.ShowError(
@@ -2251,7 +2251,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         try
         {
             SaveSettings(); // current state → becomes the .bak below
-            JSONhandler<Settings>.WriteAllTextAtomic(SettingsFilePath, File.ReadAllText(dialog.FileName),
+            JSONhandler.WriteAllTextAtomic(SettingsFilePath, File.ReadAllText(dialog.FileName),
                 SettingsFilePath + ".bak");
         }
         catch (Exception ex)
@@ -2285,7 +2285,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
         string settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json");
         _model.ProgramVersion = App.ProgramVersion;
-        JSONhandler<Settings>.SaveJSONFile(_model, settingsPath, out bool success, out string exception, keepBackup: true);
+        JSONhandler.SaveJSONFile<Settings>(_model, settingsPath, out bool success, out string exception, keepBackup: true);
         if (!success)
         {
             // Maybe show a non-modal warning or log? Saving happens on exit.

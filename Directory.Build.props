@@ -9,9 +9,13 @@
         <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
         <AnalysisLevel>latest-recommended</AnalysisLevel>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-        <!-- IDE0005 reports on build only with a documentation file; CS1591 drops the missing-doc warnings that turns on. -->
+        <!-- IDE0005 reports on build only with a documentation file; CS1591 and CS1573 drop the missing-doc warnings that turns on. -->
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="!$(MSBuildProjectName.StartsWith('NPC2.Gui'))">
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     </PropertyGroup>
 
     <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('NPC2.Gui'))">

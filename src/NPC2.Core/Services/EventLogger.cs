@@ -1,3 +1,4 @@
+using System.Globalization;
 using NPC2.Core.Models;
 using NPC2.Core.Services.Logging;
 
@@ -12,7 +13,7 @@ namespace NPC2.Core.Services;
 public class EventLogger
 {
     private const string LogFileName = "EventLog.html";
-    private static readonly object _logLock = new();
+    private static readonly object LogLock = new();
 
     private readonly Settings _settings;
     private readonly string _logPath;
@@ -31,13 +32,13 @@ public class EventLogger
     private void InitializeLog()
     {
         // Always clear the log on startup to keep it fresh
-        lock (_logLock)
+        lock (LogLock)
         {
             try
             {
                 File.WriteAllText(_logPath, HtmlLog.Prologue("NPC Plugin Chooser 2 — Event Log", new[]
                 {
-                    new KeyValuePair<string, string>("Initialized", DateTime.Now.ToString()),
+                    new KeyValuePair<string, string>("Initialized", DateTime.Now.ToString(CultureInfo.InvariantCulture)),
                     new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
                 }));
                 _initialized = true;
@@ -56,7 +57,7 @@ public class EventLogger
             return;
         }
 
-        lock (_logLock)
+        lock (LogLock)
         {
             if (!_initialized)
             {
@@ -68,7 +69,7 @@ public class EventLogger
                 File.AppendAllText(_logPath, HtmlLog.Row(
                     HtmlLog.SeverityFromCategory(category),
                     message,
-                    time: DateTime.Now.ToString("HH:mm:ss.fff"),
+                    time: LogClock.Time(),
                     chip: category));
             }
             catch (Exception ex)
@@ -85,7 +86,7 @@ public class EventLogger
             return;
         }
 
-        lock (_logLock)
+        lock (LogLock)
         {
             if (!_initialized)
             {

@@ -49,7 +49,7 @@ public sealed class ModIssuesCache
                 return;
             }
 
-            ModIssuesCacheFile? loaded = JSONhandler<ModIssuesCacheFile>.LoadJSONFile(
+            ModIssuesCacheFile? loaded = JSONhandler.LoadJSONFile<ModIssuesCacheFile>(
                 CacheFilePath, out bool success, out _);
             if (success && loaded != null && loaded.Version == ModIssuesCacheFile.CurrentVersion)
             {
@@ -176,7 +176,7 @@ public sealed class ModIssuesCache
 
         return Task.Run(() =>
         {
-            JSONhandler<ModIssuesCacheFile>.SaveJSONFile(snapshot, CacheFilePath, out _, out _);
+            JSONhandler.SaveJSONFile<ModIssuesCacheFile>(snapshot, CacheFilePath, out _, out _);
         });
     }
 

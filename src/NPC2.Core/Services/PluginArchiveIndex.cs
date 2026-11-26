@@ -18,7 +18,7 @@ public static class PluginArchiveIndex
         }
     }
 
-    private static readonly ConcurrentDictionary<string, Lazy<DirectoryIndex>> _cache =
+    private static readonly ConcurrentDictionary<string, Lazy<DirectoryIndex>> Cache =
         new(StringComparer.OrdinalIgnoreCase);
 
     public static HashSet<string> GetOwnedBsaFiles(Mutagen.Bethesda.Plugins.ModKey modKey, string directory)
@@ -28,7 +28,7 @@ public static class PluginArchiveIndex
             return new HashSet<string>();
         }
 
-        DirectoryIndex index = _cache.GetOrAdd(directory, dir => new Lazy<DirectoryIndex>(() => BuildIndex(dir))).Value;
+        DirectoryIndex index = Cache.GetOrAdd(directory, dir => new Lazy<DirectoryIndex>(() => BuildIndex(dir))).Value;
 
         string currentPluginBase = Path.GetFileNameWithoutExtension(modKey.FileName.ToString());
 
@@ -41,7 +41,7 @@ public static class PluginArchiveIndex
         return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
-    public static void Invalidate(string directory) => _cache.TryRemove(directory, out _);
+    public static void Invalidate(string directory) => Cache.TryRemove(directory, out _);
 
     private static DirectoryIndex BuildIndex(string directory)
     {
@@ -54,7 +54,8 @@ public static class PluginArchiveIndex
         var allPluginBases = Auxilliary.ValidPluginExtensions
             .SelectMany(ext => Directory.EnumerateFiles(directory, $"*{ext}", SearchOption.TopDirectoryOnly))
             .Select(Path.GetFileNameWithoutExtension)
-            .Where(n => !string.IsNullOrEmpty(n))
+            .OfType<string>()
+            .Where(n => n.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(n => n!.Length)
             .ToList();

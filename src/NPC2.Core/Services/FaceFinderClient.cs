@@ -1,4 +1,3 @@
-
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -43,20 +42,20 @@ public class FaceFinderClient
     private readonly Settings _settings;
     private readonly EventLogger _eventLogger;
     private readonly string _apiKey = GetAPIKey();
-    private static readonly HttpClient _httpClient = new();
+    private static readonly HttpClient SharedHttpClient = new();
     private const string ApiBaseUrl = "https://npcfacefinder.com";
     public const string MetadataFileExtension = ".ffmeta.json";
     // Anchored to the exe dir — the txt-era logger used a bare relative path, which under a
     // mod-manager launch could land in whatever the process working directory happened to be.
     private static readonly string LogFilePath =
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "FaceFinderLog.html");
-    private static bool _isLogCleared = false;
-    private static bool _logPrologueWritten = false;
-    private static readonly object _logLock = new();
+    private static bool _isLogCleared;
+    private static bool _logPrologueWritten;
+    private static readonly object LogLock = new();
 
-    private const byte _xorKey = 0x55;
+    private const byte XorKey = 0x55;
 
-    private static readonly byte[] _obfuscatedBytes =
+    private static readonly byte[] ObfuscatedBytes =
     {
         0x1B, 0x05, 0x16, 0x13, 0x13, 0x78, 0x0F, 0x2C, 0x12, 0x0D, 0x67, 0x0F, 0x10, 0x31, 0x3B, 0x20, 0x3E, 0x30,
         0x26, 0x63, 0x31, 0x20, 0x6C, 0x63, 0x1D, 0x2D, 0x06, 0x3B, 0x6C, 0x05, 0x11, 0x2C, 0x24, 0x3E, 0x63, 0x62,
@@ -143,7 +142,7 @@ public class FaceFinderClient
                     badge: badge, badgeSeverity: badgeSeverity, open: false));
 
                 sb.Append(HtmlLog.Row(HtmlLogSeverity.Info, uri,
-                    time: DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), chip: "request"));
+                    time: LogClock.Stamp(), chip: "request"));
 
                 // Request headers (redacting the API key) as one field-chip row.
                 var headerFields = request.Headers
@@ -171,7 +170,7 @@ public class FaceFinderClient
 
                 sb.Append(HtmlLog.SectionClose);
 
-                lock (_logLock)
+                lock (LogLock)
                 {
                     if (!_logPrologueWritten)
                     {
@@ -179,7 +178,7 @@ public class FaceFinderClient
                             "NPC Plugin Chooser 2 — FaceFinder Request Log", new[]
                             {
                                 new KeyValuePair<string, string>("Started",
-                                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                                    LogClock.Stamp()),
                                 new KeyValuePair<string, string>("Server", ApiBaseUrl),
                             }));
                         _logPrologueWritten = true;
@@ -259,7 +258,7 @@ public class FaceFinderClient
                 HttpResponseMessage? response = null;
                 try
                 {
-                    response = await _httpClient.SendAsync(request);
+                    response = await SharedHttpClient.SendAsync(request);
                     string content = await response.Content.ReadAsStringAsync();
                     await LogInteractionAsync(request, response, content);
 
@@ -273,7 +272,7 @@ public class FaceFinderClient
                         DateParseHandling = DateParseHandling.None
                     });
 
-                    if (results == null || !results.Any())
+                    if (results == null || results.Count == 0)
                     {
                         continue;
                     }
@@ -341,7 +340,7 @@ public class FaceFinderClient
             HttpResponseMessage? response = null;
             try
             {
-                response = await _httpClient.SendAsync(request);
+                response = await SharedHttpClient.SendAsync(request);
                 string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
@@ -438,7 +437,7 @@ public class FaceFinderClient
                 HttpResponseMessage? response = null;
                 try
                 {
-                    response = await _httpClient.SendAsync(request);
+                    response = await SharedHttpClient.SendAsync(request);
                     string content = await response.Content.ReadAsStringAsync();
                     await LogInteractionAsync(request, response, content);
 
@@ -452,7 +451,7 @@ public class FaceFinderClient
                         DateParseHandling = DateParseHandling.None
                     });
 
-                    if (page == null || !page.Any())
+                    if (page == null || page.Count == 0)
                     {
                         continue;
                     }
@@ -525,7 +524,7 @@ public class FaceFinderClient
             HttpResponseMessage? response = null;
             try
             {
-                response = await _httpClient.SendAsync(request);
+                response = await SharedHttpClient.SendAsync(request);
                 string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
@@ -598,7 +597,7 @@ public class FaceFinderClient
 
             try
             {
-                HttpResponseMessage response = await _httpClient.SendAsync(request);
+                HttpResponseMessage response = await SharedHttpClient.SendAsync(request);
                 string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
@@ -612,7 +611,7 @@ public class FaceFinderClient
                     DateParseHandling = DateParseHandling.None
                 });
 
-                if (results == null || !results.Any())
+                if (results == null || results.Count == 0)
                 {
                     break; // No more pages
                 }
@@ -662,7 +661,7 @@ public class FaceFinderClient
 
         try
         {
-            HttpResponseMessage response = await _httpClient.SendAsync(request);
+            HttpResponseMessage response = await SharedHttpClient.SendAsync(request);
 
             content = await response.Content.ReadAsStringAsync();
 
@@ -778,7 +777,7 @@ public class FaceFinderClient
         }
     }
 
-    public async Task<FaceFinderMetadata?> ReadMetadataAsync(string imagePath)
+    public static async Task<FaceFinderMetadata?> ReadMetadataAsync(string imagePath)
     {
         string metadataPath = imagePath + MetadataFileExtension;
         if (!File.Exists(metadataPath))
@@ -838,7 +837,7 @@ public class FaceFinderClient
 
                 try
                 {
-                    HttpResponseMessage response = await _httpClient.SendAsync(request);
+                    HttpResponseMessage response = await SharedHttpClient.SendAsync(request);
 
                     string content = await response.Content.ReadAsStringAsync();
 
@@ -854,7 +853,7 @@ public class FaceFinderClient
                         DateParseHandling = DateParseHandling.None
                     });
 
-                    if (results != null && results.Any())
+                    if (results != null && results.Count > 0)
                     {
                         foundDataOnThisPage = true;
 
@@ -909,7 +908,7 @@ public class FaceFinderClient
             currentPage++;
         }
 
-        _eventLogger.Log($"FaceFinder Client: Returned {distinctFaces.Count()} appearance mods for {npcFormKey}");
+        _eventLogger.Log($"FaceFinder Client: Returned {distinctFaces.Count} appearance mods for {npcFormKey}");
         return distinctFaces.Values.ToList();
     }
 
@@ -946,7 +945,7 @@ public class FaceFinderClient
             HttpResponseMessage? response = null;
             try
             {
-                response = await _httpClient.SendAsync(request);
+                response = await SharedHttpClient.SendAsync(request);
                 string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
@@ -1064,11 +1063,11 @@ public class FaceFinderClient
 
     private static string GetAPIKey()
     {
-        byte[] decoded = new byte[_obfuscatedBytes.Length];
+        byte[] decoded = new byte[ObfuscatedBytes.Length];
 
-        for (int i = 0; i < _obfuscatedBytes.Length; i++)
+        for (int i = 0; i < ObfuscatedBytes.Length; i++)
         {
-            decoded[i] = (byte)(_obfuscatedBytes[i] ^ _xorKey);
+            decoded[i] = (byte)(ObfuscatedBytes[i] ^ XorKey);
         }
 
         return Encoding.UTF8.GetString(decoded);

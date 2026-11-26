@@ -1,3 +1,4 @@
+using System.Globalization;
 using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
@@ -11,7 +12,7 @@ namespace NPC2.Core.Services;
 public static class StartupLogger
 {
     private static HtmlLogWriter? _writer;
-    private static readonly object _lock = new();
+    private static readonly object Lock = new();
     private static bool _isEnabled;
 
     private const string TriggerFileName = "LogStartup.txt";
@@ -46,7 +47,7 @@ public static class StartupLogger
 
     private static void Enable()
     {
-        lock (_lock)
+        lock (Lock)
         {
             if (_isEnabled)
             {
@@ -58,10 +59,10 @@ public static class StartupLogger
                 string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFileName);
                 _writer = new HtmlLogWriter(logPath, "NPC Plugin Chooser 2 — Startup Log", new[]
                 {
-                    new KeyValuePair<string, string>("Started", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")),
+                    new KeyValuePair<string, string>("Started", LogClock.StampMs()),
                     new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
                     new KeyValuePair<string, string>("OS", Environment.OSVersion.ToString()),
-                    new KeyValuePair<string, string>("Processors", Environment.ProcessorCount.ToString()),
+                    new KeyValuePair<string, string>("Processors", Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture)),
                 });
                 _isEnabled = true;
             }
@@ -85,15 +86,15 @@ public static class StartupLogger
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             try
             {
                 _writer?.WriteRow(
                     HtmlLog.SeverityFromCategory(category),
                     message,
-                    time: DateTime.Now.ToString("HH:mm:ss.fff"),
-                    thread: $"T{Thread.CurrentThread.ManagedThreadId}",
+                    time: LogClock.Time(),
+                    thread: $"T{Environment.CurrentManagedThreadId}",
                     chip: category);
             }
             catch
@@ -113,7 +114,7 @@ public static class StartupLogger
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             try
             {
@@ -134,7 +135,7 @@ public static class StartupLogger
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             try
             {
@@ -142,8 +143,8 @@ public static class StartupLogger
                 _writer?.WriteRow(
                     HtmlLogSeverity.Info,
                     "No mods folder configured — deferring log completion until folder is selected.",
-                    time: DateTime.Now.ToString("HH:mm:ss.fff"),
-                    thread: $"T{Thread.CurrentThread.ManagedThreadId}",
+                    time: LogClock.Time(),
+                    thread: $"T{Environment.CurrentManagedThreadId}",
                     chip: "INFO");
             }
             catch { }
@@ -160,7 +161,7 @@ public static class StartupLogger
             return;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             try
             {
@@ -168,8 +169,8 @@ public static class StartupLogger
                 _writer?.WriteRow(
                     HtmlLogSeverity.Success,
                     "Startup complete.",
-                    time: DateTime.Now.ToString("HH:mm:ss.fff"),
-                    thread: $"T{Thread.CurrentThread.ManagedThreadId}",
+                    time: LogClock.Time(),
+                    thread: $"T{Environment.CurrentManagedThreadId}",
                     chip: "DONE");
                 _writer?.Dispose();
                 _writer = null;

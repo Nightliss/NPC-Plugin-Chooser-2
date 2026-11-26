@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -37,6 +38,7 @@ public class Validator : OptionalUIModule
     /// identical explanation on every line. <see cref="ToLine"/> is the flat form used by the run
     /// log and by callers that only want a human-readable string.
     /// </summary>
+    /// <param name="Reason">Why the selection was rejected; shared by every rejection of the same kind.</param>
     /// <param name="NpcFormKey">Flat form of the target NPC's FormKey, appended to the display
     /// name by <see cref="NpcLabel"/>. Optional so callers predating it still compile.</param>
     /// <param name="Detail">What is specific to THIS NPC under a shared <paramref name="Reason"/>,
@@ -91,13 +93,13 @@ public class Validator : OptionalUIModule
         foreach (IGrouping<string, InvalidSelection> reasonGroup in entries.GroupBy(e => e.Reason, StringComparer.Ordinal))
         {
             int count = reasonGroup.Count();
-            sb.AppendLine($"{reasonGroup.Key} ({count} selection{(count == 1 ? string.Empty : "s")}):");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{reasonGroup.Key} ({count} selection{(count == 1 ? string.Empty : "s")}):");
             foreach (IGrouping<string, InvalidSelection> modGroup in reasonGroup.GroupBy(e => e.ModName, StringComparer.OrdinalIgnoreCase))
             {
-                sb.AppendLine($"- {modGroup.Key}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- {modGroup.Key}");
                 foreach (InvalidSelection? entry in modGroup)
                 {
-                    sb.AppendLine($"-- {entry.NpcLabelWithDetail}");
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"-- {entry.NpcLabelWithDetail}");
                 }
             }
 
@@ -148,7 +150,7 @@ public class Validator : OptionalUIModule
 
         Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> selections = _settings.SelectedAppearanceMods;
 
-        if (selections == null || !selections.Any())
+        if (selections == null || selections.Count == 0)
         {
             AppendLog("No selections to screen.");
             // Return an empty report if there's nothing to do.
@@ -228,7 +230,8 @@ public class Validator : OptionalUIModule
 
             using (ContextualPerformanceTracer.Trace("Validator.ResolveNpcOverride"))
             {
-                if (!_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out winningNpcOverride))
+                ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache = _environmentStateProvider.RequiredLinkCache;
+                if (!linkCache.TryResolve<INpcGetter>(npcFormKey, out winningNpcOverride))
                 {
                     string errorMsg =
                         $"Could not resolve winning NPC override for {npcFormKey}. The NPC may not exist in your current load order. This selection will be skipped.";
@@ -259,7 +262,7 @@ public class Validator : OptionalUIModule
                     !npcFormKey.Equals(appearanceNpcFormKey))
                 {
                     string appearanceNpcIdenentifier = appearanceNpcFormKey.ToString();
-                    if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey,
+                    if (_environmentStateProvider.RequiredLinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey,
                             out INpcGetter? appearanceNpcGetter) && appearanceNpcGetter != null)
                     {
                         appearanceNpcIdenentifier = Auxilliary.GetLogString(appearanceNpcGetter, _settings.LocalizationLanguage);
@@ -322,7 +325,7 @@ public class Validator : OptionalUIModule
             using (ContextualPerformanceTracer.Trace("Validator.CheckFolderPaths"))
             {
 
-                if (appearanceModSetting.CorrespondingFolderPaths.Any() &&
+                if (appearanceModSetting.CorrespondingFolderPaths.Count > 0 &&
                     !appearanceModSetting.CorrespondingFolderPaths.Any(path =>
                         _assetHandler.IsModFolderPathCached(appearanceModSetting.DisplayName, path)))
                 {
@@ -348,7 +351,7 @@ public class Validator : OptionalUIModule
                     // ResolveTarget.Origin) and paired with this mod's FaceGen files — so that
                     // record must actually resolve. Catch a missing defining plugin here instead
                     // of letting the patcher silently skip the NPC mid-run.
-                    if (!_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey, out _,
+                    if (!_environmentStateProvider.RequiredLinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey, out _,
                             ResolveTarget.Origin))
                     {
                         string errorMsg =
@@ -365,7 +368,7 @@ public class Validator : OptionalUIModule
                 {
                     sourcePlugin = disambiguatedPlugin;
                 }
-                else if (appearanceModSetting.AvailablePluginsForNpcs.TryGetValue(appearanceNpcFormKey, out List<ModKey>? availablePlugins) && availablePlugins.Any())
+                else if (appearanceModSetting.AvailablePluginsForNpcs.TryGetValue(appearanceNpcFormKey, out List<ModKey>? availablePlugins) && availablePlugins.Count > 0)
                 {
                     // Must match the plugin the PATCHER will use, or screening vets the wrong
                     // plugin's masters and clears a selection that then fails the save. See
@@ -383,7 +386,7 @@ public class Validator : OptionalUIModule
 
                 if (sourcePlugin.HasValue && !sourcePlugin.Value.IsNull)
                 {
-                    HashSet<ModKey> masters;
+                    HashSet<ModKey>? masters;
                     // Try to get the master list from the cache first.
                     if (!_masterPluginCache.TryGetValue(sourcePlugin.Value, out masters))
                     {
@@ -863,7 +866,7 @@ public class Validator : OptionalUIModule
         {
             candidates = candidates.Concat(donor.EnumerateFormLinks()
                 .Where(l => !l.FormKey.IsNull)
-                .Select(l => (WholeRecordSweepField, l.FormKey, l.Type)));
+                .Select(l => (WholeRecordSweepField, l.FormKey, (Type?)l.Type)));
         }
 
         IReadOnlySet<FormKey> implicitRecords = GetImplicitRecordFormKeys();
@@ -1043,7 +1046,7 @@ public class Validator : OptionalUIModule
             return true;
         }
 
-        return linkCache.TryResolve(key, out _);
+        return linkCache.TryResolve(key, typeof(IMajorRecordGetter), out _);
     }
 
     /// <summary>
@@ -1116,7 +1119,7 @@ public class Validator : OptionalUIModule
     /// <summary>Mirrors the patcher's own outfit resolution (per-NPC override, else the mod's
     /// setting) so screening judges DefaultOutfit only when it is actually copied. Pure.</summary>
     private static bool ResolveIncludeOutfit(ModSetting appearanceModSetting, FormKey npcFormKey,
-        IReadOnlyDictionary<FormKey, OutfitOverride> npcOutfitOverrides)
+        Dictionary<FormKey, OutfitOverride> npcOutfitOverrides)
     {
         if (!npcOutfitOverrides.TryGetValue(npcFormKey, out OutfitOverride choice))
         {

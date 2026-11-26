@@ -55,7 +55,7 @@ public static class TextureUploadPolicy
 
 /// <summary>
 /// Dev-only A/B escape hatch for the render harness (see
-/// <see cref="RenderHarnessRunner"/>'s click-simulation mode): when
+/// <c>RenderHarnessRunner</c>'s click-simulation mode): when
 /// <see cref="ForceLegacy"/> is set, mugshot renders run the pre-2.8.0
 /// resolution algorithm — no engine-order mode (the request-level
 /// <c>AllowLoadOrderFallback</c> stays off), wig/worn-headgear overrides are
@@ -72,7 +72,13 @@ public static class RenderResolutionMode
 {
     /// <summary>True = render with the pre-2.8.0 strict resolution. Volatile:
     /// flipped by the harness between phases while render workers run.</summary>
-    public static volatile bool ForceLegacy;
+    public static bool ForceLegacy
+    {
+        get => _forceLegacy;
+        set => _forceLegacy = value;
+    }
+
+    private static volatile bool _forceLegacy;
 }
 
 /// <summary>

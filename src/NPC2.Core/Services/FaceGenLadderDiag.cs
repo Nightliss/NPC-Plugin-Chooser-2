@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
 
@@ -29,7 +30,7 @@ public static class FaceGenLadderDiag
     private static bool _fileTriggerPresent;
 
     // Keyed by target FormKey so a re-processed NPC replaces rather than duplicates its row.
-    private static readonly ConcurrentDictionary<string, FaceGenLadderDecision> _byNpc =
+    private static readonly ConcurrentDictionary<string, FaceGenLadderDecision> ByNpc =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Presence of <c>LogFaceGenLadder.txt</c> next to the exe force-enables the report.
@@ -57,7 +58,7 @@ public static class FaceGenLadderDiag
     /// <summary>Clears accumulated rows. Called at the start of a patch run.</summary>
     public static void Reset()
     {
-        _byNpc.Clear();
+        ByNpc.Clear();
     }
 
     public static void Record(FaceGenLadderDecision decision)
@@ -67,13 +68,13 @@ public static class FaceGenLadderDiag
             return;
         }
 
-        _byNpc[decision.Inputs.TargetFormKey.ToString()] = decision;
+        ByNpc[decision.Inputs.TargetFormKey.ToString()] = decision;
     }
 
     /// <summary>Every verdict captured this run, ordered so the rare rows sort first — those are
     /// the ones worth spawning in game, and the harness samples straight off this order.</summary>
     public static IReadOnlyList<FaceGenLadderDecision> Decisions =>
-        _byNpc.Values
+        ByNpc.Values
             .OrderByDescending(d => d.Abort)
             .ThenByDescending(d => (int)d.Row)
             .ThenBy(d => d.Inputs.NpcIdentifier, StringComparer.OrdinalIgnoreCase)
@@ -83,7 +84,7 @@ public static class FaceGenLadderDiag
     /// alongside its other artifacts; null writes next to the exe like the other diagnostics.</summary>
     public static string? Flush(string? outputDirectory = null)
     {
-        if (!IsEnabled || _byNpc.IsEmpty)
+        if (!IsEnabled || ByNpc.IsEmpty)
         {
             return null;
         }
@@ -99,16 +100,16 @@ public static class FaceGenLadderDiag
         {
             FaceGenLadderInputs i = d.Inputs;
             sb.AppendLine(string.Join(",",
-                Csv(i.NpcIdentifier), Csv(i.TargetFormKey.ToString()), Csv(i.DonorFormKey.ToString()),
-                Csv(i.SubjectFormKey.ToString()), i.ChainStatus, Csv(i.ModName), i.Mode,
+                CsvField.Escape(i.NpcIdentifier), CsvField.Escape(i.TargetFormKey.ToString()), CsvField.Escape(i.DonorFormKey.ToString()),
+                CsvField.Escape(i.SubjectFormKey.ToString()), i.ChainStatus, CsvField.Escape(i.ModName), i.Mode,
                 i.FlattenTemplateChain, (int)d.Row,
                 i.SourceNif, i.SourceDds, i.SourceHasPluginRecord, i.OriginRecordExists,
-                i.OriginNif, i.OriginDds, i.WinnerNifExists, Csv(i.WinnerNifOwner), i.WinnerDdsExists,
+                i.OriginNif, i.OriginDds, i.WinnerNifExists, CsvField.Escape(i.WinnerNifOwner), i.WinnerDdsExists,
                 Tri(i.SourceNifCompatible), Tri(i.OriginNifCompatible), Tri(i.WinnerNifCompatible),
                 d.CompatibilityEvaluated,
                 d.NifChoice, d.DdsChoice, d.ForwardOriginRecord,
-                Csv(d.PlannedAction), Csv(d.LegacyAction), d.Abort, Csv(d.AbortReason), Csv(d.LogLine),
-                Csv(i.ChainTrace)));
+                CsvField.Escape(d.PlannedAction), CsvField.Escape(d.LegacyAction), d.Abort, CsvField.Escape(d.AbortReason), CsvField.Escape(d.LogLine),
+                CsvField.Escape(i.ChainTrace)));
         }
 
         string dir = outputDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
@@ -126,19 +127,4 @@ public static class FaceGenLadderDiag
     }
 
     private static string Tri(bool? v) => v.HasValue ? v.Value.ToString() : "NotEvaluated";
-
-    private static string Csv(string? field)
-    {
-        if (string.IsNullOrEmpty(field))
-        {
-            return string.Empty;
-        }
-
-        if (field.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
-        {
-            return field;
-        }
-
-        return "\"" + field.Replace("\"", "\"\"") + "\"";
-    }
 }

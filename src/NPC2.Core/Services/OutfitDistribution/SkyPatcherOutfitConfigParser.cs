@@ -47,7 +47,7 @@ public class SkyPatcherOutfitConfigParser
     /// <paramref name="excludeRelativePath"/> lets the caller drop NPC2's own
     /// output ini (it is simulated from live state instead).
     /// </summary>
-    public List<DiscoveredConfig> DiscoverConfigFiles(
+    public static List<DiscoveredConfig> DiscoverConfigFiles(
         string npcRootFolder,
         Func<string, bool> isPluginInstalled,
         Func<string, bool>? excludeRelativePath = null)
@@ -169,7 +169,7 @@ public class SkyPatcherOutfitConfigParser
 
     /// <summary>Parses one config file's lines, returning only instructions
     /// that carry an <c>outfitDefault=</c> directive.</summary>
-    public List<SkyPatcherOutfitInstruction> ParseFile(IReadOnlyList<string> lines, string relativePath)
+    public static List<SkyPatcherOutfitInstruction> ParseFile(IReadOnlyList<string> lines, string relativePath)
     {
         var result = new List<SkyPatcherOutfitInstruction>();
         for (int i = 0; i < lines.Count; i++)
@@ -327,7 +327,7 @@ public class SkyPatcherOutfitConfigParser
     /// <item>A line with no selection filters at all patches every NPC.</item>
     /// </list>
     /// </summary>
-    public MatchResult MatchesNpc(
+    public static MatchResult MatchesNpc(
         SkyPatcherOutfitInstruction instruction,
         NpcRuntimeFacts facts,
         Func<string, FormKey?> resolveIdentifier)
@@ -373,7 +373,7 @@ public class SkyPatcherOutfitConfigParser
     /// <summary>Mirrors npc.cpp findObject: categories are OR'd in source
     /// order (each only consulted while not yet found), then gender and the
     /// exclusion / restrictTo filters veto.</summary>
-    private bool FindObject(
+    private static bool FindObject(
         SkyPatcherOutfitInstruction line,
         NpcRuntimeFacts facts,
         Func<string, FormKey?> resolve)

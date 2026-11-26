@@ -1,4 +1,4 @@
-
+using System.Globalization;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Exceptions;
@@ -20,42 +20,42 @@ public class ExceptionLogger
         if (e is not ReactiveUI.UnhandledErrorException || e.InnerException is null)
         {
             string branchLabel = string.IsNullOrEmpty(branch) ? "" : $" (branch {branch})";
-            error.AppendLine().AppendLine($"======= Layer {layer}{branchLabel}:")
-                .AppendLine($"{e.GetType().FullName}: {e.Message}");
+            error.AppendLine().AppendLine(CultureInfo.InvariantCulture, $"======= Layer {layer}{branchLabel}:")
+                .AppendLine(CultureInfo.InvariantCulture, $"{e.GetType().FullName}: {e.Message}");
 
             // Mutagen stores this context separately from Message and StackTrace.
             if (e is RecordException recordException)
             {
                 if (recordException.ModKey is { } modKey)
                 {
-                    error.AppendLine($"Plugin: {modKey.FileName}");
+                    error.AppendLine(CultureInfo.InvariantCulture, $"Plugin: {modKey.FileName}");
                 }
 
                 if (recordException.FormKey is { } formKey)
                 {
-                    error.AppendLine($"Record: {formKey}");
+                    error.AppendLine(CultureInfo.InvariantCulture, $"Record: {formKey}");
                 }
 
                 if (recordException.RecordType is { } recordType)
                 {
-                    error.AppendLine($"Record type: {recordType.FullName}");
+                    error.AppendLine(CultureInfo.InvariantCulture, $"Record type: {recordType.FullName}");
                 }
 
                 if (!string.IsNullOrWhiteSpace(recordException.EditorID))
                 {
-                    error.AppendLine($"Editor ID: {recordException.EditorID}");
+                    error.AppendLine(CultureInfo.InvariantCulture, $"Editor ID: {recordException.EditorID}");
                 }
             }
 
             if (e is ModGroupsMalformedException { ModPath: { } modPath })
             {
-                error.AppendLine($"Plugin: {modPath.ModKey.FileName}")
-                    .AppendLine($"Plugin path: {modPath.Path}");
+                error.AppendLine(CultureInfo.InvariantCulture, $"Plugin: {modPath.ModKey.FileName}")
+                    .AppendLine(CultureInfo.InvariantCulture, $"Plugin path: {modPath.Path}");
             }
 
             if (e is TooManyMastersException tooManyMastersException)
             {
-                error.AppendLine($"Plugin: {tooManyMastersException.CurrentMod.FileName}")
+                error.AppendLine(CultureInfo.InvariantCulture, $"Plugin: {tooManyMastersException.CurrentMod.FileName}")
                     .AppendLine("Current Masters:");
                 foreach (ModKey master in tooManyMastersException.Masters)
                 {

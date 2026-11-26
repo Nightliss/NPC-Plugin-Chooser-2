@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda;
@@ -85,7 +86,7 @@ public class PatchRunService
     {
         try
         {
-            if (_settings.ModSettings == null || !_settings.ModSettings.Any())
+            if (_settings.ModSettings == null || _settings.ModSettings.Count == 0)
             {
                 host.Log("ERROR: No Mod Settings configured. Aborting.", true);
                 return PatchRunOutcome.NoModSettings;
@@ -115,7 +116,7 @@ public class PatchRunService
 
             _patcher.RecordScreenedOutNpcs(_validator.GetRejectedSelections());
 
-            if (validationReport.InvalidSelections.Any())
+            if (validationReport.InvalidSelections.Count > 0)
             {
                 host.WaitingForUser();
 
@@ -143,7 +144,7 @@ public class PatchRunService
                 ModKey.FromName(_environmentStateProvider.OutputPluginName, ModType.Plugin),
                 _environmentStateProvider.SkyrimVersion);
 
-            if (_settings.SplitOutput && validSelections.Any())
+            if (_settings.SplitOutput && validSelections.Count > 0)
             {
                 host.Log("\nSplitting output based on user settings...", forceLog: true);
                 List<PatchingBatch> batches = CreatePatchingBatches(validSelections);
@@ -200,7 +201,7 @@ public class PatchRunService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        if (!outfitForwardingMods.Any())
+        if (outfitForwardingMods.Count == 0)
         {
             return true;
         }
@@ -209,7 +210,7 @@ public class PatchRunService
 
         var warning = new StringBuilder(HandlingModeDisplay.SkyPatcherForwardToOutfitWarning);
         warning.AppendLine().AppendLine();
-        warning.AppendLine($"Wigs forward to outfits for {outfitForwardingMods.Count} mod(s):");
+        warning.AppendLine(CultureInfo.InvariantCulture, $"Wigs forward to outfits for {outfitForwardingMods.Count} mod(s):");
         foreach (string? modName in outfitForwardingMods)
         {
             warning.AppendLine("    " + modName);
@@ -238,7 +239,7 @@ public class PatchRunService
         var keywordMods = modSettingsMap.Values.Where(ms => ms.Keywords.Any(k => !string.IsNullOrWhiteSpace(k)))
             .Select(ms => ms.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-        if (!outfitMods.Any() && !keywordMods.Any())
+        if (outfitMods.Count == 0 && keywordMods.Count == 0)
         {
             return true;
         }
@@ -249,9 +250,9 @@ public class PatchRunService
             "Recast-only output applies faces but cannot deliver race changes, outfits or keywords. " +
             "Cross-race selections that would not render correctly are skipped during screening.");
         message.AppendLine().AppendLine();
-        if (outfitMods.Any())
+        if (outfitMods.Count > 0)
         {
-            message.AppendLine($"Include Outfits is on for {outfitMods.Count} mod(s); their outfits will not be applied:");
+            message.AppendLine(CultureInfo.InvariantCulture, $"Include Outfits is on for {outfitMods.Count} mod(s); their outfits will not be applied:");
             foreach (string? name in outfitMods)
             {
                 message.AppendLine("    " + name);
@@ -259,9 +260,9 @@ public class PatchRunService
 
             message.AppendLine();
         }
-        if (keywordMods.Any())
+        if (keywordMods.Count > 0)
         {
-            message.AppendLine($"{keywordMods.Count} mod(s) add keywords, which will not be applied:");
+            message.AppendLine(CultureInfo.InvariantCulture, $"{keywordMods.Count} mod(s) add keywords, which will not be applied:");
             foreach (string? name in keywordMods)
             {
                 message.AppendLine("    " + name);
@@ -330,7 +331,7 @@ public class PatchRunService
     private List<PatchingBatch> CreatePatchingBatches(List<KeyValuePair<FormKey, ScreeningResult>> validSelections)
     {
         var batches = new List<PatchingBatch>();
-        if (!validSelections.Any())
+        if (validSelections.Count == 0)
         {
             return batches;
         }
@@ -343,7 +344,8 @@ public class PatchRunService
             string raceKey = string.Empty;
             if (_settings.SplitOutputByRace)
             {
-                raceKey = npc.Race.TryResolve(_environmentStateProvider.LinkCache, out var raceRecord)
+                ILinkCache<ISkyrimMod, ISkyrimModGetter> raceLinkCache = _environmentStateProvider.RequiredLinkCache;
+                raceKey = npc.Race.TryResolve<IRaceGetter>(raceLinkCache, out IRaceGetter? raceRecord)
                     ? (raceRecord.EditorID ?? "UnknownRace")
                     : "UnknownRace";
             }
@@ -379,7 +381,7 @@ public class PatchRunService
 
                 if (totalInGroup > maxNpcsPerPlugin)
                 {
-                    nameParts.Add(subBatchCounter.ToString());
+                    nameParts.Add(subBatchCounter.ToString(CultureInfo.InvariantCulture));
                 }
 
                 string batchSuffix = string.Join("_", nameParts.Where(s => !string.IsNullOrEmpty(s)));

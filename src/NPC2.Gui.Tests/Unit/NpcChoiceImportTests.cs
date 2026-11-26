@@ -27,7 +27,7 @@ public class NpcChoiceImportTests
             [Target] = new("Base Game", Target),
             ["013475:Skyrim.esm"] = new("Shared Faces", Donor)
         };
-        string json = JSONhandler<Dictionary<string, NpcChoiceDto>>.Serialize(exported, out bool saved, out string? error);
+        string json = JSONhandler.Serialize<Dictionary<string, NpcChoiceDto>>(exported, out bool saved, out string? error);
         saved.Should().BeTrue(error);
         json.Should().NotContain("SourceNpcWasInferred");
 
@@ -60,7 +60,7 @@ public class NpcChoiceImportTests
             SkippedNpcs = new() { [FormKey.Factory("013475:Skyrim.esm")] = "Skipped by screening" },
             AssetDependencies = new() { LooseFiles = ["textures/example.dds"] }
         };
-        string json = JSONhandler<NpcToken>.Serialize(token, out bool saved, out string? error);
+        string json = JSONhandler.Serialize<NpcToken>(token, out bool saved, out string? error);
         saved.Should().BeTrue(error);
 
         Dictionary<string, NpcChoiceDto?> choices = Parse(json);

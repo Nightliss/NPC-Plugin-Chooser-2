@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Reflection;
 using DynamicData;
 using Mutagen.Bethesda;
@@ -7,6 +8,7 @@ using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
 using NPC2.Core.Models;
+using NPC2.Core.Services.Logging;
 using Activator = System.Activator; // For Noggog.ExtendedList<>
 
 namespace NPC2.Core.Services;
@@ -67,7 +69,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
     public void FinalizeLog()
     {
         // Do nothing if no warnings were logged.
-        if (!_internalLog.Any())
+        if (_internalLog.Count == 0)
         {
             return;
         }
@@ -80,16 +82,16 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
             // Write all captured warnings to the file.
             var doc = new Logging.HtmlLogDocument("NPC2 — Delta Patching Log", new[]
             {
-                new KeyValuePair<string, string>("Generated", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                new KeyValuePair<string, string>("Generated", LogClock.Stamp()),
             });
             foreach (string warning in _internalLog)
             {
                 doc.AddRow(Logging.HtmlLogSeverity.Warning, warning);
             }
-            if (_affectedNpcLogStrings.Any())
+            if (_affectedNpcLogStrings.Count > 0)
             {
                 doc.BeginSection("Affected NPCs",
-                    badge: _affectedNpcLogStrings.Count.ToString(),
+                    badge: _affectedNpcLogStrings.Count.ToString(CultureInfo.InvariantCulture),
                     badgeSeverity: Logging.HtmlLogSeverity.Warning);
                 foreach (string? npcLogString in _affectedNpcLogStrings.OrderBy(s => s))
                 {
@@ -100,15 +102,15 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
 
             // Build the summary message with affected NPCs
             var summaryBuilder = new System.Text.StringBuilder();
-            summaryBuilder.Append($"Some exceptions were encountered during delta patching. This is probably not a problem, but if an NPC with handled overrides does not look right in-game, see the logged exceptions at {logPath}");
+            summaryBuilder.Append(CultureInfo.InvariantCulture, $"Some exceptions were encountered during delta patching. This is probably not a problem, but if an NPC with handled overrides does not look right in-game, see the logged exceptions at {logPath}");
 
-            if (_affectedNpcLogStrings.Any())
+            if (_affectedNpcLogStrings.Count > 0)
             {
                 summaryBuilder.AppendLine();
                 summaryBuilder.AppendLine("Affected NPCs:");
                 foreach (string? npcLogString in _affectedNpcLogStrings.OrderBy(s => s))
                 {
-                    summaryBuilder.AppendLine($"  - {npcLogString}");
+                    summaryBuilder.AppendLine(CultureInfo.InvariantCulture, $"  - {npcLogString}");
                 }
             }
 
@@ -191,7 +193,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
         public override void Apply(MajorRecord destinationRecord, PropertyInfo destPropInfo, RecordDeltaPatcher patcher)
         {
             var processedObjects = new HashSet<object>(ReferenceEqualityComparer.Instance);
-            string logContext = $"[{Auxilliary.GetLogString(patcher._currentRecordContext, patcher._settings.LocalizationLanguage, true)} | {patcher._currentModKeyContext}]";
+            string logContext = $"[{patcher.RecordLogString()} | {patcher._currentModKeyContext}]";
 
             if (NewValue == null)
             {
@@ -221,12 +223,12 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                 }
                 else
                 { // Types differ, attempt conversion or deep copy
-                    object? convertedInstance = patcher.TryCreateInstanceFromGetter(destPropertyType, NewValue);
+                    object? convertedInstance = TryCreateInstanceFromGetter(destPropertyType, NewValue);
                     if (convertedInstance != null)
                     { // Converted via constructor (e.g., IGetter -> Concrete)
                         destPropInfo.SetValue(destinationRecord, convertedInstance);
                         // If conversion might not be exhaustive, recurse to copy remaining/overridden properties
-                        if (!patcher.IsSimpleType(destPropertyType) && !patcher.IsSimpleType(newValueType) && destPropertyType != newValueType)
+                        if (!IsSimpleType(destPropertyType) && !IsSimpleType(newValueType) && destPropertyType != newValueType)
                         {
                             object? targetForRecursion = destPropInfo.GetValue(destinationRecord);
                             if (targetForRecursion != null)
@@ -293,7 +295,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                 if (!handledAsCollection)
                 {
                     object? readOnlyDestInstance = destPropInfo.GetValue(destinationRecord);
-                    if (readOnlyDestInstance != null && !patcher.IsSimpleType(readOnlyDestInstance.GetType()))
+                    if (readOnlyDestInstance != null && !IsSimpleType(readOnlyDestInstance.GetType()))
                     {
                         patcher.CopyPropertiesRecursively(NewValue, readOnlyDestInstance, processedObjects);
                         if (destPropertyType.IsValueType)
@@ -303,7 +305,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                     }
                     else
                     {
-                        patcher._internalLog.Add($"{logContext} Warning (ValueDiff.Apply): Property '{PropertyName}' is read-only and not a recognized modifiable collection or suitable complex object. Cannot apply changes. ValueType: {destPropertyType.IsValueType}, SimpleType: {patcher.IsSimpleType(destPropertyType)}");
+                        patcher._internalLog.Add($"{logContext} Warning (ValueDiff.Apply): Property '{PropertyName}' is read-only and not a recognized modifiable collection or suitable complex object. Cannot apply changes. ValueType: {destPropertyType.IsValueType}, SimpleType: {IsSimpleType(destPropertyType)}");
                     }
                 }
                 // --- END OF MODIFIED LOGIC ---
@@ -485,10 +487,10 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                 else
                 {
                     // Try to convert the item type (e.g., from getter to setter type)
-                    object? convertedItem = patcher.TryCreateInstanceFromGetter(destItemType, itemToAdd);
+                    object? convertedItem = TryCreateInstanceFromGetter(destItemType, itemToAdd);
                     if (convertedItem != null)
                     {
-                        if (!patcher.IsSimpleType(destItemType))
+                        if (!IsSimpleType(destItemType))
                         {
                             patcher.CopyPropertiesRecursively(itemToAdd, convertedItem, processedObjects);
                         }
@@ -504,7 +506,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
 
                         try
                         {
-                            convertedItem = Activator.CreateInstance(destItemType);
+                            convertedItem = CreateInstanceOrThrow(destItemType);
                             patcher.CopyPropertiesRecursively(itemToAdd, convertedItem, processedObjects);
                             destList.Add(convertedItem);
                         }
@@ -537,7 +539,6 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
     /// <param name="source">The source object.</param>
     /// <param name="target">The target object to compare against.</param>
     /// <returns>A list of <see cref="PropertyDiff"/> objects representing the differences.</returns>
-    // In RecordDeltaPatcher.cs
     public IReadOnlyList<PropertyDiff> GetPropertyDiffs(dynamic source, dynamic target, IMajorRecordGetter recordContext, ModKey modKeyContext)
     {
         using IDisposable _ = ContextualPerformanceTracer.Trace("RecordDeltaPatcher.GetPropertyDiffs");
@@ -546,15 +547,8 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
         _currentModKeyContext = modKeyContext;
         string logContext = $"[{Auxilliary.GetLogString(recordContext, _settings.LocalizationLanguage, true)} | {modKeyContext}]";
 
-        if (source is null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
-
-        if (target is null)
-        {
-            throw new ArgumentNullException(nameof(target));
-        }
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
 
         var differences = new List<PropertyDiff>();
         Type sourceType = source.GetType(); Type targetType = target.GetType();
@@ -647,7 +641,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
     /// Helper method to compare two values for equality. Relies on the object's Equals method.
     /// For complex types, this means value equality if Equals is overridden, otherwise reference equality.
     /// </summary>
-    private bool ValuesAreEqual(object? val1, object? val2, string propertyNameForDebug = "")
+    private static bool ValuesAreEqual(object? val1, object? val2, string propertyNameForDebug = "")
     {
         if (ReferenceEquals(val1, val2))
         {
@@ -682,15 +676,8 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
         _currentModKeyContext = modKeyContext;
         string logContext = $"[{Auxilliary.GetLogString(recordContext, _settings.LocalizationLanguage, true)} | {modKeyContext}]";
 
-        if (destination is null)
-        {
-            throw new ArgumentNullException(nameof(destination));
-        }
-
-        if (diffs is null)
-        {
-            throw new ArgumentNullException(nameof(diffs));
-        }
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(diffs);
 
         if (destination is not MajorRecord concreteDestination) { _internalLog.Add($"{logContext} Error: Destination for ApplyPropertyDiffs must be a MajorRecord. Got {destination.GetType().FullName}"); return; }
 
@@ -769,7 +756,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
     /// <summary>
     /// Formats a value for logging purposes.
     /// </summary>
-    private string FormatValue(object? val)
+    private static string FormatValue(object? val)
     {
         if (val == null)
         {
@@ -794,13 +781,13 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
 
     private void LogInternal(string message)
     {
-        string logContext = $"[{Auxilliary.GetLogString(_currentRecordContext, _settings.LocalizationLanguage, true)} | {_currentModKeyContext}]";
+        string logContext = $"[{RecordLogString()} | {_currentModKeyContext}]";
         _internalLog.Add($"{logContext} {message}");
 
         // Track affected NPC for summary
         if (_currentRecordContext is INpcGetter)
         {
-            _affectedNpcLogStrings.Add(Auxilliary.GetLogString(_currentRecordContext, _settings.LocalizationLanguage, true));
+            _affectedNpcLogStrings.Add(RecordLogString());
         }
     }
 
@@ -808,7 +795,19 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
     /// Determines if a type is considered "simple" (primitive, enum, string, common value types, FormLink variants),
     /// meaning it typically doesn't require recursive property copying.
     /// </summary>
-    private bool IsSimpleType(Type type)
+    private string RecordLogString()
+    {
+        return _currentRecordContext is null
+            ? string.Empty
+            : Auxilliary.GetLogString(_currentRecordContext, _settings.LocalizationLanguage, true);
+    }
+
+    private static object CreateInstanceOrThrow(Type type)
+    {
+        return Activator.CreateInstance(type) ?? throw new InvalidOperationException($"Cannot create an instance of '{type.Name}'.");
+    }
+
+    private static bool IsSimpleType(Type type)
     {
         if (typeof(Type).IsAssignableFrom(type))
         {
@@ -817,7 +816,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
 
         return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) ||
                type == typeof(DateTime) || type == typeof(Guid) ||
-               (type.IsValueType && Nullable.GetUnderlyingType(type) == null && type.Namespace != null && type.Namespace.StartsWith("System") && !type.IsGenericType) ||
+               (type.IsValueType && Nullable.GetUnderlyingType(type) == null && type.Namespace != null && type.Namespace.StartsWith("System", StringComparison.Ordinal) && !type.IsGenericType) ||
                (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IFormLinkGetter<>)) ||
                (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IFormLink<>)) ||
                (type.IsValueType && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(FormLink<>));
@@ -937,7 +936,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                         if (nestedDest == null && !destPropType.IsValueType)
                         {
                             if (destPropType.IsInterface || destPropType.IsAbstract) { LogInternal("Error_CPR WritableComplex: Cannot create interface/abstract '{destPropType.Name}' for '{propName}'."); continue; }
-                            try { nestedDest = Activator.CreateInstance(destPropType); newCreated = true; } catch (Exception ex) { LogInternal("Error_CPR WritableComplex: CreateInstance failed for '{destPropType.Name}' for '{propName}'. {ex.Message}"); continue; }
+                            try { nestedDest = Activator.CreateInstance(destPropType); newCreated = true; } catch (Exception ex) { LogInternal($"Error_CPR WritableComplex: CreateInstance failed for '{destPropType.Name}' for '{propName}'. {ex.Message}"); continue; }
                         }
                         else if (destPropType.IsValueType)
                         {
@@ -1022,7 +1021,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                     else if (destListPropertyType.IsGenericType && destListPropertyType.GetGenericArguments().Length > 0 && (destListPropertyType.GetGenericTypeDefinition() == typeof(IList<>) || destListPropertyType.GetGenericTypeDefinition() == typeof(ICollection<>) || destListPropertyType.GetGenericTypeDefinition() == typeof(IEnumerable<>))) { Type itemType = destListPropertyType.GetGenericArguments()[0]; Type concreteListType = typeof(List<>).MakeGenericType(itemType); destListObj = Activator.CreateInstance(concreteListType); }
                     else { LogInternal("Warning (CopyListProperty): Cannot create instance for null list property '{destPropertyInfo.Name}' (interface/abstract). Skipping."); return; }
                 }
-                else { try { destListObj = Activator.CreateInstance(destListPropertyType); } catch (Exception ex) { LogInternal("Error (CopyListProperty): Failed to create list instance for '{destPropertyInfo.Name}'. {ex.Message}"); return; } }
+                else { try { destListObj = Activator.CreateInstance(destListPropertyType); } catch (Exception ex) { LogInternal($"Error (CopyListProperty): Failed to create list instance for '{destPropertyInfo.Name}'. {ex.Message}"); return; } }
                 destPropertyInfo.SetValue(parentDestinationObject, destListObj);
             }
             else { LogInternal("Warning (CopyListProperty): List property '{destPropertyInfo.Name}' is null and read-only. Cannot create or populate."); return; }
@@ -1046,8 +1045,8 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                 else
                 {
                     if (destItemType.IsInterface || destItemType.IsAbstract) { LogInternal("Error (CopyListProperty): Cannot CreateInstance for list item interface/abstract '{destItemType.Name}'. Skipping."); continue; }
-                    try { concreteListItem = Activator.CreateInstance(destItemType); CopyPropertiesRecursively(listItemSource, concreteListItem, processedObjects); destList.Add(concreteListItem); }
-                    catch (Exception ex) { LogInternal("Error (CopyListProperty): Failed to process list item for {destPropertyInfo.Name}. {ex.Message}"); }
+                    try { concreteListItem = CreateInstanceOrThrow(destItemType); CopyPropertiesRecursively(listItemSource, concreteListItem, processedObjects); destList.Add(concreteListItem); }
+                    catch (Exception ex) { LogInternal($"Error (CopyListProperty): Failed to process list item for {destPropertyInfo.Name}. {ex.Message}"); }
                 }
             }
         }
@@ -1070,7 +1069,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                     if (destDictPropertyType.IsGenericType && destDictPropertyType.GetGenericArguments().Length == 2 && (destDictPropertyType.GetGenericTypeDefinition() == typeof(IDictionary<,>) || destDictPropertyType.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>))) { Type keyType = destDictPropertyType.GetGenericArguments()[0]; Type valueType = destDictPropertyType.GetGenericArguments()[1]; Type concreteDictType = typeof(Dictionary<,>).MakeGenericType(keyType, valueType); destDictObj = Activator.CreateInstance(concreteDictType); }
                     else { LogInternal("Warning (CopyDictionaryProperty): Cannot create instance for null dictionary property '{destPropertyInfo.Name}' (interface/abstract). Skipping."); return; }
                 }
-                else { try { destDictObj = Activator.CreateInstance(destDictPropertyType); } catch (Exception ex) { LogInternal("Error (CopyDictionaryProperty): Failed to create dictionary instance for '{destPropertyInfo.Name}'. {ex.Message}"); return; } }
+                else { try { destDictObj = Activator.CreateInstance(destDictPropertyType); } catch (Exception ex) { LogInternal($"Error (CopyDictionaryProperty): Failed to create dictionary instance for '{destPropertyInfo.Name}'. {ex.Message}"); return; } }
                 destPropertyInfo.SetValue(parentDestinationObject, destDictObj);
             }
             else { LogInternal("Warning (CopyDictionaryProperty): Dictionary property '{destPropertyInfo.Name}' is null and read-only. Cannot create or populate."); return; }
@@ -1093,7 +1092,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
             else
             {
                 destKey = TryCreateInstanceFromGetter(keyDestType, sourceKey);
-                if (destKey == null && !IsSimpleType(keyDestType)) { try { destKey = Activator.CreateInstance(keyDestType); /* this.CopyPropertiesRecursively(sourceKey, destKey, processedObjects); // Keys usually not deep copied */ } catch (Exception ex) { LogInternal("Error (CopyDictionaryProperty) creating key '{sourceKey}': {ex.Message}"); destKey = null; } }
+                if (destKey == null && !IsSimpleType(keyDestType)) { try { destKey = Activator.CreateInstance(keyDestType); /* this.CopyPropertiesRecursively(sourceKey, destKey, processedObjects); // Keys usually not deep copied */ } catch (Exception ex) { LogInternal($"Error (CopyDictionaryProperty) creating key '{sourceKey}': {ex.Message}"); destKey = null; } }
                 if (destKey == null) { LogInternal("Warning (CopyDictionaryProperty): Could not convert key '{sourceKey}'. Skipping entry."); continue; }
             }
             object? destValue;
@@ -1118,11 +1117,11 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                 else
                 {
                     if (valueDestType.IsInterface || valueDestType.IsAbstract) { LogInternal("Error (CopyDictionaryProperty): Cannot CreateInstance for dict value interface/abstract '{valueDestType.Name}'. Skipping."); continue; }
-                    try { destValue = Activator.CreateInstance(valueDestType); CopyPropertiesRecursively(sourceVal, destValue, processedObjects); }
-                    catch (Exception ex) { LogInternal("Error (CopyDictionaryProperty): Failed to process dict value for {destPropertyInfo.Name}. {ex.Message}"); continue; }
+                    try { destValue = CreateInstanceOrThrow(valueDestType); CopyPropertiesRecursively(sourceVal, destValue, processedObjects); }
+                    catch (Exception ex) { LogInternal($"Error (CopyDictionaryProperty): Failed to process dict value for {destPropertyInfo.Name}. {ex.Message}"); continue; }
                 }
             }
-            try { destDict[destKey] = destValue; } catch (Exception ex) { LogInternal("Error (CopyDictionaryProperty): Failed to add item to dictionary '{destPropertyInfo.Name}'. Key: '{destKey}'. {ex.Message}"); }
+            try { destDict[destKey] = destValue; } catch (Exception ex) { LogInternal($"Error (CopyDictionaryProperty): Failed to add item to dictionary '{destPropertyInfo.Name}'. Key: '{destKey}'. {ex.Message}"); }
         }
     }
     #endregion
@@ -1138,7 +1137,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
     /// <param name="targetType">The desired type of the new instance.</param>
     /// <param name="sourceValueAsGetter">The source object, often a getter interface implementation.</param>
     /// <returns>A new instance of <paramref name="targetType"/>, or null if no suitable constructor is found or conversion fails.</returns>
-    private object? TryCreateInstanceFromGetter(Type targetType, object sourceValueAsGetter)
+    private static object? TryCreateInstanceFromGetter(Type targetType, object sourceValueAsGetter)
     {
         if (sourceValueAsGetter == null)
         {

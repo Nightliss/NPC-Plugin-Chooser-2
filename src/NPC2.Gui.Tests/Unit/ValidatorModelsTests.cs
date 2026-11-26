@@ -307,7 +307,7 @@ public class ValidatorModelsTests
     // ----------------------------------------------------------------------
 
     private static string Format(MasterAnalysisResult result) =>
-        Reflect.Uninitialized<MasterAnalyzer>().FormatAnalysisReport(result);
+        MasterAnalyzer.FormatAnalysisReport(result);
 
     [Fact]
     public void FormatAnalysisReport_ErrorMessage_ShortCircuits()

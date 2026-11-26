@@ -230,7 +230,7 @@ public class RecastInterface : OptionalUIModule
         }
     }
 
-    private bool ClearToml(ModKey? outputPlugin, string outputRootFolder, out string exceptionStr)
+    private static bool ClearToml(ModKey? outputPlugin, string outputRootFolder, out string exceptionStr)
     {
         exceptionStr = string.Empty;
         if (outputPlugin == null || outputPlugin.Value.IsNull)

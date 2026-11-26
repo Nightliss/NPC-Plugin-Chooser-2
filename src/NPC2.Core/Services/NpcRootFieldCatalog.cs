@@ -40,7 +40,7 @@ public static class NpcRootFieldCatalog
         public string DisplayName => Signature == null ? Label : $"{Signature} - {Label}";
     }
 
-    private static IEnumerable<IFormLinkGetter> One(IFormLinkGetter? link) =>
+    private static IFormLinkGetter[] One(IFormLinkGetter? link) =>
         link is null || link.IsNull ? Array.Empty<IFormLinkGetter>() : new[] { link };
 
     private static IEnumerable<IFormLinkGetter> Many(IEnumerable<IFormLinkGetter>? links) =>

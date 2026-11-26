@@ -552,13 +552,13 @@ public static class SetupValidators
         string withoutDrive = Path.IsPathRooted(outputDirectory)
             ? outputDirectory.Substring(Path.GetPathRoot(outputDirectory)?.Length ?? 0)
             : outputDirectory;
-        var invalid = Path.GetInvalidFileNameChars().Except(new[] { '\\', '/' }).ToHashSet();
+        var invalid = Path.GetInvalidFileNameChars().Where(c => c != '\\' && c != '/').ToHashSet();
         if (withoutDrive.Any(invalid.Contains))
         {
             findings.Add(SetupFinding.Error("The path contains characters Windows does not allow in folder names."));
             return findings;
         }
-        if (outputDirectory.IndexOfAny(new[] { '{', '}' }) >= 0)
+        if (outputDirectory.Contains('{') || outputDirectory.Contains('}'))
         {
             findings.Add(SetupFinding.Error("Curly braces { } in the output path have stopped output from being written. Remove them."));
             return findings;

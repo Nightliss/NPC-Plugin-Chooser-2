@@ -36,11 +36,11 @@ public static class NpcDiagnosticLogger
     private const string LogFolderName = "NPC Logs";
     private const int MaxFileNameLength = 150;
 
-    private static readonly object _lock = new();
+    private static readonly object Lock = new();
     // Replaced wholesale (atomic reference swap) by Configure so the hot-path
     // reads below can snapshot it without locking.
     private static Dictionary<FormKey, NpcLogTarget> _targets = new();
-    private static readonly AsyncLocal<FormKey?> _currentNpc = new();
+    private static readonly AsyncLocal<FormKey?> CurrentNpc = new();
 
     /// <summary>True when at least one NPC is configured for logging. Hot-path
     /// guard so <see cref="Log"/> / <see cref="IsActive"/> are a single bool
@@ -60,7 +60,7 @@ public static class NpcDiagnosticLogger
                 return false;
             }
 
-            FormKey? fk = _currentNpc.Value;
+            FormKey? fk = CurrentNpc.Value;
             if (fk == null)
             {
                 return false;
@@ -76,11 +76,11 @@ public static class NpcDiagnosticLogger
     /// write this run. Passing null or an empty set disables logging.</summary>
     public static void Configure(IEnumerable<(FormKey FormKey, string DisplayString)>? npcsToLog)
     {
-        lock (_lock)
+        lock (Lock)
         {
             foreach (NpcLogTarget t in _targets.Values)
             {
-                t.Close();
+                t.Dispose();
             }
 
             var newTargets = new Dictionary<FormKey, NpcLogTarget>();
@@ -126,13 +126,13 @@ public static class NpcDiagnosticLogger
             return;
         }
 
-        _currentNpc.Value = formKey;
+        CurrentNpc.Value = formKey;
     }
 
     /// <summary>Clears the active NPC context for this async flow.</summary>
     public static void EndNpc()
     {
-        _currentNpc.Value = null;
+        CurrentNpc.Value = null;
     }
 
     /// <summary>Starts a collapsible section (e.g. "VALIDATION" / "PATCHING")
@@ -144,7 +144,7 @@ public static class NpcDiagnosticLogger
             return;
         }
 
-        FormKey? fk = _currentNpc.Value;
+        FormKey? fk = CurrentNpc.Value;
         if (fk == null)
         {
             return;
@@ -169,7 +169,7 @@ public static class NpcDiagnosticLogger
             return;
         }
 
-        FormKey? fk = _currentNpc.Value;
+        FormKey? fk = CurrentNpc.Value;
         if (fk == null)
         {
             return;
@@ -193,11 +193,11 @@ public static class NpcDiagnosticLogger
     /// finally so handles don't linger between runs.</summary>
     public static void Shutdown()
     {
-        lock (_lock)
+        lock (Lock)
         {
             foreach (NpcLogTarget t in _targets.Values)
             {
-                t.Close();
+                t.Dispose();
             }
         }
     }
@@ -227,7 +227,7 @@ public static class NpcDiagnosticLogger
         return cleaned + fkTag;
     }
 
-    private static readonly char[] _invalid = BuildInvalidChars();
+    private static readonly char[] Invalid = BuildInvalidChars();
 
     private static char[] BuildInvalidChars()
     {
@@ -249,15 +249,15 @@ public static class NpcDiagnosticLogger
         var sb = new StringBuilder(value.Length);
         foreach (char c in value)
         {
-            sb.Append(Array.IndexOf(_invalid, c) >= 0 ? '_' : c);
+            sb.Append(Array.IndexOf(Invalid, c) >= 0 ? '_' : c);
         }
         return sb.ToString().Trim().TrimEnd('.', ' ');
     }
 
     /// <summary>One per-NPC output file. Opens lazily (truncating) on the first
-    /// write of a run and stays open until <see cref="Close"/>, so the
+    /// write of a run and stays open until <see cref="Dispose"/>, so the
     /// validation and patching phases append to the same file.</summary>
-    private sealed class NpcLogTarget
+    private sealed class NpcLogTarget : IDisposable
     {
         private readonly string _path;
         private readonly string _displayString;
@@ -298,7 +298,7 @@ public static class NpcDiagnosticLogger
                         new KeyValuePair<string, string>("NPC", _displayString),
                         new KeyValuePair<string, string>("FormKey", _formKey.ToString()),
                         new KeyValuePair<string, string>("Run started",
-                            DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                            LogClock.Stamp()),
                     });
             }
             catch
@@ -363,13 +363,13 @@ public static class NpcDiagnosticLogger
                     if (Logging.HtmlLog.TryParseFieldList(content, out List<KeyValuePair<string, string>>? fields))
                     {
                         w.WriteRow(severity, string.Empty,
-                            time: DateTime.Now.ToString("HH:mm:ss.fff"),
+                            time: LogClock.Time(),
                             chip: chip, fields: fields, indent: depth);
                     }
                     else
                     {
                         w.WriteRow(severity, content,
-                            time: DateTime.Now.ToString("HH:mm:ss.fff"),
+                            time: LogClock.Time(),
                             chip: chip, indent: depth);
                     }
                 }
@@ -395,7 +395,7 @@ public static class NpcDiagnosticLogger
             }
         }
 
-        public void Close()
+        public void Dispose()
         {
             lock (_wlock)
             {

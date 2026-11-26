@@ -28,7 +28,7 @@ public class PluginProvider : IDisposable
     // Cache key is now the normalized (case-insensitive) full file path
     private readonly ConcurrentDictionary<string, CachedPlugin> _pluginCache = new();
     private readonly object _cacheLock = new(); // Used to synchronize access to ReferenceCount
-    private bool _disposed = false;
+    private bool _disposed;
 
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly Settings _settings;
@@ -215,7 +215,7 @@ public class PluginProvider : IDisposable
         }
         catch (Exception e)
         {
-            throw new Exception($"Failed to load plugin from: {path}", e);
+            throw new InvalidOperationException($"Failed to load plugin from: {path}", e);
         }
     }
 

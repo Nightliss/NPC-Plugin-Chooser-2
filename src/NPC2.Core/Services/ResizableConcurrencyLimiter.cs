@@ -9,7 +9,7 @@ namespace NPC2.Core.Services;
 /// still to reclaim: a release while in debt pays it off instead of freeing a slot.
 /// Callers pair every successful <see cref="WaitAsync"/> with exactly one <see cref="Release"/>.</para>
 /// </summary>
-public sealed class ResizableConcurrencyLimiter
+public sealed class ResizableConcurrencyLimiter : IDisposable
 {
     private readonly SemaphoreSlim _semaphore;
     private readonly object _lock = new();
@@ -21,6 +21,8 @@ public sealed class ResizableConcurrencyLimiter
         _limit = Math.Max(1, limit);
         _semaphore = new SemaphoreSlim(_limit, int.MaxValue);
     }
+
+    public void Dispose() => _semaphore.Dispose();
 
     public int Limit { get { lock (_lock) { return _limit; } } }
 

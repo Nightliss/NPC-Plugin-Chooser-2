@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace NPC2.Core.Services;
@@ -32,9 +33,9 @@ public class ProgramVersion : IComparable<ProgramVersion>, IEquatable<ProgramVer
 
         if (match.Success)
         {
-            Major = int.Parse(match.Groups[1].Value);
-            Minor = int.Parse(match.Groups[2].Value);
-            Patch = int.Parse(match.Groups[3].Value);
+            Major = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            Minor = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            Patch = int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
 
             if (match.Groups[4].Success)
             {
@@ -62,7 +63,7 @@ public class ProgramVersion : IComparable<ProgramVersion>, IEquatable<ProgramVer
                 {
                     string numberPart = new string(lastPart.TakeWhile(char.IsDigit).ToArray());
                     Patch = int.TryParse(numberPart, out int patch) ? patch : 0;
-                    Revision = char.ToLower(revisionChar) - 'a' + 1;
+                    Revision = char.ToLowerInvariant(revisionChar) - 'a' + 1;
                 }
                 else
                 {

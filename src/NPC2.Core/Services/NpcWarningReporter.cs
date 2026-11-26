@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
@@ -73,7 +74,7 @@ public enum NpcWarningKind
 public static class NpcWarningReporter
 {
     private static readonly ConcurrentQueue<(NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)>
-        _entries = new();
+        Entries = new();
 
     /// <summary>The companion file holding the technical breakdown of the last run's warnings.
     /// Next to the exe, like every other NPC2 log; overwritten per run, deleted when a run
@@ -84,7 +85,7 @@ public static class NpcWarningReporter
     /// <summary>Clears accumulated warnings. Called at the start of a patch run.</summary>
     public static void Reset()
     {
-        _entries.Clear();
+        Entries.Clear();
     }
 
     /// <summary>Records one warning against one NPC. <paramref name="detail"/> is appended to the
@@ -97,7 +98,7 @@ public static class NpcWarningReporter
     public static void Record(NpcWarningKind kind, string npcIdentifier, string? detail = null,
         string? technicalDetail = null, string? modName = null)
     {
-        _entries.Enqueue((kind, npcIdentifier, detail, technicalDetail, modName));
+        Entries.Enqueue((kind, npcIdentifier, detail, technicalDetail, modName));
     }
 
     /// <summary>Emits the grouped report, writes the detailed companion log when any warning
@@ -106,8 +107,8 @@ public static class NpcWarningReporter
     /// on each group header is what RunLogClassifier colours on.</summary>
     public static void Flush(Action<string, bool, bool> log)
     {
-        var entries = _entries.ToList();
-        _entries.Clear();
+        var entries = Entries.ToList();
+        Entries.Clear();
 
         foreach (string line in FormatReport(entries))
         {
@@ -537,7 +538,7 @@ public static class NpcWarningReporter
     /// <summary>Merges runs of consecutive LABELED field rows that share at least two keys into
     /// one comparison table (columns = union of keys in first-seen order; a row missing a key
     /// gets an empty cell).</summary>
-    private static IReadOnlyList<HtmlDetailBlock> MergeTables(List<HtmlDetailBlock> blocks)
+    private static List<HtmlDetailBlock> MergeTables(List<HtmlDetailBlock> blocks)
     {
         var result = new List<HtmlDetailBlock>();
         int i = 0;
@@ -603,7 +604,7 @@ public static class NpcWarningReporter
         {
             var doc = new HtmlLogDocument("NPC2 Patch Warnings — Detailed Breakdown", new[]
             {
-                new KeyValuePair<string, string>("Generated", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                new KeyValuePair<string, string>("Generated", LogClock.Stamp()),
             });
             doc.AddParagraph("The run log holds the plain-language summary; this file adds the " +
                              "per-NPC technical context behind it.", muted: true);
@@ -611,7 +612,7 @@ public static class NpcWarningReporter
             foreach (DetailedWarningGroup group in BuildDetailedGroups(entries))
             {
                 doc.BeginSection(group.Kind.ToString(),
-                    badge: group.Npcs.Count.ToString(), badgeSeverity: HtmlLogSeverity.Warning);
+                    badge: group.Npcs.Count.ToString(CultureInfo.InvariantCulture), badgeSeverity: HtmlLogSeverity.Warning);
                 doc.AddParagraph(group.Header);
                 doc.AddParagraph(group.TechnicalNote, muted: true);
                 foreach (DetailedWarningNpc npc in group.Npcs)

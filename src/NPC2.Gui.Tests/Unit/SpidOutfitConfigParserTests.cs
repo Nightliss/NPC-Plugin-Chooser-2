@@ -98,7 +98,7 @@ public class SpidOutfitConfigParserTests
             "[SomeSection]",
             "Outfit = 0x111~Hidden.esp",            // under a named section — invisible to SPID
         };
-        List<SpidOutfitEntry> result = _parser.ParseFile(lines, "test_DISTR.ini");
+        List<SpidOutfitEntry> result = SpidOutfitConfigParser.ParseFile(lines, "test_DISTR.ini");
         result.Should().HaveCount(2);
         result[0].IsFinal.Should().BeFalse();
         result[1].IsFinal.Should().BeTrue();
@@ -108,7 +108,7 @@ public class SpidOutfitConfigParserTests
     public void ParseFile_SanitizesBareZeroPaddedFormIds()
     {
         // SPID's sanitizer turns "0001B1D3" into "0x1B1D3" (a runtime FormID).
-        List<SpidOutfitEntry> result = _parser.ParseFile(new[] { "Outfit = 0001B1D3" }, "test_DISTR.ini");
+        List<SpidOutfitEntry> result = SpidOutfitConfigParser.ParseFile(new[] { "Outfit = 0001B1D3" }, "test_DISTR.ini");
         result.Should().HaveCount(1);
         result[0].OutfitForm.Kind.Should().Be(RuntimeFormIdentifierKind.RuntimeFormId);
         result[0].OutfitForm.LocalOrRuntimeId.Should().Be(0x1B1D3u);
@@ -117,7 +117,7 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void ParseEntry_AllSections()
     {
-        SpidOutfitEntry? entry = _parser.ParseEntry(
+        SpidOutfitEntry? entry = SpidOutfitConfigParser.ParseEntry(
             "0xABCDE~Outfits.esp|Bandit,-Chief,*guard,Nord+Warrior|GuardFaction,-TestNpc|5/20,onehanded(10/50)|F/U/-C|NONE|100",
             "test_DISTR.ini", 1, isFinal: false);
         entry.Should().NotBeNull();
@@ -147,13 +147,13 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void ParseEntry_TooManySections_IsInvalid()
     {
-        _parser.ParseEntry("A|B|C|D|E|F|G|H", "f.ini", 1, false).Should().BeNull();
+        SpidOutfitConfigParser.ParseEntry("A|B|C|D|E|F|G|H", "f.ini", 1, false).Should().BeNull();
     }
 
     [Fact]
     public void ParseEntry_DeterministicChanceSuffix_Parsed()
     {
-        SpidOutfitEntry? entry = _parser.ParseEntry("SomeOutfit|NONE|NONE|NONE|NONE|NONE|50!", "f.ini", 1, false);
+        SpidOutfitEntry? entry = SpidOutfitConfigParser.ParseEntry("SomeOutfit|NONE|NONE|NONE|NONE|NONE|50!", "f.ini", 1, false);
         entry!.ChancePercent.Should().Be(50.0);
     }
 
@@ -175,7 +175,7 @@ public class SpidOutfitConfigParserTests
     // ─────────────────────────────────────────────────────────────────────
 
     private SpidOutfitEntry Entry(string value)
-        => _parser.ParseEntry(value, "test_DISTR.ini", 1, false)!;
+        => SpidOutfitConfigParser.ParseEntry(value, "test_DISTR.ini", 1, false)!;
 
     [Fact]
     public void Match_SubHundredChance_NeverApplies()
@@ -286,7 +286,7 @@ public class SpidOutfitConfigParserTests
             Directory.CreateDirectory(Path.Combine(root, "Sub"));
             File.WriteAllText(Path.Combine(root, "Sub", "Nested_DISTR.ini"), "");
 
-            List<string> found = _parser.DiscoverConfigFiles(root);
+            List<string> found = SpidOutfitConfigParser.DiscoverConfigFiles(root);
             found.Select(Path.GetFileName).Should().Equal("Alpha_DISTR.ini", "Zebra_DISTR.ini");
         }
         finally { Directory.Delete(root, recursive: true); }

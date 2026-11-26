@@ -7,7 +7,7 @@ using Xunit;
 namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
-/// Newtonsoft round-trips through <see cref="JSONhandler{T}"/> for the persisted Models
+/// Newtonsoft round-trips through <see cref="JSONhandler"/> for the persisted Models
 /// (<see cref="ModSetting"/>, <see cref="NpcToken"/>, <see cref="NpcAppearanceData"/>).
 /// The serializer settings (<c>JSONhandler&lt;T&gt;.GetMyMutagenJSONSettings</c>) register the
 /// Mutagen converters (FormKey/ModKey &lt;-&gt; string), a StringEnumConverter
@@ -30,9 +30,9 @@ public class SerializableModelsRoundTripTests
     // Round-trip via the production helpers, asserting both legs succeed.
     private static T RoundTrip<T>(T input)
     {
-        string json = JSONhandler<T>.Serialize(input, out bool serOk, out string? serErr);
+        string json = JSONhandler.Serialize<T>(input, out bool serOk, out string? serErr);
         serOk.Should().BeTrue("serialization should succeed: {0}", serErr);
-        T? clone = JSONhandler<T>.Deserialize(json, out bool deOk, out string? deErr);
+        T? clone = JSONhandler.Deserialize<T>(json, out bool deOk, out string? deErr);
         deOk.Should().BeTrue("deserialization should succeed: {0}", deErr);
         clone.Should().NotBeNull();
         return clone!;
@@ -312,7 +312,7 @@ public class SerializableModelsRoundTripTests
     public void ModSetting_EnumSerializedAsName_NotInteger()
     {
         var setting = new ModSetting { ModRecordOverrideHandlingMode = RecordOverrideHandlingMode.IncludeAsNew };
-        string json = JSONhandler<ModSetting>.Serialize(setting, out bool ok, out _);
+        string json = JSONhandler.Serialize<ModSetting>(setting, out bool ok, out _);
         ok.Should().BeTrue();
         // StringEnumConverter is registered -> the enum is emitted by name.
         json.Should().Contain("IncludeAsNew");
@@ -327,7 +327,7 @@ public class SerializableModelsRoundTripTests
             CorrespondingModKeys = new List<ModKey> { ModA },
             NpcFormKeys = new HashSet<FormKey> { Npc1 },
         };
-        string json = JSONhandler<ModSetting>.Serialize(setting, out bool ok, out _);
+        string json = JSONhandler.Serialize<ModSetting>(setting, out bool ok, out _);
         ok.Should().BeTrue();
         // Mutagen converters emit ModKey / FormKey as their canonical string forms.
         json.Should().Contain("ModA.esp");
@@ -345,7 +345,7 @@ public class SerializableModelsRoundTripTests
           "MugShotFolderPath": "C:\\Old\\Mugshots"
         }
         """;
-        ModSetting? migrated = JSONhandler<ModSetting>.Deserialize(legacyJson, out bool ok, out string? err);
+        ModSetting? migrated = JSONhandler.Deserialize<ModSetting>(legacyJson, out bool ok, out string? err);
         ok.Should().BeTrue("migration deserialize should succeed: {0}", err);
         migrated!.DisplayName.Should().Be("Legacy");
         migrated.MugShotFolderPaths.Should().ContainSingle().Which.Should().Be(@"C:\Old\Mugshots");
@@ -362,7 +362,7 @@ public class SerializableModelsRoundTripTests
           "MugShotFolderPaths": [ "C:\\New\\Mugshots" ]
         }
         """;
-        ModSetting? migrated = JSONhandler<ModSetting>.Deserialize(mixedJson, out bool ok, out _);
+        ModSetting? migrated = JSONhandler.Deserialize<ModSetting>(mixedJson, out bool ok, out _);
         ok.Should().BeTrue();
         migrated!.MugShotFolderPaths.Should().Equal(@"C:\New\Mugshots");
     }
@@ -377,7 +377,7 @@ public class SerializableModelsRoundTripTests
           "MergeInLabelColor": "#FFAA0000"
         }
         """;
-        ModSetting? migrated = JSONhandler<ModSetting>.Deserialize(legacyJson, out bool ok, out _);
+        ModSetting? migrated = JSONhandler.Deserialize<ModSetting>(legacyJson, out bool ok, out _);
         ok.Should().BeTrue();
         migrated!.HasAlteredMergeLogic.Should().BeTrue();
     }
@@ -496,7 +496,7 @@ public class SerializableModelsRoundTripTests
     public void CloneViaJSON_ModSetting_ProducesEquivalentDistinctClone()
     {
         ModSetting original = MakeRichModSetting();
-        ModSetting? clone = JSONhandler<ModSetting>.CloneViaJSON(original);
+        ModSetting? clone = JSONhandler.CloneViaJSON<ModSetting>(original);
 
         clone.Should().NotBeNull();
         clone.Should().NotBeSameAs(original);
@@ -519,7 +519,7 @@ public class SerializableModelsRoundTripTests
                 [Npc1] = new() { ModName = "A", AppearancePlugin = ModA, OutputPlugin = ModB },
             },
         };
-        NpcToken? clone = JSONhandler<NpcToken>.CloneViaJSON(token);
+        NpcToken? clone = JSONhandler.CloneViaJSON<NpcToken>(token);
 
         clone.Should().NotBeNull();
         clone.Should().NotBeSameAs(token);

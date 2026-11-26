@@ -26,13 +26,13 @@ public sealed class NpcChooserViewerLoggerAdapter : IRenderLogger
     // sink instead of RenderLogCapture.Write — the sink already prefixes with
     // "[CharacterViewer] " (see InternalMugshotGenerator's
     // BuildRenderDiagnosticLog).
-    private static readonly AsyncLocal<Action<string>?> _flowSink = new();
+    private static readonly AsyncLocal<Action<string>?> FlowSink = new();
 
     public void LogMessage(string message)
     {
         string line = "[CharacterViewer] " + message;
         System.Diagnostics.Debug.WriteLine(line);
-        Action<string>? sink = _flowSink.Value;
+        Action<string>? sink = FlowSink.Value;
         if (sink != null)
         {
             try { sink(message); } catch { /* writer may be closing */ }
@@ -47,7 +47,7 @@ public sealed class NpcChooserViewerLoggerAdapter : IRenderLogger
     {
         string line = "[CharacterViewer:ERROR] " + message;
         System.Diagnostics.Debug.WriteLine(line);
-        Action<string>? sink = _flowSink.Value;
+        Action<string>? sink = FlowSink.Value;
         if (sink != null)
         {
             // Preserve the ERROR marker by passing the prefixed line as a raw
@@ -67,7 +67,7 @@ public sealed class NpcChooserViewerLoggerAdapter : IRenderLogger
         string body = message + ": " + ExceptionLogger.GetExceptionStack(ex);
         string line = "[CharacterViewer:ERROR] " + body;
         System.Diagnostics.Debug.WriteLine(line);
-        Action<string>? sink = _flowSink.Value;
+        Action<string>? sink = FlowSink.Value;
         if (sink != null)
         {
             try { sink("[ERROR] " + body); } catch { /* writer may be closing */ }
@@ -85,8 +85,8 @@ public sealed class NpcChooserViewerLoggerAdapter : IRenderLogger
             return NoOpScope.Instance;
         }
 
-        Action<string>? prev = _flowSink.Value;
-        _flowSink.Value = sink;
+        Action<string>? prev = FlowSink.Value;
+        FlowSink.Value = sink;
         return new SinkScope(prev);
     }
 
@@ -103,7 +103,7 @@ public sealed class NpcChooserViewerLoggerAdapter : IRenderLogger
             }
 
             _disposed = true;
-            _flowSink.Value = _prev;
+            FlowSink.Value = _prev;
         }
     }
 

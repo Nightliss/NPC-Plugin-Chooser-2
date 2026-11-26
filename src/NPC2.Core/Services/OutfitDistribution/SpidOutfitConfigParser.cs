@@ -65,7 +65,7 @@ public class SpidOutfitConfigParser
 
     /// <summary>Returns the *_DISTR.ini files of <paramref name="dataFolder"/>
     /// in SPID's processing order (ordinal full-path sort).</summary>
-    public List<string> DiscoverConfigFiles(string dataFolder)
+    public static List<string> DiscoverConfigFiles(string dataFolder)
     {
         var results = new List<string>();
         if (string.IsNullOrWhiteSpace(dataFolder) || !Directory.Exists(dataFolder))
@@ -116,7 +116,7 @@ public class SpidOutfitConfigParser
 
     /// <summary>Parses one _DISTR.ini's lines, returning Outfit / FinalOutfit
     /// entries in declaration order.</summary>
-    public List<SpidOutfitEntry> ParseFile(IReadOnlyList<string> lines, string fileName)
+    public static List<SpidOutfitEntry> ParseFile(IReadOnlyList<string> lines, string fileName)
     {
         var result = new List<SpidOutfitEntry>();
         bool inNamedSection = false;
@@ -178,7 +178,7 @@ public class SpidOutfitConfigParser
 
     /// <summary>Parses the value part of an Outfit entry. Returns null for
     /// structurally invalid entries (SPID skips those with a warning).</summary>
-    public SpidOutfitEntry? ParseEntry(string value, string fileName, int lineNumber, bool isFinal)
+    public static SpidOutfitEntry? ParseEntry(string value, string fileName, int lineNumber, bool isFinal)
     {
         string[] sections = value.Split('|');
         if (sections.Length > 7)

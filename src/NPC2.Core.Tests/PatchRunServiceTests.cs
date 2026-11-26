@@ -107,7 +107,7 @@ public sealed class PatchRunServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task NoModSettings_ReportsErrorAndWritesNothing()
+    public async Task NoModSettingsReportsErrorAndWritesNothing()
     {
         WriteGame();
         Settings settings = NewSettings();
@@ -117,7 +117,7 @@ public sealed class PatchRunServiceTests : IDisposable
         var host = new ConsolePatchHost(verbose: true, strict: false);
         using Autofac.IContainer container = CliComposition.Build(settings, env, host);
 
-        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.ALL_NPCS_GROUP, host, CancellationToken.None);
+        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.AllNpcsGroup, host, CancellationToken.None);
 
         outcome.Should().Be(PatchRunOutcome.NoModSettings);
         host.ErrorCount.Should().Be(1);
@@ -125,7 +125,7 @@ public sealed class PatchRunServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task SelfSelection_WritesOutputPluginFromTheGivenDataFolderAndLoadOrder()
+    public async Task SelfSelectionWritesOutputPluginFromTheGivenDataFolderAndLoadOrder()
     {
         FormKey npcKey = WriteGame();
         Settings settings = NewSettings();
@@ -151,7 +151,7 @@ public sealed class PatchRunServiceTests : IDisposable
 
         var host = new ConsolePatchHost(verbose: true, strict: false);
         using Autofac.IContainer container = CliComposition.Build(settings, env, host);
-        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.ALL_NPCS_GROUP, host, CancellationToken.None);
+        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.AllNpcsGroup, host, CancellationToken.None);
 
         _output.WriteLine($"outcome={outcome} errors={host.ErrorCount} warnings={host.WarningCount}");
         outcome.Should().Be(PatchRunOutcome.Completed);

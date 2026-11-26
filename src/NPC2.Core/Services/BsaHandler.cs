@@ -7,7 +7,7 @@ using NPC2.Core.Models;
 
 namespace NPC2.Core.Services;
 
-public class BsaHandler : OptionalUIModule
+public class BsaHandler : OptionalUIModule, IDisposable
 {
     private readonly Dictionary<ModKey, Dictionary<string, HashSet<string>>> _bsaContents = new();
     private readonly object _bsaContentsLock = new();
@@ -16,7 +16,7 @@ public class BsaHandler : OptionalUIModule
     /// Cache entry for an open <see cref="IArchiveReader"/>. <see cref="RefCount"/>
     /// tracks how many logical "openers" hold the reader so that
     /// <see cref="UnloadReadersInFolders"/> only disposes when the last opener
-    /// releases. Without this, <see cref="PortraitCreator.FindNpcNifPath"/>'s
+    /// releases. Without this, <c>PortraitCreator.FindNpcNifPath</c>'s
     /// open/extract/unload sequence could yank a reader that an in-flight
     /// preview render still needs, producing a stochastic BSA-CACHE-MISS on
     /// the next extraction (head NIF missing, etc.).
@@ -349,7 +349,7 @@ public class BsaHandler : OptionalUIModule
             {
                 HashSet<string> entry = GetBsaPathsForPluginInDir(mk, _environmentStateProvider.DataFolderPath, gameRelease);
                 bsaDict.TryAdd(mk, entry);
-                if (!bsaDict[mk].Any())
+                if (bsaDict[mk].Count == 0)
                 {
                     bsaDict[mk] = entry;
                 }
@@ -375,13 +375,9 @@ public class BsaHandler : OptionalUIModule
         }
         lock (_bsaContentsLock)
         {
-            if (_bsaContents.ContainsKey(modKey) &&
-                _bsaContents[modKey].ContainsKey(bsaPath) &&
-                _bsaContents[modKey][bsaPath].Contains(path))
-            {
-                return true;
-            }
-            return false;
+            return _bsaContents.TryGetValue(modKey, out Dictionary<string, HashSet<string>>? archives) &&
+                archives.TryGetValue(bsaPath, out HashSet<string>? contents) &&
+                contents.Contains(path);
         }
     }
 
@@ -424,9 +420,9 @@ public class BsaHandler : OptionalUIModule
         {
             foreach (ModKey candidateModKey in modKeys)
             {
-                if (_bsaContents.ContainsKey(candidateModKey))
+                if (_bsaContents.TryGetValue(candidateModKey, out Dictionary<string, HashSet<string>>? candidateArchives))
                 {
-                    foreach (KeyValuePair<string, HashSet<string>> entry in _bsaContents[candidateModKey])
+                    foreach (KeyValuePair<string, HashSet<string>> entry in candidateArchives)
                     {
                         if (entry.Value.Contains(path, StringComparer.OrdinalIgnoreCase))
                         {
@@ -533,30 +529,7 @@ public class BsaHandler : OptionalUIModule
         return best;
     }
 
-    public bool TryGetFileFromReaders(string subpath, HashSet<IArchiveReader> bsaReaders, out IArchiveFile? file)
-    {
-        file = null;
-        if (bsaReaders == null || !bsaReaders.Any())
-        {
-            return false; // No readers to check
-        }
-
-        // Normalize path separators for BSA consistency if needed, depends on how paths are stored/compared
-        string normalizedSubpath = subpath.Replace('/', '\\');
-
-        foreach (IArchiveReader reader in bsaReaders)
-        {
-            // Use the existing TryGetFileFromSingleReader which presumably checks a single reader efficiently
-            if (TryGetFileFromSingleReader(normalizedSubpath, reader, out file)) // Assuming TryGetFileFromSingleReader exists from V1
-            {
-                return true; // Found it in this reader
-            }
-        }
-
-        return false; // Not found in any reader in this set
-    }
-
-    public bool TryGetFileFromSingleReader(string subpath, IArchiveReader bsaReader, out IArchiveFile? file)
+    public static bool TryGetFileFromSingleReader(string subpath, IArchiveReader bsaReader, out IArchiveFile? file)
     {
         file = null;
         // Use OrdinalIgnoreCase for path comparison in BSA lookups
@@ -568,20 +541,6 @@ public class BsaHandler : OptionalUIModule
             return true;
         }
 
-        return false;
-    }
-
-    public bool HaveFile(string subpath, HashSet<IArchiveReader> bsaReaders, out IArchiveFile? archiveFile)
-    {
-        foreach (IArchiveReader reader in bsaReaders)
-        {
-            if (TryGetFileFromSingleReader(subpath, reader, out archiveFile))
-            {
-                return true;
-            }
-        }
-
-        archiveFile = null;
         return false;
     }
 
@@ -807,7 +766,7 @@ public class BsaHandler : OptionalUIModule
 
     /// <summary>
     /// Snapshot of every BSA file path whose contents have been indexed —
-    /// the actual on-disk archive paths that <see cref="FileExists"/>
+    /// the actual on-disk archive paths that <c>FileExists</c>
     /// scans during a broadcast lookup. Deduped case-insensitively. Used
     /// by the CharacterViewer BSA adapter to log exactly which archives
     /// are being searched on each lookup, so the user can correlate a
@@ -939,7 +898,7 @@ public class BsaHandler : OptionalUIModule
     /// <see cref="EnsureDataFolderArchivesIndexed"/> (record-scoped widening) so the
     /// merge policy below lives in exactly one place.
     /// </summary>
-    private void IndexArchivesForModKey(ModKey modkey, IReadOnlyCollection<string> bsaPaths,
+    private void IndexArchivesForModKey(ModKey modkey, HashSet<string> bsaPaths,
         GameRelease gameRelease, bool cacheReaders)
     {
         // Pre-I/O filter under the lock: only open archives not already
@@ -1146,6 +1105,12 @@ public class BsaHandler : OptionalUIModule
     private HashSet<string>? _vanillaAssetPaths;
     private string? _vanillaAssetPathsKey;
     private readonly SemaphoreSlim _vanillaAssetPathsLock = new(1, 1);
+
+    public void Dispose()
+    {
+        _vanillaAssetPathsLock.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     /// <summary>
     /// Returns the set of all asset paths contained in the base game + Creation Club BSAs

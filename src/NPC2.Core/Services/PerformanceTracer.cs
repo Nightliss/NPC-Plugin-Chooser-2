@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace NPC2.Core.Services;
@@ -12,7 +13,7 @@ namespace NPC2.Core.Services;
 /// </summary>
 public static class PerformanceTracer
 {
-    private static readonly ConcurrentDictionary<string, ProfileData> _stats = new ConcurrentDictionary<string, ProfileData>();
+    private static readonly ConcurrentDictionary<string, ProfileData> Stats = new ConcurrentDictionary<string, ProfileData>();
 
     private class ProfileData
     {
@@ -36,7 +37,7 @@ public static class PerformanceTracer
 
     public static void Reset()
     {
-        _stats.Clear();
+        Stats.Clear();
         Debug.WriteLine("--- PerformanceTracer Statistics Reset ---");
     }
 
@@ -48,14 +49,14 @@ public static class PerformanceTracer
         sb.AppendLine("Function                               |      Calls |     Total (ms) |     Avg (ms) |     Max (ms)");
         sb.AppendLine("---------------------------------------+------------+----------------+--------------+--------------");
 
-        if (_stats.IsEmpty)
+        if (Stats.IsEmpty)
         {
             sb.AppendLine("No performance data was recorded.");
         }
         else
         {
             // Order by the most time-consuming functions first
-            IOrderedEnumerable<KeyValuePair<string, ProfileData>> orderedStats = _stats.OrderByDescending(kvp => kvp.Value.TotalMilliseconds);
+            IOrderedEnumerable<KeyValuePair<string, ProfileData>> orderedStats = Stats.OrderByDescending(kvp => kvp.Value.TotalMilliseconds);
 
             foreach (KeyValuePair<string, ProfileData> stat in orderedStats)
             {
@@ -64,7 +65,7 @@ public static class PerformanceTracer
                 {
                     double avg = data.TotalMilliseconds / data.CallCount;
                     // PadRight for function name, PadLeft for numbers
-                    sb.AppendLine($"{stat.Key.PadRight(38).Substring(0, 38)} | {data.CallCount,10} | {data.TotalMilliseconds,14:N2} | {avg,12:N4} | {data.MaxMilliseconds,12:N2}");
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"{stat.Key.PadRight(38).AsSpan(0, 38)} | {data.CallCount,10} | {data.TotalMilliseconds,14:N2} | {avg,12:N4} | {data.MaxMilliseconds,12:N2}");
                 }
             }
         }
@@ -94,7 +95,7 @@ public static class PerformanceTracer
             _stopwatch.Stop();
             double elapsed = _stopwatch.Elapsed.TotalMilliseconds;
 
-            ProfileData data = _stats.GetOrAdd(_functionName, new ProfileData());
+            ProfileData data = Stats.GetOrAdd(_functionName, new ProfileData());
 
             lock (data.LockObj)
             {

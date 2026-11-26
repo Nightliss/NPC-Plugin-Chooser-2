@@ -44,6 +44,7 @@ public static class WigDetector
     /// wig ARMA, and collapsing a doubled armature entry would silently turn a declined conversion
     /// into an applied one. A caller that wants distinct keys should say so itself.</para>
     /// </summary>
+    /// <param name="wnam">The armor whose WNAM armatures are examined; null yields nothing.</param>
     /// <param name="resolveArma">
     /// How to turn an armature link into a record. Callers differ on purpose: the patcher resolves
     /// through the appearance mod's own plugins first, the preview through its render scopes, the

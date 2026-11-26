@@ -15,8 +15,6 @@ namespace NPC2.Gui.Tests.Unit;
 /// </summary>
 public class SkyPatcherOutfitConfigParserTests
 {
-    private readonly SkyPatcherOutfitConfigParser _parser = new();
-
     private static readonly FormKey NpcKey = FormKey.Factory("001234:MyNpcs.esp");
     private static readonly FormKey OtherNpcKey = FormKey.Factory("00AAAA:MyNpcs.esp");
     private static readonly FormKey FactionKey = FormKey.Factory("01BCC0:Skyrim.esm");
@@ -81,7 +79,7 @@ public class SkyPatcherOutfitConfigParserTests
             "filterByNpcs=MyNpcs.esp|1234:skin=Some.esp|200", // no outfitDefault
             "filterByNpcs=MyNpcs.esp|1234:outfitDefault=Some.esp|300",
         };
-        List<SkyPatcherOutfitInstruction> result = _parser.ParseFile(lines, "test.ini");
+        List<SkyPatcherOutfitInstruction> result = SkyPatcherOutfitConfigParser.ParseFile(lines, "test.ini");
         result.Should().HaveCount(1);
         result[0].OutfitIdentifier.Should().Be("Some.esp|300");
         result[0].LineNumber.Should().Be(4);
@@ -95,7 +93,7 @@ public class SkyPatcherOutfitConfigParserTests
         {
             "FILTERBYNPCS=MyNpcs.esp|1234,none,MyNpcs.esp|AAAA:OUTFITDEFAULT=Some.esp|100:filterByGender=female",
         };
-        List<SkyPatcherOutfitInstruction> result = _parser.ParseFile(lines, "test.ini");
+        List<SkyPatcherOutfitInstruction> result = SkyPatcherOutfitConfigParser.ParseFile(lines, "test.ini");
         result.Should().HaveCount(1);
         result[0].FilterByNpcs.Should().Equal("MyNpcs.esp|1234", "MyNpcs.esp|AAAA"); // "none" dropped
         result[0].OutfitIdentifier.Should().Be("Some.esp|100");
@@ -109,7 +107,7 @@ public class SkyPatcherOutfitConfigParserTests
         {
             "filterByFactions=GuardFaction:restrictToSkill=onehanded(10/50):outfitDefault=Some.esp|100",
         };
-        List<SkyPatcherOutfitInstruction> result = _parser.ParseFile(lines, "test.ini");
+        List<SkyPatcherOutfitInstruction> result = SkyPatcherOutfitConfigParser.ParseFile(lines, "test.ini");
         result.Should().HaveCount(1);
         result[0].UnevaluatedFilterKeys.Should().Contain("restrictToSkill");
     }
@@ -136,13 +134,13 @@ public class SkyPatcherOutfitConfigParserTests
     // ─────────────────────────────────────────────────────────────────────
 
     private SkyPatcherOutfitInstruction ParseSingle(string line)
-        => _parser.ParseFile(new[] { line }, "test.ini").Single();
+        => SkyPatcherOutfitConfigParser.ParseFile(new[] { line }, "test.ini").Single();
 
     [Fact]
     public void Match_DirectNpcList_Applies()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByNpcs=MyNpcs.esp|1234:outfitDefault=Some.esp|100");
-        SkyPatcherOutfitConfigParser.MatchResult match = _parser.MatchesNpc(instr, Facts(), Resolve);
+        SkyPatcherOutfitConfigParser.MatchResult match = SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(), Resolve);
         match.Applies.Should().BeTrue();
         match.ViaDirectNpcList.Should().BeTrue();
     }
@@ -151,7 +149,7 @@ public class SkyPatcherOutfitConfigParserTests
     public void Match_DirectNpcList_ByEditorId_Applies()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByNpcs=TestNpc:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(), Resolve).Applies.Should().BeTrue();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(), Resolve).Applies.Should().BeTrue();
     }
 
     [Fact]
@@ -160,7 +158,7 @@ public class SkyPatcherOutfitConfigParserTests
         // Faithful quirk: NPCs listed in filterByNpcs are patched directly —
         // the gender filter never runs for them.
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByNpcs=MyNpcs.esp|1234:filterByGender=female:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(isFemale: false), Resolve).Applies.Should().BeTrue();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(isFemale: false), Resolve).Applies.Should().BeTrue();
     }
 
     [Fact]
@@ -168,7 +166,7 @@ public class SkyPatcherOutfitConfigParserTests
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByNpcs=MyNpcs.esp|AAAA:outfitDefault=Some.esp|100");
         NpcRuntimeFacts facts = Facts(); // our NPC is 1234, list names AAAA
-        _parser.MatchesNpc(instr, facts, Resolve).Applies.Should().BeFalse();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, facts, Resolve).Applies.Should().BeFalse();
     }
 
     [Fact]
@@ -179,15 +177,15 @@ public class SkyPatcherOutfitConfigParserTests
         // can't match other NPCs (mirrors process_patch_instructions:387).
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByNpcs=MyNpcs.esp|AAAA:filterByRaces=NordRace:outfitDefault=Some.esp|100");
         NpcRuntimeFacts facts = Facts(race: RaceKey);
-        _parser.MatchesNpc(instr, facts, Resolve).Applies.Should().BeFalse();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, facts, Resolve).Applies.Should().BeFalse();
     }
 
     [Fact]
     public void Match_RacesOnly_SweepsAndMatches()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByRaces=NordRace:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(race: RaceKey), Resolve).Applies.Should().BeTrue();
-        _parser.MatchesNpc(instr, Facts(race: FormKey.Factory("013747:Skyrim.esm")), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(race: RaceKey), Resolve).Applies.Should().BeTrue();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(race: FormKey.Factory("013747:Skyrim.esm")), Resolve)
             .Applies.Should().BeFalse();
     }
 
@@ -197,10 +195,10 @@ public class SkyPatcherOutfitConfigParserTests
         var otherFaction = FormKey.Factory("012345:Skyrim.esm");
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByFactions=GuardFaction,Skyrim.esm|12345:outfitDefault=Some.esp|100");
 
-        _parser.MatchesNpc(instr, Facts(factions: new[] { FactionKey, otherFaction }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(factions: new[] { FactionKey, otherFaction }), Resolve)
             .Applies.Should().BeTrue();
         // Only one of the two AND'd factions present → no match.
-        _parser.MatchesNpc(instr, Facts(factions: new[] { FactionKey }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(factions: new[] { FactionKey }), Resolve)
             .Applies.Should().BeFalse();
     }
 
@@ -208,7 +206,7 @@ public class SkyPatcherOutfitConfigParserTests
     public void Match_FactionsOr_AnySemantics()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByFactionsOr=GuardFaction,Skyrim.esm|12345:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(factions: new[] { FactionKey }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(factions: new[] { FactionKey }), Resolve)
             .Applies.Should().BeTrue();
     }
 
@@ -216,9 +214,9 @@ public class SkyPatcherOutfitConfigParserTests
     public void Match_GenderVeto_AppliesToSweep()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByFactions=GuardFaction:filterByGender=female:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(isFemale: true, factions: new[] { FactionKey }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(isFemale: true, factions: new[] { FactionKey }), Resolve)
             .Applies.Should().BeTrue();
-        _parser.MatchesNpc(instr, Facts(isFemale: false, factions: new[] { FactionKey }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(isFemale: false, factions: new[] { FactionKey }), Resolve)
             .Applies.Should().BeFalse();
     }
 
@@ -226,8 +224,8 @@ public class SkyPatcherOutfitConfigParserTests
     public void Match_EditorIdContains_CaseInsensitive()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByEditorIdContains=estnp:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(editorId: "TESTNPC"), Resolve).Applies.Should().BeTrue();
-        _parser.MatchesNpc(instr, Facts(editorId: "Nobody"), Resolve).Applies.Should().BeFalse();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(editorId: "TESTNPC"), Resolve).Applies.Should().BeTrue();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(editorId: "Nobody"), Resolve).Applies.Should().BeFalse();
     }
 
     [Fact]
@@ -235,7 +233,7 @@ public class SkyPatcherOutfitConfigParserTests
     {
         SkyPatcherOutfitInstruction instr = ParseSingle(
             "filterByFactions=GuardFaction:filterByNpcsExcluded=MyNpcs.esp|1234:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(factions: new[] { FactionKey }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(factions: new[] { FactionKey }), Resolve)
             .Applies.Should().BeFalse();
     }
 
@@ -243,26 +241,26 @@ public class SkyPatcherOutfitConfigParserTests
     public void Match_NoSelectionFilters_PatchesEverything()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(), Resolve).Applies.Should().BeTrue();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(), Resolve).Applies.Should().BeTrue();
     }
 
     [Fact]
     public void Match_ModNames_FiltersByOriginPlugin()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByModNames=MyNpcs.esp:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(), Resolve).Applies.Should().BeTrue();
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(), Resolve).Applies.Should().BeTrue();
 
         SkyPatcherOutfitInstruction other = ParseSingle("filterByModNames=SomethingElse.esp:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(other, Facts(), Resolve).Applies.Should().BeFalse();
+        SkyPatcherOutfitConfigParser.MatchesNpc(other, Facts(), Resolve).Applies.Should().BeFalse();
     }
 
     [Fact]
     public void Match_KeywordsByEditorId()
     {
         SkyPatcherOutfitInstruction instr = ParseSingle("filterByKeywords=ActorTypeNPC:outfitDefault=Some.esp|100");
-        _parser.MatchesNpc(instr, Facts(keywordEdids: new[] { "ActorTypeNPC" }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(keywordEdids: new[] { "ActorTypeNPC" }), Resolve)
             .Applies.Should().BeTrue();
-        _parser.MatchesNpc(instr, Facts(keywordEdids: new[] { "ActorTypeCreature" }), Resolve)
+        SkyPatcherOutfitConfigParser.MatchesNpc(instr, Facts(keywordEdids: new[] { "ActorTypeCreature" }), Resolve)
             .Applies.Should().BeFalse();
     }
 
@@ -284,7 +282,7 @@ public class SkyPatcherOutfitConfigParserTests
             File.WriteAllText(Path.Combine(root, "Alpha", "a.ini"), "");
             File.WriteAllText(Path.Combine(root, "notes.txt"), ""); // no ".ini" — skipped
 
-            List<SkyPatcherOutfitConfigParser.DiscoveredConfig> found = _parser.DiscoverConfigFiles(root, _ => true);
+            List<SkyPatcherOutfitConfigParser.DiscoveredConfig> found = SkyPatcherOutfitConfigParser.DiscoverConfigFiles(root, _ => true);
             found.Select(f => f.RelativePath).Should().Equal(
                 "aaa.ini", "zzz.ini",
                 Path.Combine("Alpha", "a.ini"),
@@ -303,7 +301,7 @@ public class SkyPatcherOutfitConfigParserTests
             File.WriteAllText(Path.Combine(root, "Absent.esp.ini"), "");
             File.WriteAllText(Path.Combine(root, "ungated.ini"), "");
 
-            List<SkyPatcherOutfitConfigParser.DiscoveredConfig> found = _parser.DiscoverConfigFiles(root,
+            List<SkyPatcherOutfitConfigParser.DiscoveredConfig> found = SkyPatcherOutfitConfigParser.DiscoverConfigFiles(root,
                 plugin => plugin.Equals("Present.esp", StringComparison.OrdinalIgnoreCase));
             found.Select(f => f.RelativePath).Should().Equal("Present.esp.ini", "ungated.ini");
         }
@@ -320,7 +318,7 @@ public class SkyPatcherOutfitConfigParserTests
             File.WriteAllText(Path.Combine(root, "NPC Plugin Chooser", "MyOutput.ini"), "");
             File.WriteAllText(Path.Combine(root, "external.ini"), "");
 
-            List<SkyPatcherOutfitConfigParser.DiscoveredConfig> found = _parser.DiscoverConfigFiles(root, _ => true,
+            List<SkyPatcherOutfitConfigParser.DiscoveredConfig> found = SkyPatcherOutfitConfigParser.DiscoverConfigFiles(root, _ => true,
                 rel => rel.StartsWith("NPC Plugin Chooser" + Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase));
             found.Select(f => f.RelativePath).Should().Equal("external.ini");

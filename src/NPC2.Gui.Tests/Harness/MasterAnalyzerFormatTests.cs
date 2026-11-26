@@ -31,11 +31,8 @@ public class MasterAnalyzerFormatTests
 {
     private static readonly string NL = Environment.NewLine;
 
-    /// <summary>Allocate the analyzer without running its heavy constructor — the formatter reads no fields.</summary>
-    private static MasterAnalyzer NewAnalyzer() => Reflect.Uninitialized<MasterAnalyzer>();
-
     private static string Format(MasterAnalysisResult result) =>
-        NewAnalyzer().FormatAnalysisReport(result);
+        MasterAnalyzer.FormatAnalysisReport(result);
 
     private static MasterReference Ref(string source, string path, string? appearance = null) =>
         new() { SourceRecord = source, ReferencePath = path, AppearanceModInfo = appearance };

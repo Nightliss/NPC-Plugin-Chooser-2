@@ -376,7 +376,7 @@ internal static class FaceGenDiscovery
     private static void AddIfFaceGen(HashSet<string> paths, string archivePath)
     {
         string path = archivePath.ToLowerInvariant().Replace('\\', '/');
-        if (path.StartsWith(MeshFaceGenDataPrefix) || path.StartsWith(TextureFaceGenDataPrefix))
+        if (path.StartsWith(MeshFaceGenDataPrefix, StringComparison.Ordinal) || path.StartsWith(TextureFaceGenDataPrefix, StringComparison.Ordinal))
         {
             paths.Add(path);
         }

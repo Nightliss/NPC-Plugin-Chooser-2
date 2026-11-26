@@ -30,7 +30,7 @@ internal sealed record EasyNpcLineChange(EasyNpcLineChangeKind Kind, EasyNpcProf
 internal static class EasyNpcProfile
 {
     internal static bool IsCommentOrBlank(string line) =>
-        string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#') || line.TrimStart().StartsWith("//");
+        string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#') || line.TrimStart().StartsWith("//", StringComparison.Ordinal);
 
     internal static bool TryParseLine(string line, out EasyNpcProfileEntry entry, out string error)
     {
@@ -83,7 +83,7 @@ internal static class EasyNpcProfile
     internal static bool TryGetFaceModName(string locator, out string name)
     {
         name = locator;
-        if (!locator.StartsWith("::"))
+        if (!locator.StartsWith("::", StringComparison.Ordinal))
         {
             return true;
         }

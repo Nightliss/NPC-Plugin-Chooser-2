@@ -293,7 +293,7 @@ public class NifHandler
         return ReadShapeTextureDetails(TryLoad(stream, out _));
     }
 
-    private static IReadOnlyList<NifShapeTextureInfo> ReadShapeTextureDetails(NifFile? nif)
+    private static List<NifShapeTextureInfo> ReadShapeTextureDetails(NifFile? nif)
     {
         var results = new List<NifShapeTextureInfo>();
         if (nif == null)
@@ -402,7 +402,7 @@ public class NifHandler
     /// </summary>
     private static bool ShapeIsDrawnInGame(NifFile nif, INiShape shape)
     {
-        const float invisible = 0.001f;
+        const float Invisible = 0.001f;
         try
         {
             if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } shader)
@@ -410,7 +410,7 @@ public class NifHandler
                 return true;
             }
 
-            if (shader.Alpha > invisible)
+            if (shader.Alpha > Invisible)
             {
                 return true;
             }
@@ -707,6 +707,9 @@ public class NifHandler
     /// <see cref="PhysicsXmlNewDataRelPath"/> repoints the wig's SMP extra-data to
     /// the rewritten physics XML (whose per-shape entries match the renames).
     /// </summary>
+    /// <param name="ShapeRenames">Wig shape name to destination name.</param>
+    /// <param name="ShapeNamesToStrip">Donor shapes removed before the bake.</param>
+    /// <param name="PhysicsXmlNewDataRelPath">Data-relative path of the rewritten physics XML, or null.</param>
     /// <param name="OnlyRenderShapes">When non-null, bake ONLY these source
     /// render shapes (others are dropped from the merge like collision meshes).
     /// Diagnostic/bisect hook — null bakes every render shape.</param>

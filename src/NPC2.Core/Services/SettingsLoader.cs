@@ -27,13 +27,13 @@ public static class SettingsLoader
     public static Settings Load(string settingsPath, out bool isFreshInstall)
     {
         isFreshInstall = false;
-        Settings? loadedSettings = null;
+        Settings loadedSettings;
         if (File.Exists(settingsPath))
         {
-            loadedSettings = JSONhandler<Settings>.LoadJSONFile(settingsPath, out bool success, out string exception);
-            if (!success || loadedSettings == null) // Add the null check here
+            Settings? parsedSettings = JSONhandler.LoadJSONFile<Settings>(settingsPath, out bool success, out string exception);
+            if (!success || parsedSettings == null)
             {
-                if (success && loadedSettings == null) // Optional: more specific error message
+                if (success && parsedSettings == null)
                 {
                     exception = "Settings file was empty or invalid.";
                 }
@@ -48,7 +48,7 @@ public static class SettingsLoader
 
                 string backupPath = settingsPath + ".bak";
                 Settings? backup = File.Exists(backupPath)
-                    ? JSONhandler<Settings>.LoadJSONFile(backupPath, out bool backupOk, out _)
+                    ? JSONhandler.LoadJSONFile<Settings>(backupPath, out bool backupOk, out _)
                     : null;
                 if (backup != null)
                 {
@@ -69,7 +69,11 @@ public static class SettingsLoader
                     loadedSettings = new Settings(); // Use defaults on error
                 }
             }
-            BsaContentsDiag.Log($"LoadSettings: file exists at {settingsPath}, deserialized ModSettings.Count={loadedSettings?.ModSettings?.Count ?? -1}, SkyrimGamePath=[{loadedSettings?.SkyrimGamePath}]");
+            else
+            {
+                loadedSettings = parsedSettings;
+            }
+            BsaContentsDiag.Log($"LoadSettings: file exists at {settingsPath}, deserialized ModSettings.Count={loadedSettings.ModSettings?.Count ?? -1}, SkyrimGamePath=[{loadedSettings.SkyrimGamePath}]");
         }
         else
         {
@@ -83,7 +87,6 @@ public static class SettingsLoader
 
         // Ensure defaults for new/potentially missing fields after loading old file
         loadedSettings.OutputPluginName ??= "NPC.esp";
-        loadedSettings.OutputDirectory ??= default;
         // AppendTimestampToOutputDirectory default is false (bool default)
         // PatchingMode default is Default (enum default)
         loadedSettings.EasyNpcDefaultPluginExclusions ??= new() { ModKey.FromFileName("Synthesis.esp") };
@@ -101,7 +104,7 @@ public static class SettingsLoader
         // Downloaded → FaceFinder → AutoGeneration → LiveTile and a partial
         // one keeps the user's order with the absentees at the tail.
         loadedSettings.MugshotSourcePriority ??= new List<MugshotSourceType>();
-        foreach (MugshotSourceType src in Enum.GetValues(typeof(MugshotSourceType)))
+        foreach (MugshotSourceType src in Enum.GetValues<MugshotSourceType>())
         {
             if (src == MugshotSourceType.None)
             {

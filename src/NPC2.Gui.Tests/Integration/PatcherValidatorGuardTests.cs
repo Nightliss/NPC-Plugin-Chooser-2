@@ -74,7 +74,7 @@ public class PatcherValidatorGuardTests
         Validator validator = harness.Validator;
 
         Validator.ValidationReport report = await validator.ScreenSelectionsAsync(
-            new Dictionary<string, ModSetting>(), Patcher.ALL_NPCS_GROUP, CancellationToken.None);
+            new Dictionary<string, ModSetting>(), Patcher.AllNpcsGroup, CancellationToken.None);
 
         report.Should().NotBeNull();
         report.InvalidSelections.Should().BeEmpty("there is nothing to screen");

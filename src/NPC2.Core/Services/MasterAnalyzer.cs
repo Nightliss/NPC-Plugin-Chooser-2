@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
@@ -70,7 +71,7 @@ public class MasterAnalyzer
         var result = new MasterAnalysisResult();
         var masterSet = mastersToAnalyze.ToHashSet();
 
-        if (!masterSet.Any())
+        if (masterSet.Count == 0)
         {
             result.ErrorMessage = "No masters selected for analysis.";
             return result;
@@ -264,7 +265,7 @@ public class MasterAnalyzer
             foreach (object? item in collection)
             {
                 var newPath = new List<string>(currentPath);
-                if (newPath.Any())
+                if (newPath.Count > 0)
                 {
                     newPath[^1] = $"{newPath.Last()}[{i++}]";
                 }
@@ -278,7 +279,7 @@ public class MasterAnalyzer
         }
 
         // Recursive Step 2: Complex Objects (focus on Mutagen types)
-        if (type.Namespace == null || !type.Namespace.StartsWith("Mutagen"))
+        if (type.Namespace == null || !type.Namespace.StartsWith("Mutagen", StringComparison.Ordinal))
         {
             return;
         }
@@ -316,7 +317,8 @@ public class MasterAnalyzer
     /// </summary>
     private string GetLogStringForLink(IFormLinkGetter link)
     {
-        if (_environmentStateProvider.LinkCache.TryResolve(link, out IMajorRecordGetter? resolved) && resolved != null)
+        if (_environmentStateProvider.LinkCache is { } linkCache &&
+            linkCache.TryResolve(link, out IMajorRecordGetter? resolved) && resolved != null)
         {
             return GetLogString(resolved, true);
         }
@@ -340,7 +342,8 @@ public class MasterAnalyzer
         {
             // Try to resolve the source NPC to get its name
             string sourceNpcString = sourceNpcFormKey.ToString();
-            if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(sourceNpcFormKey, out INpcGetter? sourceNpc) && sourceNpc != null)
+            if (_environmentStateProvider.LinkCache is { } linkCache &&
+                linkCache.TryResolve<INpcGetter>(sourceNpcFormKey, out INpcGetter? sourceNpc) && sourceNpc != null)
             {
                 sourceNpcString = GetLogString(sourceNpc, true);
             }
@@ -354,17 +357,17 @@ public class MasterAnalyzer
     /// <summary>
     /// Formats the analysis result into a human-readable report.
     /// </summary>
-    public string FormatAnalysisReport(MasterAnalysisResult result)
+    public static string FormatAnalysisReport(MasterAnalysisResult result)
     {
         var sb = new StringBuilder();
 
         if (!string.IsNullOrEmpty(result.ErrorMessage))
         {
-            sb.AppendLine($"ERROR: {result.ErrorMessage}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"ERROR: {result.ErrorMessage}");
             return sb.ToString();
         }
 
-        sb.AppendLine($"Master Analysis Report for: {result.TargetPlugin.FileName}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Master Analysis Report for: {result.TargetPlugin.FileName}");
         sb.AppendLine(new string('=', 60));
         sb.AppendLine();
 
@@ -372,7 +375,7 @@ public class MasterAnalyzer
         {
             List<MasterReference> references = result.ReferencesByMaster.GetValueOrDefault(masterKey, new List<MasterReference>());
 
-            sb.AppendLine($"Master: {masterKey.FileName}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Master: {masterKey.FileName}");
             sb.AppendLine(new string('-', 40));
 
             if (references.Count == 0)
@@ -382,7 +385,7 @@ public class MasterAnalyzer
             }
             else
             {
-                sb.AppendLine($"  Found {references.Count} reference(s):");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"  Found {references.Count} reference(s):");
                 sb.AppendLine();
 
                 // Group references by source record for readability
@@ -393,14 +396,14 @@ public class MasterAnalyzer
                     var headerBuilder = new StringBuilder($"  [{group.Key.SourceRecord}");
                     if (!string.IsNullOrEmpty(group.Key.AppearanceModInfo))
                     {
-                        headerBuilder.Append($" | Appearance Mod: {group.Key.AppearanceModInfo}");
+                        headerBuilder.Append(CultureInfo.InvariantCulture, $" | Appearance Mod: {group.Key.AppearanceModInfo}");
                     }
-                    headerBuilder.Append("]");
+                    headerBuilder.Append(']');
                     sb.AppendLine(headerBuilder.ToString());
 
                     foreach (MasterReference? reference in group)
                     {
-                        sb.AppendLine($"    -> {reference.ReferencePath}");
+                        sb.AppendLine(CultureInfo.InvariantCulture, $"    -> {reference.ReferencePath}");
                     }
                     sb.AppendLine();
                 }
@@ -410,7 +413,7 @@ public class MasterAnalyzer
         }
 
         sb.AppendLine(new string('=', 60));
-        sb.AppendLine($"Analysis completed at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Analysis completed at {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
         return sb.ToString();
     }

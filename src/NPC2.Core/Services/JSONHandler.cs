@@ -3,7 +3,7 @@ using Newtonsoft.Json;
 
 namespace NPC2.Core.Services;
 
-public class JSONhandler<T>
+public static class JSONhandler
 {
     public static JsonSerializerSettings GetMyMutagenJSONSettings()
     {
@@ -18,7 +18,7 @@ public class JSONhandler<T>
         return jsonSettings;
     }
 
-    public static T? Deserialize(string jsonInputStr, out bool success, out string exception, bool canBeNull = false)
+    public static T? Deserialize<T>(string jsonInputStr, out bool success, out string exception, bool canBeNull = false)
     {
         try
         {
@@ -40,7 +40,7 @@ public class JSONhandler<T>
         }
     }
 
-    public static T? LoadJSONFile(string loadLoc, out bool success, out string exception, bool canBeNull = false)
+    public static T? LoadJSONFile<T>(string loadLoc, out bool success, out string exception, bool canBeNull = false)
     {
         if (!File.Exists(loadLoc))
         {
@@ -62,10 +62,10 @@ public class JSONhandler<T>
             return default(T);
         }
 
-        return Deserialize(contents, out success, out exception, canBeNull);
+        return Deserialize<T>(contents, out success, out exception, canBeNull);
     }
 
-    public static string Serialize(T input, out bool success, out string exception)
+    public static string Serialize<T>(T input, out bool success, out string exception)
     {
         try
         {
@@ -88,7 +88,7 @@ public class JSONhandler<T>
     /// truncated one, and a failed serialization never touches the target at all.
     /// With <paramref name="keepBackup"/>, the replaced version is kept as <c>saveLoc.bak</c>.
     /// </summary>
-    public static void SaveJSONFile(T input, string saveLoc, out bool success, out string exception, bool keepBackup = false)
+    public static void SaveJSONFile<T>(T input, string saveLoc, out bool success, out string exception, bool keepBackup = false)
     {
         try
         {
@@ -145,8 +145,8 @@ public class JSONhandler<T>
         File.Move(tempPath, path, overwrite: true);
     }
 
-    public static T? CloneViaJSON(T input, bool canBeNull = false)
+    public static T? CloneViaJSON<T>(T input, bool canBeNull = false)
     {
-        return Deserialize(Serialize(input, out _, out _), out _, out _, canBeNull);
+        return Deserialize<T>(Serialize(input, out _, out _), out _, out _, canBeNull);
     }
 }

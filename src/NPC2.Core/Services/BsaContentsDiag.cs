@@ -30,7 +30,7 @@ public static class BsaContentsDiag
 {
     private const string LogFileName = "BsaContentsDiag.html";
     private const string TriggerFileName = "LogBsaDiag.txt";
-    private static readonly object _lock = new();
+    private static readonly object Lock = new();
     private static HtmlLogWriter? _writer;
     private static bool _openAttempted;
 
@@ -65,7 +65,7 @@ public static class BsaContentsDiag
             return _writer;
         }
 
-        lock (_lock)
+        lock (Lock)
         {
             if (_writer != null)
             {
@@ -84,7 +84,7 @@ public static class BsaContentsDiag
                 _writer = new HtmlLogWriter(path, "NPC2 — BSA Contents Diagnostic", new[]
                 {
                     new KeyValuePair<string, string>("Session start",
-                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")),
+                        LogClock.StampMs()),
                 });
             }
             catch
@@ -112,13 +112,13 @@ public static class BsaContentsDiag
         // EnsureAllArchivesOpened, FindNpcNifPath) without us having to
         // pass it through every call site.
         string caller = ResolveCaller();
-        int tid = Thread.CurrentThread.ManagedThreadId;
-        lock (_lock)
+        int tid = Environment.CurrentManagedThreadId;
+        lock (Lock)
         {
             try
             {
                 w.WriteRow(HtmlLogSeverity.Info, message,
-                    time: DateTime.Now.ToString("HH:mm:ss.fff"),
+                    time: LogClock.Time(),
                     thread: $"T{tid}",
                     chip: caller);
             }

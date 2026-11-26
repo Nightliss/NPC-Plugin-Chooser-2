@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Mutagen.Bethesda;
@@ -59,7 +60,7 @@ public class RecordHandler
     private HashSet<IFormLinkGetter> _currenTraversedFormLinks = new();
 
     // For converting plugins into linkcaches and avoiding having to resolve all contexts to get mod-specific records
-    private readonly ConcurrentDictionary<ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>> _modLinkCaches = new();
+    private readonly ConcurrentDictionary<ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>?> _modLinkCaches = new();
 
     // Plugin instance backing each entry in _modLinkCaches. Held so the
     // deferred-warmup path can prime the SAME instance the link cache wraps
@@ -498,7 +499,7 @@ public class RecordHandler
     /// <summary>Workaround for a Mutagen 0.53-alpha overlay-reader bug where
     /// the first cold access to a freshly-loaded ESL plugin's NPC group
     /// throws <see cref="ArgumentOutOfRangeException"/>, and any
-    /// <see cref="ImmutableModLinkCache{TMod,TModGetter}.TryResolve"/> that
+    /// <c>ImmutableModLinkCache.TryResolve</c> that
     /// runs before the plugin is primed leaves the link cache in a state
     /// from which it can't recover — even after a subsequent successful
     /// <c>Npcs.Count</c> on the same plugin and rebuilding the link cache.
@@ -547,7 +548,7 @@ public class RecordHandler
     /// bug where the first cold access to a freshly loaded ESL plugin's NPC
     /// group throws <see cref="ArgumentOutOfRangeException"/> from
     /// <c>Npcs.Count</c> / <c>Npcs.GetEnumerator()</c>, and
-    /// <see cref="ImmutableModLinkCache{TMod,TModGetter}.TryResolve"/>
+    /// <c>ImmutableModLinkCache.TryResolve</c>
     /// swallows that throw internally and returns <c>false</c> — making the
     /// plugin silently look "empty" of records that are actually present.
     /// Symptom: SkyPatcher template-replacer mugshots fail with "Could not
@@ -612,7 +613,7 @@ public class RecordHandler
                 // returns that plugin in slot 0.
                 if (_modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? existingCache) && existingCache != null)
                 {
-                    plugin = existingCache.PriorityOrder.FirstOrDefault() as ISkyrimModGetter;
+                    plugin = existingCache.PriorityOrder.Count > 0 ? existingCache.PriorityOrder[0] as ISkyrimModGetter : null;
                     if (capturing)
                     {
                         TraceLookup($"  TryWarmPlugin {modKey.FileName}: plugin missing from " +
@@ -886,8 +887,7 @@ public class RecordHandler
     /// <param name="targetFormLink">The FormLink to be modified).</param>
     /// <param name="formLinkToCopy">The FormLink to copy.</param>
     /// <param name="modToDuplicateInto">The mod that will contain the modified FromLink data.</param>
-    /// /// <param name="modKeysToDuplicateFrom">The mods whose records are eligible to be deep copied in.</param>
-    /// /// <param name="rootContextModKey">The mod which is the source override of "formLinkToCopy".</param>
+    /// <param name="fallBackModFolderNames">Mod folder names searched for plugins.</param>
     /// <returns>No return; modification in-place.</returns>
     public List<MajorRecord> DuplicateInOrAddFormLink<TMod>(
         IFormLink<IMajorRecordGetter> targetFormLink,
@@ -939,9 +939,8 @@ public class RecordHandler
         mergedInRecords = DuplicateFromOnlyReferencedGetters(modToDuplicateInto, record, modKeysToDuplicateFrom,
             rootContextModKey, false, handleInjectedRecords, fallBackModFolderNames, ref exceptionStrings, typesToInspect);
 
-        if (_currentDuplicateInMappings.ContainsKey(formLinkToCopy.FormKey))
+        if (_currentDuplicateInMappings.TryGetValue(formLinkToCopy.FormKey, out FormKey deepCopiedFormKey))
         {
-            FormKey deepCopiedFormKey = _currentDuplicateInMappings[formLinkToCopy.FormKey];
             targetFormLink.SetTo(deepCopiedFormKey);
         }
         else
@@ -982,7 +981,7 @@ public class RecordHandler
     {
         using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateFromOnlyReferencedGetters");
 
-        int exceptionCountBefore = exceptionStrings?.Count ?? 0;
+        int exceptionCountBefore = exceptionStrings.Count;
         // Snapshot the remap table so we can report each newly-duplicated record's
         // ORIGINAL FormKey (orig -> new), which pinpoints what got pulled in (and
         // from where) when an undesired record — e.g. an NPC via its Template — is merged.
@@ -1287,9 +1286,9 @@ public class RecordHandler
                     searchedFormKeys.Add(record.FormKey);
 
                     // Skip if already mapped
-                    if (_currentDuplicateInMappings.ContainsKey(record.FormKey))
+                    if (_currentDuplicateInMappings.TryGetValue(record.FormKey, out FormKey mappedRecordKey))
                     {
-                        remappedOverrideMap.TryAdd(record.FormKey, _currentDuplicateInMappings[record.FormKey]);
+                        remappedOverrideMap.TryAdd(record.FormKey, mappedRecordKey);
                         continue;
                     }
 
@@ -1397,7 +1396,7 @@ public class RecordHandler
             {
                 if (!_modLinkCaches.ContainsKey(parentmod))
                 {
-                    IModListingGetter<ISkyrimModGetter>? parentListing = _environmentStateProvider.LoadOrder.TryGetValue(parentmod);
+                    IModListingGetter<ISkyrimModGetter>? parentListing = _environmentStateProvider.LoadOrder?.TryGetValue(parentmod);
                     if (parentListing != null && parentListing.Mod != null)
                     {
                         _modLinkCachePlugins[parentListing.ModKey] = parentListing.Mod;
@@ -1548,12 +1547,12 @@ public class RecordHandler
                 currentDepth = 0; // reset the interval search
                 if (!relevantContextKeys.Contains(formLinkGetter.FormKey.ModKey)) // this is an override rather than a new record
                 {
-                    if (_currentDuplicateInMappings.ContainsKey(formLinkGetter.FormKey))
+                    if (_currentDuplicateInMappings.TryGetValue(formLinkGetter.FormKey, out FormKey mappedLinkKey))
                     {
                         // This record has already been merged in from a previous function call on a previously processed NPC
                         // add it to remappedSubLinks so that the caller knows to remap it in the current NPC
                         // no need to add it to mergedInRecords because its AssetLinks have already been processed during the previous iteration
-                        remappedSubLinks.TryAdd(formLinkGetter.FormKey, _currentDuplicateInMappings[formLinkGetter.FormKey]);
+                        remappedSubLinks.TryAdd(formLinkGetter.FormKey, mappedLinkKey);
                         return true;
                     }
 
@@ -1588,7 +1587,7 @@ public class RecordHandler
             {
                 if (!_modLinkCaches.ContainsKey(parentmod))
                 {
-                    IModListingGetter<ISkyrimModGetter>? parentListing = _environmentStateProvider.LoadOrder.TryGetValue(parentmod);
+                    IModListingGetter<ISkyrimModGetter>? parentListing = _environmentStateProvider.LoadOrder?.TryGetValue(parentmod);
                     if (parentListing != null && parentListing.Mod != null)
                     {
                         _modLinkCachePlugins[parentListing.ModKey] = parentListing.Mod;
@@ -1619,10 +1618,10 @@ public class RecordHandler
             {
                 // don't repeat records that have already been processed
                 bool hasCachedSubLink = false;
-                if (_currentDuplicateInMappings.ContainsKey(subLink.FormKey))
+                if (_currentDuplicateInMappings.TryGetValue(subLink.FormKey, out FormKey mappedSubLinkKey))
                 {
                     hasCachedSubLink = true;
-                    remappedSubLinks.TryAdd(subLink.FormKey, _currentDuplicateInMappings[subLink.FormKey]);
+                    remappedSubLinks.TryAdd(subLink.FormKey, mappedSubLinkKey);
                     parentRecordShouldBeMergedIn = true;
                     break;
                 }
@@ -1655,7 +1654,7 @@ public class RecordHandler
                 {
                     remappedSubLinks.TryAdd(formLinkGetter.FormKey, existingBridge);
                 }
-                else if (Auxilliary.TryDuplicateGenericRecordAsNew(traversedModRecord, outputMod, out dynamic? duplicate, out string exceptionString))
+                else if (Auxilliary.TryDuplicateGenericRecordAsNew(traversedModRecord, outputMod, out dynamic? duplicate, out string exceptionString) && duplicate is not null)
                 {
                     RecordMergedRecordOrigin(formLinkGetter.FormKey, duplicate.FormKey, traversedModRecord.EditorID);
                     if (provenanceChain != null)
@@ -1688,7 +1687,7 @@ public class RecordHandler
                     {
                         NpcDiagnosticLogger.Log($"  Bridge parent {formLinkGetter.FormKey} " +
                             $"({Auxilliary.GetLogString(traversedModRecord, _settings.LocalizationLanguage)}) " +
-                            $"cannot be duplicated ({exceptionString}); its subtree is not " +
+                            $"cannot be duplicated ({(duplicate is null && exceptionString.Length == 0 ? "duplication reported success but returned no record" : exceptionString)}); its subtree is not " +
                             "deliverable, so no ancestor is bridged for it.");
                     }
                 }
@@ -1796,7 +1795,7 @@ public class RecordHandler
                 string countLabel;
                 if (recordCount.HasValue)
                 {
-                    countLabel = recordCount.Value.ToString();
+                    countLabel = recordCount.Value.ToString(CultureInfo.InvariantCulture);
                 }
                 else if (probeError != null)
                 {
@@ -1842,7 +1841,7 @@ public class RecordHandler
                 break;
 
             case RecordLookupFallBack.Winner:
-                if (_environmentStateProvider.LinkCache.TryResolve(formLink, out fallbackRecord) && fallbackRecord is not null)
+                if (_environmentStateProvider.LinkCache?.TryResolve(formLink, out fallbackRecord) == true && fallbackRecord is not null)
                 {
                     if (capturing)
                     {
@@ -1997,7 +1996,7 @@ public class RecordHandler
                 break;
 
             case RecordLookupFallBack.Winner:
-                if (_environmentStateProvider.LinkCache.TryResolve(formLink, out record) && record is not null)
+                if (_environmentStateProvider.LinkCache?.TryResolve(formLink, out record) == true && record is not null)
                 {
                     if (capturing)
                     {
@@ -2035,7 +2034,7 @@ public class RecordHandler
 
     public string GetStatusReport()
     {
-        if (!_modLinkCaches.Any())
+        if (_modLinkCaches.IsEmpty)
         {
             return "No plugins link caches currently created.";
         }

@@ -90,7 +90,7 @@ public static class PatchCommand
 
         try
         {
-            PatchRunOutcome outcome = await service.RunAsync(options.Group ?? Patcher.ALL_NPCS_GROUP, host, cts.Token);
+            PatchRunOutcome outcome = await service.RunAsync(options.Group ?? Patcher.AllNpcsGroup, host, cts.Token);
             host.Log($"Result: {outcome}, {host.ErrorCount} error(s), {host.WarningCount} warning(s).", forceLog: true);
             return outcome == PatchRunOutcome.Completed && host.ErrorCount == 0 ? Cli.ExitOk : Cli.ExitFailure;
         }

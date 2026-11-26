@@ -50,7 +50,7 @@ internal static class DiscoveryManifest
             },
         };
 
-        var serializer = JsonSerializer.Create(JSONhandler<ModSetting>.GetMyMutagenJSONSettings());
+        var serializer = JsonSerializer.Create(JSONhandler.GetMyMutagenJSONSettings());
         root["modSettings"] = new JArray(settings.ModSettings
             .OrderBy(m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
             .Select(m => Normalize(JToken.FromObject(m, serializer), null)));

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
@@ -303,7 +304,7 @@ public class WigForwarder
             Armor armo = _environmentStateProvider.OutputMod.Armors.AddNew();
             armo.EditorID = "NPC2WigArmor_" +
                             (HeadPartWigConverter.SanitizeForEditorId(arma.EditorID) ??
-                             arma.FormKey.ID.ToString("X8"));
+                             arma.FormKey.ID.ToString("X8", CultureInfo.InvariantCulture));
             armo.Armature.Add(MergedArmatureLink(arma, appearanceModSetting, donorContextModKey,
                 modFolderPaths, mergeInDependencyRecords, result, npcIdentifier, appendLog));
             armo.BodyTemplate = new BodyTemplate
@@ -340,7 +341,7 @@ public class WigForwarder
     /// what a SkyPatcher surrogate does (it is a DeepCopyIn of the donor), so SkyPatcher mode got a
     /// dangling reference while record mode did not.</para>
     /// </summary>
-    private IFormLinkGetter<IArmorAddonGetter> MergedArmatureLink(IArmorAddonGetter arma,
+    private FormLink<IArmorAddonGetter> MergedArmatureLink(IArmorAddonGetter arma,
         ModSetting appearanceModSetting, ModKey donorContextModKey, HashSet<string> modFolderPaths,
         bool mergeInDependencyRecords, Result result, string npcIdentifier,
         Action<string, bool, bool> appendLog)
@@ -358,7 +359,7 @@ public class WigForwarder
             ref exceptions);
         result.MergedRecords.AddRange(merged);
 
-        if (exceptions.Any())
+        if (exceptions.Count > 0)
         {
             appendLog($"      Wig handling ERROR for {npcIdentifier}: could not merge wig ArmorAddon " +
                       $"{arma.FormKey}:" + Environment.NewLine + string.Join(Environment.NewLine, exceptions),
@@ -803,7 +804,7 @@ public class WigForwarder
                 donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                 modFolderPaths, ref exceptions);
             result.MergedRecords.AddRange(merged);
-            if (exceptions.Any())
+            if (exceptions.Count > 0)
             {
                 appendLog("Exceptions during wig skin-forwarding merge for " + npcIdentifier + ":" +
                           Environment.NewLine + string.Join(Environment.NewLine, exceptions), true, false);
@@ -938,7 +939,7 @@ public class WigForwarder
                 donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                 modFolderPaths, ref exceptions);
             result.MergedRecords.AddRange(merged);
-            if (exceptions.Any())
+            if (exceptions.Count > 0)
             {
                 appendLog("Exceptions during wig outfit-forwarding merge for " + npcIdentifier + ":" +
                           Environment.NewLine + string.Join(Environment.NewLine, exceptions), true, false);
@@ -1038,7 +1039,7 @@ public class WigForwarder
                 donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                 modFolderPaths, ref exceptions);
             result.MergedRecords.AddRange(merged);
-            if (exceptions.Any())
+            if (exceptions.Count > 0)
             {
                 appendLog("Exceptions during wig outfit-strip merge for " + npcIdentifier + ":" +
                           Environment.NewLine + string.Join(Environment.NewLine, exceptions), true, false);
@@ -1299,7 +1300,7 @@ public class WigForwarder
                     donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                     modFolderPaths, ref exceptions);
                 result.MergedRecords.AddRange(merged);
-                if (exceptions.Any())
+                if (exceptions.Count > 0)
                 {
                     appendLog("Exceptions during antler ExtraPart head-part strip merge for " +
                               Auxilliary.GetLogString(donorNpc, _settings.LocalizationLanguage) + ":" +

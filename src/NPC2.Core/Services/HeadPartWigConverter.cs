@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Globalization;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
@@ -285,6 +286,8 @@ public class HeadPartWigConverter
     /// CopyAppearanceData; the caller invokes <see cref="FinalizeNpcRecord"/> on
     /// the patched NPC afterwards and queues the bake after the FaceGen copy.
     /// </summary>
+    /// <param name="appendLog">Log sink: message, then two severity flags.</param>
+    /// <param name="fallBackToForwardToSkin">True when the caller must route this NPC through <see cref="WigForwarder"/> instead.</param>
     /// <param name="faceGenSubjectFormKey">
     /// The FormKey whose FaceGen mesh will be copied onto this NPC — the bake base. Normally the
     /// donor's own, but when a Traits chain is being FLATTENED the mesh comes from the chain
@@ -915,7 +918,7 @@ public class HeadPartWigConverter
 
         if (nifPath.EndsWith(other, StringComparison.OrdinalIgnoreCase))
         {
-            return nifPath.Substring(0, nifPath.Length - other.Length) + want;
+            return string.Concat(nifPath.AsSpan(0, nifPath.Length - other.Length), want);
         }
         return nifPath;
     }
@@ -1020,7 +1023,7 @@ public class HeadPartWigConverter
             if (_renamePrefixOwners.TryGetValue(prefix, out string? owner) &&
                 !string.Equals(owner, wigNifSourcePath, StringComparison.OrdinalIgnoreCase))
             {
-                prefix = MintedEditorIdPrefix + wigId + "_" + wigKey.ID.ToString("X8") + "_";
+                prefix = MintedEditorIdPrefix + wigId + "_" + wigKey.ID.ToString("X8", CultureInfo.InvariantCulture) + "_";
             }
             _renamePrefixOwners[prefix] = wigNifSourcePath;
         }
@@ -1058,7 +1061,7 @@ public class HeadPartWigConverter
                         if (_usedPhysicsXmlRelPaths.Contains(candidate))
                         {
                             candidate = Path.Combine(PhysicsXmlOutputFolder,
-                                baseName + "_" + wigKey.ID.ToString("X8") + ".xml");
+                                baseName + "_" + wigKey.ID.ToString("X8", CultureInfo.InvariantCulture) + ".xml");
                         }
                         _usedPhysicsXmlRelPaths.Add(candidate);
                         xmlNewRel = candidate;
@@ -1276,7 +1279,7 @@ public class HeadPartWigConverter
                 return dest; // already extracted this run
             }
 
-            (bool ok, string _) = _bsaHandler.ExtractFileAsync(bsaPath, dataRelPath, dest)
+            (bool ok, _) = _bsaHandler.ExtractFileAsync(bsaPath, dataRelPath, dest)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
             if (ok && File.Exists(dest))
             {

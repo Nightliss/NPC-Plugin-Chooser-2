@@ -252,7 +252,7 @@ public class FaceFinderClientStaticTests
         };
 
         await client.WriteMetadataAsync(imagePath, result);
-        FaceFinderClient.FaceFinderMetadata? readBack = await client.ReadMetadataAsync(imagePath);
+        FaceFinderClient.FaceFinderMetadata? readBack = await FaceFinderClient.ReadMetadataAsync(imagePath);
 
         readBack.Should().NotBeNull();
         readBack!.Source.Should().Be("FaceFinder"); // writer never sets it -> serialized default
@@ -276,7 +276,7 @@ public class FaceFinderClientStaticTests
         };
 
         await client.WriteMetadataAsync(imagePath, result);
-        FaceFinderClient.FaceFinderMetadata? readBack = await client.ReadMetadataAsync(imagePath);
+        FaceFinderClient.FaceFinderMetadata? readBack = await FaceFinderClient.ReadMetadataAsync(imagePath);
 
         readBack.Should().NotBeNull();
         readBack!.ExternalUrl.Should().BeNull();
@@ -291,7 +291,7 @@ public class FaceFinderClientStaticTests
         FaceFinderClient client = MakeClient(settings, tmp.Path);
 
         string imagePath = Path.Combine(tmp.Path, "never-written.png");
-        (await client.ReadMetadataAsync(imagePath)).Should().BeNull();
+        (await FaceFinderClient.ReadMetadataAsync(imagePath)).Should().BeNull();
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public class FaceFinderClientStaticTests
         File.WriteAllText(imagePath + FaceFinderClient.MetadataFileExtension, "{ this is not json");
 
         // Deserialization throws internally; the method swallows it and returns null.
-        (await client.ReadMetadataAsync(imagePath)).Should().BeNull();
+        (await FaceFinderClient.ReadMetadataAsync(imagePath)).Should().BeNull();
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public class FaceFinderClientStaticTests
             "{ \"Source\": \"FaceFinder\", \"UpdatedAt\": \"2020-05-06T07:08:09Z\", " +
             "\"ExternalUrl\": \"https://nexus.example/mods/3\" }");
 
-        FaceFinderClient.FaceFinderMetadata? meta = await client.ReadMetadataAsync(imagePath);
+        FaceFinderClient.FaceFinderMetadata? meta = await FaceFinderClient.ReadMetadataAsync(imagePath);
 
         meta.Should().NotBeNull();
         meta!.Source.Should().Be("FaceFinder");

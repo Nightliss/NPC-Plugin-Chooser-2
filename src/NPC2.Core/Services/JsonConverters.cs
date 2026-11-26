@@ -16,23 +16,23 @@ public class FormKeyTypeConverter : TypeConverter
         TypeDescriptor.AddAttributes(typeof(FormKey), new TypeConverterAttribute(typeof(FormKeyTypeConverter)));
 
     // The regex expects a string without the surrounding brackets, so you add them if needed.
-    private static readonly Regex formatRegex = new Regex(
+    private static readonly Regex FormatRegex = new Regex(
         @"^(?<key>[0-9A-Fa-f]{6}):(?<filename>.+)\.(?<ext>esp|esm|esl)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Indicate we can convert from string.
-    public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
+    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType)
     {
         return sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
     }
 
     // Convert a string value to a FormKey.
-    public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
+    public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value)
     {
         if (value is string s)
         {
             // If the string is not surrounded by brackets, optionally normalize it.
-            if (!s.StartsWith("[") && !s.EndsWith("]"))
+            if (!s.StartsWith('[') && !s.EndsWith(']'))
             {
                 s = $"[{s}]";
             }
@@ -67,7 +67,7 @@ public class ModSettingConverter : JsonConverter
         return objectType == typeof(ModSetting);
     }
 
-    public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+    public override object ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
         // Load the JSON for the ModSetting into a temporary object
         var jo = JObject.Load(reader);
@@ -80,9 +80,9 @@ public class ModSettingConverter : JsonConverter
 
         // **Here's the migration logic**
         // Check if the old "MugShotFolderPath" property exists and is a string
-        if (jo.TryGetValue("MugShotFolderPath", StringComparison.OrdinalIgnoreCase, out JToken oldPathToken) && oldPathToken.Type == JTokenType.String)
+        if (jo.TryGetValue("MugShotFolderPath", StringComparison.OrdinalIgnoreCase, out JToken? oldPathToken) && oldPathToken != null && oldPathToken.Type == JTokenType.String)
         {
-            string oldPath = oldPathToken.Value<string>();
+            string? oldPath = oldPathToken.Value<string>();
 
             // If the new list is empty and the old path has a value,
             // create the list and add the old path to it.
@@ -94,13 +94,13 @@ public class ModSettingConverter : JsonConverter
 
         // Migrate MergeInLabelColor to HasAlteredMergeLogic
         // If the old color property exists and is not null, it implies the logic was altered.
-        if (jo.TryGetValue("MergeInLabelColor", StringComparison.OrdinalIgnoreCase, out JToken mergeColorToken) && mergeColorToken.Type != JTokenType.Null)
+        if (jo.TryGetValue("MergeInLabelColor", StringComparison.OrdinalIgnoreCase, out JToken? mergeColorToken) && mergeColorToken != null && mergeColorToken.Type != JTokenType.Null)
         {
             modSetting.HasAlteredMergeLogic = true;
         }
 
         // Migrate HandleInjectedRecordsLabelColor to HasAlteredHandleInjectedRecordsLogic
-        if (jo.TryGetValue("HandleInjectedRecordsLabelColor", StringComparison.OrdinalIgnoreCase, out JToken injectedColorToken) && injectedColorToken.Type != JTokenType.Null)
+        if (jo.TryGetValue("HandleInjectedRecordsLabelColor", StringComparison.OrdinalIgnoreCase, out JToken? injectedColorToken) && injectedColorToken != null && injectedColorToken.Type != JTokenType.Null)
         {
             modSetting.HasAlteredHandleInjectedRecordsLogic = true;
         }
@@ -113,7 +113,7 @@ public class ModSettingConverter : JsonConverter
     // ensuring only the new "MugShotFolderPaths" property is saved.
     public override bool CanWrite => false;
 
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
     {
         throw new NotImplementedException("This converter is read-only and should not be used for writing JSON.");
     }
@@ -128,7 +128,7 @@ public class ColorJsonConverter : JsonConverter<RgbaColor>
 
     public override RgbaColor ReadJson(JsonReader reader, Type objectType, RgbaColor existingValue, bool hasExistingValue, JsonSerializer serializer)
     {
-        string? colorString = (string)reader.Value;
+        string colorString = (string?)reader.Value ?? throw new JsonSerializationException("Color value is null.");
         return RgbaColor.Parse(colorString);
     }
 }

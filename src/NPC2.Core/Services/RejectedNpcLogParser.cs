@@ -64,10 +64,10 @@ public static class RejectedNpcLogParser
     /// the NPC / mod boundary exactly when either name contains " from " (see
     /// <see cref="FindModSplitIndex"/>); optional, and only affects those ambiguous lines.
     /// </param>
-    public static List<RejectedNpcRecord> ParseLines(IEnumerable<string> lines, string modNameHint = null)
+    public static List<RejectedNpcRecord> ParseLines(IEnumerable<string> lines, string? modNameHint = null)
     {
         var records = new List<RejectedNpcRecord>();
-        RejectedNpcRecord current = null;
+        RejectedNpcRecord? current = null;
 
         foreach (string rawLine in lines)
         {
@@ -103,7 +103,7 @@ public static class RejectedNpcLogParser
         line.StartsWith(AmbiguousPrefix, StringComparison.Ordinal) ||
         line.StartsWith(LoadErrorPrefix, StringComparison.Ordinal);
 
-    private static RejectedNpcRecord ParseLine(string line, string modNameHint)
+    private static RejectedNpcRecord ParseLine(string line, string? modNameHint)
     {
         var record = new RejectedNpcRecord { RawText = line };
 
@@ -140,11 +140,11 @@ public static class RejectedNpcLogParser
         {
             record.ModName = ExtractQuoted(line);
 
-            const string npcToken = ": NPC ";
-            int npcIndex = line.IndexOf(npcToken, StringComparison.Ordinal);
+            const string NpcToken = ": NPC ";
+            int npcIndex = line.IndexOf(NpcToken, StringComparison.Ordinal);
             if (npcIndex >= 0)
             {
-                string rest = line.Substring(npcIndex + npcToken.Length);
+                string rest = line.Substring(npcIndex + NpcToken.Length);
                 int space = rest.IndexOf(' ');
                 ApplyIdentifier(record, space > 0 ? rest.Substring(0, space) : rest);
                 record.Reason = NormalizeReason(space > 0 ? rest.Substring(space + 1) : rest);
@@ -182,7 +182,7 @@ public static class RejectedNpcLogParser
     /// right whenever the mod name itself has no " from " in it.
     /// </summary>
     /// <returns>Index of the separating " from ", or -1 if the line has none.</returns>
-    private static int FindModSplitIndex(string head, string modNameHint)
+    private static int FindModSplitIndex(string head, string? modNameHint)
     {
         var candidates = new List<int>();
         for (int i = head.IndexOf(FromToken, StringComparison.Ordinal);

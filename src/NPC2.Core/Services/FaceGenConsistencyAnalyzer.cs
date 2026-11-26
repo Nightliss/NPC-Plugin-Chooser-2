@@ -1169,7 +1169,7 @@ public sealed class FaceGenConsistencyAnalyzer
     /// plus the race's defaults for any slot Type the NPC does not occupy.
     /// The returned set is OrdinalIgnoreCase to match the engine's
     /// case-insensitive shape-name/EditorID reconciliation. Feeds
-    /// <see cref="ResolvedNpcMeshPaths.EyeShapeNames"/> (authoritative
+    /// <c>ResolvedNpcMeshPaths.EyeShapeNames</c> (authoritative
     /// renderer IsEye classification) when called with
     /// <see cref="HeadPart.TypeEnum.Eyes"/>.
     /// </summary>
@@ -1280,7 +1280,7 @@ public sealed class FaceGenConsistencyAnalyzer
             return true;
         }
 
-        if (shapeName.IndexOf("NPC Head", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        if (shapeName.Contains("NPC Head", System.StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

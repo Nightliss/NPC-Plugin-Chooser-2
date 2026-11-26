@@ -1,15 +1,16 @@
 // [ContextualPerformanceTracer.cs] - Final Version with Both Group-Specific and Comprehensive Reporting
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace NPC2.Core.Services;
 
 public static class ContextualPerformanceTracer
 {
-    private static readonly ConcurrentDictionary<Guid, ProfileData> _stats = new();
-    private static readonly AsyncLocal<string?> _currentContext = new();
-    private static readonly AsyncLocal<Guid?> _currentParentId = new();
+    private static readonly ConcurrentDictionary<Guid, ProfileData> Stats = new();
+    private static readonly AsyncLocal<string?> CurrentContext = new();
+    private static readonly AsyncLocal<Guid?> CurrentParentId = new();
 
     private class ProfileData
     {
@@ -47,27 +48,27 @@ public static class ContextualPerformanceTracer
 
     public static void Reset()
     {
-        _stats.Clear();
-        _currentContext.Value = null;
-        _currentParentId.Value = null;
+        Stats.Clear();
+        CurrentContext.Value = null;
+        CurrentParentId.Value = null;
         Debug.WriteLine($"--- ContextualPerformanceTracer Reset ---");
     }
 
     public static IDisposable BeginContext(string contextName)
     {
-        _currentContext.Value = contextName;
+        CurrentContext.Value = contextName;
         return new ContextScope();
     }
 
     public static IDisposable Trace(string functionName, string? detail = null)
     {
-        string contextToUse = _currentContext.Value ?? "No Batch Context";
+        string contextToUse = CurrentContext.Value ?? "No Batch Context";
         string fullFunctionName = detail == null ? functionName : $"{functionName}[{detail}]";
-        Guid? parentId = _currentParentId.Value;
+        Guid? parentId = CurrentParentId.Value;
         var newId = Guid.NewGuid();
         var data = new ProfileData(fullFunctionName, contextToUse, newId, parentId);
-        _stats.TryAdd(newId, data);
-        _currentParentId.Value = newId;
+        Stats.TryAdd(newId, data);
+        CurrentParentId.Value = newId;
         return new Tracer(newId);
     }
 
@@ -78,9 +79,9 @@ public static class ContextualPerformanceTracer
     public static string GenerateDetailedReport(string reportTitle)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"\n================= DETAILED PERFORMANCE REPORT: [{reportTitle}] =================");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"\n================= DETAILED PERFORMANCE REPORT: [{reportTitle}] =================");
 
-        if (_stats.IsEmpty)
+        if (Stats.IsEmpty)
         {
             sb.AppendLine("No performance data was recorded.");
             sb.AppendLine("========================================================================================");
@@ -89,11 +90,11 @@ public static class ContextualPerformanceTracer
         }
 
         // Group all traced data by the context they ran in.
-        IEnumerable<IGrouping<string, ProfileData>> allContexts = _stats.Values.GroupBy(d => d.Context);
+        IEnumerable<IGrouping<string, ProfileData>> allContexts = Stats.Values.GroupBy(d => d.Context);
 
         foreach (IGrouping<string, ProfileData>? contextGroup in allContexts.OrderBy(g => g.Key))
         {
-            sb.AppendLine($"\n--- Context: {contextGroup.Key} ---");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"\n--- Context: {contextGroup.Key} ---");
             sb.AppendLine("Function                               |      Calls |     Total (ms) |     Avg (ms) |     Max (ms)");
             sb.AppendLine("---------------------------------------+------------+----------------+--------------+--------------");
 
@@ -118,11 +119,11 @@ public static class ContextualPerformanceTracer
     public static string GenerateReportForGroup(string groupName, bool showFunctionStats = true)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"\n================= PERFORMANCE REPORT for Group: [{groupName}] =================");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"\n================= PERFORMANCE REPORT for Group: [{groupName}] =================");
 
-        var groupStats = _stats.Values.Where(d => d.Context.Equals(groupName, StringComparison.Ordinal)).ToList();
+        var groupStats = Stats.Values.Where(d => d.Context.Equals(groupName, StringComparison.Ordinal)).ToList();
 
-        if (!groupStats.Any())
+        if (groupStats.Count == 0)
         {
             sb.AppendLine("No performance data was recorded for this group.");
             sb.AppendLine("=====================================================================================");
@@ -137,9 +138,9 @@ public static class ContextualPerformanceTracer
         if (totalNpcsProcessed > 0)
         {
             double avgTimePerNpc = totalNpcProcessingTime / totalNpcsProcessed;
-            sb.AppendLine($"Total NPCs Processed: {totalNpcsProcessed}");
-            sb.AppendLine($"Total Cycle Time:     {totalNpcProcessingTime:N2} ms");
-            sb.AppendLine($"Average Time per NPC: {avgTimePerNpc:N4} ms");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Total NPCs Processed: {totalNpcsProcessed}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Total Cycle Time:     {totalNpcProcessingTime:N2} ms");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Average Time per NPC: {avgTimePerNpc:N4} ms");
         }
         else
         {
@@ -234,12 +235,12 @@ public static class ContextualPerformanceTracer
         string indent = new string(' ', depth * 2);
         string funcName = $"{indent}{node.FunctionName}";
 
-        const int nameColumnWidth = 38;
-        funcName = funcName.Length > nameColumnWidth
-            ? funcName.Substring(0, nameColumnWidth - 3) + "..."
-            : funcName.PadRight(nameColumnWidth);
+        const int NameColumnWidth = 38;
+        funcName = funcName.Length > NameColumnWidth
+            ? string.Concat(funcName.AsSpan(0, NameColumnWidth - 3), "...")
+            : funcName.PadRight(NameColumnWidth);
 
-        sb.AppendLine($"{funcName} | {node.TotalCalls,10} | {node.TotalMilliseconds,14:N2} | {avg,12:N4} | {node.MaxMilliseconds,12:N2}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{funcName} | {node.TotalCalls,10} | {node.TotalMilliseconds,14:N2} | {avg,12:N4} | {node.MaxMilliseconds,12:N2}");
 
         foreach (ReportNode? child in node.Children.OrderByDescending(c => c.TotalMilliseconds))
         {
@@ -260,7 +261,7 @@ public static class ContextualPerformanceTracer
             _traceId = traceId;
             // Tolerant for the same reason as Dispose below: Reset() can clear the map
             // between the entry being registered and this running.
-            _parentIdOnExit = _stats.TryGetValue(traceId, out ProfileData? entry) ? entry.ParentId : null;
+            _parentIdOnExit = Stats.TryGetValue(traceId, out ProfileData? entry) ? entry.ParentId : null;
             _stopwatch = Stopwatch.StartNew();
         }
 
@@ -268,20 +269,20 @@ public static class ContextualPerformanceTracer
         {
             _stopwatch.Stop();
 
-            // Reset() clears _stats wholesale, and it can legitimately fire while an outer
+            // Reset() clears Stats wholesale, and it can legitimately fire while an outer
             // scope is still open — a patch run resets the tracer, so driving one from inside
             // another traced operation (as the headless PatchVerify harness does from the
             // startup pipeline) leaves this entry gone. Indexing threw KeyNotFoundException
             // and took the whole app down from a finally block. A vanished entry just means
             // the measurement was discarded; a diagnostic must never be able to crash the app.
-            if (_stats.TryGetValue(_traceId, out ProfileData? data))
+            if (Stats.TryGetValue(_traceId, out ProfileData? data))
             {
                 data.TotalMilliseconds = _stopwatch.Elapsed.TotalMilliseconds;
                 data.MaxMilliseconds = data.TotalMilliseconds;
                 data.CallCount = 1;
             }
 
-            _currentParentId.Value = _parentIdOnExit;
+            CurrentParentId.Value = _parentIdOnExit;
         }
     }
 
@@ -289,7 +290,7 @@ public static class ContextualPerformanceTracer
     {
         public void Dispose()
         {
-            _currentContext.Value = null;
+            CurrentContext.Value = null;
         }
     }
     #endregion

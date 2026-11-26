@@ -350,7 +350,7 @@ public class FaceGenDiscoveryArchiveTests
             handler.OpenBsaArchiveReaders(new[] { p }, GameRelease.SkyrimSE, false).TryGetValue(p, out IArchiveReader? r) ? r : null);
         paths.Should().HaveCount(4);
 
-        handler.TryGetFileFromSingleReader(@"textures\armor\set3\cuirass.dds", held, out IArchiveFile? file).Should().BeTrue();
+        BsaHandler.TryGetFileFromSingleReader(@"textures\armor\set3\cuirass.dds", held, out IArchiveFile? file).Should().BeTrue();
         Encoding.ASCII.GetString(file!.GetBytes()).Should().Be(@"data:textures\armor\set3\cuirass.dds");
 
         var modKey = ModKey.FromFileName("ResourceOnly.esp");

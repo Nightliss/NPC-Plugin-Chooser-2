@@ -344,7 +344,7 @@ public class SkyPatcherInterface : OptionalUIModule
                 }
 
                 string npc = FormatFormKeyForSkyPatcher(entry.NpcFormKey);
-                sb.Append($"filterByNPCs={npc}:");
+                sb.Append(CultureInfo.InvariantCulture, $"filterByNPCs={npc}:");
                 sb.Append(string.Join(",", entry.Actions.Select(a => RenderAction(a, formKeyRemap)).Order()));
                 sb.Append(Environment.NewLine);
             }
@@ -366,7 +366,7 @@ public class SkyPatcherInterface : OptionalUIModule
     private static string GetOutputDir(string outputRootFolder) =>
         Path.Combine(outputRootFolder, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser");
 
-    private (string outputDir, string outputPath) GetOutputPath(ModKey outputPlugin, string outputRootFolder)
+    private static (string outputDir, string outputPath) GetOutputPath(ModKey outputPlugin, string outputRootFolder)
     {
         string outputName = $"{outputPlugin.Name}.ini";
         string outputDir = GetOutputDir(outputRootFolder);
@@ -374,7 +374,7 @@ public class SkyPatcherInterface : OptionalUIModule
         return (outputDir, outputPath);
     }
 
-    private bool ClearIni(ModKey? outputPlugin, string outputRootFolder, out string exceptionStr)
+    private static bool ClearIni(ModKey? outputPlugin, string outputRootFolder, out string exceptionStr)
     {
         exceptionStr = string.Empty;
         if (outputPlugin == null || outputPlugin.Value.IsNull)
@@ -403,12 +403,12 @@ public class SkyPatcherInterface : OptionalUIModule
 
     public bool HasSkinEntries()
     {
-        return _outputs.Any();
+        return _outputs.Count > 0;
     }
 
     public static string FormatFormKeyForSkyPatcher(FormKey FK)
     {
-        return FK.ModKey.ToString() + "|" + FK.IDString().TrimStart(new char[] { '0' });
+        return FK.ModKey.ToString() + "|" + FK.IDString().TrimStart('0');
     }
 
     /// <summary>

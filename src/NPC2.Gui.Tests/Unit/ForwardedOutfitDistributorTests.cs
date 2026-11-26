@@ -217,7 +217,7 @@ public class ForwardedOutfitDistributorTests
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey);
 
         string fileName = ForwardedOutfitDistributor.BuildSpidFileName(OutputKey);
-        List<SpidOutfitEntry> parsed = new SpidOutfitConfigParser()
+        List<SpidOutfitEntry> parsed = SpidOutfitConfigParser
             .ParseFile(File.ReadAllLines(Path.Combine(tmp.Path, fileName)), fileName);
 
         SpidOutfitEntry entry = parsed.Should().ContainSingle().Subject;
@@ -247,7 +247,7 @@ public class ForwardedOutfitDistributorTests
         h.Distributor.Publish(Npc, OutfitDup, SkyContest(), "Ataf");
         h.SkyPatcher.WriteIni(tmp.Path);
 
-        List<SkyPatcherOutfitInstruction> parsed = new SkyPatcherOutfitConfigParser()
+        List<SkyPatcherOutfitInstruction> parsed = SkyPatcherOutfitConfigParser
             .ParseFile(File.ReadAllLines(SkyIniPath(tmp.Path)), "NPCTest.ini");
 
         SkyPatcherOutfitInstruction instruction = parsed.Should().ContainSingle(

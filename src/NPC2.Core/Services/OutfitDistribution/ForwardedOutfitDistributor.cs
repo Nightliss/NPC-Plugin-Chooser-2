@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
@@ -352,5 +353,5 @@ public class ForwardedOutfitDistributor : OptionalUIModule
     /// (CLibUtil get_record). Leading zeros are stripped — SPID's own config sanitizer
     /// would rewrite them into a load-order-relative runtime FormID.</summary>
     public static string FormatFormKeyForSpid(FormKey fk) =>
-        "0x" + fk.ID.ToString("X") + "~" + fk.ModKey.ToString();
+        "0x" + fk.ID.ToString("X", CultureInfo.InvariantCulture) + "~" + fk.ModKey.ToString();
 }

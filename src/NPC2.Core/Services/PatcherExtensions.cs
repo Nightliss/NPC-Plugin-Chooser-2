@@ -132,7 +132,7 @@ public static class PatcherExtensions
             string newEdid = (identifiedRec.EditorID ?? "NoEditorID");
             if (Auxilliary.TryDuplicateGenericRecordAsNew(identifiedRec, modToDuplicateInto, out dynamic? dup,
                     out string exceptionString) &&
-                dup != null)
+                dup is not null)
             {
                 dup.EditorID = newEdid;
                 recordHandler.RecordMergedRecordOrigin(identifiedLink.FormKey, dup.FormKey, identifiedRec.EditorID);
@@ -324,7 +324,7 @@ public static class PatcherExtensions
         ModKey? outputModKey = null)
     {
         var mastersToRemove = loadOrder.Where(x => x.Mod?.ModHeader.Description != null &&
-                                                            x.Mod.ModHeader.Description.Equals(Patcher.PluginDescriptionSignature))
+                                                            x.Mod.ModHeader.Description.Equals(Patcher.PluginDescriptionSignature, StringComparison.Ordinal))
             .Select(x => x.ModKey).ToList();
 
         // Fallback seed: exclude the supplied output mod by ModKey even if it isn't stamped.

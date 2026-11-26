@@ -198,7 +198,7 @@ public class DiscoveryBenchmark
 
         if (Environment.GetEnvironmentVariable("NPC2_BENCH_SAVE_SETTINGS") is { Length: > 0 } savePath)
         {
-            JSONhandler<Settings>.SaveJSONFile(settings, savePath, out bool ok, out string ex);
+            JSONhandler.SaveJSONFile<Settings>(settings, savePath, out bool ok, out string ex);
             Assert.True(ok, ex);
         }
 

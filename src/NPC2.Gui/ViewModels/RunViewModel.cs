@@ -40,7 +40,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
     private readonly Subject<RunLogEntry> _logMessageSubject = new Subject<RunLogEntry>();
 
     // --- Constants ---
-    public const string ALL_NPCS_GROUP = Patcher.ALL_NPCS_GROUP;
+    public const string ALL_NPCS_GROUP = Patcher.AllNpcsGroup;
 
 
     // --- Logging & State ---
@@ -662,7 +662,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
         // Show detailed results in a sortable/filterable table (matching the Validate Output and
         // pre-run invalid-selections windows); the classic indented text report stays available
         // behind the window's Copy Text button.
-        string report = _masterAnalyzer.FormatAnalysisReport(result);
+        string report = MasterAnalyzer.FormatAnalysisReport(result);
         Application.Current?.Dispatcher.Invoke(() =>
         {
             var resultsVm = new MasterAnalysisResultsWindowViewModel(result, report);

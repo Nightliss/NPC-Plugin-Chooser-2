@@ -994,7 +994,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
         if (existingCachedFile != null)
         {
-            FaceFinderClient.FaceFinderMetadata? metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
+            FaceFinderClient.FaceFinderMetadata? metadata = await FaceFinderClient.ReadMetadataAsync(existingCachedFile);
             if (metadata?.ExternalUrl != null && ModPageUrls.All(p => p.Url != metadata.ExternalUrl))
             {
                 ModPageUrls.Add(new ModPageInfo("FaceFinder", metadata.ExternalUrl));

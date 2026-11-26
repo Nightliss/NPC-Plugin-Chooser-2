@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
 
@@ -72,7 +73,7 @@ public static class AssetProvenanceDiag
     private static bool _fileTriggerPresent;
 
     // destRelPath (case-insensitive) -> its accumulated provenance.
-    private static readonly ConcurrentDictionary<string, FileProvenance> _byFile =
+    private static readonly ConcurrentDictionary<string, FileProvenance> ByFile =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Call once during app startup, before <see cref="SetEnabled"/>. Presence of
@@ -115,7 +116,7 @@ public static class AssetProvenanceDiag
             return;
         }
 
-        _byFile.Clear();
+        ByFile.Clear();
     }
 
     /// <summary>
@@ -130,7 +131,7 @@ public static class AssetProvenanceDiag
             return;
         }
 
-        FileProvenance rec = _byFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
+        FileProvenance rec = ByFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
         rec.AddReference(new AssetReference(
             ctx.NpcDisplay(),
             ctx.TargetFormKeyString(),
@@ -153,7 +154,7 @@ public static class AssetProvenanceDiag
             return;
         }
 
-        FileProvenance rec = _byFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
+        FileProvenance rec = ByFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
         rec.SetSource(modDisplayName ?? "(unknown mod)", FriendlyKind(sourceKind), sourcePath ?? string.Empty);
     }
 
@@ -174,21 +175,21 @@ public static class AssetProvenanceDiag
             var sb = new StringBuilder();
             sb.Append("DestFile,Reason,Referencer,NPC,TargetFormKey,Mod,DonorFormKey,DonorEditorID,SourceKind,SourcePath\r\n");
 
-            foreach (FileProvenance? f in _byFile.Values.OrderBy(f => f.DestRelPath, StringComparer.OrdinalIgnoreCase))
+            foreach (FileProvenance? f in ByFile.Values.OrderBy(f => f.DestRelPath, StringComparer.OrdinalIgnoreCase))
             {
                 foreach (AssetReference r in f.SnapshotReferences())
                 {
                     (string? kind, string? path) = f.SourceForMod(r.ModDisplayName);
-                    sb.Append(Csv(f.DestRelPath)).Append(',')
-                      .Append(Csv(r.Reason)).Append(',')
-                      .Append(Csv(r.Referencer)).Append(',')
-                      .Append(Csv(r.NpcDisplay)).Append(',')
-                      .Append(Csv(r.TargetFormKey)).Append(',')
-                      .Append(Csv(r.ModDisplayName)).Append(',')
-                      .Append(Csv(r.DonorFormKey)).Append(',')
-                      .Append(Csv(r.DonorEditorId)).Append(',')
-                      .Append(Csv(kind)).Append(',')
-                      .Append(Csv(path)).Append("\r\n");
+                    sb.Append(CsvField.Escape(f.DestRelPath)).Append(',')
+                      .Append(CsvField.Escape(r.Reason)).Append(',')
+                      .Append(CsvField.Escape(r.Referencer)).Append(',')
+                      .Append(CsvField.Escape(r.NpcDisplay)).Append(',')
+                      .Append(CsvField.Escape(r.TargetFormKey)).Append(',')
+                      .Append(CsvField.Escape(r.ModDisplayName)).Append(',')
+                      .Append(CsvField.Escape(r.DonorFormKey)).Append(',')
+                      .Append(CsvField.Escape(r.DonorEditorId)).Append(',')
+                      .Append(CsvField.Escape(kind)).Append(',')
+                      .Append(CsvField.Escape(path)).Append("\r\n");
                 }
             }
 
@@ -212,18 +213,6 @@ public static class AssetProvenanceDiag
         RuntimeMissingDependencyKind => RuntimeMissingDependencyKind,
         _ => "NotFound",
     };
-
-    /// <summary>Escapes a field per RFC 4180: quote when it contains a comma, quote, or newline,
-    /// doubling any embedded quotes.</summary>
-    private static string Csv(string? field)
-    {
-        field ??= string.Empty;
-        if (field.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0)
-        {
-            return "\"" + field.Replace("\"", "\"\"") + "\"";
-        }
-        return field;
-    }
 
     /// <summary>Accumulated provenance for a single destination file. Thread-safe.</summary>
     private sealed class FileProvenance
@@ -288,20 +277,20 @@ public static class AssetProvenanceDiag
 public readonly struct AssetRequestContext
 {
     /// <summary>Human-readable identity of the NPC being patched (the patcher's npcIdentifier).</summary>
-    public readonly string? NpcIdentifier;
+    public string? NpcIdentifier { get; }
     /// <summary>The NPC in the user's load order whose selection caused this copy.</summary>
-    public readonly FormKey TargetNpc;
+    public FormKey TargetNpc { get; }
     /// <summary>The appearance donor NPC supplying the look (== target when not a face swap).</summary>
-    public readonly FormKey DonorNpc;
+    public FormKey DonorNpc { get; }
     /// <summary>Donor EditorID, if known.</summary>
-    public readonly string? DonorEditorId;
+    public string? DonorEditorId { get; }
     /// <summary>Why this asset was requested (FaceGen, PluginRef, NifTexture, SmpXml, AssetLink;
     /// IsolatedRef / IsolatedNifTexture for Include-As-New isolation copies, whose destination is
     /// the private NPC2\&lt;mod&gt; folder rather than the source-relative path).</summary>
-    public readonly string Reason;
+    public string Reason { get; }
     /// <summary>The specific thing that referenced this asset: for PluginRef, the record (e.g.
     /// "HeadPart 'Hair01' [ID]"); for NifTexture/SmpXml, the source NIF/XML file name; else empty.</summary>
-    public readonly string Referencer;
+    public string Referencer { get; }
 
     /// <summary>
     /// True when a HeadPart record is the ONLY thing that pulled this asset in. Unlike
@@ -317,7 +306,7 @@ public readonly struct AssetRequestContext
     /// Assets reached through an ArmorAddon are NOT suppressed: worn armour is drawn from its own
     /// mesh, so a missing texture there is real.</para>
     /// </summary>
-    public readonly bool HeadPartOnly;
+    public bool HeadPartOnly { get; }
 
     public AssetRequestContext(string? npcIdentifier, FormKey targetNpc, FormKey donorNpc, string? donorEditorId, string reason, string referencer = "", bool headPartOnly = false)
     {

@@ -263,7 +263,6 @@ public class OutfitDisplayResolver
     private readonly Settings _settings;
     private readonly EnvironmentStateProvider _env;
     private readonly RecordHandler _recordHandler;
-    private readonly SkyPatcherOutfitConfigParser _skyPatcherParser = new();
     private readonly SpidOutfitConfigParser _spidParser = new();
 
     /// <summary>NPC2's dedicated SkyPatcher output subfolder (must match
@@ -464,7 +463,7 @@ public class OutfitDisplayResolver
                 }
 
                 SkyPatcherOutfitInstruction instruction = entry.Instruction!;
-                SkyPatcherOutfitConfigParser.MatchResult match = _skyPatcherParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier);
+                SkyPatcherOutfitConfigParser.MatchResult match = SkyPatcherOutfitConfigParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier);
                 if (!match.Applies)
                 {
                     continue;
@@ -569,12 +568,11 @@ public class OutfitDisplayResolver
         // 6. Warnings (only when the user's Include Outfit intent is defeated —
         // a runtime layer landing on the SAME outfit is not a visible conflict).
         string? warning = null;
-        bool intentDefeated = includeOutfit && modSetting != null && donorOutfit != null &&
-                              finalOutfit != null && !finalOutfit.Value.Equals(donorOutfit.Value);
-        if (intentDefeated)
+        if (includeOutfit && modSetting != null && donorOutfit is { } donorKey &&
+            finalOutfit is { } finalKey && !finalKey.Equals(donorKey))
         {
-            string intended = DescribeOutfit(donorOutfit.Value, linkCache);
-            string actual = DescribeOutfit(finalOutfit!.Value, linkCache);
+            string intended = DescribeOutfit(donorKey, linkCache);
+            string actual = DescribeOutfit(finalKey, linkCache);
             if (recordOutfitInert)
             {
                 // Ordered first: this is a RECORD-level defeat, not a runtime one. The outfit never
@@ -672,7 +670,7 @@ public class OutfitDisplayResolver
                 continue;
             }
 
-            if (!_skyPatcherParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier).Applies)
+            if (!SkyPatcherOutfitConfigParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier).Applies)
             {
                 continue;
             }
@@ -1533,7 +1531,7 @@ public class OutfitDisplayResolver
         // NPC2's own leftover ini(s) from previous runs live in the dedicated
         // subfolder — excluded from the external scan (the live entry is
         // simulated from current selections at the marker position instead).
-        List<SkyPatcherOutfitConfigParser.DiscoveredConfig> sky = _skyPatcherParser.DiscoverConfigFiles(
+        List<SkyPatcherOutfitConfigParser.DiscoveredConfig> sky = SkyPatcherOutfitConfigParser.DiscoverConfigFiles(
             SkyPatcherNpcRoot,
             IsPluginInstalled,
             rel => rel.StartsWith(Npc2SkyPatcherSubfolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
@@ -1541,7 +1539,7 @@ public class OutfitDisplayResolver
         // NPC2's own _DISTR.ini from a previous run is likewise excluded: it points
         // at a previous output plugin's outfits and would read back as an external
         // contest for every NPC this run is about to republish.
-        var spid = _spidParser.DiscoverConfigFiles(_env.DataFolderPath.ToString())
+        var spid = SpidOutfitConfigParser.DiscoverConfigFiles(_env.DataFolderPath.ToString())
             .Where(f => !ForwardedOutfitDistributor.IsNpc2SpidConfig(Path.GetFileName(f)))
             .ToList();
         return (sky, spid);
@@ -1618,7 +1616,7 @@ public class OutfitDisplayResolver
                 Debug.WriteLine($"OutfitDisplayResolver: failed reading '{file.AbsolutePath}': {ex.Message}");
                 continue;
             }
-            foreach (SkyPatcherOutfitInstruction instruction in _skyPatcherParser.ParseFile(lines, file.RelativePath))
+            foreach (SkyPatcherOutfitInstruction instruction in SkyPatcherOutfitConfigParser.ParseFile(lines, file.RelativePath))
             {
                 if (skyPatcherInstalled)
                 {
@@ -1644,7 +1642,7 @@ public class OutfitDisplayResolver
                 Debug.WriteLine($"OutfitDisplayResolver: failed reading '{file}': {ex.Message}");
                 continue;
             }
-            List<SpidOutfitEntry> parsed = _spidParser.ParseFile(lines, Path.GetFileName(file));
+            List<SpidOutfitEntry> parsed = SpidOutfitConfigParser.ParseFile(lines, Path.GetFileName(file));
             (spidInstalled ? cache.SpidEntries : cache.DormantSpidEntries).AddRange(parsed);
         }
 
@@ -1712,13 +1710,13 @@ public class OutfitDisplayResolver
         }
 
         var full = new FormKey(modKey, localId & 0xFFFFFF);
-        if (linkCache.TryResolve(full, out IMajorRecordGetter _))
+        if (linkCache.TryResolve<IMajorRecordGetter>(full, out _))
         {
             return full;
         }
 
         var light = new FormKey(modKey, localId & 0xFFF);
-        if (!light.Equals(full) && linkCache.TryResolve(light, out IMajorRecordGetter _))
+        if (!light.Equals(full) && linkCache.TryResolve<IMajorRecordGetter>(light, out _))
         {
             return light;
         }
@@ -1856,7 +1854,7 @@ public class OutfitDisplayResolver
             }
             return new ResolvedFilterForm(fk, SpidFilterFormType.FormList, members);
         }
-        if (linkCache.TryResolve(fk, out IMajorRecordGetter _))
+        if (linkCache.TryResolve<IMajorRecordGetter>(fk, out _))
         {
             return new ResolvedFilterForm(fk, SpidFilterFormType.Unsupported);
         }
@@ -1934,7 +1932,7 @@ public class OutfitDisplayResolver
         return _factsCache.GetOrAdd(targetNpcFormKey, _ => BuildFacts(winnerNpc, linkCache));
     }
 
-    private NpcRuntimeFacts BuildFacts(INpcGetter npc, ILinkCache linkCache)
+    private static NpcRuntimeFacts BuildFacts(INpcGetter npc, ILinkCache linkCache)
     {
         var keywordEdids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var keywordKeys = new HashSet<FormKey>();
