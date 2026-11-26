@@ -36,7 +36,7 @@ public class OrderIndependentNpcVerdictTests
             lo.Add(new ModListing<ISkyrimModGetter>(mod, enabled: true));
         }
 
-        var env = new EnvironmentStateProvider(null);
+        var env = new EnvironmentStateProvider();
         env.UseInMemoryLoadOrderForTest(lo);
         return new Auxilliary(env);
     }

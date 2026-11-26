@@ -1231,7 +1231,7 @@ public class OutfitDisplayResolver
         // switching the mod to Remove never re-staled the tile. The render hid
         // the antlers correctly all along (NpcMeshResolver resolves mod-scoped),
         // so only the cached mugshot was wrong, and only deleting it fixed that.
-        var hiddenAntlerShapes = CharacterViewerHost.NpcMeshResolver.CollectAntlerHiddenShapeNames(
+        var hiddenAntlerShapes = NpcRenderRules.CollectAntlerHiddenShapeNames(
             donor, modSetting, _settings,
             link => ResolveHeadPart(link, modSetting, folders, linkCache));
         if (hiddenAntlerShapes.Count > 0)

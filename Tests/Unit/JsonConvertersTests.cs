@@ -18,7 +18,7 @@ namespace NPC_Plugin_Chooser_2.Tests.Unit;
 /// <item><see cref="ModSettingConverter"/> — read-only migration of legacy
 /// <c>MugShotFolderPath</c>/<c>MergeInLabelColor</c>/<c>HandleInjectedRecordsLabelColor</c>
 /// fields onto the current <see cref="ModSetting"/> shape.</item>
-/// <item><see cref="ColorJsonConverter"/> — WPF <see cref="Color"/> ↔ "#AARRGGBB" string.</item>
+/// <item><see cref="ColorJsonConverter"/> — <see cref="RgbaColor"/> ↔ "#AARRGGBB" string.</item>
 /// <item><see cref="PortraitCameraModeConverter"/> — "Relative" → Portrait migration over
 /// the base <c>StringEnumConverter</c>.</item>
 /// </list>

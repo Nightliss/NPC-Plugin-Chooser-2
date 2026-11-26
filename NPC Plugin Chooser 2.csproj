@@ -36,6 +36,19 @@
         <Content Remove="Tests\**" />
     </ItemGroup>
 
+    <!-- The library and CLI projects live in subfolders of this project's folder; keep the
+         default globs from compiling their sources into the app. -->
+    <ItemGroup>
+        <Compile Remove="NPC2.Core\**;NPC2.Cli\**;NPC2.Core.Tests\**" />
+        <EmbeddedResource Remove="NPC2.Core\**;NPC2.Cli\**;NPC2.Core.Tests\**" />
+        <None Remove="NPC2.Core\**;NPC2.Cli\**;NPC2.Core.Tests\**" />
+        <Page Remove="NPC2.Core\**;NPC2.Cli\**;NPC2.Core.Tests\**" />
+        <Resource Remove="NPC2.Core\**;NPC2.Cli\**;NPC2.Core.Tests\**" />
+        <Content Remove="NPC2.Core\**;NPC2.Cli\**;NPC2.Core.Tests\**" />
+        <Compile Include="NPC2.Core\GlobalUsings.cs" Link="GlobalUsings.cs" />
+        <ProjectReference Include="NPC2.Core\NPC2.Core.csproj" />
+    </ItemGroup>
+
     <!-- SkyRender.Character (the 3D renderer's character tier; core SkyRender comes with it),
          restored from nuget.org. The startup check compares SkyRenderInfo.Version against the
          minimum this build needs; keep that floor in step when raising this version.

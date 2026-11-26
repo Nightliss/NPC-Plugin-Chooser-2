@@ -1,8 +1,6 @@
 ﻿using System.Diagnostics;
-using System.Windows.Media;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
-using NPC_Plugin_Chooser_2.View_Models;
 
 namespace NPC_Plugin_Chooser_2.Models;
 

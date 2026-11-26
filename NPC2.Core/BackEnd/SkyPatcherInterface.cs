@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Windows.Forms;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;

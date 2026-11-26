@@ -1,13 +1,11 @@
 ﻿using System.IO;
 using System.Text;
-using System.Windows;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
 
 namespace NPC_Plugin_Chooser_2.BackEnd;
 

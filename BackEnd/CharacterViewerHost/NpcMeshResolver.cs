@@ -811,42 +811,7 @@ public class NpcMeshResolver
     internal static IReadOnlySet<string> CollectAntlerHiddenShapeNames(
         INpcGetter npcGetter, ModSetting? modSetting, Settings settings,
         Func<IFormLinkGetter<IHeadPartGetter>, IHeadPartGetter?> resolveHeadPart)
-    {
-        if (modSetting == null) return EmptyShapeNameSet;
-        if (settings.GetEffectiveRenderAntlerMode(modSetting) != AntlerHandlingMode.Remove)
-            return EmptyShapeNameSet;
-
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var hpLink in npcGetter.HeadParts)
-        {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = resolveHeadPart(hpLink);
-            if (hpRec == null) continue;
-
-            // Mirror WigForwarder.CollectAntlerHeadPartRemoval: the whole head part is
-            // an antler (keyword-detected OR its own EditorID designated = "remove the
-            // whole head part") → hide its own shape AND every ExtraPart shape; else
-            // hide only the individually-designated ExtraPart shapes.
-            bool groupAuto = modSetting.DetectedAntlerHeadParts.Contains(hpLink.FormKey);
-            bool mainRemoved = groupAuto ||
-                settings.IsManualAntlerHeadPart(hpRec.EditorID, modSetting.DisplayName, npcGetter.FormKey);
-
-            if (mainRemoved && !string.IsNullOrEmpty(hpRec.EditorID)) names.Add(hpRec.EditorID);
-            if (hpRec.ExtraParts != null)
-            {
-                foreach (var extraLink in hpRec.ExtraParts)
-                {
-                    if (extraLink == null || extraLink.IsNull) continue;
-                    var extraRec = resolveHeadPart(extraLink);
-                    if (string.IsNullOrEmpty(extraRec?.EditorID)) continue;
-                    if (mainRemoved ||
-                        settings.IsManualAntlerHeadPart(extraRec.EditorID, modSetting.DisplayName, npcGetter.FormKey))
-                        names.Add(extraRec.EditorID);
-                }
-            }
-        }
-        return names;
-    }
+        => NpcRenderRules.CollectAntlerHiddenShapeNames(npcGetter, modSetting, settings, resolveHeadPart);
 
     /// <summary>Shape names to hide from the FaceGen head when the effective
     /// RENDER wig mode is ConvertToHeadParts and the donor's skin carries the

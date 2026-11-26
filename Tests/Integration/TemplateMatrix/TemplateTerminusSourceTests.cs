@@ -174,7 +174,7 @@ public class TemplateTerminusSourceTests
             }
 
             Directory.CreateDirectory(envOutDir);
-            var provider = new EnvironmentStateProvider(null);
+            var provider = new EnvironmentStateProvider();
             provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutDir);
             provider.UpdateEnvironmentForTest(Transform);
 
@@ -356,7 +356,7 @@ public class TemplateTerminusSourceTests
             }
 
             Directory.CreateDirectory(envOutDir);
-            var provider = new EnvironmentStateProvider(null);
+            var provider = new EnvironmentStateProvider();
             provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutDir);
             provider.UpdateEnvironmentForTest(Transform);
 

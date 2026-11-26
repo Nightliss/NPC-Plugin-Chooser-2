@@ -44,15 +44,6 @@ public enum PathType
     ModFolder
 }
 
-/// <summary>
-/// Enum to specify the type of issue that a given modded NPC has
-/// </summary>
-public enum NpcIssueType
-{
-    Template,
-    FaceGenOnly
-}
-
 [DebuggerDisplay("{DisplayName}")]
 public class VM_ModSetting : ReactiveObject, IDisposable, IDropTarget
 {

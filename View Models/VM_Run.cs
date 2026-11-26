@@ -28,7 +28,7 @@ using Serilog; // Needed for LinkCache Interface
 
 namespace NPC_Plugin_Chooser_2.View_Models;
 
-public class VM_Run : ReactiveObject, IDisposable
+public class VM_Run : ReactiveObject, IDisposable, IRunLog
 {
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly Settings _settings;
@@ -52,7 +52,7 @@ public class VM_Run : ReactiveObject, IDisposable
     private readonly Subject<RunLogEntry> _logMessageSubject = new Subject<RunLogEntry>();
 
     // --- Constants ---
-    public const string ALL_NPCS_GROUP = "<All NPCs>";
+    public const string ALL_NPCS_GROUP = Patcher.ALL_NPCS_GROUP;
 
 
     // --- Logging & State ---

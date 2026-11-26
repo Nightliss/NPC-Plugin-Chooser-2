@@ -41,7 +41,7 @@ public class EventLogger
                 File.WriteAllText(_logPath, HtmlLog.Prologue("NPC Plugin Chooser 2 — Event Log", new[]
                 {
                     new KeyValuePair<string, string>("Initialized", DateTime.Now.ToString()),
-                    new KeyValuePair<string, string>("Version", App.ProgramVersion.ToString()),
+                    new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
                 }));
                 _initialized = true;
             }

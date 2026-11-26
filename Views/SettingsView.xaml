@@ -7,7 +7,7 @@
              xmlns:local="clr-namespace:NPC_Plugin_Chooser_2.Views"
              xmlns:vm="clr-namespace:NPC_Plugin_Chooser_2.View_Models"
              xmlns:bsky="clr-namespace:Mutagen.Bethesda.Skyrim;assembly=Mutagen.Bethesda.Skyrim"
-             xmlns:models="clr-namespace:NPC_Plugin_Chooser_2.Models"
+             xmlns:models="clr-namespace:NPC_Plugin_Chooser_2.Models;assembly=NPC2.Core"
              xmlns:plugins="clr-namespace:Mutagen.Bethesda.WPF.Plugins;assembly=Mutagen.Bethesda.WPF"
              xmlns:reactiveui="http://reactiveui.net"
              xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"

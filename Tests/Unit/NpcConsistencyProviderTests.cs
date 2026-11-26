@@ -19,7 +19,7 @@ public class NpcConsistencyProviderTests
     private static readonly FormKey Src1 = FormKey.Factory("0A0001:Mod.esp");
 
     private static NpcConsistencyProvider Make(Settings s) =>
-        new(s, new Lazy<VM_Settings>(() => null!));
+        new(s, new Lazy<ISettingsSaveRequester>(() => null!));
 
     private static (NpcConsistencyProvider provider, List<NpcSelectionChangedEventArgs> events) MakeWithCapture(Settings s)
     {

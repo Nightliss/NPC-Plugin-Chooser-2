@@ -24,7 +24,7 @@ public class NpcChoiceImportPlanTests
     };
 
     private static NpcConsistencyProvider Provider(Settings settings) =>
-        new(settings, new Lazy<VM_Settings>(() => null!));
+        new(settings, new Lazy<ISettingsSaveRequester>(() => null!));
 
     private static Dictionary<string, NpcChoiceDto?> Read(string json)
     {

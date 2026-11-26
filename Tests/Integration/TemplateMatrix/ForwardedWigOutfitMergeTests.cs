@@ -129,7 +129,7 @@ public class ForwardedWigOutfitMergeTests
             }
 
             Directory.CreateDirectory(envOutDir);
-            var provider = new EnvironmentStateProvider(null);
+            var provider = new EnvironmentStateProvider();
             provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutDir);
             provider.UpdateEnvironmentForTest(Transform);
 

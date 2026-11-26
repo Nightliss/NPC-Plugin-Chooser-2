@@ -95,7 +95,7 @@ internal static class GoldenEnvironmentBuilder
 
         try
         {
-            var provider = new EnvironmentStateProvider(null);
+            var provider = new EnvironmentStateProvider();
             provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName, outputModFolderPath);
             provider.UpdateEnvironmentForTest(Transform);
 

@@ -59,7 +59,7 @@ public class CreationClubListingsTests : IDisposable
         File.WriteAllText(ccc, string.Join(newline,
             "ccBGSSSE001-Fish.esm", "ccQDRSSE001-SurvivalMode.esl", "ccBGSSSE025-AdvDSGS.esm", ""));
 
-        var provider = new EnvironmentStateProvider(null) { CreationClubListingsFilePath = ccc };
+        var provider = new EnvironmentStateProvider() { CreationClubListingsFilePath = ccc };
 
         provider.GetCreationClubPlugins().Should().BeEquivalentTo(new[]
         {

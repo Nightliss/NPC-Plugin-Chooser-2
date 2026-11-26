@@ -939,9 +939,6 @@ public sealed class ModIssueScanner
     private static readonly FormKey PlayerNpcFormKey =
         Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Npc.Player.FormKey;
 
-    private static readonly FormKey ActorTypeGhostKeyword =
-        Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Keyword.ActorTypeGhost.FormKey;
-
     /// <summary>NPCs that never manifest as placed actors — the Player record and
     /// character-creation presets ('Is CharGen Face Preset'): the race menu builds
     /// preset faces from the record's MORPH data, not FaceGen files, so nothing a
@@ -961,8 +958,7 @@ public sealed class ModIssueScanner
     /// in-game tests 2026-08-18), but that observation may not generalize — mods can
     /// alter the ghost effect — so ghost rows demote to Note instead of vanishing
     /// (DFIR skips ghosts outright; we deliberately do not).</summary>
-    internal static bool HasGhostKeyword(INpcGetter npc)
-        => npc.Keywords?.Any(k => k.FormKey.Equals(ActorTypeGhostKeyword)) == true;
+    internal static bool HasGhostKeyword(INpcGetter npc) => NpcRenderRules.HasGhostKeyword(npc);
 
     /// <summary>Filenames of the mod entry's resource-only plugins (case-insensitive).
     /// A resource-only plugin is excluded from NPC sourcing entirely

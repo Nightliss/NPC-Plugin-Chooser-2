@@ -57,7 +57,7 @@ public class OutfitDistributorInstallGateTests : IDisposable
 
         var lo = new LoadOrder<IModListingGetter<ISkyrimModGetter>>();
         lo.Add(new ModListing<ISkyrimModGetter>(mod, enabled: true));
-        var env = new EnvironmentStateProvider(null);
+        var env = new EnvironmentStateProvider();
         env.UseInMemoryLoadOrderForTest(lo);
         Reflect.SetField(env, "DataFolderPath", new Noggog.DirectoryPath(_dataFolder));
 

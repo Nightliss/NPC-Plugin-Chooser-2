@@ -30,7 +30,7 @@ public class VM_NpcSelectionBarSelfShareTests
         var bar = Reflect.Uninitialized<VM_NpcSelectionBar>();
         Reflect.SetField(bar, "_settings", settings);
         Reflect.SetField(bar, "_consistencyProvider",
-            new NpcConsistencyProvider(settings, new Lazy<VM_Settings>(() => null!)));
+            new NpcConsistencyProvider(settings, new Lazy<ISettingsSaveRequester>(() => null!)));
         return bar;
     }
 

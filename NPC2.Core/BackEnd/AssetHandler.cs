@@ -10,7 +10,6 @@ using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
 using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
 using static NPC_Plugin_Chooser_2.BackEnd.RecordHandler;
 
 namespace NPC_Plugin_Chooser_2.BackEnd;
@@ -20,7 +19,7 @@ public class AssetHandler : OptionalUIModule
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly BsaHandler _bsaHandler;
     private readonly RecordHandler _recordHandler;
-    private readonly Lazy<VM_Run> _runVM;
+    private readonly Lazy<IRunLog> _runVM;
     private readonly SurrogateNpcRegistry _surrogates;
     private readonly Settings _settings;
     
@@ -142,7 +141,7 @@ public class AssetHandler : OptionalUIModule
     private readonly SemaphoreSlim _nifProcessingSemaphore = new(Environment.ProcessorCount);
 
     public AssetHandler(EnvironmentStateProvider environmentStateProvider, BsaHandler bsaHandler, RecordHandler recordHandler,
-        SurrogateNpcRegistry surrogates, Settings settings, Lazy<VM_Run> runVM)
+        SurrogateNpcRegistry surrogates, Settings settings, Lazy<IRunLog> runVM)
     {
         _environmentStateProvider = environmentStateProvider;
         _bsaHandler = bsaHandler;
@@ -152,9 +151,7 @@ public class AssetHandler : OptionalUIModule
         _runVM = runVM;
     }
 
-    // Routes AssetHandler's progress/warning logging through VM_Run when present, but no-ops when the
-    // VM is absent (headless integration tests stub Lazy&lt;VM_Run&gt; as null). Preserves the existing
-    // production behavior - it still logs to the UI - while letting the patcher run without a UI.
+    // Null when no run log is wired (headless integration tests stub Lazy&lt;IRunLog&gt; as null).
     private void RunLog(string message, bool isError = false, bool forceLog = false)
         => _runVM.Value?.AppendLog(message, isError, forceLog);
 

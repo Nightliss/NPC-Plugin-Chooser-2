@@ -2640,7 +2640,7 @@ public class OutputValidator
         // rows stay visible rather than being skipped. Mirrors the Mod Issues
         // scanner's Note demotion (cache v11).
         bool ghostRow = linkCache.TryResolve<INpcGetter>(npcFk, out var rowNpcForGhost) &&
-                        CharacterViewerHost.ModIssueScanner.HasGhostKeyword(rowNpcForGhost);
+                        NpcRenderRules.HasGhostKeyword(rowNpcForGhost);
         string ghostPrefix = ghostRow
             ? "This NPC carries the ActorTypeGhost keyword: the ghost visual effect usually hides " +
               "face-tint problems, so this is reported as info rather than a warning. A mod that " +

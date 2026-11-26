@@ -1,5 +1,4 @@
-﻿using System.Windows.Media;
-using Newtonsoft.Json.Converters;
+﻿using Newtonsoft.Json.Converters;
 
 namespace NPC_Plugin_Chooser_2.BackEnd;
 
@@ -119,17 +118,17 @@ public class ModSettingConverter : JsonConverter
     }
 }
 
-public class ColorJsonConverter : JsonConverter<Color>
+public class ColorJsonConverter : JsonConverter<RgbaColor>
 {
-    public override void WriteJson(JsonWriter writer, Color value, JsonSerializer serializer)
+    public override void WriteJson(JsonWriter writer, RgbaColor value, JsonSerializer serializer)
     {
-        writer.WriteValue(value.ToString(CultureInfo.InvariantCulture));
+        writer.WriteValue(value.ToString());
     }
 
-    public override Color ReadJson(JsonReader reader, Type objectType, Color existingValue, bool hasExistingValue, JsonSerializer serializer)
+    public override RgbaColor ReadJson(JsonReader reader, Type objectType, RgbaColor existingValue, bool hasExistingValue, JsonSerializer serializer)
     {
         var colorString = (string)reader.Value;
-        return (Color)ColorConverter.ConvertFromString(colorString);
+        return RgbaColor.Parse(colorString);
     }
 }
 

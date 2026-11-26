@@ -181,7 +181,7 @@ public class UpdateHandlerMigrationTests
         s.UsePortraitCreatorFallback.Should().BeFalse("the dialog-free path requires this default");
 
         // Pre-set fields to non-default values to prove the migration overwrites them.
-        s.MugshotBackgroundColor = Colors.Black;
+        s.MugshotBackgroundColor = RgbaColor.FromRgb(0, 0, 0);
         s.VerticalFOV = 99f;
         s.HeadBottomOffset = 0.42f;
         s.CamYaw = 12.5f;
@@ -190,7 +190,7 @@ public class UpdateHandlerMigrationTests
 
         Reflect.InvokeVoid(Make(s), "UpdateTo2_0_7_Initial");
 
-        s.MugshotBackgroundColor.Should().Be(Color.FromRgb(58, 61, 64));
+        s.MugshotBackgroundColor.Should().Be(RgbaColor.FromRgb(58, 61, 64));
         s.VerticalFOV.Should().Be(25f);
         s.HeadBottomOffset.Should().Be(-0.05f);
         s.CamYaw.Should().Be(90.0f);

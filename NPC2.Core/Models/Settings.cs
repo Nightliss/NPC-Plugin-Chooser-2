@@ -1,15 +1,11 @@
 ﻿using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Windows;
-using System.Windows.Media;
 using Mutagen.Bethesda.Strings;
 using Newtonsoft.Json;
 using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.View_Models; // Required for HashSet
 
 namespace NPC_Plugin_Chooser_2.Models;
 
@@ -888,7 +884,7 @@ public class Settings
     ]
 }";
     [JsonConverter(typeof(ColorJsonConverter))] // Apply the converter
-    public Color MugshotBackgroundColor { get; set; } = Color.FromRgb(58, 61, 64);
+    public RgbaColor MugshotBackgroundColor { get; set; } = RgbaColor.FromRgb(58, 61, 64);
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(true)]
     public bool EnableNormalMapHack { get; set; } = true;
     
@@ -935,15 +931,15 @@ public class Settings
     public FaceGenHighlightCriterion FaceGenHighlightCriterion { get; set; } = FaceGenHighlightCriterion.Spectrum;
     public double FaceGenHighlightThreshold { get; set; } = 25.0;
     [JsonConverter(typeof(ColorJsonConverter))]
-    public Color FaceGenHighlightColor { get; set; } = Colors.Red;
+    public RgbaColor FaceGenHighlightColor { get; set; } = RgbaColor.Red;
     [JsonConverter(typeof(ColorJsonConverter))]
-    public Color FaceGenNoHighlightColor { get; set; } = Colors.White;
+    public RgbaColor FaceGenNoHighlightColor { get; set; } = RgbaColor.White;
     [JsonConverter(typeof(ColorJsonConverter))]
-    public Color FaceGenSpectrumLowColor { get; set; } = Colors.Blue;
+    public RgbaColor FaceGenSpectrumLowColor { get; set; } = RgbaColor.Blue;
     [JsonConverter(typeof(ColorJsonConverter))]
-    public Color FaceGenSpectrumMidColor { get; set; } = Colors.White;
+    public RgbaColor FaceGenSpectrumMidColor { get; set; } = RgbaColor.White;
     [JsonConverter(typeof(ColorJsonConverter))]
-    public Color FaceGenSpectrumHighColor { get; set; } = Colors.Red;
+    public RgbaColor FaceGenSpectrumHighColor { get; set; } = RgbaColor.Red;
     /// <summary>Persisted FaceGen stats keyed by "{ModKey}|{NpcFormKey}". Each
     /// entry carries the source NIF's SHA256 so a mod author bumping their
     /// FaceGen geometry auto-invalidates the cached numbers on next view.</summary>
@@ -954,7 +950,7 @@ public class Settings
     public double MainWindowLeft { get; set; } = 100;
     public double MainWindowHeight { get; set; } = 700; // Default to your design height
     public double MainWindowWidth { get; set; } = 1000; // Default to your design width
-    public WindowState MainWindowState { get; set; } = WindowState.Normal;
+    public PersistedWindowState MainWindowState { get; set; } = PersistedWindowState.Normal;
     
     // --- Update migration bookkeeping ---
     // The former one-shot flags/counters here — HasUpdatedTo2_0_7, HasUpdatedTo2_0_7_templates,

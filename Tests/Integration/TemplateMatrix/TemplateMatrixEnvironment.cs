@@ -66,7 +66,7 @@ internal sealed class TemplateMatrixEnvironment
                 result.SkipReason = "SIMULATED: no Skyrim SE install (NPC2_SIMULATE_NO_SKYRIM=1).";
                 return result;
             }
-            var provider = new EnvironmentStateProvider(null);
+            var provider = new EnvironmentStateProvider();
             provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutputFolder);
             provider.UpdateEnvironmentForTest(Transform);
 

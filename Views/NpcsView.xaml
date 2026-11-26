@@ -11,7 +11,7 @@
              xmlns:reactiveui="http://reactiveui.net"
              xmlns:System="clr-namespace:System;assembly=mscorlib"
              xmlns:dd="urn:gong-wpf-dragdrop"
-             xmlns:models="clr-namespace:NPC_Plugin_Chooser_2.Models"
+             xmlns:models="clr-namespace:NPC_Plugin_Chooser_2.Models;assembly=NPC2.Core"
              mc:Ignorable="d"
              x:TypeArguments="vm:VM_NpcSelectionBar"
              d:DataContext="{d:DesignInstance Type=vm:VM_NpcSelectionBar}"

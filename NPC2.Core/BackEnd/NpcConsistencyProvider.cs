@@ -5,7 +5,6 @@ using System.Reactive.Subjects; // For Subject
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC_Plugin_Chooser_2.Models; // For Settings (to load/save)
-using NPC_Plugin_Chooser_2.View_Models; // For Settings Save
 using ReactiveUI; // For MessageBus or Subjects
 
 namespace NPC_Plugin_Chooser_2.BackEnd
@@ -30,13 +29,13 @@ namespace NPC_Plugin_Chooser_2.BackEnd
     {
         private readonly Settings _settingsModel;
         private readonly Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> _selectedMods; // Internal cache
-        private readonly Lazy<VM_Settings> _lazyVmSettings;
+        private readonly Lazy<ISettingsSaveRequester> _lazyVmSettings;
 
         // Observable to notify when a selection changes
         private readonly Subject<NpcSelectionChangedEventArgs> _npcSelectionChanged = new();
         public IObservable<NpcSelectionChangedEventArgs> NpcSelectionChanged => _npcSelectionChanged;
 
-        public NpcConsistencyProvider(Settings settings, Lazy<VM_Settings> lazyVmSettings)
+        public NpcConsistencyProvider(Settings settings, Lazy<ISettingsSaveRequester> lazyVmSettings)
         {
             _settingsModel = settings;
             _lazyVmSettings = lazyVmSettings;

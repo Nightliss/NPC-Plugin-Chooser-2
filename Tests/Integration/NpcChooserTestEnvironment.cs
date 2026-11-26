@@ -30,7 +30,7 @@ public sealed class NpcChooserTestEnvironment : IDisposable
     /// </summary>
     public static EnvironmentStateProvider Invalid(bool setTarget = true, string outputPluginName = "NPCTest")
     {
-        var p = new EnvironmentStateProvider(null);
+        var p = new EnvironmentStateProvider();
         if (setTarget) p.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName);
         return p;
     }
@@ -47,7 +47,7 @@ public sealed class NpcChooserTestEnvironment : IDisposable
         skipReason = string.Empty;
         try
         {
-            var p = new EnvironmentStateProvider(null);
+            var p = new EnvironmentStateProvider();
             // Empty data-folder path => provider auto-detects the install (registry/Steam).
             p.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName);
             p.UpdateEnvironment();

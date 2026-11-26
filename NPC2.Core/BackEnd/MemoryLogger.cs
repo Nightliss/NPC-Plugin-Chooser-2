@@ -62,7 +62,7 @@ public static class MemoryLogger
                     meta: new[]
                     {
                         new KeyValuePair<string, string>("Started", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
-                        new KeyValuePair<string, string>("Version", App.ProgramVersion.ToString()),
+                        new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
                         new KeyValuePair<string, string>("How to read",
                             "Watch the Retained MB column: steadily rising = managed leak; flat while the " +
                             "other columns rise = reclaimable cache, not a leak. Retained is measured after " +

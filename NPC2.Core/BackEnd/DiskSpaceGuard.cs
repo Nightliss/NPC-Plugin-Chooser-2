@@ -1,8 +1,6 @@
 using System;
 using System.IO;
 using System.Threading;
-using System.Windows;
-using NPC_Plugin_Chooser_2.Views;
 
 namespace NPC_Plugin_Chooser_2.BackEnd;
 
@@ -147,9 +145,7 @@ public static class DiskSpaceGuard
             return;
         }
 
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null) return; // tests / headless harness
-        dispatcher.BeginInvoke(() => ScrollableMessageBox.ShowWarning(message, "Out of Disk Space"));
+        UserNotification.Current.ShowWarning(message, "Out of Disk Space");
     }
 
     private static string SafeRoot(string path)

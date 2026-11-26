@@ -42,7 +42,7 @@ namespace NPC_Plugin_Chooser_2
         // when true, OnStartup shuts the app down after core initialization
         // instead of opening the main window.
         private bool _renderHarnessExitRequested;
-        public const string ProgramVersion = "2.2.6"; // Central version definition
+        public const string ProgramVersion = AppInfo.ProgramVersion;
 
         // App constructor should be minimal
         public App()
@@ -277,6 +277,7 @@ namespace NPC_Plugin_Chooser_2
             StartupLogger.LogPhase("Loading Settings");
             splashVM.UpdateProgress(15, "Loading settings model...");
             StartupLogger.Log("Loading settings from disk");
+            UserNotification.Current = new WpfUserNotifier();
             var settingsModel = VM_Settings.LoadSettings(); // Use the static method from your Settings model
             // Render-harness runs must own every render in the process: the NPC bar
             // restores the last-selected NPC during startup and its tiles would kick
@@ -394,7 +395,12 @@ namespace NPC_Plugin_Chooser_2
             builder.RegisterType<FaceFinderCacheTracker>().AsSelf().SingleInstance();
             builder.RegisterType<MeshSurveyRunner>().AsSelf().SingleInstance();
             builder.RegisterType<FaceGenAnalysisCache>().AsSelf().SingleInstance();
-            builder.RegisterType<FaceGenConsistencyAnalyzer>().AsSelf().SingleInstance();
+            builder.Register(c =>
+                {
+                    var cache = c.Resolve<CharacterPreviewCache>();
+                    return new FaceGenConsistencyAnalyzer(cache.MeshBuilder, cache.Assets.Resolver);
+                })
+                .AsSelf().SingleInstance();
             builder.RegisterType<ModIssuesCache>().AsSelf().SingleInstance();
             builder.RegisterType<ModIssueScanner>().AsSelf().SingleInstance();
 
@@ -414,8 +420,8 @@ namespace NPC_Plugin_Chooser_2
             splashVM.UpdateProgress(30, "Registering ViewModels...");
             builder.RegisterType<VM_MainWindow>().AsSelf().SingleInstance();
             builder.RegisterType<VM_NpcSelectionBar>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_Settings>().AsSelf().SingleInstance(); 
-            builder.RegisterType<VM_Run>().AsSelf().SingleInstance();
+            builder.RegisterType<VM_Settings>().AsSelf().As<ISettingsSaveRequester>().SingleInstance(); 
+            builder.RegisterType<VM_Run>().AsSelf().As<IRunLog>().SingleInstance();
             builder.RegisterType<VM_Validate>().AsSelf().SingleInstance();
             builder.RegisterType<VM_Mods>().AsSelf().SingleInstance();
             builder.RegisterType<VM_ModIssues>().AsSelf().SingleInstance();

@@ -13,7 +13,6 @@ using System.Reflection;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Allocators;
-using NPC_Plugin_Chooser_2.View_Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using YamlDotNet.RepresentationModel;
@@ -113,7 +112,7 @@ public class EnvironmentStateProvider : ReactiveObject
         Pending
     }
 
-    public EnvironmentStateProvider(VM_SplashScreen? splashReporter = null)
+    public EnvironmentStateProvider()
     {
         string? exeLocation = null;
         var assembly = Assembly.GetEntryAssembly();

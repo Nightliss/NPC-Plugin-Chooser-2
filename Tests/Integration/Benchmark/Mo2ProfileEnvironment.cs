@@ -138,7 +138,7 @@ internal sealed class Mo2ProfileEnvironment
 
         try
         {
-            var provider = new EnvironmentStateProvider(null);
+            var provider = new EnvironmentStateProvider();
             provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, dataFolder, outputPluginName);
             provider.UpdateEnvironmentForTest(Transform);
 

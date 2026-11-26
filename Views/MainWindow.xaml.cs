@@ -215,13 +215,13 @@ namespace NPC_Plugin_Chooser_2.Views
 
 
             // Restore state (Normal, Maximized). Avoid Minimized on startup.
-            if (_appSettings.MainWindowState == WindowState.Minimized)
+            if (_appSettings.MainWindowState == PersistedWindowState.Minimized)
             {
                 this.WindowState = WindowState.Normal; // Or restore previous non-minimized state if you store that too
             }
             else
             {
-                this.WindowState = _appSettings.MainWindowState;
+                this.WindowState = _appSettings.MainWindowState.ToWpf();
             }
             Debug.WriteLine($"Applied Window Settings: L:{Left} T:{Top} W:{Width} H:{Height} S:{WindowState}");
         }
@@ -268,7 +268,7 @@ namespace NPC_Plugin_Chooser_2.Views
                 _appSettings.MainWindowWidth = this.RestoreBounds.Width;
                 _appSettings.MainWindowHeight = this.RestoreBounds.Height;
             }
-            _appSettings.MainWindowState = this.WindowState;
+            _appSettings.MainWindowState = this.WindowState.ToPersisted();
             Debug.WriteLine($"Saved Window Settings: L:{_appSettings.MainWindowLeft} T:{_appSettings.MainWindowTop} W:{_appSettings.MainWindowWidth} H:{_appSettings.MainWindowHeight} S:{_appSettings.MainWindowState}");
 
             // The actual saving to disk will be handled by VM_Settings.SaveAllSettings() on App.Exit

@@ -1,10 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text;
 using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
 
 namespace NPC_Plugin_Chooser_2.BackEnd;
 
@@ -60,12 +58,10 @@ public sealed class FaceGenConsistencyAnalyzer
 
     private sealed record CachedSurvey(bool LoadOk, string? PrimaryHeadShapeName, HashSet<string> ShapeNames, string? Error);
 
-    public FaceGenConsistencyAnalyzer(CharacterPreviewCache previewCache)
+    public FaceGenConsistencyAnalyzer(NifMeshBuilder meshBuilder, GameAssetResolver assetResolver)
     {
-        // Reuse the shared mesh builder the rest of the rendering pipeline uses
-        // (same wiring as FaceGenAnalysisCache) rather than constructing a parallel parser.
-        _meshBuilder = previewCache.MeshBuilder;
-        _assetResolver = previewCache.Assets.Resolver;
+        _meshBuilder = meshBuilder;
+        _assetResolver = assetResolver;
     }
 
     /// <summary>Surveys the NIF's baked shape names, memoized by (path, length, mtime).

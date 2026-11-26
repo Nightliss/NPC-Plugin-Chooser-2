@@ -18,7 +18,6 @@ using System.Text;
 using Microsoft.Extensions.Primitives;
 using Mutagen.Bethesda.Plugins.Aspects;
 using Mutagen.Bethesda.Strings;
-using NPC_Plugin_Chooser_2.Views;
 using ReactiveUI;
 
 #if NET8_0_OR_GREATER
@@ -1756,12 +1755,12 @@ public class Auxilliary : IDisposable
             }
             catch (Exception ex)
             {
-                ScrollableMessageBox.ShowError($"Could not open folder '{folderPath}':\n{ex.Message}", "Error");
+                UserNotification.Current.ShowError($"Could not open folder '{folderPath}':\n{ex.Message}", "Error");
             }
         }
         else
         {
-            ScrollableMessageBox.ShowWarning($"The folder path '{folderPath}' could not be found.", "Path Not Found");
+            UserNotification.Current.ShowWarning($"The folder path '{folderPath}' could not be found.", "Path Not Found");
         }
     }
     

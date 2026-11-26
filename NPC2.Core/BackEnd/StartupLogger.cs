@@ -60,7 +60,7 @@ public static class StartupLogger
                 _writer = new HtmlLogWriter(logPath, "NPC Plugin Chooser 2 — Startup Log", new[]
                 {
                     new KeyValuePair<string, string>("Started", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")),
-                    new KeyValuePair<string, string>("Version", App.ProgramVersion.ToString()),
+                    new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
                     new KeyValuePair<string, string>("OS", Environment.OSVersion.ToString()),
                     new KeyValuePair<string, string>("Processors", Environment.ProcessorCount.ToString()),
                 });

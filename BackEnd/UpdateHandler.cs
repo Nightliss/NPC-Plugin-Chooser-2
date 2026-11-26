@@ -1040,7 +1040,7 @@ public class UpdateHandler
         if (shouldReset)
         {
             // Reset all Portrait Creator settings to their new defaults
-            _settings.MugshotBackgroundColor = Color.FromRgb(58, 61, 64);
+            _settings.MugshotBackgroundColor = RgbaColor.FromRgb(58, 61, 64);
             _settings.VerticalFOV = 25;
             _settings.HeadTopOffset = 0.0f;
             _settings.HeadBottomOffset = -0.05f;

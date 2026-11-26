@@ -5,7 +5,6 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
 using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
 
 namespace NPC_Plugin_Chooser_2.BackEnd;
 
@@ -341,8 +340,8 @@ public class BsaHandler : OptionalUIModule
     {
         var bsaDict = GetBsaPathsForPluginsInDirs(modSetting.CorrespondingModKeys, modSetting.CorrespondingFolderPaths, gameRelease);
 
-        if (modSetting.DisplayName == VM_Mods.BaseGameModSettingName ||
-            modSetting.DisplayName == VM_Mods.CreationClubModsettingName)
+        if (modSetting.DisplayName == ReservedModNames.BaseGame ||
+            modSetting.DisplayName == ReservedModNames.CreationClub)
         {
             foreach (var mk in modSetting.CorrespondingModKeys)
             {
@@ -890,8 +889,8 @@ public class BsaHandler : OptionalUIModule
             foreach (var mod in modSnapshot)
             {
                 var pathsToSearch = new HashSet<string>(mod.Folders);
-                if (mod.DisplayName == VM_Mods.BaseGameModSettingName ||
-                    mod.DisplayName == VM_Mods.CreationClubModsettingName)
+                if (mod.DisplayName == ReservedModNames.BaseGame ||
+                    mod.DisplayName == ReservedModNames.CreationClub)
                 {
                     pathsToSearch.Add(_environmentStateProvider.DataFolderPath);
                 }

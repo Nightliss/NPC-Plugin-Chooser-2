@@ -323,7 +323,7 @@ public static class SetupValidators
         }
 
         HashSet<string> enabled;
-        try { enabled = View_Models.VM_Mods.ParseEnabledModNames(File.ReadLines(modlistPath)); }
+        try { enabled = ModlistParser.ParseEnabledModNames(File.ReadLines(modlistPath)); }
         catch (Exception ex)
         {
             findings.Add(SetupFinding.Error($"modlist.txt could not be read: {ex.Message}"));

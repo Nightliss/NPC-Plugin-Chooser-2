@@ -30,3 +30,9 @@ NPC Plugin Chooser 2_azcom00l_wpftmp.csproj
 # locally by the harness configs in Docs/RenderReference.
 Docs/Screenshots/OutfitAudit/
 Docs/RenderReference/baseline/
+NPC2.Core/bin/
+NPC2.Core/obj/
+NPC2.Cli/bin/
+NPC2.Cli/obj/
+NPC2.Core.Tests/bin/
+NPC2.Core.Tests/obj/
