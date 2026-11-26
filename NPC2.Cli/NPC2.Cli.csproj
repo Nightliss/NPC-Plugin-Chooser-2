@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <AssemblyName>NPC2.Cli</AssemblyName>
+        <RootNamespace>NPC2.Cli</RootNamespace>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
+    </ItemGroup>
+
+    <!-- AssetHandler reads these from <exe dir>/Resources; without them it ignores no paths. -->
+    <ItemGroup>
+        <Content Include="..\Resources\Paths To Ignore.json" Link="Resources\Paths To Ignore.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\Resources\Warnings To Suppress.json" Link="Resources\Warnings To Suppress.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+</Project>

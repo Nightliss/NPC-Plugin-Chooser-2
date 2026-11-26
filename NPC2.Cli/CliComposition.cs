@@ -1,0 +1,67 @@
+using Autofac;
+using NPC_Plugin_Chooser_2.BackEnd;
+using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
+using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+using NPC_Plugin_Chooser_2.Models;
+using SkyRender;
+
+namespace NPC2.Cli;
+
+/// <summary>The backend half of the app's Autofac graph, without view models, views or the 3D renderer.</summary>
+public static class CliComposition
+{
+    public static IContainer Build(Settings settings, EnvironmentStateProvider environment, ConsolePatchHost host)
+    {
+        var builder = new ContainerBuilder();
+        builder.RegisterInstance(settings).AsSelf().SingleInstance();
+        builder.RegisterInstance(environment).AsSelf().SingleInstance();
+        builder.RegisterInstance(host).AsSelf().As<IRunLog>().As<IPatchRunHost>();
+        builder.RegisterType<NoOpSettingsSaveRequester>().As<ISettingsSaveRequester>().SingleInstance();
+
+        builder.RegisterType<Auxilliary>().AsSelf().SingleInstance();
+        builder.RegisterType<Patcher>().AsSelf().SingleInstance();
+        builder.RegisterType<PatchRunService>().AsSelf().SingleInstance();
+        builder.RegisterType<Validator>().AsSelf().SingleInstance();
+        builder.RegisterType<AssetHandler>().AsSelf().SingleInstance();
+        builder.RegisterType<BsaHandler>().AsSelf().SingleInstance();
+        builder.RegisterType<DataFolderAssetAttributor>().AsSelf().SingleInstance();
+        builder.RegisterType<RecordHandler>().AsSelf().SingleInstance();
+        builder.RegisterType<RecordDeltaPatcher>().AsSelf().SingleInstance();
+        builder.RegisterType<WigForwarder>().AsSelf().SingleInstance();
+        builder.RegisterType<HeadPartWigConverter>().AsSelf().SingleInstance();
+        builder.RegisterType<NpcConsistencyProvider>().AsSelf().SingleInstance();
+        builder.RegisterType<PluginProvider>().AsSelf().SingleInstance();
+        builder.RegisterType<SurrogateNpcRegistry>().AsSelf().SingleInstance();
+        builder.RegisterType<SkyPatcherInterface>().AsSelf().SingleInstance();
+        builder.RegisterType<RecastInterface>().AsSelf().SingleInstance();
+        builder.RegisterType<MasterAnalyzer>().AsSelf().SingleInstance();
+        builder.RegisterType<OutfitDisplayResolver>().AsSelf().SingleInstance();
+        builder.RegisterType<ForwardedOutfitDistributor>().AsSelf().SingleInstance();
+
+        // Same chain the GUI hands CharacterPreviewCache, so FaceGen consistency checks see archive and loose assets alike.
+        builder.RegisterType<NpcChooserViewerLoggerAdapter>().As<IRenderLogger>().SingleInstance();
+        builder.RegisterType<NpcChooserDataFolderAdapter>().As<IDataFolderProvider>().SingleInstance();
+        builder.RegisterType<NpcChooserBsaProviderAdapter>().As<IBsaArchiveProvider>().SingleInstance();
+        builder.RegisterType<ModelRenderSettings>().As<IRenderSettings>().SingleInstance();
+        builder.RegisterType<RenderLogGate>().AsSelf().SingleInstance();
+        builder.Register(c =>
+            {
+                var mode = BsaAssetMode.Read(c.Resolve<Settings>().InternalMugshot);
+                var dataFolder = c.Resolve<IDataFolderProvider>();
+                var bsaProvider = c.Resolve<IBsaArchiveProvider>();
+                var logGate = c.Resolve<RenderLogGate>();
+                var logger = c.Resolve<IRenderLogger>();
+                return mode.BudgetBytes is { } budget
+                    ? new GameAssetResolver(dataFolder, bsaProvider, logGate, logger)
+                        { ExtractBsaAssetsToDisk = mode.ExtractToDisk, InMemoryAssetBudgetBytes = budget }
+                    : new GameAssetResolver(dataFolder, bsaProvider, logGate, logger)
+                        { ExtractBsaAssetsToDisk = mode.ExtractToDisk };
+            })
+            .AsSelf().SingleInstance();
+        builder.RegisterType<NifMeshBuilder>().AsSelf().SingleInstance();
+        builder.RegisterType<FaceGenConsistencyAnalyzer>().AsSelf().SingleInstance();
+
+        return builder.Build();
+    }
+}
