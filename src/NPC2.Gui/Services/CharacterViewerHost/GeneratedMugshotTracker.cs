@@ -9,7 +9,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// by NPC2's auto-generation pipelines — Internal renderer, legacy NPC
 /// Portrait Creator subprocess, and FaceFinder downloads. Wraps
 /// <see cref="Settings.GeneratedMugshotPaths"/> additions and removals
-/// with an immediate <see cref="VM_Settings.RequestThrottledSave"/> trigger
+/// with an immediate <see cref="SettingsViewModel.RequestThrottledSave"/> trigger
 /// so the cache persists within ~1.5 s of the file write — independent of
 /// whether the app exits cleanly. Without this, an abnormal exit (debugger
 /// stop, crash, OS shutdown) between generation and app-exit would discard
@@ -24,9 +24,9 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 public sealed class GeneratedMugshotTracker
 {
     private readonly Settings _settings;
-    private readonly Lazy<VM_Settings> _lazyVmSettings;
+    private readonly Lazy<SettingsViewModel> _lazyVmSettings;
 
-    public GeneratedMugshotTracker(Settings settings, Lazy<VM_Settings> lazyVmSettings)
+    public GeneratedMugshotTracker(Settings settings, Lazy<SettingsViewModel> lazyVmSettings)
     {
         _settings = settings;
         _lazyVmSettings = lazyVmSettings;

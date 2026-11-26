@@ -10,8 +10,8 @@
                            xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
                            xmlns:reactiveui="http://reactiveui.net"
                            mc:Ignorable="d"
-                           x:TypeArguments="vm:VM_MainWindow"
-                           d:DataContext="{d:DesignInstance Type=vm:VM_MainWindow}"
+                           x:TypeArguments="vm:MainWindowViewModel"
+                           d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel}"
                            Title="NPC Plugin Chooser" Height="700" Width="1000"
                            Style="{DynamicResource ThemedWindowStyle}">
     

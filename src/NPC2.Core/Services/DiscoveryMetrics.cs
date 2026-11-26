@@ -5,7 +5,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// Opt-in counters and phase timers for the mod-discovery pipeline (FaceGen path caching, the
-/// mod-folder scan and analysis), used by the discovery benchmark under <c>tests/NPC2.Gui.Tests/Integration/Benchmark</c>.
+/// mod-folder scan and analysis), used by the discovery benchmark under <c>src/NPC2.Gui.Tests/Integration/Benchmark</c>.
 ///
 /// <para><b>Disabled by default and never enabled by the app itself.</b> When <see cref="Enabled"/> is
 /// false every call is a single static-field read, so the instrumentation can stay in the production
@@ -34,7 +34,7 @@ internal static class DiscoveryMetrics
         LoosePathsRetained,
         /// <summary>Discovery candidates (mod folders + synthetic entries) considered for archives.</summary>
         PreliminaryCandidates,
-        /// <summary>Temporary VM_ModSetting instances built only to drive discovery.</summary>
+        /// <summary>Temporary ModSettingViewModel instances built only to drive discovery.</summary>
         TemporaryViewModelsConstructed,
         /// <summary>Distinct archives associated with a candidate's plugins.</summary>
         ArchivesConsidered,

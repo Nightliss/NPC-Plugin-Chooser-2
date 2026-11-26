@@ -18,7 +18,7 @@ using Splat;
 
 namespace NPC2.Gui.Views
 {
-    public partial class MultiImageDisplayView : ReactiveWindow<VM_MultiImageDisplay>
+    public partial class MultiImageDisplayView : ReactiveWindow<MultiImageDisplayViewModel>
     {
         // _viewBindings can be used for subscriptions not tied to WhenActivated,
         // but for this view, most things will be in WhenActivated.

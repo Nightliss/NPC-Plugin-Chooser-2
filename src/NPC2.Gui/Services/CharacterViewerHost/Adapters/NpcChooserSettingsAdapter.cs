@@ -17,18 +17,18 @@ namespace NPC2.Gui.Services.CharacterViewerHost.Adapters;
 /// User lighting layouts / color schemes are exposed as ObservableCollections
 /// backed by the persisted lists in <see cref="InternalMugshotSettings"/>.
 /// Every setter / collection-change schedules a throttled save on
-/// <see cref="VM_Settings"/> so the lighting picker, the verbose-log toggle,
+/// <see cref="SettingsViewModel"/> so the lighting picker, the verbose-log toggle,
 /// and Save-As-Layout / Save-As-Color-Scheme additions all persist within
 /// ~1.5 s of the user action — independent of the app-exit save path.
 /// </summary>
 public sealed class NpcChooserSettingsAdapter : ICharacterViewerSettings
 {
     private readonly Settings _settings;
-    private readonly Lazy<VM_Settings> _lazyVmSettings;
+    private readonly Lazy<SettingsViewModel> _lazyVmSettings;
     private readonly ObservableCollection<LightingLayout> _userLayouts;
     private readonly ObservableCollection<LightingColorScheme> _userColorSchemes;
 
-    public NpcChooserSettingsAdapter(Settings settings, Lazy<VM_Settings> lazyVmSettings)
+    public NpcChooserSettingsAdapter(Settings settings, Lazy<SettingsViewModel> lazyVmSettings)
     {
         _settings = settings;
         _lazyVmSettings = lazyVmSettings;

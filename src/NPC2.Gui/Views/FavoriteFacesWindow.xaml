@@ -10,7 +10,7 @@
         xmlns:reactiveui="http://reactiveui.net"
         xmlns:System="clr-namespace:System;assembly=mscorlib"
         mc:Ignorable="d"
-        x:TypeArguments="vm:VM_FavoriteFaces"
+        x:TypeArguments="vm:FavoriteFacesViewModel"
         Style="{DynamicResource ThemedWindowStyle}"
         Title="Favorite Faces" Height="600" Width="800" WindowStartupLocation="CenterOwner">
     
@@ -219,7 +219,7 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:VM_SummaryMugshot}">
+                    <DataTemplate DataType="{x:Type vm:SummaryMugshotViewModel}">
                         <Border BorderThickness="2" Margin="5" CornerRadius="2"
                                 Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
                             <Border.Style>

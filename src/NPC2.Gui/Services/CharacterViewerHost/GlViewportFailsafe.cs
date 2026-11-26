@@ -40,7 +40,7 @@ public static class GlViewportFailsafe
     /// <summary>Hook for <see cref="Application.DispatcherUnhandledException"/>. Register it
     /// after the crash logger so the failure is still recorded in CrashLog.txt.</summary>
     public static void OnDispatcherUnhandledException(
-        Func<VM_Settings?> resolveSettings, DispatcherUnhandledExceptionEventArgs e)
+        Func<SettingsViewModel?> resolveSettings, DispatcherUnhandledExceptionEventArgs e)
     {
         if (e.Handled || !IsGlViewportFailure(e.Exception)) return;
         if (++_handledFailures > MaxHandledFailures) return;
@@ -101,7 +101,7 @@ public static class GlViewportFailsafe
         }
     }
 
-    private static void DisableViewportFeatures(Func<VM_Settings?> resolveSettings)
+    private static void DisableViewportFeatures(Func<SettingsViewModel?> resolveSettings)
     {
         try
         {

@@ -13,7 +13,7 @@ namespace NPC2.Gui.Views
         // Checking an NPC implies the user wants a specific subset, so flip the scope radio.
         private void NpcCheckBox_Checked(object sender, RoutedEventArgs e)
         {
-            if (DataContext is VM_ValidationScopeWindow vm)
+            if (DataContext is ValidationScopeWindowViewModel vm)
             {
                 vm.ScopeSubset = true;
             }

@@ -19,7 +19,7 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for RunView.xaml
     /// </summary>
-    public partial class RunView : ReactiveUserControl<VM_Run>
+    public partial class RunView : ReactiveUserControl<RunViewModel>
     {
         /// <summary>
         /// Whether the log should stick to the bottom as lines arrive. Starts true and is
@@ -46,7 +46,7 @@ namespace NPC2.Gui.Views
             {
                 try
                 {
-                    ViewModel = Locator.Current.GetService<VM_Run>();
+                    ViewModel = Locator.Current.GetService<RunViewModel>();
                     // Setting DataContext explicitly might interfere with ReactiveUI's View resolution
                     // Only do this if ViewLocator isn't working as expected.
                     DataContext = this.ViewModel;
@@ -54,7 +54,7 @@ namespace NPC2.Gui.Views
                 catch (Exception ex)
                 {
                     // Log or handle the error where the VM couldn't be resolved
-                    System.Diagnostics.Debug.WriteLine($"Error resolving VM_Run: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Error resolving RunViewModel: {ex.Message}");
                     // The view might not function correctly without its ViewModel
                 }
             }

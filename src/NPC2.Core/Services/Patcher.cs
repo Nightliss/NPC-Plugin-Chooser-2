@@ -125,7 +125,7 @@ public class Patcher : OptionalUIModule
     private List<ModKey> _generatedOutputPlugins = new();
 
     // NPCs that had a selection this run did NOT patch, mapped to the reason: rejected by
-    // pre-run screening (handed over by VM_Run) or aborted by the FaceGen ladder. Written to
+    // pre-run screening (handed over by RunViewModel) or aborted by the FaceGen ladder. Written to
     // NPC_Token.json alongside the processed set so "Validate Output" can tell "we never
     // touched this NPC" apart from "we patched it and it came out wrong".
     private readonly Dictionary<FormKey, string> _skippedTokenData = new();
@@ -199,7 +199,7 @@ public class Patcher : OptionalUIModule
         // Clear accumulated token data at the start of a new patching session
         _accumulatedTokenData.Clear();
         _generatedOutputPlugins.Clear();
-        // Runs before screening, so the rejections VM_Run hands over below survive this reset.
+        // Runs before screening, so the rejections RunViewModel hands over below survive this reset.
         _skippedTokenData.Clear();
     }
 
@@ -742,7 +742,7 @@ public class Patcher : OptionalUIModule
             _forwardedOutfitDistributor.Reinitialize(_currentRunOutputAssetPath,
                 _environmentStateProvider.OutputMod.ModKey, isFirstIteration);
 
-            // IMPORTANT: The OutputMod is now created and set by VM_Run before this method is called.
+            // IMPORTANT: The OutputMod is now created and set by RunViewModel before this method is called.
             // We no longer create it here, we just use the one that's already set.
             AppendLog($"Initialized output mod: {_environmentStateProvider.OutputMod.ModKey.FileName}");
             _generatedOutputPlugins.Add(_environmentStateProvider.OutputMod.ModKey);
@@ -772,7 +772,7 @@ public class Patcher : OptionalUIModule
             }
 
             // Write the NPC_Token.json marker up front, before any plugin or asset is saved. The
-            // self-output guard in VM_Mods keys purely on this file's existence to skip this app's
+            // self-output guard in ModsViewModel keys purely on this file's existence to skip this app's
             // own output folder during appearance-mod scanning. It used to be written last, so a
             // crash (or a swallowed save failure) mid-patch could leave partial output on disk with
             // no marker, and the next launch would consume its own output as an appearance mod.

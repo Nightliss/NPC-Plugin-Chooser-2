@@ -9,7 +9,7 @@
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:reactiveui="http://reactiveui.net"
         mc:Ignorable="d"
-        x:TypeArguments="vm:VM_ResourcePluginSelector"
+        x:TypeArguments="vm:ResourcePluginSelectorViewModel"
         Style="{DynamicResource ThemedWindowStyle}"
         Title="Set Resource-Only Plugins" Height="450" Width="560"
         WindowStartupLocation="CenterOwner"
@@ -52,7 +52,7 @@
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" BorderBrush="Gray" BorderThickness="1">
             <ItemsControl ItemsSource="{Binding SelectablePlugins}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:VM_SelectableMod}">
+                    <DataTemplate DataType="{x:Type vm:SelectableModViewModel}">
                         <Grid Margin="5,3">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>

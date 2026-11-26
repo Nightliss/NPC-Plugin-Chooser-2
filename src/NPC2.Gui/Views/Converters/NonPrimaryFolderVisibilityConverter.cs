@@ -16,7 +16,7 @@ namespace NPC2.Gui.Views
     /// its name; repointing it — deliberately or by a stray click — quietly breaks that correspondence.
     /// Offering either control there would imply a choice that doesn't exist.</para>
     ///
-    /// <para>Expects [folder path, owning <see cref="VM_ModSetting"/>, DisplayName]. DisplayName is read
+    /// <para>Expects [folder path, owning <see cref="ModSettingViewModel"/>, DisplayName]. DisplayName is read
     /// only to make the binding re-evaluate if the mod is renamed, which can change which folder counts
     /// as primary.</para>
     /// </summary>
@@ -26,7 +26,7 @@ namespace NPC2.Gui.Views
         {
             if (values == null || values.Length < 2) return Visibility.Collapsed;
             if (values[0] is not string path) return Visibility.Collapsed;
-            if (values[1] is not VM_ModSetting modSetting) return Visibility.Collapsed;
+            if (values[1] is not ModSettingViewModel modSetting) return Visibility.Collapsed;
 
             return modSetting.IsPrimaryFolderPath(path) ? Visibility.Collapsed : Visibility.Visible;
         }

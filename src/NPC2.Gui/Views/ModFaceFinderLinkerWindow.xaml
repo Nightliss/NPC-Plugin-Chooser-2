@@ -10,7 +10,7 @@
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         mc:Ignorable="d"
         Title="Link Local Mods to FaceFinder" Height="600" Width="800"
-        d:DataContext="{d:DesignInstance vm:VM_ModFaceFinderLinker}"
+        d:DataContext="{d:DesignInstance vm:ModFaceFinderLinkerViewModel}"
         Style="{StaticResource ThemedWindowStyle}">
     
     <Window.Resources>

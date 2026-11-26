@@ -6,7 +6,7 @@ namespace NPC2.Gui.Views;
 /// <summary>
 /// Post-scan dialog offering to re-pin NPCs whose current source plugin dark-faces
 /// while a sibling plugin of the same mod grades clean. Pure view: the caller
-/// (VM_ModIssues.OfferPluginSwitches) applies the checked proposals when
+/// (ModIssuesViewModel.OfferPluginSwitches) applies the checked proposals when
 /// ShowDialog returns true.
 /// </summary>
 public partial class PluginSwitchSuggestionWindow : Window
@@ -16,7 +16,7 @@ public partial class PluginSwitchSuggestionWindow : Window
         InitializeComponent();
     }
 
-    private VM_PluginSwitchSuggestions? Vm => DataContext as VM_PluginSwitchSuggestions;
+    private PluginSwitchSuggestionsViewModel? Vm => DataContext as PluginSwitchSuggestionsViewModel;
 
     private void CheckAll_Click(object sender, RoutedEventArgs e) => Vm?.SetAll(true);
 

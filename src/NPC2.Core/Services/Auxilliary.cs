@@ -628,7 +628,7 @@ public class Auxilliary : IDisposable
     /// place the patched NPCs for inspection): optional pre-commands, then one
     /// <c>player.placeatme &lt;FormID&gt;</c> per resolvable NPC (in the given order), then optional
     /// post-commands. Pure - no file IO or dialog - so the group-&gt;spawn-batch flow is unit-testable;
-    /// <c>VM_Run.GenerateSpawnBatFileAsync</c> wraps it with the
+    /// <c>RunViewModel.GenerateSpawnBatFileAsync</c> wraps it with the
     /// save dialog and disk write. FormKeys that cannot be resolved to a FormID are skipped and reported
     /// via <paramref name="unresolved"/>.
     /// </summary>

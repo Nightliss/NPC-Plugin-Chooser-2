@@ -22,9 +22,9 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Code-behind for the Mod Issues tab. The zoom / packing / splitter wiring
     /// mirrors <see cref="ModsView"/> (same ImagePacker flow) against
-    /// <see cref="VM_ModIssues"/>'s session-local zoom state.
+    /// <see cref="ModIssuesViewModel"/>'s session-local zoom state.
     /// </summary>
-    public partial class ModIssuesView : ReactiveUserControl<VM_ModIssues>
+    public partial class ModIssuesView : ReactiveUserControl<ModIssuesViewModel>
     {
         private readonly CompositeDisposable _viewBindings = new();
         private readonly Subject<SizeChangedEventArgs> _sizeChangedSubject = new();
@@ -42,12 +42,12 @@ namespace NPC2.Gui.Views
             {
                 try
                 {
-                    ViewModel = Locator.Current.GetService<VM_ModIssues>();
+                    ViewModel = Locator.Current.GetService<ModIssuesViewModel>();
                     DataContext = this.ViewModel;
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Error resolving VM_ModIssues: {ex.Message}");
+                    Debug.WriteLine($"Error resolving ModIssuesViewModel: {ex.Message}");
                 }
             }
 
@@ -244,7 +244,7 @@ namespace NPC2.Gui.Views
         private void MugshotItem_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             if (Keyboard.Modifiers != ModifierKeys.None) return;
-            if (sender is not FrameworkElement element || element.DataContext is not VM_ModsMenuMugshot vm)
+            if (sender is not FrameworkElement element || element.DataContext is not ModsMenuMugshotViewModel vm)
                 return;
             ViewModel?.ToggleTableNpcFilter(vm.NpcFormKey);
             e.Handled = true;
@@ -252,7 +252,7 @@ namespace NPC2.Gui.Views
 
         private void MugshotItem_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (sender is not FrameworkElement element || element.DataContext is not VM_ModsMenuMugshot vm)
+            if (sender is not FrameworkElement element || element.DataContext is not ModsMenuMugshotViewModel vm)
                 return;
 
             if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))

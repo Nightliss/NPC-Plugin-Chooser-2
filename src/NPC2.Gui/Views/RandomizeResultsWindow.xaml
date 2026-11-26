@@ -7,7 +7,7 @@
         xmlns:themes="clr-namespace:NPC2.Gui.Themes"
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         mc:Ignorable="d"
-        d:DataContext="{d:DesignInstance Type=vm:VM_RandomizeResultsWindow}"
+        d:DataContext="{d:DesignInstance Type=vm:RandomizeResultsWindowViewModel}"
         Title="Randomize Complete with Warnings"
         Height="620" Width="1000"
         MinHeight="360" MinWidth="620"

@@ -17,8 +17,8 @@ public enum RunLogSeverity
 
 /// <summary>
 /// One log message on its way to the Run tab. Instances travel through
-/// <c>VM_Run</c>'s log subject as whole messages (which may span several physical
-/// lines) and end up in <c>VM_Run.LogLines</c> split to one entry per rendered line.
+/// <c>RunViewModel</c>'s log subject as whole messages (which may span several physical
+/// lines) and end up in <c>RunViewModel.LogLines</c> split to one entry per rendered line.
 /// </summary>
 /// <remarks>
 /// Deliberately a class and not a record: identity must be by reference. A log routinely

@@ -9,7 +9,7 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for OverrideRootSelectorWindow.xaml
     /// </summary>
-    public partial class OverrideRootSelectorWindow : ReactiveWindow<VM_OverrideRootSelector>
+    public partial class OverrideRootSelectorWindow : ReactiveWindow<OverrideRootSelectorViewModel>
     {
         public OverrideRootSelectorWindow()
         {

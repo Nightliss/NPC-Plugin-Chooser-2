@@ -2,8 +2,8 @@ namespace NPC2.Core.Models;
 
 /// <summary>
 /// Display metadata for the wig/antler handling dropdowns, shared by the global
-/// Settings dropdowns (<see cref="VM_Settings"/>) and the per-mod dropdowns
-/// (<see cref="VM_ModSetting"/>) so both show the same friendly names in the
+/// Settings dropdowns (<see cref="SettingsViewModel"/>) and the per-mod dropdowns
+/// (<see cref="ModSettingViewModel"/>) so both show the same friendly names in the
 /// same order. Display order is deliberately decoupled from the enum's declared
 /// order: persisted integers must never shift (ConvertToHeadParts is appended
 /// after None in the enum), but in the UI the active handling modes come first

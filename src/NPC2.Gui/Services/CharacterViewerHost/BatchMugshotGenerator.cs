@@ -101,7 +101,7 @@ public sealed record GenerationResult(
 /// renderer) but does NOT touch any UI state. Two callers consume it:
 ///
 /// <list type="bullet">
-/// <item><see cref="VM_NpcsMenuMugshot"/> wraps each call with the UI side-effects
+/// <item><see cref="NpcsMenuMugshotViewModel"/> wraps each call with the UI side-effects
 /// (setting the tile's image, updating the selection-bar cache, applying the
 /// missing-asset overlay, adding the FaceFinder external URL chip).</item>
 /// <item>The Settings → "Generate All Mugshots" batch flow drives it directly
@@ -208,7 +208,7 @@ public sealed class BatchMugshotGenerator
     }
 
     /// <summary>
-    /// Mirrors phase 1 of <c>VM_NpcsMenuMugshot.GenerateMugshotAsync</c>:
+    /// Mirrors phase 1 of <c>NpcsMenuMugshotViewModel.GenerateMugshotAsync</c>:
     /// uses the local FaceFinder cache when current, otherwise queries the
     /// FaceFinder API and (optionally) downloads a fresh image.
     ///
@@ -495,12 +495,12 @@ public sealed class BatchMugshotGenerator
     }
 
     /// <summary>
-    /// Mirrors phase 2 of <c>VM_NpcsMenuMugshot.GenerateMugshotAsync</c>:
+    /// Mirrors phase 2 of <c>NpcsMenuMugshotViewModel.GenerateMugshotAsync</c>:
     /// dispatches to the user-selected renderer (Internal vs
     /// LegacyPortraitCreator) gated by <see cref="MugshotStalenessChecker.NeedsRegeneration"/>
     /// so up-to-date PNGs are reused. The Internal path needs the persisted
     /// <see cref="ModSetting"/> for asset-resolution scoping; the Legacy path
-    /// needs the live <see cref="VM_ModSetting"/> for the FaceGen NIF lookup
+    /// needs the live <see cref="ModSettingViewModel"/> for the FaceGen NIF lookup
     /// (which walks <c>CorrespondingFolderPaths</c>). Both are looked up by
     /// display name internally so callers only have to supply the VM.
     /// </summary>
@@ -521,9 +521,9 @@ public sealed class BatchMugshotGenerator
     /// with the setting off) must keep showing after they switch auto-generation back
     /// off. The generation gate stays on <see cref="RunSelectedRendererAsync"/>. This
     /// also matches the Mods tab, which has always listed whatever is on disk in the
-    /// AutoGen folder (<c>VM_Mods.ShowMugshotsAsync</c>).</para>
+    /// AutoGen folder (<c>ModsViewModel.ShowMugshotsAsync</c>).</para>
     public bool TryGetExistingFreshAutoGenPath(
-        FormKey npcFormKey, VM_ModSetting modSetting, out string? path, FormKey? targetNpcFormKey = null)
+        FormKey npcFormKey, ModSettingViewModel modSetting, out string? path, FormKey? targetNpcFormKey = null)
     {
         path = null;
         if (modSetting == null) return false;
@@ -560,7 +560,7 @@ public sealed class BatchMugshotGenerator
     /// and renders it. Only the Internal renderer stamps these arrays, so Legacy
     /// PNGs answer false and keep the plain staleness behavior.</para></summary>
     /// <summary>Pass-through to <see cref="MugshotStalenessChecker.ResetMissingAssetRerenderClaims"/>
-    /// for the explicit Generate-All batch (VM_Settings has this generator injected,
+    /// for the explicit Generate-All batch (SettingsViewModel has this generator injected,
     /// not the checker).</summary>
     public void ResetMissingAssetRerenderClaims() => _stalenessChecker.ResetMissingAssetRerenderClaims();
 
@@ -575,7 +575,7 @@ public sealed class BatchMugshotGenerator
     /// or cached FaceFinder image (the tile would show those instead). Curated mugshots
     /// are filtered by the caller. Returns true when a prewarm ran.</summary>
     public async Task<bool> PrewarmTileIfNeededAsync(
-        FormKey npcFormKey, VM_ModSetting modSetting, FormKey? targetNpcFormKey, CancellationToken token)
+        FormKey npcFormKey, ModSettingViewModel modSetting, FormKey? targetNpcFormKey, CancellationToken token)
     {
         if (modSetting == null) return false;
         if (!_settings.UsePortraitCreatorFallback || _settings.SelectedRenderer != MugshotRenderer.Internal) return false;
@@ -587,14 +587,14 @@ public sealed class BatchMugshotGenerator
     }
 
     /// <summary>Applies a new Max parallel renders value to both renderers without a restart
-    /// (VM_Settings has this generator injected, not the renderers).</summary>
+    /// (SettingsViewModel has this generator injected, not the renderers).</summary>
     public void SetMaxParallelRenders(int maxParallel)
     {
         _internalGenerator.SetMaxParallelRenders(maxParallel);
         _portraitCreator.SetMaxParallelRenders(maxParallel);
     }
 
-    public bool ExistingAutoGenHasMissingAssets(FormKey npcFormKey, VM_ModSetting modSetting)
+    public bool ExistingAutoGenHasMissingAssets(FormKey npcFormKey, ModSettingViewModel modSetting)
     {
         if (modSetting == null) return false;
         var savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
@@ -606,7 +606,7 @@ public sealed class BatchMugshotGenerator
     /// <para>Like its fresh-only sibling, not gated on
     /// <see cref="Settings.UsePortraitCreatorFallback"/> — see that method's note.</para>
     public bool TryGetExistingAutoGenPath(
-        FormKey npcFormKey, VM_ModSetting modSetting, out string? path)
+        FormKey npcFormKey, ModSettingViewModel modSetting, out string? path)
     {
         path = null;
         if (modSetting == null) return false;
@@ -633,7 +633,7 @@ public sealed class BatchMugshotGenerator
     /// render one NPC on demand. Every automatic path leaves it false.</param>
     public async Task<GenerationResult> RunSelectedRendererAsync(
         FormKey npcFormKey,
-        VM_ModSetting modSetting,
+        ModSettingViewModel modSetting,
         CancellationToken token,
         bool assetValidatedOnly = false,
         FormKey? targetNpcFormKey = null,
@@ -641,7 +641,7 @@ public sealed class BatchMugshotGenerator
         bool bypassSourceGate = false)
     {
         // Convention guard. Every call site must wrap this in Task.Run — see
-        // VM_NpcSelectionBar.TriggerAsyncMugshotGeneration, whose comment
+        // NpcSelectionBarViewModel.TriggerAsyncMugshotGeneration, whose comment
         // documents the pattern. The method has a long SYNCHRONOUS prefix
         // (staleness check + renderer setup, ~500ms per tile) that runs on the
         // caller's thread before the first real yield, and under forceRegenerate
@@ -747,8 +747,8 @@ public sealed class BatchMugshotGenerator
                 string nifPath = await _portraitCreator.FindNpcNifPath(npcFormKey, modSetting);
                 if (string.IsNullOrWhiteSpace(nifPath)) return GenerationResult.None;
 
-                bool autoGenerated = modSetting.DisplayName == VM_Mods.BaseGameModSettingName ||
-                                     modSetting.DisplayName == VM_Mods.CreationClubModsettingName;
+                bool autoGenerated = modSetting.DisplayName == ModsViewModel.BaseGameModSettingName ||
+                                     modSetting.DisplayName == ModsViewModel.CreationClubModsettingName;
                 if (!forceRegenerate && !_stalenessChecker.NeedsRegeneration(
                         savePath, npcFormKey, nifPath,
                         modSetting.CorrespondingFolderPaths, autoGenerated))

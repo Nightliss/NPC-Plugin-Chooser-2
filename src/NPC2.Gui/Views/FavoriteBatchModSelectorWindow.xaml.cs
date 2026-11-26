@@ -8,7 +8,7 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for FavoriteBatchModSelectorWindow.xaml
     /// </summary>
-    public partial class FavoriteBatchModSelectorWindow : ReactiveWindow<VM_FavoriteBatchModSelector>
+    public partial class FavoriteBatchModSelectorWindow : ReactiveWindow<FavoriteBatchModSelectorViewModel>
     {
         public FavoriteBatchModSelectorWindow()
         {

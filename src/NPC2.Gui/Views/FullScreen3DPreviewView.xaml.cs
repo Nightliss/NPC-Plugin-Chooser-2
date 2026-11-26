@@ -6,8 +6,8 @@ using ReactiveUI;
 namespace NPC2.Gui.Views;
 
 /// <summary>
-/// Modal popup hosting <see cref="UC_InternalMugshotPreview"/> bound to a
-/// per-tile <see cref="VM_FullScreen3DPreview"/>. ESC closes; on close, if
+/// Modal popup hosting <see cref="InternalMugshotPreviewView"/> bound to a
+/// per-tile <see cref="FullScreen3DPreviewViewModel"/>. ESC closes; on close, if
 /// the user changed any render-affecting field (lighting selection, render
 /// quality flags, SSAO/SSS/vignette tunables, skin saturation, background)
 /// via the embedded shared panels — all of which write back to global
@@ -16,7 +16,7 @@ namespace NPC2.Gui.Views;
 /// mode framing + manual-mode pose) is excluded so per-preview pose
 /// adjustments don't trigger the prompt.
 /// </summary>
-public partial class FullScreen3DPreviewView : ReactiveWindow<VM_FullScreen3DPreview>
+public partial class FullScreen3DPreviewView : ReactiveWindow<FullScreen3DPreviewViewModel>
 {
     public FullScreen3DPreviewView()
     {
@@ -41,7 +41,7 @@ public partial class FullScreen3DPreviewView : ReactiveWindow<VM_FullScreen3DPre
     /// no-op). Each popup owns a private GL context whose object IDs collide
     /// numerically with every other popup's, so an unscoped teardown deleted
     /// a sibling preview's shaders / textures and blanked its model — see
-    /// <see cref="UC_InternalMugshotPreview.ShutdownGl"/>.
+    /// <see cref="InternalMugshotPreviewView.ShutdownGl"/>.
     /// </summary>
     protected override void OnClosed(System.EventArgs e)
     {
@@ -51,7 +51,7 @@ public partial class FullScreen3DPreviewView : ReactiveWindow<VM_FullScreen3DPre
 
     private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
     {
-        var vm = DataContext as VM_FullScreen3DPreview;
+        var vm = DataContext as FullScreen3DPreviewViewModel;
         if (vm == null) return;
         if (!vm.RenderSettingsChanged()) return;
 

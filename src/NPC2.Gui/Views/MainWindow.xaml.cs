@@ -18,7 +18,7 @@ using Splat;
 
 namespace NPC2.Gui.Views
 {
-    public partial class MainWindow : ReactiveWindow<VM_MainWindow>
+    public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     {
         private Settings _appSettings; // Store a reference to the settings
         public MainWindow()
@@ -26,7 +26,7 @@ namespace NPC2.Gui.Views
             InitializeComponent();
 
             // Resolve ViewModel via Splat/Autofac
-            ViewModel = Locator.Current.GetService<VM_MainWindow>();
+            ViewModel = Locator.Current.GetService<MainWindowViewModel>();
             if (ViewModel == null)
             {
                 MessageBox.Show(
@@ -271,7 +271,7 @@ namespace NPC2.Gui.Views
             _appSettings.MainWindowState = this.WindowState.ToPersisted();
             Debug.WriteLine($"Saved Window Settings: L:{_appSettings.MainWindowLeft} T:{_appSettings.MainWindowTop} W:{_appSettings.MainWindowWidth} H:{_appSettings.MainWindowHeight} S:{_appSettings.MainWindowState}");
 
-            // The actual saving to disk will be handled by VM_Settings.SaveAllSettings() on App.Exit
+            // The actual saving to disk will be handled by SettingsViewModel.SaveAllSettings() on App.Exit
             // or if you have a dedicated save call here.
             // For now, we're just updating the in-memory _appSettings instance.
         }

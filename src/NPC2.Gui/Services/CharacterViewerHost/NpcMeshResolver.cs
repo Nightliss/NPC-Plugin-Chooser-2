@@ -827,7 +827,7 @@ public class NpcMeshResolver
     /// The NPC a manual wig designation would have been stored against — the one the user had open,
     /// which for a templated NPC is NOT <paramref name="npcGetter"/> (that has already been advanced
     /// to the Traits terminus). The UI stores designations against the open NPC
-    /// (<c>VM_InternalMugshotPreview.PopulateWigSelector</c>) and the patcher reads them back under
+    /// (<c>InternalMugshotPreviewViewModel.PopulateWigSelector</c>) and the patcher reads them back under
     /// the donor's key, so this reader has to agree with both or a <c>SpecificNpc</c>-scoped
     /// designation is written under one key and looked up under another. Null falls back to
     /// <paramref name="npcGetter"/>'s own key, which is correct for an untemplated NPC.
@@ -1765,7 +1765,7 @@ public class NpcMeshResolver
                         // it is the NPC's hair, and the tile exists to show the face
                         // this mod supplies. Purely a depiction — whether the wig
                         // reaches the output is a separate question the tile answers
-                        // with the crossed-out has-wig badge (VM_NpcsMenuMugshot) and
+                        // with the crossed-out has-wig badge (NpcsMenuMugshotViewModel) and
                         // the preview with its own banner. A wig the output loses is the
                         // exception: the mugshot follows the game and leaves it off.
                         if (undepictedPieces?.Contains(item.FormKey) == true) break;

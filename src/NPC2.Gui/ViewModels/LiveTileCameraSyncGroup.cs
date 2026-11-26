@@ -25,9 +25,9 @@ public enum LiveTilePivotMode
 
 /// <summary>
 /// "Lock 3D View" state for one view's live tiles (NPCs menu, Mods menu, or a
-/// Compare window). Each <see cref="Views.UC_LiveTileViewport"/> under the view
+/// Compare window). Each <see cref="Views.LiveTileViewportView"/> under the view
 /// joins with its camera via the inherited
-/// <see cref="Views.UC_LiveTileViewport.SyncGroupProperty"/>; while
+/// <see cref="Views.LiveTileViewportView.SyncGroupProperty"/>; while
 /// <see cref="IsLocked"/> is set, a user orbit/pan/zoom on any tile is mirrored
 /// onto every other member according to <see cref="PivotMode"/>.
 ///

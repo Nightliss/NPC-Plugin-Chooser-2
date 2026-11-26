@@ -4,7 +4,7 @@ namespace NPC2.Gui.ViewModels;
 
 /// <summary>
 /// Structured warning emitted during initialization. Pooled by (concrete type, GroupKey)
-/// in VM_SplashScreen so repeats of the same root cause collapse into one message.
+/// in SplashScreenViewModel so repeats of the same root cause collapse into one message.
 /// </summary>
 public abstract record InitializationWarning
 {

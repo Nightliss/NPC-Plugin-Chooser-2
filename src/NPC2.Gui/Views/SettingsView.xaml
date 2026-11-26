@@ -14,8 +14,8 @@
              xmlns:dd="urn:gong-wpf-dragdrop"
              xmlns:System="clr-namespace:System;assembly=mscorlib"
              mc:Ignorable="d"
-             x:TypeArguments="vm:VM_Settings"
-             d:DataContext="{d:DesignInstance Type=vm:VM_Settings}"
+             x:TypeArguments="vm:SettingsViewModel"
+             d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
              d:DesignHeight="800" d:DesignWidth="800"> <!-- Increased height for more controls -->
     <UserControl.Resources>
         <local:FullPathToFolderNameConverter x:Key="FullPathToFolderNameConverter"/>
@@ -33,7 +33,7 @@
         <!-- Section frame for this page. Each section used to be a GroupBox; the Expander
              keeps the same framed look but turns the caption into a click target, so the
              page collapses down to its headers. IsExpanded is bound per-section to a
-             VM_SettingsSection, which persists the state to Settings.json.
+             SettingsSectionViewModel, which persists the state to Settings.json.
 
              Templated here rather than per theme: only two of the four themes retemplate
              GroupBox, and every brush this needs exists in all four, so one DynamicResource
@@ -827,7 +827,7 @@
 
                     <!-- Mugshot Source Priority: drag-to-reorder. Disabled sources stay in the
                          list but are greyed out via BooleanToOpacityConverter and skipped at
-                         runtime. Persistence is wired in VM_Settings via CollectionChanged. -->
+                         runtime. Persistence is wired in SettingsViewModel via CollectionChanged. -->
                     <TextBlock Text="Mugshot Source Priority:" Margin="0,0,0,2"
                                ToolTip="Drag to reorder. Disabled sources are skipped at runtime."/>
                     <ListBox ItemsSource="{Binding MugshotSourcePriority}"
@@ -1381,11 +1381,11 @@
                             </WrapPanel>
 
                             <!-- Live preview - wrapped in a Grid so its Visibility binding
-                                 reads InternalShowPreview off the inherited VM_Settings
+                                 reads InternalShowPreview off the inherited SettingsViewModel
                                  DataContext rather than the UC's overridden one. -->
                             <Grid Margin="0,12,0,0"
                                   Visibility="{Binding InternalShowPreview, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <local:UC_InternalMugshotPreview DataContext="{Binding InternalMugshotPreviewVM}"
+                                <local:InternalMugshotPreviewView DataContext="{Binding InternalMugshotPreviewVM}"
                                                                   ShowAttireToggles="False"
                                                                   Height="540"/>
                             </Grid>
@@ -2098,7 +2098,7 @@
                     <!-- Rejected NPCs viewer. Nested rather than a top-level section because it
                          explains the outcome of the mod import the rest of this section configures.
                          Reads the "Rejected NPCs" folder written during mod analysis; the read is
-                         deferred until this expander is first opened (see VM_Settings). -->
+                         deferred until this expander is first opened (see SettingsViewModel). -->
                     <Expander Header="Rejected NPCs" Style="{StaticResource SettingsSectionExpander}"
                               Margin="0,0,0,0"
                               IsExpanded="{Binding SectionRejectedNpcs.IsExpanded, Mode=TwoWay}">

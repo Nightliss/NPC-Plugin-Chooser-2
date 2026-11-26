@@ -9,14 +9,14 @@
                            xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
                            xmlns:reactiveui="http://reactiveui.net"
                            mc:Ignorable="d"
-                           x:TypeArguments="vm:VM_FullScreen3DPreview"
+                           x:TypeArguments="vm:FullScreen3DPreviewViewModel"
                            Title="{Binding Title, FallbackValue='3D Preview'}"
                            Width="1000" Height="800"
                            MinWidth="640" MinHeight="480"
                            WindowStartupLocation="CenterOwner"
                            ShowInTaskbar="True"
                            Style="{DynamicResource ThemedWindowStyle}"
-                           d:DataContext="{d:DesignInstance Type=vm:VM_FullScreen3DPreview}">
+                           d:DataContext="{d:DesignInstance Type=vm:FullScreen3DPreviewViewModel}">
     <i:Interaction.Behaviors>
         <themes:TitleBarThemingBehavior />
     </i:Interaction.Behaviors>
@@ -26,7 +26,7 @@
              only useful in the Settings panel. IsFullBodyOrbitMode=True swaps
              the camera into "show whole NPC + free orbit" mode and skips
              persistence to settings. -->
-        <local:UC_InternalMugshotPreview x:Name="PreviewControl"
+        <local:InternalMugshotPreviewView x:Name="PreviewControl"
                                           DataContext="{Binding Inner}"
                                           ShowSettingsControls="False"
                                           IsFullBodyOrbitMode="True"/>

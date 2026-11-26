@@ -1,4 +1,4 @@
-﻿// Add this record definition somewhere accessible, e.g., near VM_Run or in a Models/Helpers folder
+﻿// Add this record definition somewhere accessible, e.g., near RunViewModel or in a Models/Helpers folder
 
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;

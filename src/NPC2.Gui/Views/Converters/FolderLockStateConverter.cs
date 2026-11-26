@@ -10,8 +10,8 @@ namespace NPC2.Gui.Views
     /// against Refresh.
     ///
     /// <para>The list is bound as a collection of bare strings, so an item has no way to see the lock
-    /// state, which lives on the owning <see cref="VM_ModSetting"/>. This converter takes the item, the
-    /// owning VM, and <see cref="VM_ModSetting.LockedFolderRevision"/> — the revision is what forces
+    /// state, which lives on the owning <see cref="ModSettingViewModel"/>. This converter takes the item, the
+    /// owning VM, and <see cref="ModSettingViewModel.LockedFolderRevision"/> — the revision is what forces
     /// WPF to re-evaluate the binding when a lock is toggled, since neither the string item nor the VM
     /// reference itself changes.</para>
     /// </summary>
@@ -21,7 +21,7 @@ namespace NPC2.Gui.Views
         {
             if (values == null || values.Length < 2) return false;
             if (values[0] is not string path) return false;
-            if (values[1] is not VM_ModSetting modSetting) return false;
+            if (values[1] is not ModSettingViewModel modSetting) return false;
             // values[2] is LockedFolderRevision — read purely to establish the dependency.
 
             return modSetting.IsFolderLocked(path);

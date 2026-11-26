@@ -40,7 +40,7 @@ public class UpdateHandler
     /// Checks the settings version against the current program version and applies any necessary updates.
     /// Runs as soon as the settings are read in
     /// </summary>
-    public async Task InitialCheckForUpdatesAndPatch(VM_SplashScreen? splashReporter = null)
+    public async Task InitialCheckForUpdatesAndPatch(SplashScreenViewModel? splashReporter = null)
     {
         // If the settings version is empty (e.g., a new user), there's nothing to migrate.
         if (string.IsNullOrWhiteSpace(_settings.ProgramVersion))
@@ -105,7 +105,7 @@ public class UpdateHandler
             // Also how an already-installed Recast replacer pack gets imported on upgrade: replacer
             // files are read only on an analysis cache miss, and this nulls every mod's snapshot, so
             // the next population re-reads each mod's Recast TOMLs, adds the guest shares and caches
-            // their donors (VM_Mods.ResolveAndApplySkyPatcherGuests). Keep it unconditional while
+            // their donors (ModsViewModel.ResolveAndApplySkyPatcherGuests). Keep it unconditional while
             // that is true.
             InvalidateCachesForContextFreeRaceVerdicts_Initial();
             // Before the container builds the GameAssetResolver, which reads the mode once.
@@ -119,8 +119,8 @@ public class UpdateHandler
     /// Checks the settings version against the current program version and applies any necessary updates.
     /// Runs after UI initializes
     /// </summary>
-    public async Task FinalCheckForUpdatesAndPatch(VM_NpcSelectionBar npcsVm, VM_Mods modsVm, PluginProvider pluginProvider,
-        Auxilliary aux, EnvironmentStateProvider environmentStateProvider, VM_SplashScreen? splashReporter)
+    public async Task FinalCheckForUpdatesAndPatch(NpcSelectionBarViewModel npcsVm, ModsViewModel modsVm, PluginProvider pluginProvider,
+        Auxilliary aux, EnvironmentStateProvider environmentStateProvider, SplashScreenViewModel? splashReporter)
     {
         // If the settings version is empty (e.g., a new user), there's nothing to migrate.
         if (string.IsNullOrWhiteSpace(_settings.ProgramVersion))
@@ -206,29 +206,29 @@ public class UpdateHandler
 
     /// <summary>
     /// 2.1.6 migration. Three passes over every mod setting:
-    ///   1. Populate <see cref="VM_ModSetting.ReplacerTargetModKeys"/> by re-parsing the
+    ///   1. Populate <see cref="ModSettingViewModel.ReplacerTargetModKeys"/> by re-parsing the
     ///      mod's SkyPatcher INIs against the live load order + the plugins currently
     ///      attached to the VM. SkyPatcher template replacers (e.g. <c>t_Amalee_Replacer.esp</c>
     ///      patching Amalee in <c>3DNPC.esp</c>) don't override the foundation's NPC records,
     ///      so without this signal step 2 can't recognise the foundation and would re-attach
-    ///      its folder. <see cref="VM_Mods.AnalyzeModSettingsAsync"/> populates this set for
+    ///      its folder. <see cref="ModsViewModel.AnalyzeModSettingsAsync"/> populates this set for
     ///      mods that pass full analysis, but cache-hit mods come into the migration with it
     ///      empty — hence the explicit population here.
-    ///   2. <see cref="VM_Mods.CleanupCorrespondingFolders"/> — drops stale entries from
+    ///   2. <see cref="ModsViewModel.CleanupCorrespondingFolders"/> — drops stale entries from
     ///      <c>CorrespondingFolderPaths</c> that the current missing-master detector would
     ///      not re-add. Older versions of that detector attached foundation-mod folders
     ///      (e.g. "Interesting NPCs SE") to replacers (e.g. "Amalee Replacer - by Taranis")
     ///      even when the master plugin was already in the load order, or when the replacer
     ///      patched it via SkyPatcher rather than via record overrides.
-    ///   3. <see cref="VM_ModSetting.RecomputeResourceOnlyPlugins"/> — re-derives
+    ///   3. <see cref="ModSettingViewModel.RecomputeResourceOnlyPlugins"/> — re-derives
     ///      <c>ResourceOnlyModKeys</c> from master relationships and folder co-residence,
     ///      so multi-ESP foundations (e.g. 3DNPC.esp + 3DNPC0.esp + 3DNPC1.esp) are all
     ///      flagged together. Belt-and-suspenders for mods skipped by step 2.
     /// Together these prevent the NPC-base-plugin records from being duplicated into the
     /// output patch during dependency merge.
     /// </summary>
-    private async Task UpdateTo2_1_6_Final(VM_Mods modsVm, PluginProvider pluginProvider,
-        EnvironmentStateProvider environmentStateProvider, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_1_6_Final(ModsViewModel modsVm, PluginProvider pluginProvider,
+        EnvironmentStateProvider environmentStateProvider, SplashScreenViewModel? splashReporter)
     {
         splashReporter?.UpdateStep("Updating to 2.1.6: cleaning up resource-only plugins and stale folders...");
 
@@ -277,8 +277,8 @@ public class UpdateHandler
     }
 
     /// <summary>
-    /// 2.1.7 recovery. Repairs mods whose <see cref="VM_ModSetting.ResourceOnlyModKeys"/>
-    /// got corrupted by the transient-IO race fixed in <see cref="VM_ModSetting.RecomputeResourceOnlyPlugins"/>.
+    /// 2.1.7 recovery. Repairs mods whose <see cref="ModSettingViewModel.ResourceOnlyModKeys"/>
+    /// got corrupted by the transient-IO race fixed in <see cref="ModSettingViewModel.RecomputeResourceOnlyPlugins"/>.
     ///
     /// Failure shape: every plugin in <c>CorrespondingModKeys</c> ends up in
     /// <c>ResourceOnlyModKeys</c>, <c>NpcFormKeysToDisplayName</c> is empty, and the mod
@@ -291,13 +291,13 @@ public class UpdateHandler
     /// have evidence of a prior successful analysis (non-empty <c>PluginsWithOverrideRecords</c>
     /// or <c>NpcFormKeysToNotifications</c>) qualify, so legitimate all-resource entries
     /// aren't touched. Recovery clears <c>ResourceOnlyModKeys</c> and delegates the
-    /// re-analysis to <see cref="VM_Mods.RefreshSingleModSettingAsync"/> — the same code
+    /// re-analysis to <see cref="ModsViewModel.RefreshSingleModSettingAsync"/> — the same code
     /// path the user's "Refresh Mod Data" button uses — so plugin loading, FaceGen cache
     /// scoping, <c>RefreshNpcLists</c>, and NPC-bar <c>AppearanceMods</c> re-linking stay
     /// in one place. Once fix #1 is in place, <c>RecomputeResourceOnlyPlugins</c> can't
     /// re-corrupt the state on a second IO blip.
     /// </summary>
-    private async Task UpdateTo2_1_7_Final(VM_Mods modsVm, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_1_7_Final(ModsViewModel modsVm, SplashScreenViewModel? splashReporter)
     {
         await RepairResourceOnlyCorruption_2_1_7(modsVm, splashReporter);
 
@@ -318,18 +318,18 @@ public class UpdateHandler
     /// the per-mod "Overwrite Base Game Assets" checkbox; this scan populates the persisted
     /// <c>HasBaseGameAssetPaths</c>/<c>BaseGameAssetPathCount</c> flags that make the checkbox
     /// appear. Mods imported or refreshed after this migration are scanned by
-    /// <see cref="VM_Mods.AnalyzeModSettingsAsync"/> / <see cref="VM_Mods.RefreshSingleModSettingAsync"/>
+    /// <see cref="ModsViewModel.AnalyzeModSettingsAsync"/> / <see cref="ModsViewModel.RefreshSingleModSettingAsync"/>
     /// and never need it. Gated by <c>settingsVersion &lt; "2.2.2"</c>, so it runs once when
     /// upgrading from an older release and never again after the version stamp advances.
     /// </summary>
-    private async Task UpdateTo2_2_2_Final(VM_Mods modsVm, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_2_2_Final(ModsViewModel modsVm, SplashScreenViewModel? splashReporter)
     {
         splashReporter?.UpdateStep("Updating to 2.2.2: scanning mods for base game asset overlaps...");
 
         var modsToProcess = modsVm.AllModSettings.ToList();
         if (modsToProcess.Count > 0)
         {
-            // Same parallelism shape as VM_Mods.AnalyzeModSettingsAsync — the scan is disk-bound
+            // Same parallelism shape as ModsViewModel.AnalyzeModSettingsAsync — the scan is disk-bound
             // per mod, and this migration runs exactly once.
             var semaphore = new SemaphoreSlim(Environment.ProcessorCount);
             int processed = 0;
@@ -362,7 +362,7 @@ public class UpdateHandler
         Debug.WriteLine("2.2.2 base-game-asset scan complete.");
     }
 
-    private async Task RepairResourceOnlyCorruption_2_1_7(VM_Mods modsVm, VM_SplashScreen? splashReporter)
+    private async Task RepairResourceOnlyCorruption_2_1_7(ModsViewModel modsVm, SplashScreenViewModel? splashReporter)
     {
         splashReporter?.UpdateStep("Checking for mods left in a corrupted resource-only state...");
 
@@ -415,14 +415,14 @@ public class UpdateHandler
     }
 
     /// <summary>
-    /// Strips every <see cref="VM_ModSetting.MugShotFolderPaths"/> entry whose normalized
+    /// Strips every <see cref="ModSettingViewModel.MugShotFolderPaths"/> entry whose normalized
     /// root resolves under the effective AutoGen or FaceFinder roots. Earlier builds
     /// appended those per-mod cache folders to <c>MugShotFolderPaths</c> after each
     /// render/cache-hit, turning a user-config field into a dumping ground for ephemeral
     /// runtime state. As of 2.1.7 <c>MugShotFolderPaths</c> is reserved for curated
     /// mugshot folders only.
     /// </summary>
-    private void PurgeLegacyFFAndAutogenMugshotFolderPaths(VM_Mods modsVm)
+    private void PurgeLegacyFFAndAutogenMugshotFolderPaths(ModsViewModel modsVm)
     {
         var autogenRoot = Auxilliary.NormalizeFolderForCompare(
             Settings.GetEffectiveAutogenMugshotsFolder(_settings));
@@ -472,7 +472,7 @@ public class UpdateHandler
     /// FF/AutoGen content out. Folders that still hold curated content, or untracked
     /// leftovers the migration deliberately didn't touch, keep their entry.
     /// </summary>
-    private void StripNowEmptyCuratedMugshotFolderPaths(VM_Mods modsVm)
+    private void StripNowEmptyCuratedMugshotFolderPaths(ModsViewModel modsVm)
     {
         if (string.IsNullOrWhiteSpace(_settings.MugshotsFolder)) return;
 
@@ -519,12 +519,12 @@ public class UpdateHandler
     /// or when both fallbacks are off with empty tracker sets — there is nothing to
     /// move and no future writes to surprise the user with.
     ///
-    /// MUST run in the Initial phase (before <c>VM_NpcSelectionBar</c> / <c>VM_Mods</c>
+    /// MUST run in the Initial phase (before <c>NpcSelectionBarViewModel</c> / <c>ModsViewModel</c>
     /// are constructed). Those VMs auto-load the previously-selected NPC, which can
     /// trigger fresh FaceFinder downloads into the new cache root and collide with
     /// this migration's <c>File.Move</c> destinations.
     /// </summary>
-    private async Task MaybeMoveLegacyMugshotFiles_Initial(VM_SplashScreen? splashReporter)
+    private async Task MaybeMoveLegacyMugshotFiles_Initial(SplashScreenViewModel? splashReporter)
     {
         if (string.IsNullOrWhiteSpace(_settings.MugshotsFolder))
         {
@@ -665,7 +665,7 @@ public class UpdateHandler
 
     /// <summary>True when <paramref name="path"/> doesn't exist, or exists but contains
     /// no files at any depth (empty subdirectories are allowed). Used to decide whether
-    /// a stale <see cref="VM_ModSetting.MugShotFolderPaths"/> entry can be safely
+    /// a stale <see cref="ModSettingViewModel.MugShotFolderPaths"/> entry can be safely
     /// dropped after the migration.</summary>
     private static bool IsFolderTreeEmptyOfFiles(string path)
     {
@@ -833,7 +833,7 @@ public class UpdateHandler
     /// auto-repair, so legitimate all-resource entries (e.g. master-only dependency
     /// mods) aren't disturbed.
     /// </summary>
-    private static bool IsCorruptedAllResourceOnly(VM_ModSetting vm)
+    private static bool IsCorruptedAllResourceOnly(ModSettingViewModel vm)
     {
         if (vm.IsFaceGenOnlyEntry) return false;
         if (vm.IsMugshotOnlyEntry) return false;
@@ -860,12 +860,12 @@ public class UpdateHandler
     /// <summary>
     /// Loads the plugins currently associated with <paramref name="vm"/>, builds a per-VM
     /// editor-id map from them, and uses it to resolve the SkyPatcher INI targets so
-    /// <see cref="VM_ModSetting.ReplacerTargetModKeys"/> reflects the foundation plugins
-    /// the mod patches. Must run BEFORE <see cref="VM_Mods.CleanupCorrespondingFolders"/>
+    /// <see cref="ModSettingViewModel.ReplacerTargetModKeys"/> reflects the foundation plugins
+    /// the mod patches. Must run BEFORE <see cref="ModsViewModel.CleanupCorrespondingFolders"/>
     /// so the cleanup pass sees the targets and excludes them from missing-master discovery.
     /// </summary>
     private static void PopulateSkyPatcherTargetsForMigration(
-        VM_ModSetting vm,
+        ModSettingViewModel vm,
         PluginProvider pluginProvider,
         IReadOnlyDictionary<string, HashSet<FormKey>> environmentEditorIdMap)
     {
@@ -911,7 +911,7 @@ public class UpdateHandler
     /// SkyRenderCache; both sit next to the exe. The renderer's even older
     /// %TEMP%\SynthEBD_ViewerCache is left alone: SynthEBD's own preview shared it.
     /// </summary>
-    private async Task OfferInMemoryArchiveAssets_Initial(VM_SplashScreen? splashReporter)
+    private async Task OfferInMemoryArchiveAssets_Initial(SplashScreenViewModel? splashReporter)
     {
         await OfferInMemoryArchiveAssets(_settings, _archiveCacheFolders,
             message => ScrollableMessageBox.Confirm(message, "2.2.6 Update: Mugshot Renderer"),
@@ -926,7 +926,7 @@ public class UpdateHandler
     /// files; so it stops asking once answered, even on a build whose version still satisfies
     /// the &lt; 2.2.6 gate.</summary>
     internal static async Task<ArchiveAssetOfferOutcome> OfferInMemoryArchiveAssets(Settings settings,
-        IReadOnlyList<string> cacheFolders, Func<string, bool> confirm, VM_SplashScreen? splashReporter = null)
+        IReadOnlyList<string> cacheFolders, Func<string, bool> confirm, SplashScreenViewModel? splashReporter = null)
     {
         if (!settings.InternalMugshot.ServeArchiveAssetsFromMemory)
         {
@@ -1155,7 +1155,7 @@ public class UpdateHandler
 
     /// <summary>
     /// One-time (2.2.3) invalidation of every mod's analysis cache (LastKnownState)
-    /// so the next population pass runs <see cref="VM_ModSetting.ScanForWigs"/> on
+    /// so the next population pass runs <see cref="ModSettingViewModel.ScanForWigs"/> on
     /// existing mods. Without this, mods with a valid cached snapshot would never
     /// get wig/antler detection and the Wig Handling Mode dropdown would never
     /// appear for them. Gated by the settings <c>ProgramVersion</c> (&lt; 2.2.3),
@@ -1270,8 +1270,8 @@ public class UpdateHandler
     /// duplicates the NPC's own native appearance, so its tile is built with
     /// <c>IsGuestAppearance == false</c> and the "Unshare from this NPC" menu item never appears —
     /// leaving the user no way to remove it. Sharing is now blocked at every entry point
-    /// (<see cref="VM_NpcSelectionBar.AddGuestAppearance"/>,
-    /// <c>VM_Mods.AddGuestAppearanceToSettings</c>, and the picker itself), so this only has to
+    /// (<see cref="NpcSelectionBarViewModel.AddGuestAppearance"/>,
+    /// <c>ModsViewModel.AddGuestAppearanceToSettings</c>, and the picker itself), so this only has to
     /// clean up what earlier versions persisted.
     /// <para>Runs in the Initial pass, i.e. before the NPC/Mods VMs are built, so the bad entries
     /// are gone before anything reads them. Selections are deliberately left alone: the removed
@@ -1279,7 +1279,7 @@ public class UpdateHandler
     /// <see cref="Settings.RandomizedGuestAppearances"/> subset is swept in step, and a donor key
     /// no longer referenced by any share drops its
     /// <see cref="Settings.CachedSkyPatcherTemplates"/> flag — the same bookkeeping
-    /// <see cref="VM_NpcSelectionBar.PruneStaleGuestAppearances"/> does — so a self-share written
+    /// <see cref="NpcSelectionBarViewModel.PruneStaleGuestAppearances"/> does — so a self-share written
     /// by the SkyPatcher import can't keep a real NPC hidden from the NPC list.</para>
     /// </summary>
     private void RemoveSelfSharedAppearances_Initial()
@@ -1374,16 +1374,16 @@ public class UpdateHandler
                         $"plugin(s) across {modsTouched} mod(s).");
     }
 
-    private async Task UpdateTo2_0_4_Final(VM_Mods modsVm, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_0_4_Final(ModsViewModel modsVm, SplashScreenViewModel? splashReporter)
     {
         var modsToScan = modsVm.AllModSettings.Where(modVm =>
-            modVm.DisplayName != VM_Mods.BaseGameModSettingName &&
-            modVm.DisplayName != VM_Mods.CreationClubModsettingName &&
+            modVm.DisplayName != ModsViewModel.BaseGameModSettingName &&
+            modVm.DisplayName != ModsViewModel.CreationClubModsettingName &&
             !modVm.IsFaceGenOnlyEntry).ToList();
 
         splashReporter?.UpdateStep($"Updating to 2.0.4: Scanning mods for injected records...", modsToScan.Count);
 
-        var modsWithInjectedRecords = new ConcurrentBag<VM_ModSetting>();
+        var modsWithInjectedRecords = new ConcurrentBag<ModSettingViewModel>();
 
         // 1. Perform the expensive, IO-bound work on background threads
         await Task.Run(() =>
@@ -1408,14 +1408,14 @@ public class UpdateHandler
         }
     }
 
-    private async Task UpdateTo2_0_5_Final(VM_Mods modsVm, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_0_5_Final(ModsViewModel modsVm, SplashScreenViewModel? splashReporter)
     {
         // Call the public refresh coordinator, passing the existing splash screen reporter
         await modsVm.RefreshAllModSettingsAsync(splashReporter);
     }
 
-    private async Task UpdateTo2_0_7_Final(VM_Mods modsVm, VM_NpcSelectionBar npcSelectionBar,
-        VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_0_7_Final(ModsViewModel modsVm, NpcSelectionBarViewModel npcSelectionBar,
+        SplashScreenViewModel? splashReporter)
     {
         string messageStr =
             "Previous versions of NPC Plugin Chooser allowed you to select appearances for NPCs with invalid templates using the Select All From Mod batch action. This could result in bugged appearances in-game for those NPCs. Would you like to scan and automatically de-select these NPCs?";
@@ -1497,7 +1497,7 @@ public class UpdateHandler
         }
     }
 
-    private async Task UpdateTo2_1_1_Final(VM_Mods modsVm, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_1_1_Final(ModsViewModel modsVm, SplashScreenViewModel? splashReporter)
     {
         splashReporter?.UpdateStep("Caching SkyPatcher Templates...");
 
@@ -1548,14 +1548,14 @@ public class UpdateHandler
     /// validation (e.g. templated dragons, spiders, etc. that were previously allowed
     /// through because any templated NPC bypassed the ActorTypeNPC check).
     /// 
-    /// When the same NPC appears in multiple plugins within a single VM_ModSetting,
+    /// When the same NPC appears in multiple plugins within a single ModSettingViewModel,
     /// priority is determined by CorrespondingModKeys order (last = highest priority).
     /// If the highest-priority version passes the check, the NPC is kept even if a
     /// lower-priority version would fail.
     /// </summary>
-    private async Task UpdateTo2_1_3_Final(VM_Mods modsVm, VM_NpcSelectionBar npcsVm,
+    private async Task UpdateTo2_1_3_Final(ModsViewModel modsVm, NpcSelectionBarViewModel npcsVm,
         PluginProvider pluginProvider, Auxilliary aux, EnvironmentStateProvider environmentStateProvider, 
-        VM_SplashScreen? splashReporter)
+        SplashScreenViewModel? splashReporter)
     {
         splashReporter?.UpdateStep("Updating to 2.1.3: Pruning invalid templated NPCs and leveled NPC template chains...");
 
@@ -1568,12 +1568,12 @@ public class UpdateHandler
         }
 
         // --- Phase 1: Scan all mods and compile the full removal manifest on a background thread ---
-        // Key: VM_ModSetting  Value: list of (FormKey, logString) pairs flagged for removal
-        var removalManifest = new Dictionary<VM_ModSetting, List<(FormKey NpcFormKey, string LogString)>>();
+        // Key: ModSettingViewModel  Value: list of (FormKey, logString) pairs flagged for removal
+        var removalManifest = new Dictionary<ModSettingViewModel, List<(FormKey NpcFormKey, string LogString)>>();
         // Track which plugins were loaded per mod so we can unload them afterwards
-        var loadedPathsByMod = new Dictionary<VM_ModSetting, HashSet<string>>();
+        var loadedPathsByMod = new Dictionary<ModSettingViewModel, HashSet<string>>();
         // Keep the loaded plugins alive for Phase 3 (NpcNames/NpcEditorIDs rebuild)
-        var pluginsByMod = new Dictionary<VM_ModSetting, HashSet<ISkyrimModGetter>>();
+        var pluginsByMod = new Dictionary<ModSettingViewModel, HashSet<ISkyrimModGetter>>();
 
         await Task.Run(() =>
         {
@@ -1910,7 +1910,7 @@ public class UpdateHandler
         return repaired;
     }
 
-    private void RepairSourcePluginDisambiguation(VM_Mods? modsVm, IEnumerable<ModKey>? loadOrderModKeys)
+    private void RepairSourcePluginDisambiguation(ModsViewModel? modsVm, IEnumerable<ModKey>? loadOrderModKeys)
     {
         var loadOrder = loadOrderModKeys?.ToList();
         if (loadOrder == null || loadOrder.Count == 0)
@@ -1929,7 +1929,7 @@ public class UpdateHandler
                 modSetting.NpcPluginDisambiguation, modSetting.AvailablePluginsForNpcs, position);
         }
 
-        // The view models too. VM_ModSetting COPIES both dictionaries out of its model on load and
+        // The view models too. ModSettingViewModel COPIES both dictionaries out of its model on load and
         // writes them back on save, so a model-only repair is undone by the next save — which is
         // exactly what happened the first time this shipped: the settings still read Skyrim.esm
         // after a rebuild, re-patch and re-validate.
@@ -1945,8 +1945,8 @@ public class UpdateHandler
         Debug.WriteLine($"Repaired {repaired} source-plugin disambiguation(s) to the load-order winner.");
     }
 
-    private async Task UpdateTo2_2_3_Final(VM_Mods modsVm, VM_NpcSelectionBar npcsVm,
-        EnvironmentStateProvider environmentStateProvider, VM_SplashScreen? splashReporter)
+    private async Task UpdateTo2_2_3_Final(ModsViewModel modsVm, NpcSelectionBarViewModel npcsVm,
+        EnvironmentStateProvider environmentStateProvider, SplashScreenViewModel? splashReporter)
     {
         if (_settings.SelectedAppearanceMods.Count == 0)
         {

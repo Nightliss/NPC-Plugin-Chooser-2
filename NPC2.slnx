@@ -1,16 +1,12 @@
 <Solution>
   <Configurations>
-    <Platform Name="Any CPU" />
     <Platform Name="x64" />
-    <Platform Name="x86" />
   </Configurations>
   <Folder Name="/src/">
     <Project Path="src/NPC2.Cli/NPC2.Cli.csproj" />
     <Project Path="src/NPC2.Core/NPC2.Core.csproj" />
     <Project Path="src/NPC2.Gui/NPC2.Gui.csproj" />
-  </Folder>
-  <Folder Name="/Tests/">
-    <Project Path="tests/NPC2.Core.Tests/NPC2.Core.Tests.csproj" />
-    <Project Path="tests/NPC2.Gui.Tests/NPC2.Gui.Tests.csproj" />
+    <Project Path="src/NPC2.Core.Tests/NPC2.Core.Tests.csproj" />
+    <Project Path="src/NPC2.Gui.Tests/NPC2.Gui.Tests.csproj" />
   </Folder>
 </Solution>

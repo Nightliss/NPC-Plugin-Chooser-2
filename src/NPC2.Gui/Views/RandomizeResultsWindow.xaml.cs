@@ -25,7 +25,7 @@ public partial class RandomizeResultsWindow : Window
     public static void ShowResults(string summaryText, IReadOnlyList<string> notes,
         IReadOnlyList<RandomizeIssueRow> rows)
     {
-        var vm = new VM_RandomizeResultsWindow(summaryText, notes, rows);
+        var vm = new RandomizeResultsWindowViewModel(summaryText, notes, rows);
         var window = new RandomizeResultsWindow { DataContext = vm };
         window.AppendCandidateFailureColumns(vm.MaxCandidateFailures);
         TrySetOwner(window);

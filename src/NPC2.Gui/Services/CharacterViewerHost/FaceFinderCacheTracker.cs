@@ -13,7 +13,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// records into its own bucket.
 ///
 /// Like the generated tracker, every Add / Remove fires
-/// <see cref="VM_Settings.RequestThrottledSave"/> so the cache persists
+/// <see cref="SettingsViewModel.RequestThrottledSave"/> so the cache persists
 /// within ~1.5 s of the file write — independent of whether the app
 /// exits cleanly. <see cref="TrackIfFileExists"/> closes the partial-write
 /// gap when a download is cancelled or errors mid-write.
@@ -21,9 +21,9 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 public sealed class FaceFinderCacheTracker
 {
     private readonly Settings _settings;
-    private readonly Lazy<VM_Settings> _lazyVmSettings;
+    private readonly Lazy<SettingsViewModel> _lazyVmSettings;
 
-    public FaceFinderCacheTracker(Settings settings, Lazy<VM_Settings> lazyVmSettings)
+    public FaceFinderCacheTracker(Settings settings, Lazy<SettingsViewModel> lazyVmSettings)
     {
         _settings = settings;
         _lazyVmSettings = lazyVmSettings;

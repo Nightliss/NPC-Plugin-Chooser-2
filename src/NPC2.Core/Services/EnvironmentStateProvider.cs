@@ -83,7 +83,7 @@ public class EnvironmentStateProvider : ReactiveObject
     // check in UpdateEnvironmentCore still passes, so the app reports a healthy environment while
     // seeing a handful of plugins.
     //
-    // Note what this does NOT break: appearance mods are still discovered, because VM_Mods scans the
+    // Note what this does NOT break: appearance mods are still discovered, because ModsViewModel scans the
     // Mods folder directly rather than going through the load order. What breaks is everything
     // downstream of it - the output plugin gets patched against the wrong conflict winners, and any
     // NPC outside the base game / Creation Club never reaches the NPCs menu.

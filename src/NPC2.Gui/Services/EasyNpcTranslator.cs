@@ -14,10 +14,10 @@ public class EasyNpcTranslator
 {
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly NpcConsistencyProvider _consistencyProvider;
-    private readonly Lazy<VM_NpcSelectionBar> _lazyNpcSelectionBar;
-    private readonly Lazy<VM_Mods> _lazyModListVM;
+    private readonly Lazy<NpcSelectionBarViewModel> _lazyNpcSelectionBar;
+    private readonly Lazy<ModsViewModel> _lazyModListVM;
     private readonly Settings _settings;
-    private readonly Lazy<VM_Settings> _lazySettingsVM;
+    private readonly Lazy<SettingsViewModel> _lazySettingsVM;
 
     // Table statuses, in the order rows are listed: problems first, unchanged last.
     private const string StatusUnreadable = "Unreadable line";
@@ -32,8 +32,8 @@ public class EasyNpcTranslator
 
     public EasyNpcTranslator(EnvironmentStateProvider environmentStateProvider,
         NpcConsistencyProvider consistencyProvider,
-        Lazy<VM_NpcSelectionBar> lazyNpcSelectionBar, Lazy<VM_Mods> lazyModListVM,
-        Settings settings, Lazy<VM_Settings> lazySettingsVM)
+        Lazy<NpcSelectionBarViewModel> lazyNpcSelectionBar, Lazy<ModsViewModel> lazyModListVM,
+        Settings settings, Lazy<SettingsViewModel> lazySettingsVM)
     {
         _environmentStateProvider = environmentStateProvider;
         _consistencyProvider = consistencyProvider;

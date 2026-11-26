@@ -22,7 +22,7 @@ using Splat;
 
 namespace NPC2.Gui.Views
 {
-    public partial class NpcsView : ReactiveUserControl<VM_NpcSelectionBar>
+    public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
     {
         private readonly CompositeDisposable _viewBindings = new CompositeDisposable();
         private const double _minZoomPercentage = 1.0;
@@ -71,9 +71,9 @@ namespace NPC2.Gui.Views
 
             this.Loaded += (s, e) =>
             {
-                if (this.DataContext is VM_NpcSelectionBar vm)
+                if (this.DataContext is NpcSelectionBarViewModel vm)
                 {
-                    Debug.WriteLine("NpcsView DataContext is VM_NpcSelectionBar - OK");
+                    Debug.WriteLine("NpcsView DataContext is NpcSelectionBarViewModel - OK");
                     if (vm.HideAllSelectedCommand == null)
                     {
                         Debug.WriteLine("!!!!!!!!!!!!!!!! VM.HideAllSelectedCommand IS NULL !!!!!!!!!!!!!!!!");
@@ -91,9 +91,9 @@ namespace NPC2.Gui.Views
 
                 if (this.Resources["DataContextProxy"] is FrameworkElement proxy)
                 {
-                    if (proxy.DataContext is VM_NpcSelectionBar proxyVm)
+                    if (proxy.DataContext is NpcSelectionBarViewModel proxyVm)
                     {
-                        Debug.WriteLine("Proxy DataContext is VM_NpcSelectionBar - OK");
+                        Debug.WriteLine("Proxy DataContext is NpcSelectionBarViewModel - OK");
                     }
                     else
                     {
@@ -112,7 +112,7 @@ namespace NPC2.Gui.Views
             {
                 try
                 {
-                    var vm = Locator.Current.GetService<VM_NpcSelectionBar>();
+                    var vm = Locator.Current.GetService<NpcSelectionBarViewModel>();
                     if (vm != null)
                     {
                         this.DataContext = vm;
@@ -219,7 +219,7 @@ namespace NPC2.Gui.Views
                             // If we reach here, npcToScrollTo == currentVmSelectedNpc.
                             // This means the scroll request is for the NPC that the ViewModel currently has selected.
 
-                            var currentListBoxSelection = NpcListBox.SelectedItem as VM_NpcsMenuSelection;
+                            var currentListBoxSelection = NpcListBox.SelectedItem as NpcsMenuSelectionViewModel;
 
                             if (NpcListBox.Items.Contains(npcToScrollTo))
                             {
@@ -388,7 +388,7 @@ namespace NPC2.Gui.Views
         // otherwise show stale).
         private void RenderSubmenu_OnSubmenuOpened(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement fe && fe.DataContext is VM_NpcsMenuSelection vm)
+            if (sender is FrameworkElement fe && fe.DataContext is NpcsMenuSelectionViewModel vm)
                 vm.RefreshRenderMenuFromGlobal();
         }
 
@@ -438,7 +438,7 @@ namespace NPC2.Gui.Views
 
         private void AutoAdvanceHotkey_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            var vm = ViewModel ?? DataContext as VM_NpcSelectionBar;
+            var vm = ViewModel ?? DataContext as NpcSelectionBarViewModel;
             if (vm == null) return;
 
             if (e.Key == Key.A &&
@@ -481,7 +481,7 @@ namespace NPC2.Gui.Views
             // Leave Ctrl+A as select-all-text in the search/filter boxes.
             if (e.OriginalSource is TextBoxBase or PasswordBox) return;
 
-            var vm = ViewModel ?? DataContext as VM_NpcSelectionBar;
+            var vm = ViewModel ?? DataContext as NpcSelectionBarViewModel;
             if (vm == null) return;
 
             vm.ToggleCheckAllVisibleMugshots();
@@ -605,7 +605,7 @@ namespace NPC2.Gui.Views
 
         private void Image_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (sender is not FrameworkElement element || element.DataContext is not VM_NpcsMenuMugshot vm)
+            if (sender is not FrameworkElement element || element.DataContext is not NpcsMenuMugshotViewModel vm)
                 return;
 
             // Ctrl+Shift+RClick → 3D preview popup. Checked first so the
@@ -646,7 +646,7 @@ namespace NPC2.Gui.Views
         /// keeps the Border's SelectCommand trigger from firing.</summary>
         private void MugshotGrid_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            if (sender is not FrameworkElement { DataContext: VM_NpcsMenuMugshot vm })
+            if (sender is not FrameworkElement { DataContext: NpcsMenuMugshotViewModel vm })
                 return;
 
             var modifiers = Keyboard.Modifiers;
@@ -665,7 +665,7 @@ namespace NPC2.Gui.Views
         /// of tiles reloading their images.</summary>
         private void MugshotBorder_OnContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            if (sender is FrameworkElement { DataContext: VM_NpcsMenuMugshot vm })
+            if (sender is FrameworkElement { DataContext: NpcsMenuMugshotViewModel vm })
             {
                 vm.RefreshVisibleMugshotSource();
             }

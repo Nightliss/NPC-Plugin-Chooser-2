@@ -21,7 +21,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost.Adapters;
 /// a memoized entry would serve the previous selection's record resolution
 /// (head parts / worn armor / TXST). Callers that need the active selection
 /// (or an explicit mod) must resolve paths themselves and use the viewer's
-/// path-accepting <c>LoadAsync</c>, as both <c>VM_InternalMugshotPreview</c>
+/// path-accepting <c>LoadAsync</c>, as both <c>InternalMugshotPreviewViewModel</c>
 /// entry points do; this adapter remains to satisfy the rendering tier's
 /// constructor dependency.</para>
 /// </summary>

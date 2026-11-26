@@ -18,7 +18,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// is stamped with the source NIF's SHA256 at capture time; on the next view
 /// the live NIF's hash is compared and an outdated entry triggers a fresh
 /// parse. Persistence piggybacks <see cref="Settings.FaceGenAnalysisCache"/>
-/// + <see cref="VM_Settings.RequestThrottledSave"/> so a clean exit (or any
+/// + <see cref="SettingsViewModel.RequestThrottledSave"/> so a clean exit (or any
 /// throttle-window crash within ~1.5 s) preserves the cache across runs.
 ///
 /// <para>Why SHA over disk-path or mtime: BSA-extracted NIFs land at a shared
@@ -33,13 +33,13 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 public sealed class FaceGenAnalysisCache
 {
     private readonly Settings _settings;
-    private readonly Lazy<VM_Settings> _lazyVmSettings;
+    private readonly Lazy<SettingsViewModel> _lazyVmSettings;
     private readonly PortraitCreator _portraitCreator;
     private readonly NifMeshBuilder _meshBuilder;
 
     public FaceGenAnalysisCache(
         Settings settings,
-        Lazy<VM_Settings> lazyVmSettings,
+        Lazy<SettingsViewModel> lazyVmSettings,
         PortraitCreator portraitCreator,
         // CharacterPreviewCache exposes the NifMeshBuilder instance that the
         // rest of the rendering pipeline already shares — reuse it rather
@@ -58,7 +58,7 @@ public sealed class FaceGenAnalysisCache
     /// geometry, etc.). Safe to call from a worker thread — does its own
     /// SHA + NIF parse synchronously; the caller is expected to be inside
     /// a <c>Task.Run</c> already.</summary>
-    public NifMeshBuilder.FaceGenStats? Get(VM_ModSetting modSetting, FormKey npcFormKey,
+    public NifMeshBuilder.FaceGenStats? Get(ModSettingViewModel modSetting, FormKey npcFormKey,
         bool measureGeometry, CancellationToken ct = default)
     {
         if (modSetting == null || npcFormKey.IsNull) return null;
@@ -131,7 +131,7 @@ public sealed class FaceGenAnalysisCache
         _lazyVmSettings.Value?.RequestThrottledSave();
     }
 
-    private static string MakeKey(VM_ModSetting modSetting, FormKey npcFormKey)
+    private static string MakeKey(ModSettingViewModel modSetting, FormKey npcFormKey)
     {
         // DisplayName is the stable user-visible label — survives plugin
         // renames within the same mod folder set. NpcFormKey.ToString() is

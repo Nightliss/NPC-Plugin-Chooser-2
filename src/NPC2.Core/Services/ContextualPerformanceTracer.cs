@@ -77,7 +77,7 @@ namespace NPC2.Core.Services
 
         /// <summary>
         /// RESTORED: Generates a comprehensive, hierarchical report for ALL contexts traced since the last Reset().
-        /// This is the replacement for your call in VM_Settings.cs.
+        /// This is the replacement for your call in SettingsViewModel.cs.
         /// </summary>
         public static string GenerateDetailedReport(string reportTitle)
         {

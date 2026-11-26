@@ -10,7 +10,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// One entry the FaceGen path cache is built for — a mod folder, a synthetic Base Game / Creation Club
-/// entry, or an existing <c>VM_ModSetting</c> being refreshed — as plain data, so discovery can enumerate
+/// entry, or an existing <c>ModSettingViewModel</c> being refreshed — as plain data, so discovery can enumerate
 /// folders, plugins and their archives without constructing temporary view models.
 /// </summary>
 internal sealed record DiscoveryCandidate(
@@ -52,7 +52,7 @@ internal readonly record struct ArchiveFolderProbe(
 ///     the full Mutagen enumeration the original implementation used.</item>
 /// </list>
 /// Output strings are byte-for-byte the ones the original implementation produced, so every consumer
-/// (<c>FaceGenScanner</c>, <c>VM_ModSetting.FaceGenExists</c>) sees identical data.
+/// (<c>FaceGenScanner</c>, <c>ModSettingViewModel.FaceGenExists</c>) sees identical data.
 ///
 /// <para>This answers FaceGen questions only. Rendering and patching keep resolving every other asset
 /// through <see cref="BsaHandler"/>'s own on-demand archive indexing, which this class does not touch.</para>
@@ -60,7 +60,7 @@ internal readonly record struct ArchiveFolderProbe(
 internal static class FaceGenDiscovery
 {
     /// <summary>
-    /// Benchmark/oracle switch: when true, <c>VM_Mods</c> runs the original broad FaceGen path cache
+    /// Benchmark/oracle switch: when true, <c>ModsViewModel</c> runs the original broad FaceGen path cache
     /// instead of the targeted one. Never set by the app; the discovery benchmark and the equivalence
     /// tests set it to compare both implementations over the same inputs.
     /// </summary>

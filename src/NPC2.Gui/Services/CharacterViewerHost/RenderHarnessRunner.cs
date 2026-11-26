@@ -95,7 +95,7 @@ public static class RenderHarnessRunner
         /// <summary>When non-null, runs the click simulation (before any
         /// renders/variants): for each target NPC, every renderable mod
         /// providing it gets a mugshot render fired CONCURRENTLY — the same
-        /// burst VM_NpcSelectionBar.TriggerAsyncMugshotGeneration produces on
+        /// burst NpcSelectionBarViewModel.TriggerAsyncMugshotGeneration produces on
         /// an NPC click, throttled by the generator's own render semaphore and
         /// the renderer's serialized GL queue. Per-burst wall time and
         /// broadcast-lookup stats land in RenderHarness.log; per-render phase

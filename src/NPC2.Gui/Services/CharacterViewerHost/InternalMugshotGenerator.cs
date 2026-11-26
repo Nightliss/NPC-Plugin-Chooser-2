@@ -33,7 +33,7 @@ public sealed class InternalMugshotGenerator
     private readonly BsaHandler _bsaHandler;
     private readonly GeneratedMugshotTracker _tracker;
     private readonly RenderLogGate _logGate;
-    private readonly Lazy<VM_NpcSelectionBar> _npcSelectionBar;
+    private readonly Lazy<NpcSelectionBarViewModel> _npcSelectionBar;
     private readonly FaceGenConsistencyAnalyzer _faceGenConsistency;
 
     // Bounds host-side concurrency into the renderer. The offscreen renderer
@@ -59,7 +59,7 @@ public sealed class InternalMugshotGenerator
         BsaHandler bsaHandler,
         GeneratedMugshotTracker tracker,
         RenderLogGate logGate,
-        Lazy<VM_NpcSelectionBar> npcSelectionBar,
+        Lazy<NpcSelectionBarViewModel> npcSelectionBar,
         FaceGenConsistencyAnalyzer faceGenConsistency,
         CharacterPreviewCache previewCache)
     {

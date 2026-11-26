@@ -7,8 +7,8 @@
              xmlns:vm="clr-namespace:NPC2.Gui.ViewModels"
              xmlns:reactiveui="http://reactiveui.net"
              mc:Ignorable="d"
-             x:TypeArguments="vm:VM_ModIssues"
-             d:DataContext="{d:DesignInstance Type=vm:VM_ModIssues}"
+             x:TypeArguments="vm:ModIssuesViewModel"
+             d:DataContext="{d:DesignInstance Type=vm:ModIssuesViewModel}"
              d:DesignHeight="600" d:DesignWidth="1000"
              Loaded="ModIssuesView_Loaded">
 
@@ -167,7 +167,7 @@
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:VM_ModIssueEntry}">
+                        <DataTemplate DataType="{x:Type vm:ModIssueEntryViewModel}">
                             <Border BorderBrush="OrangeRed" BorderThickness="1" CornerRadius="3"
                                     Margin="0,2" Padding="6,4"
                                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}">
@@ -329,7 +329,7 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:VM_ModsMenuMugshot}">
+                            <DataTemplate DataType="{x:Type vm:ModsMenuMugshotViewModel}">
                                 <Border BorderThickness="2" BorderBrush="{Binding BorderColor}" Margin="5" CornerRadius="2"
                                         Width="{Binding ImageWidth}" Height="{Binding ImageHeight}"
                                         PreviewMouseRightButtonDown="MugshotItem_PreviewMouseRightButtonDown"

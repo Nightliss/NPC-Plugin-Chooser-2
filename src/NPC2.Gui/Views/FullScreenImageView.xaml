@@ -8,11 +8,11 @@
                            xmlns:vm="clr-namespace:NPC2.Gui.ViewModels"
                            xmlns:reactiveui="http://reactiveui.net"
                            mc:Ignorable="d"
-                           x:TypeArguments="vm:VM_FullScreenImage"
+                           x:TypeArguments="vm:FullScreenImageViewModel"
                            Title="Image Preview"
                            WindowStyle="None" AllowsTransparency="True" Background="Transparent"
                            WindowState="Maximized" ShowInTaskbar="False"
-                           d:DataContext="{d:DesignInstance Type=vm:VM_FullScreenImage}">
+                           d:DataContext="{d:DesignInstance Type=vm:FullScreenImageViewModel}">
     <Grid Background="#AA000000" MouseDown="CloseOnClick"> <!-- Semi-transparent background, click to close -->
         <Border BorderBrush="White" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
             <!-- ADD x:Name HERE -->

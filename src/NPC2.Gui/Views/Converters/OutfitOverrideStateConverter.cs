@@ -13,7 +13,7 @@ public class OutfitOverrideStateConverter : IMultiValueConverter
         if (values.Length < 3 ||
             !(values[0] is OutfitOverride itemOverride) ||
             !(values[1] is FormKey npcFormKey) ||
-            !(values[2] is VM_NpcSelectionBar vm))
+            !(values[2] is NpcSelectionBarViewModel vm))
         {
             return false;
         }

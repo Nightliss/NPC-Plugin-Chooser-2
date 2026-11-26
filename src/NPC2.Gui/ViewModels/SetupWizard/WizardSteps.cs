@@ -19,7 +19,7 @@ public abstract class WizardStep : ReactiveObject
     private int _validationVersion;
     private string _acknowledgedWarnings = string.Empty;
 
-    protected WizardStep(VM_SetupWizard wizard)
+    protected WizardStep(SetupWizardViewModel wizard)
     {
         Wizard = wizard;
         this.WhenAnyValue(x => x.IsValidating, x => x.HasErrors, x => x.HasWarnings, x => x.WarningsAcknowledged,
@@ -27,7 +27,7 @@ public abstract class WizardStep : ReactiveObject
             .ToPropertyEx(this, x => x.CanProceed);
     }
 
-    public VM_SetupWizard Wizard { get; }
+    public SetupWizardViewModel Wizard { get; }
     public abstract string Title { get; }
     public abstract string Explanation { get; }
     public virtual bool IsApplicable => true;
@@ -73,7 +73,7 @@ public abstract class WizardStep : ReactiveObject
 
 public sealed class ModManagerStep : WizardStep
 {
-    public ModManagerStep(VM_SetupWizard wizard) : base(wizard) { }
+    public ModManagerStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Mod Manager";
     public override string Explanation =>
         "Which mod manager do you launch N.P.C.2 from? This tailors the advice on the following pages; it is not saved.";
@@ -90,7 +90,7 @@ public sealed class InstallLocationStep : WizardStep
 {
     private readonly bool _runningUnderMo2 = SetupValidators.IsRunningUnderMo2();
 
-    public InstallLocationStep(VM_SetupWizard wizard) : base(wizard) { }
+    public InstallLocationStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Install Location";
     public override string Explanation =>
         $"N.P.C.2 is running from:\n{AppContext.BaseDirectory}\n\nIt saves Settings.json, caches and logs next to its exe, " +
@@ -104,7 +104,7 @@ public sealed class GameVersionStep : WizardStep
 {
     private Dictionary<SkyrimRelease, string?>? _detected;
 
-    public GameVersionStep(VM_SetupWizard wizard) : base(wizard) { }
+    public GameVersionStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Skyrim Version";
     public override string Explanation =>
         "Choose the edition you are modding. SkyrimSE covers both SE and AE; GOG and VR have their own entries.";
@@ -132,7 +132,7 @@ public sealed class GameDataStep : WizardStep
 {
     private (SkyrimRelease, string)? _probedFor;
 
-    public GameDataStep(VM_SetupWizard wizard) : base(wizard)
+    public GameDataStep(SetupWizardViewModel wizard) : base(wizard)
     {
         PortableGameDataFolders = SetupValidators.FindPortableGameDataFolders(AppContext.BaseDirectory);
         UseFolderCommand = ReactiveCommand.Create<string>(folder => Wizard.SkyrimGamePath = folder);
@@ -180,7 +180,7 @@ public sealed class GameDataStep : WizardStep
 
 public sealed class ModsFolderStep : WizardStep
 {
-    public ModsFolderStep(VM_SetupWizard wizard) : base(wizard) { }
+    public ModsFolderStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Mods Folder";
     public override string Explanation =>
         "Select the folder your appearance mods are installed in — MO2: the instance's 'mods' folder; Vortex: the staging " +
@@ -192,7 +192,7 @@ public sealed class ModsFolderStep : WizardStep
 
 public sealed class ModlistFilterStep : WizardStep
 {
-    public ModlistFilterStep(VM_SetupWizard wizard) : base(wizard)
+    public ModlistFilterStep(SetupWizardViewModel wizard) : base(wizard)
     {
         UseModlistCommand = ReactiveCommand.Create<string>(path =>
         {
@@ -227,7 +227,7 @@ public sealed record MugshotLink(string Name, string Url, string Note);
 
 public sealed class MugshotSourcesStep : WizardStep
 {
-    public MugshotSourcesStep(VM_SetupWizard wizard) : base(wizard) { }
+    public MugshotSourcesStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Mugshots";
     public override string Explanation =>
         "Mugshots are the face previews you choose between. Pick any combination; where several have an image for the " +
@@ -267,7 +267,7 @@ public sealed class MugshotSourcesStep : WizardStep
 
 public sealed class MugshotsFolderStep : WizardStep
 {
-    public MugshotsFolderStep(VM_SetupWizard wizard) : base(wizard) { }
+    public MugshotsFolderStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override bool IsApplicable => Wizard.UseCuratedMugshots;
     public override string Title => "Mugshots Folder";
     public override string Explanation =>
@@ -281,7 +281,7 @@ public sealed class MugshotsFolderStep : WizardStep
 
 public sealed class FaceFinderStep : WizardStep
 {
-    public FaceFinderStep(VM_SetupWizard wizard) : base(wizard) { }
+    public FaceFinderStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override bool IsApplicable => Wizard.UseFaceFinder;
     public override string Title => "FaceFinder";
     public override string Explanation =>
@@ -306,7 +306,7 @@ public sealed class FaceFinderStep : WizardStep
 
 public sealed class AutoGenerationStep : WizardStep
 {
-    public AutoGenerationStep(VM_SetupWizard wizard) : base(wizard) { }
+    public AutoGenerationStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override bool IsApplicable => Wizard.UseAutoGeneration || Wizard.UseLiveTiles;
     public override string Title => "Auto-Generated Mugshots";
     public override string Explanation =>
@@ -334,7 +334,7 @@ public sealed class AutoGenerationStep : WizardStep
 
 public sealed class OutputDirectoryStep : WizardStep
 {
-    public OutputDirectoryStep(VM_SetupWizard wizard) : base(wizard) { }
+    public OutputDirectoryStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Output Folder";
     public override string Explanation =>
         "Where N.P.C.2 writes the generated plugin and files. A plain name (e.g. 'NPC Output') becomes a folder inside " +
@@ -346,7 +346,7 @@ public sealed class OutputDirectoryStep : WizardStep
 
 public sealed class OutputPluginNameStep : WizardStep
 {
-    public OutputPluginNameStep(VM_SetupWizard wizard) : base(wizard) { }
+    public OutputPluginNameStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Output Plugin Name";
     public override string Explanation => "The name of the generated plugin, without extension (e.g. 'NPC' gives NPC.esp).";
 
@@ -356,7 +356,7 @@ public sealed class OutputPluginNameStep : WizardStep
 
 public sealed class PatchingModeStep : WizardStep
 {
-    public PatchingModeStep(VM_SetupWizard wizard) : base(wizard) { }
+    public PatchingModeStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Patching Mode";
     public override string Explanation =>
         "Create and Patch (recommended) works like EasyNPC: your conflict-winning NPC records get your chosen appearances, " +
@@ -381,7 +381,7 @@ public sealed class PatchingModeStep : WizardStep
 
 public sealed class OutputBackendStep : WizardStep
 {
-    public OutputBackendStep(VM_SetupWizard wizard) : base(wizard) { }
+    public OutputBackendStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Output Type";
     public override string Explanation =>
         "ESP (recommended): appearances are written as NPC records in the output plugin.\n\n" +
@@ -413,7 +413,7 @@ public sealed class OutputBackendStep : WizardStep
 
 public sealed class SummaryStep : WizardStep
 {
-    public SummaryStep(VM_SetupWizard wizard) : base(wizard) { }
+    public SummaryStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Summary";
     public override string Explanation =>
         "Finish applies these settings. Everything else keeps its default and can be changed on the Settings page; you can " +

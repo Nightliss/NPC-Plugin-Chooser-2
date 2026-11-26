@@ -5,7 +5,7 @@ namespace NPC2.Gui.Views;
 
 public partial class SetupWizardWindow : Window
 {
-    public SetupWizardWindow(VM_SetupWizard viewModel)
+    public SetupWizardWindow(SetupWizardViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;

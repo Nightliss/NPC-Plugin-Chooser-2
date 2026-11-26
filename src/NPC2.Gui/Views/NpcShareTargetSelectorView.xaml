@@ -9,7 +9,7 @@
         mc:Ignorable="d"
         Style="{DynamicResource ThemedWindowStyle}"
         Title="Select Target NPC to Share Appearance With" Height="450" Width="400" WindowStartupLocation="CenterOwner"
-        d:DataContext="{d:DesignInstance Type=vm:VM_NpcShareTargetSelector}">
+        d:DataContext="{d:DesignInstance Type=vm:NpcShareTargetSelectorViewModel}">
     
     <i:Interaction.Behaviors>
         <themes:TitleBarThemingBehavior />
@@ -37,7 +37,7 @@
 
         <ListBox ItemsSource="{Binding FilteredNpcs}" SelectedItem="{Binding SelectedNpc}">
             <ListBox.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:VM_NpcsMenuSelection}">
+                <DataTemplate DataType="{x:Type vm:NpcsMenuSelectionViewModel}">
                     <StackPanel>
                         <TextBlock Text="{Binding DisplayName}" FontWeight="Bold"/>
                         <TextBlock Text="{Binding NpcEditorId}" FontStyle="Italic" Margin="10,0,0,0"/>

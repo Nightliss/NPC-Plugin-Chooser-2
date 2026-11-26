@@ -26,7 +26,7 @@ public partial class InvalidSelectionsWindow : Window
     /// </summary>
     public static bool Confirm(IReadOnlyList<Validator.InvalidSelection> entries)
     {
-        var vm = new VM_InvalidSelectionsWindow(entries);
+        var vm = new InvalidSelectionsWindowViewModel(entries);
         var window = new InvalidSelectionsWindow { DataContext = vm };
         TrySetOwner(window);
 

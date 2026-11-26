@@ -94,9 +94,9 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
             Trace($"ENTER tid={tid} mods={total} envStatus={_env.Status} envDataFolderPath=[{_env.DataFolderPath}] {baseGameSummary}");
 
             // Empty-model safety net. The startup pre-warm at App.xaml.cs is
-            // fired right after VM_Settings.InitializeAsync and ordinarily
+            // fired right after SettingsViewModel.InitializeAsync and ordinarily
             // sees a populated Settings.ModSettings (either deserialized from
-            // Settings.json on a normal launch, or just synced from VM_Mods
+            // Settings.json on a normal launch, or just synced from ModsViewModel
             // by the fix-A call inserted there for fresh installs). If we
             // ever do get here with zero mods anyway — a future caller fires
             // EnsureAllArchivesOpened too early, env-invalid early-returns

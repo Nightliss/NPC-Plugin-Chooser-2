@@ -7,7 +7,7 @@
         xmlns:themes="clr-namespace:NPC2.Gui.Themes"
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         mc:Ignorable="d"
-        d:DataContext="{d:DesignInstance Type=vm:VM_PluginSwitchSuggestions}"
+        d:DataContext="{d:DesignInstance Type=vm:PluginSwitchSuggestionsViewModel}"
         Title="Mod Issues — Switchable Dark Faces"
         Height="520" Width="760"
         WindowStartupLocation="CenterOwner"
@@ -37,14 +37,14 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Groups}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:VM_PluginSwitchModGroup}">
+                        <DataTemplate DataType="{x:Type vm:PluginSwitchModGroupViewModel}">
                             <Expander IsExpanded="True" Margin="4,2">
                                 <Expander.Header>
                                     <TextBlock Text="{Binding HeaderText}" FontWeight="SemiBold"/>
                                 </Expander.Header>
                                 <ItemsControl ItemsSource="{Binding Items}" Margin="18,2,0,4">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:VM_PluginSwitchProposalItem}">
+                                        <DataTemplate DataType="{x:Type vm:PluginSwitchProposalItemViewModel}">
                                             <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2">
                                                 <CheckBox.Content>
                                                     <TextBlock TextWrapping="Wrap">

@@ -17,7 +17,7 @@ public interface ISearchFilterHost
     ///
     /// A row's search-type dropdown is likewise preserved wherever the type has some
     /// neutral value that switches the row off. Only the handful of types with no such
-    /// value (see <see cref="VM_NpcSelectionBar.ClearSearchFilters"/>) fall back to
+    /// value (see <see cref="NpcSelectionBarViewModel.ClearSearchFilters"/>) fall back to
     /// resetting that one row's type.
     /// </summary>
     void ClearSearchFilters();

@@ -52,19 +52,19 @@ public static class FaceGenScanner
     /// Creates a FaceGenScanResult by processing pre-cached collections of file paths.
     /// This is a purely computational method with no file I/O.
     /// </summary>
-    /// <param name="vmToProcess">The VM_ModSetting to generate the result for.</param>
+    /// <param name="vmToProcess">The ModSettingViewModel to generate the result for.</param>
     /// <param name="allFaceGenLooseFiles">The global cache of loose FaceGen files.</param>
     /// <param name="allFaceGenBsaFiles">The global cache of BSA-packed FaceGen files.</param>
     /// <returns>A FaceGenScanResult populated from the cached data.</returns>
     public static FaceGenScanResult CreateFaceGenScanResultFromCache(
-        VM_ModSetting vmToProcess,
+        ModSettingViewModel vmToProcess,
         Dictionary<string, HashSet<string>> allFaceGenLooseFiles,
         Dictionary<string, HashSet<string>> allFaceGenBsaFiles) =>
         CreateFaceGenScanResultFromCache(vmToProcess.CorrespondingFolderPaths, vmToProcess.DisplayName,
             allFaceGenLooseFiles, allFaceGenBsaFiles);
 
     /// <summary>
-    /// Plain-data form of <see cref="CreateFaceGenScanResultFromCache(VM_ModSetting, Dictionary{string, HashSet{string}}, Dictionary{string, HashSet{string}})"/>:
+    /// Plain-data form of <see cref="CreateFaceGenScanResultFromCache(ModSettingViewModel, Dictionary{string, HashSet{string}}, Dictionary{string, HashSet{string}})"/>:
     /// the entry is identified by its folder paths (loose cache keys) and display name (archive cache key), so
     /// discovery can ask "does this folder supply FaceGen?" before any view model exists.
     /// </summary>
@@ -108,7 +108,7 @@ public static class FaceGenScanner
     private static void ProcessFilePath(string filePath, ref bool meshesExist, ref bool texturesExist, Dictionary<string, HashSet<string>> filesDict)
     {
         // Normalize paths to forward slashes for consistent checking. 
-        // VM_Mods caches loose files and BSA paths using '/', but we ensure safety here.
+        // ModsViewModel caches loose files and BSA paths using '/', but we ensure safety here.
         string normalizedPath = filePath.Replace('\\', '/');
 
         // STRICT VALIDATION FIX:

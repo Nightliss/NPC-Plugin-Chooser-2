@@ -20,6 +20,6 @@ public interface IHasMugshotImage
     public double OriginalDipDiagonal { get; set; } // Calculated from OriginalDipWidth and OriginalDipHeight
 
     public bool HasMugshot { get; }
-    public bool IsVisible { get; } // This should be controlled by VM_NpcSelectionBar/VM_Mods
+    public bool IsVisible { get; } // This should be controlled by NpcSelectionBarViewModel/ModsViewModel
     public string ImagePath { get; set; }
 }

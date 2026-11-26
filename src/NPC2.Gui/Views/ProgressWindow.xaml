@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:NPC2.Gui.ViewModels"
         mc:Ignorable="d"
-        d:DataContext="{d:DesignInstance Type=vm:VM_ProgressWindow}"
+        d:DataContext="{d:DesignInstance Type=vm:ProgressWindowViewModel}"
         Title="{Binding Title}"
         Height="220" Width="450"
         WindowStartupLocation="CenterOwner"

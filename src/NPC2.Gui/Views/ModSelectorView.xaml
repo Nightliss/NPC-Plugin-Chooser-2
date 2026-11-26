@@ -8,8 +8,8 @@
              xmlns:reactiveui="http://reactiveui.net"
      
              mc:Ignorable="d"
-             x:TypeArguments="vm:VM_ModSelector"
-             d:DataContext="{d:DesignInstance Type=vm:VM_ModSelector}"
+             x:TypeArguments="vm:ModSelectorViewModel"
+             d:DataContext="{d:DesignInstance Type=vm:ModSelectorViewModel}"
              d:DesignHeight="200" d:DesignWidth="400">
     <Grid>
         <Grid.RowDefinitions>
@@ -26,7 +26,7 @@
                      VirtualizingStackPanel.VirtualizationMode="Recycling"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:VM_SelectableMod}">
+                        <DataTemplate DataType="{x:Type vm:SelectableModViewModel}">
                             <Border Margin="0,1,0,1" Padding="3,2" CornerRadius="2"
                                     Background="{DynamicResource PrimaryBackground}"
                                     BorderBrush="{DynamicResource BorderBrush}"

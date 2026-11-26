@@ -836,7 +836,7 @@ public class Validator : OptionalUIModule
             // in the game executable, not in Skyrim.esm, so the link cache can never resolve them —
             // but their ModKey is a base master the output plugin gets anyway, so they cannot dangle.
             // Mutagen's own merge walkers skip this same set (PatcherExtensions.AddAllLinks) and so
-            // does the menu's candidate screen (VM_NpcSelectionBar.CandidateAppearanceDependencies-
+            // does the menu's candidate screen (NpcSelectionBarViewModel.CandidateAppearanceDependencies-
             // AreResolvable); this check was the one place that did not, which rejected any scripted
             // NPC whose VMAD points at PlayerRef — Miraak and DLC2MiraakSoulSteal in High Poly NPC
             // Overhaul — for version drift that never happened.

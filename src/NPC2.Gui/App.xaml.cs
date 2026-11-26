@@ -62,7 +62,7 @@ namespace NPC2.Gui
             this.DispatcherUnhandledException += (_, ev) => LogCrash("DispatcherUnhandledException", ev.Exception);
             // After the logger, so a recovered 3D-viewport failure is still in CrashLog.txt.
             this.DispatcherUnhandledException += (_, ev) => GlViewportFailsafe.OnDispatcherUnhandledException(
-                () => _container?.Resolve<VM_Settings>(), ev);
+                () => _container?.Resolve<SettingsViewModel>(), ev);
 
             // Check for file-based startup logging trigger before anything else
             StartupLogger.InitializeFromFileTrigger();
@@ -116,7 +116,7 @@ namespace NPC2.Gui
                     .BuildApp();
 
                 StartupLogger.Log("Showing splash screen");
-                var splashVM = VM_SplashScreen.InitializeAndShow(App.ProgramVersion, keepTopMost: false);
+                var splashVM = SplashScreenViewModel.InitializeAndShow(App.ProgramVersion, keepTopMost: false);
                 splashVM.UpdateProgress(0, "Initializing application...");
 
                 try
@@ -145,7 +145,7 @@ namespace NPC2.Gui
 
                 try
                 {
-                    var mainWindowView = Locator.Current.GetService<IViewFor<VM_MainWindow>>();
+                    var mainWindowView = Locator.Current.GetService<IViewFor<MainWindowViewModel>>();
                     if (mainWindowView is MainWindow typedMainWindow)
                     {
                         mainWindow = typedMainWindow;
@@ -174,9 +174,9 @@ namespace NPC2.Gui
 
                 // Attempt to get ViewModel from DataContext or container
                 var mainWindowViewModel =
-                    mainWindow.DataContext as VM_MainWindow ??
+                    mainWindow.DataContext as MainWindowViewModel ??
                     (mainWindow as MainWindow)?.ViewModel ??
-                    Locator.Current.GetService<VM_MainWindow>();
+                    Locator.Current.GetService<MainWindowViewModel>();
 
                 StartupLogger.Log("Initializing application state");
                 using (ContextualPerformanceTracer.Trace("App.OnStartup.InitializeApplicationState"))
@@ -215,14 +215,14 @@ namespace NPC2.Gui
         /// </summary>
         private async Task<bool> OfferSetupWizardIfFreshInstallAsync(Window mainWindow)
         {
-            if (!VM_Settings.IsFreshInstall || _container == null) return false;
+            if (!SettingsViewModel.IsFreshInstall || _container == null) return false;
             try
             {
                 var welcome = new WelcomeWindow { Owner = mainWindow };
                 welcome.ShowDialog();
                 StartupLogger.Log($"Welcome dialog choice: {welcome.Choice}");
 
-                var settingsViewModel = _container.Resolve<VM_Settings>();
+                var settingsViewModel = _container.Resolve<SettingsViewModel>();
                 switch (welcome.Choice)
                 {
                     case WelcomeChoice.Wizard:
@@ -265,7 +265,7 @@ namespace NPC2.Gui
         }
 
 
-        private async Task<IContainer> InitializeCoreApplicationAsync(VM_SplashScreen splashVM)
+        private async Task<IContainer> InitializeCoreApplicationAsync(SplashScreenViewModel splashVM)
         {
             splashVM.UpdateProgress(5, "Configuring type descriptors...");
             FormKeyTypeConverter.Register();
@@ -281,7 +281,7 @@ namespace NPC2.Gui
             splashVM.UpdateProgress(15, "Loading settings model...");
             StartupLogger.Log("Loading settings from disk");
             UserNotification.Current = new WpfUserNotifier();
-            var settingsModel = VM_Settings.LoadSettings(); // Use the static method from your Settings model
+            var settingsModel = SettingsViewModel.LoadSettings(); // Use the static method from your Settings model
             // Render-harness runs must own every render in the process: the NPC bar
             // restores the last-selected NPC during startup and its tiles would kick
             // off autogen renders that race the harness's measured bursts (and append
@@ -422,40 +422,40 @@ namespace NPC2.Gui
                 .SingleInstance();
 
             splashVM.UpdateProgress(30, "Registering ViewModels...");
-            builder.RegisterType<VM_MainWindow>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_NpcSelectionBar>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_Settings>().AsSelf().As<ISettingsSaveRequester>().SingleInstance(); 
-            builder.RegisterType<VM_Run>().AsSelf().As<IRunLog>().SingleInstance();
-            builder.RegisterType<VM_Validate>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_Mods>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_ModIssues>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_Summary>().AsSelf().SingleInstance();
-            builder.RegisterType<VM_FavoriteFaces>().AsSelf();
-            builder.RegisterType<VM_FullScreenImage>().AsSelf();
-            builder.RegisterType<VM_ModsMenuMugshot>().AsSelf();
-            builder.RegisterType<VM_NpcsMenuMugshot>().AsSelf();
-            builder.RegisterType<VM_SummaryMugshot >().AsSelf();
-            builder.RegisterType<VM_MultiImageDisplay>().AsSelf(); 
-            builder.RegisterType<VM_ModSetting>().AsSelf();
-            builder.RegisterType<VM_ModFaceFinderLinker>().AsSelf();
-            builder.RegisterType<VM_InternalMugshotPreview>().AsSelf();
-            builder.RegisterType<VM_FullScreen3DPreview>().AsSelf();
+            builder.RegisterType<MainWindowViewModel>().AsSelf().SingleInstance();
+            builder.RegisterType<NpcSelectionBarViewModel>().AsSelf().SingleInstance();
+            builder.RegisterType<SettingsViewModel>().AsSelf().As<ISettingsSaveRequester>().SingleInstance(); 
+            builder.RegisterType<RunViewModel>().AsSelf().As<IRunLog>().SingleInstance();
+            builder.RegisterType<ValidateViewModel>().AsSelf().SingleInstance();
+            builder.RegisterType<ModsViewModel>().AsSelf().SingleInstance();
+            builder.RegisterType<ModIssuesViewModel>().AsSelf().SingleInstance();
+            builder.RegisterType<SummaryViewModel>().AsSelf().SingleInstance();
+            builder.RegisterType<FavoriteFacesViewModel>().AsSelf();
+            builder.RegisterType<FullScreenImageViewModel>().AsSelf();
+            builder.RegisterType<ModsMenuMugshotViewModel>().AsSelf();
+            builder.RegisterType<NpcsMenuMugshotViewModel>().AsSelf();
+            builder.RegisterType<SummaryMugshotViewModel >().AsSelf();
+            builder.RegisterType<MultiImageDisplayViewModel>().AsSelf(); 
+            builder.RegisterType<ModSettingViewModel>().AsSelf();
+            builder.RegisterType<ModFaceFinderLinkerViewModel>().AsSelf();
+            builder.RegisterType<InternalMugshotPreviewViewModel>().AsSelf();
+            builder.RegisterType<FullScreen3DPreviewViewModel>().AsSelf();
             builder.RegisterType<ImagePacker>().AsSelf().SingleInstance();
             
             builder.RegisterType<EventLogger>().AsSelf().SingleInstance();
 
             splashVM.UpdateProgress(40, "Registering Views with DI...");
-            builder.RegisterType<MainWindow>().As<IViewFor<VM_MainWindow>>();
-            builder.RegisterType<NpcsView>().As<IViewFor<VM_NpcSelectionBar>>();
-            builder.RegisterType<SettingsView>().As<IViewFor<VM_Settings>>();
-            builder.RegisterType<RunView>().As<IViewFor<VM_Run>>();
-            builder.RegisterType<ValidateView>().As<IViewFor<VM_Validate>>();
-            builder.RegisterType<SummaryView>().As<IViewFor<VM_Summary>>();
-            builder.RegisterType<ModsView>().As<IViewFor<VM_Mods>>();
-            builder.RegisterType<ModIssuesView>().As<IViewFor<VM_ModIssues>>();
-            builder.RegisterType<FullScreenImageView>().As<IViewFor<VM_FullScreenImage>>();
-            builder.RegisterType<FullScreen3DPreviewView>().As<IViewFor<VM_FullScreen3DPreview>>();
-            builder.RegisterType<MultiImageDisplayView>().As<IViewFor<VM_MultiImageDisplay>>();
+            builder.RegisterType<MainWindow>().As<IViewFor<MainWindowViewModel>>();
+            builder.RegisterType<NpcsView>().As<IViewFor<NpcSelectionBarViewModel>>();
+            builder.RegisterType<SettingsView>().As<IViewFor<SettingsViewModel>>();
+            builder.RegisterType<RunView>().As<IViewFor<RunViewModel>>();
+            builder.RegisterType<ValidateView>().As<IViewFor<ValidateViewModel>>();
+            builder.RegisterType<SummaryView>().As<IViewFor<SummaryViewModel>>();
+            builder.RegisterType<ModsView>().As<IViewFor<ModsViewModel>>();
+            builder.RegisterType<ModIssuesView>().As<IViewFor<ModIssuesViewModel>>();
+            builder.RegisterType<FullScreenImageView>().As<IViewFor<FullScreenImageViewModel>>();
+            builder.RegisterType<FullScreen3DPreviewView>().As<IViewFor<FullScreen3DPreviewViewModel>>();
+            builder.RegisterType<MultiImageDisplayView>().As<IViewFor<MultiImageDisplayViewModel>>();
 
 
             splashVM.UpdateProgress(50, "Initializing ReactiveUI and Splat...");
@@ -473,17 +473,17 @@ namespace NPC2.Gui
                 .BuildApp();
 
             splashVM.UpdateProgress(55, "Registering View Factories with Splat...");
-            Locator.CurrentMutable.Register(() => new MainWindow(), typeof(IViewFor<VM_MainWindow>));
-            Locator.CurrentMutable.Register(() => new NpcsView(), typeof(IViewFor<VM_NpcSelectionBar>));
-            Locator.CurrentMutable.Register(() => new SettingsView(), typeof(IViewFor<VM_Settings>));
-            Locator.CurrentMutable.Register(() => new RunView(), typeof(IViewFor<VM_Run>));
-            Locator.CurrentMutable.Register(() => new ValidateView(), typeof(IViewFor<VM_Validate>));
-            Locator.CurrentMutable.Register(() => new SummaryView(), typeof(IViewFor<VM_Summary>));
-            Locator.CurrentMutable.Register(() => new ModsView(), typeof(IViewFor<VM_Mods>));
-            Locator.CurrentMutable.Register(() => new ModIssuesView(), typeof(IViewFor<VM_ModIssues>));
-            Locator.CurrentMutable.Register(() => new FullScreenImageView(), typeof(IViewFor<VM_FullScreenImage>));
-            Locator.CurrentMutable.Register(() => new FullScreen3DPreviewView(), typeof(IViewFor<VM_FullScreen3DPreview>));
-            Locator.CurrentMutable.Register(() => new MultiImageDisplayView(), typeof(IViewFor<VM_MultiImageDisplay>));
+            Locator.CurrentMutable.Register(() => new MainWindow(), typeof(IViewFor<MainWindowViewModel>));
+            Locator.CurrentMutable.Register(() => new NpcsView(), typeof(IViewFor<NpcSelectionBarViewModel>));
+            Locator.CurrentMutable.Register(() => new SettingsView(), typeof(IViewFor<SettingsViewModel>));
+            Locator.CurrentMutable.Register(() => new RunView(), typeof(IViewFor<RunViewModel>));
+            Locator.CurrentMutable.Register(() => new ValidateView(), typeof(IViewFor<ValidateViewModel>));
+            Locator.CurrentMutable.Register(() => new SummaryView(), typeof(IViewFor<SummaryViewModel>));
+            Locator.CurrentMutable.Register(() => new ModsView(), typeof(IViewFor<ModsViewModel>));
+            Locator.CurrentMutable.Register(() => new ModIssuesView(), typeof(IViewFor<ModIssuesViewModel>));
+            Locator.CurrentMutable.Register(() => new FullScreenImageView(), typeof(IViewFor<FullScreenImageViewModel>));
+            Locator.CurrentMutable.Register(() => new FullScreen3DPreviewView(), typeof(IViewFor<FullScreen3DPreviewViewModel>));
+            Locator.CurrentMutable.Register(() => new MultiImageDisplayView(), typeof(IViewFor<MultiImageDisplayViewModel>));
 
             splashVM.UpdateProgress(60, "Building DI container...");
             StartupLogger.Log("Building DI container");
@@ -502,18 +502,18 @@ namespace NPC2.Gui
 
             StartupLogger.LogPhase("Application Initialization");
             splashVM.UpdateProgress(65, "Initializing main application services...");
-            VM_Settings? settingsViewModel;
-            StartupLogger.Log("Resolving VM_Settings");
+            SettingsViewModel? settingsViewModel;
+            StartupLogger.Log("Resolving SettingsViewModel");
             using (ContextualPerformanceTracer.Trace("InitializeCoreApplicationAsync.ResolveSettingsVM"))
             {
-                settingsViewModel = container.Resolve<VM_Settings>();
+                settingsViewModel = container.Resolve<SettingsViewModel>();
             }
 
-            StartupLogger.Log("Starting VM_Settings.InitializeAsync");
+            StartupLogger.Log("Starting SettingsViewModel.InitializeAsync");
             await settingsViewModel.InitializeAsync(splashVM); // Pass splashVM implicitly if injected, or explicitly if needed
-            StartupLogger.Log("VM_Settings.InitializeAsync complete");
+            StartupLogger.Log("SettingsViewModel.InitializeAsync complete");
 
-            // Sync VM_Mods.AllModSettings into Settings.ModSettings so downstream
+            // Sync ModsViewModel.AllModSettings into Settings.ModSettings so downstream
             // services that iterate the model (the BSA pre-warm below, the
             // Patcher's PreInitializationLogicAsync, etc.) see the data
             // PopulateModSettingsAsync just discovered. On a fresh install with
@@ -523,12 +523,12 @@ namespace NPC2.Gui
             // every later EnsureAllArchivesOpened call from doing real work.
             try
             {
-                container.Resolve<VM_Mods>().SaveModSettingsToModel();
-                StartupLogger.Log("VM_Mods → Settings.ModSettings sync complete");
+                container.Resolve<ModsViewModel>().SaveModSettingsToModel();
+                StartupLogger.Log("ModsViewModel → Settings.ModSettings sync complete");
             }
             catch (Exception ex)
             {
-                StartupLogger.Log("VM_Mods → Settings.ModSettings sync failed: " + ex.Message, "WARN");
+                StartupLogger.Log("ModsViewModel → Settings.ModSettings sync failed: " + ex.Message, "WARN");
             }
 
             StartupLogger.Log("Initializing PortraitCreator");
@@ -639,8 +639,8 @@ namespace NPC2.Gui
                 StartupLogger.Log("Could not schedule BSA pre-warm: " + ex.Message, "WARN");
             }
 
-            var modsViewModel = container.Resolve<VM_Mods>();
-            var npcsViewModel = container.Resolve<VM_NpcSelectionBar>();
+            var modsViewModel = container.Resolve<ModsViewModel>();
+            var npcsViewModel = container.Resolve<NpcSelectionBarViewModel>();
             var pluginProvider = container.Resolve<PluginProvider>();
             var aux = container.Resolve<Auxilliary>();
             var environmentProvider = container.Resolve<EnvironmentStateProvider>();
@@ -744,8 +744,8 @@ namespace NPC2.Gui
 
         private void OnApplicationExit(object sender, ExitEventArgs e)
         {
-            // Resolve the VM_Settings instance from the container
-            var settingsViewModel = _container.Resolve<VM_Settings>();
+            // Resolve the SettingsViewModel instance from the container
+            var settingsViewModel = _container.Resolve<SettingsViewModel>();
             settingsViewModel.SaveSettings(); // Call the save method
             
             // Save the Portrait Creator output log

@@ -9,7 +9,7 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for ResourcePluginSelectorWindow.xaml
     /// </summary>
-    public partial class ResourcePluginSelectorWindow : ReactiveWindow<VM_ResourcePluginSelector>
+    public partial class ResourcePluginSelectorWindow : ReactiveWindow<ResourcePluginSelectorViewModel>
     {
         public ResourcePluginSelectorWindow()
         {

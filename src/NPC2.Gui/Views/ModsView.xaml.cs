@@ -23,7 +23,7 @@ using DragDrop = System.Windows.DragDrop;
 
 namespace NPC2.Gui.Views
 {
-    public partial class ModsView : ReactiveUserControl<VM_Mods>
+    public partial class ModsView : ReactiveUserControl<ModsViewModel>
     {
         private readonly CompositeDisposable _viewBindings = new CompositeDisposable(); 
         private readonly Subject<SizeChangedEventArgs> _sizeChangedSubject = new Subject<SizeChangedEventArgs>();
@@ -44,12 +44,12 @@ namespace NPC2.Gui.Views
             {
                 try
                 {
-                    ViewModel = Locator.Current.GetService<VM_Mods>();
+                    ViewModel = Locator.Current.GetService<ModsViewModel>();
                     DataContext = this.ViewModel;
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Error resolving VM_Mods: {ex.Message}");
+                    Debug.WriteLine($"Error resolving ModsViewModel: {ex.Message}");
                 }
             }
 
@@ -347,7 +347,7 @@ namespace NPC2.Gui.Views
 
          private void MugshotItem_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
          {
-             if (sender is not FrameworkElement element || element.DataContext is not VM_ModsMenuMugshot vm)
+             if (sender is not FrameworkElement element || element.DataContext is not ModsMenuMugshotViewModel vm)
                  return;
 
              // Ctrl+Shift+RClick → 3D preview popup. Must be checked BEFORE the
@@ -474,8 +474,8 @@ namespace NPC2.Gui.Views
                         {
                             // ImagePacker.FitOriginalImagesToContainer expects ObservableCollection<IHasMugshotImage>
                             // and will modify the ImageWidth/ImageHeight of the items within it.
-                            // Since imagesForPacker from ViewModel is already ObservableCollection<VM_ModsMenuMugshot>
-                            // and VM_ModsMenuMugshot implements IHasMugshotImage, we can cast.
+                            // Since imagesForPacker from ViewModel is already ObservableCollection<ModsMenuMugshotViewModel>
+                            // and ModsMenuMugshotViewModel implements IHasMugshotImage, we can cast.
                             // However, the method signature is specific.
                             // It's better if the ImagePacker can take IEnumerable<IHasMugshotImage>
                             // or if we pass a new ObservableCollection as it expects.
@@ -565,7 +565,7 @@ namespace NPC2.Gui.Views
             // Cast the sender to the ItemsControl
             if (sender is ItemsControl itemsControl)
             {
-                // Get the DataContext, which is our VM_ModSetting instance
+                // Get the DataContext, which is our ModSettingViewModel instance
                 var viewModel = itemsControl.DataContext as IDropTarget;
 
                 // Programmatically set the DropHandler to be the ViewModel.

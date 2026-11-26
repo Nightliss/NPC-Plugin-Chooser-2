@@ -154,7 +154,7 @@ public static class PatchVerifyRunner
             FaceGenLadderDiag.Reset();
 
             // Route the patcher's log into ours; without this the harness runs blind, since the
-            // UI logger is normally wired up by VM_Run, which never constructs here.
+            // UI logger is normally wired up by RunViewModel, which never constructs here.
             patcher.ConnectToUILogger(
                 (msg, isError, _) => log.AppendLine((isError ? "ERROR: " : "") + msg),
                 null, null, null);
@@ -207,7 +207,7 @@ public static class PatchVerifyRunner
     }
 
     /// <summary>
-    /// Mirrors VM_Run's patch sequence with the UI removed. The one deliberate divergence: VM_Run
+    /// Mirrors RunViewModel's patch sequence with the UI removed. The one deliberate divergence: RunViewModel
     /// stops on invalid selections to ask the user whether to continue, which cannot be answered
     /// headlessly — so those are recorded to the log and the run proceeds with the valid ones.
     /// Output splitting is also skipped, because one plugin keeps FormIDs stable for the bats.
@@ -226,7 +226,7 @@ public static class PatchVerifyRunner
             foreach (var line in invalid) log.AppendLine("  " + line);
         }
 
-        // Same hand-over VM_Run does, so the headless harness writes the same token ledger.
+        // Same hand-over RunViewModel does, so the headless harness writes the same token ledger.
         patcher.RecordScreenedOutNpcs(validator.GetRejectedSelections());
 
         var validSelections = validator.GetScreeningCache()
@@ -518,7 +518,7 @@ public static class PatchVerifyRunner
         return entries;
     }
 
-    // internal: VM_ModIssues reuses the runtime-FormID mapping for its "Copy FormID" action.
+    // internal: ModIssuesViewModel reuses the runtime-FormID mapping for its "Copy FormID" action.
     internal readonly record struct LoadOrderIndex(int Index, bool IsLight, bool Approximate);
 
     /// <summary>

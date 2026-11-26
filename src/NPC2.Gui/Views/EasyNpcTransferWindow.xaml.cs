@@ -24,7 +24,7 @@ public partial class EasyNpcTransferWindow : Window
     public static bool Confirm(EasyNpcTransferWindowOptions options, IReadOnlyList<EasyNpcTransferRow> rows,
         out bool useFirstMatch)
     {
-        var vm = new VM_EasyNpcTransferWindow(options, rows);
+        var vm = new EasyNpcTransferWindowViewModel(options, rows);
         var window = new EasyNpcTransferWindow { DataContext = vm, Title = options.Title };
         // DataGrid columns are not in the visual tree, so their headers cannot bind to the VM.
         window.NewColumn.Header = vm.NewHeader;

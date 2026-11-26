@@ -963,7 +963,7 @@ public sealed class ModIssueScanner
 
     /// <summary>Filenames of the mod entry's resource-only plugins (case-insensitive).
     /// A resource-only plugin is excluded from NPC sourcing entirely
-    /// (VM_ModSetting.RefreshNpcLists skips it), so a record variant carried only by
+    /// (ModSettingViewModel.RefreshNpcLists skips it), so a record variant carried only by
     /// such plugins can never be an NPC's source-plugin selection: its dark-face rows
     /// demote to Note, and resource-only carriers never appear as switch targets in
     /// CleanSiblingPlugins (the Auri No Antlers case, 2026-08-18).</summary>

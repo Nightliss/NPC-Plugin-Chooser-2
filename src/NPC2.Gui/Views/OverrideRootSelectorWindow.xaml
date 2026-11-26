@@ -9,7 +9,7 @@
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         xmlns:reactiveui="http://reactiveui.net"
         mc:Ignorable="d"
-        x:TypeArguments="vm:VM_OverrideRootSelector"
+        x:TypeArguments="vm:OverrideRootSelectorViewModel"
         Style="{DynamicResource ThemedWindowStyle}"
         Title="Override Roots" Height="620" Width="620"
         WindowStartupLocation="CenterOwner"
@@ -43,7 +43,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Fields}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:VM_SelectableRootField}">
+                        <DataTemplate DataType="{x:Type vm:SelectableRootFieldViewModel}">
                             <CheckBox IsChecked="{Binding IsSelected}"
                                       ToolTip="{Binding ToolTip}"
                                       Margin="8,3"

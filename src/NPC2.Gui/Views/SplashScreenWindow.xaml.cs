@@ -8,7 +8,7 @@ using System.Windows;
 
 namespace NPC2.Gui.Views
 {
-    public partial class SplashScreenWindow : Window, IViewFor<VM_SplashScreen>
+    public partial class SplashScreenWindow : Window, IViewFor<SplashScreenViewModel>
     {
         public SplashScreenWindow()
         {
@@ -30,16 +30,16 @@ namespace NPC2.Gui.Views
             });
         }
 
-        public VM_SplashScreen? ViewModel
+        public SplashScreenViewModel? ViewModel
         {
-            get => (VM_SplashScreen?)DataContext;
+            get => (SplashScreenViewModel?)DataContext;
             set => DataContext = value;
         }
 
         object? IViewFor.ViewModel
         {
             get => ViewModel;
-            set => ViewModel = (VM_SplashScreen?)value;
+            set => ViewModel = (SplashScreenViewModel?)value;
         }
     }
 }

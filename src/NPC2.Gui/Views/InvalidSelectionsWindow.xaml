@@ -11,7 +11,7 @@
         xmlns:themes="clr-namespace:NPC2.Gui.Themes"
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         mc:Ignorable="d"
-        d:DataContext="{d:DesignInstance Type=vm:VM_InvalidSelectionsWindow}"
+        d:DataContext="{d:DesignInstance Type=vm:InvalidSelectionsWindowViewModel}"
         Title="Invalid Selections Found"
         Height="620" Width="1060"
         MinHeight="360" MinWidth="640"

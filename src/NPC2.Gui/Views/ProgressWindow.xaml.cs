@@ -10,9 +10,9 @@ namespace NPC2.Gui.Views
             InitializeComponent();
         }
 
-        public VM_ProgressWindow? ViewModel
+        public ProgressWindowViewModel? ViewModel
         {
-            get => DataContext as VM_ProgressWindow;
+            get => DataContext as ProgressWindowViewModel;
             set => DataContext = value;
         }
     }

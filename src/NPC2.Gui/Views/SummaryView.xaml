@@ -7,8 +7,8 @@
              xmlns:vm="clr-namespace:NPC2.Gui.ViewModels"
              xmlns:reactiveui="http://reactiveui.net"
              mc:Ignorable="d"
-             x:TypeArguments="vm:VM_Summary"
-             d:DataContext="{d:DesignInstance Type=vm:VM_Summary}"
+             x:TypeArguments="vm:SummaryViewModel"
+             d:DataContext="{d:DesignInstance Type=vm:SummaryViewModel}"
              d:DesignHeight="600" d:DesignWidth="1000">
 
     <UserControl.Resources>
@@ -55,7 +55,7 @@
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:VM_SummaryMugshot}">
+                        <DataTemplate DataType="{x:Type vm:SummaryMugshotViewModel}">
                             <Border BorderThickness="2" BorderBrush="Gray" Margin="5" CornerRadius="2"
                                     Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
                                 <Border.ContextMenu>

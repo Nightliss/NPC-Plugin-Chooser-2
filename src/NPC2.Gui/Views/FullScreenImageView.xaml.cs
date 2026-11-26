@@ -10,14 +10,14 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for FullScreenImageView.xaml
     /// </summary>
-    public partial class FullScreenImageView : ReactiveWindow<VM_FullScreenImage>
+    public partial class FullScreenImageView : ReactiveWindow<FullScreenImageViewModel>
     {
         public FullScreenImageView()
         {
             InitializeComponent();
             this.WhenActivated(d =>
             {
-                // ViewModel should be set by the caller (VM_NpcsMenuMugshot)
+                // ViewModel should be set by the caller (NpcsMenuMugshotViewModel)
                 this.OneWayBind(ViewModel, vm => vm.ImagePath, v => v.FullScreenImage.Source).DisposeWith(d);
                 // You might want to bind MaxWidth/MaxHeight for very large images,
                 // though Stretch="Uniform" handles most cases visually.

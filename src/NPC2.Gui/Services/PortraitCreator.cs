@@ -103,7 +103,7 @@ public class PortraitCreator
     /// <param name="npcFormKey">The FormKey of the NPC.</param>
     /// <param name="correspondingModFolders">An ordered list of mod folders to search, where later entries override earlier ones.</param>
     /// <returns>The full path to the winning NIF file (either loose or temporarily extracted), or an empty string if not found.</returns>
-    public async Task<string> FindNpcNifPath(FormKey npcFormKey, VM_ModSetting modSetting)
+    public async Task<string> FindNpcNifPath(FormKey npcFormKey, ModSettingViewModel modSetting)
     {
         HashSet<string> folderToSearch = new(modSetting.CorrespondingFolderPaths);
         // Base Game / Creation Club tiles ship no mod folders of their own, so
@@ -113,8 +113,8 @@ public class PortraitCreator
         // overlay of an NPC appearance mod's loose NIF in Data would win and
         // the staleness hash would lock onto the wrong file.
         bool isVanillaScope = !folderToSearch.Any() &&
-            (modSetting.DisplayName == VM_Mods.BaseGameModSettingName ||
-             modSetting.DisplayName == VM_Mods.CreationClubModsettingName);
+            (modSetting.DisplayName == ModsViewModel.BaseGameModSettingName ||
+             modSetting.DisplayName == ModsViewModel.CreationClubModsettingName);
         if (isVanillaScope)
         {
             folderToSearch.Add(_environmentProvider.DataFolderPath);

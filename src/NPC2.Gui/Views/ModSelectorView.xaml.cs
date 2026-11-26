@@ -7,7 +7,7 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for ModSelectorView.xaml
     /// </summary>
-    public partial class ModSelectorView : ReactiveUserControl<VM_ModSelector>
+    public partial class ModSelectorView : ReactiveUserControl<ModSelectorViewModel>
     {
         public ModSelectorView()
         {

@@ -8,11 +8,11 @@
                            xmlns:vm="clr-namespace:NPC2.Gui.ViewModels"
                            xmlns:reactiveui="http://reactiveui.net"
                            mc:Ignorable="d"
-                           x:TypeArguments="vm:VM_MultiImageDisplay"
+                           x:TypeArguments="vm:MultiImageDisplayViewModel"
                            Title="Compare Selected Mugshots"
                            WindowStyle="None" AllowsTransparency="True" Background="Transparent"
                            WindowState="Maximized" ShowInTaskbar="False"
-                           d:DataContext="{d:DesignInstance Type=vm:VM_MultiImageDisplay}">
+                           d:DataContext="{d:DesignInstance Type=vm:MultiImageDisplayViewModel}">
     <Window.Resources>
         <local:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
     </Window.Resources>
@@ -29,7 +29,7 @@
                       SizeChanged="ImageDisplayScrollViewer_SizeChanged"
                       PreviewMouseWheel="ScrollViewer_PreviewMouseWheel">
             <ItemsControl x:Name="ImageItemsControl" ItemsSource="{Binding ImagesToDisplay}"
-                          local:UC_LiveTileViewport.SyncGroup="{Binding LiveTileCameraSync}">
+                          local:LiveTileViewportView.SyncGroup="{Binding LiveTileCameraSync}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <!-- Using a WrapPanel to arrange images. ActualWidth will be bound to the ScrollViewer's ViewportWidth -->
@@ -52,8 +52,8 @@
                                             <Setter Property="ContextMenu">
                                                 <Setter.Value>
                                                     <ContextMenu>
-                                                        <MenuItem Header="{Binding PlacementTarget.(local:UC_LiveTileViewport.SyncGroup).TogglePivotHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                                  Command="{Binding PlacementTarget.(local:UC_LiveTileViewport.SyncGroup).TogglePivotCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                        <MenuItem Header="{Binding PlacementTarget.(local:LiveTileViewportView.SyncGroup).TogglePivotHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  Command="{Binding PlacementTarget.(local:LiveTileViewportView.SyncGroup).TogglePivotCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                   ToolTip="How Lock 3D View moves the other live tiles. Own center: each tile turns around the center of its own mugshot framing, so every face stays in frame. Shared pivot: all tiles use the moved tile's exact camera, showing true relative heights."/>
                                                     </ContextMenu>
                                                 </Setter.Value>
@@ -86,10 +86,10 @@
                                      at the tile's current camera angle. FallbackValue keeps
                                      the (opaque) viewport collapsed for any item type that
                                      lacks the live-tile properties. -->
-                                <local:UC_LiveTileViewport DataContext="{Binding LiveTilePreview}"
+                                <local:LiveTileViewportView DataContext="{Binding LiveTilePreview}"
                                                            Visibility="{Binding DataContext.IsLiveTile, RelativeSource={RelativeSource AncestorType=Border}, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"/>
 
-                                <!-- If IHasMugshotImage comes from VM_NpcsMenuMugshot, you can display ModName -->
+                                <!-- If IHasMugshotImage comes from NpcsMenuMugshotViewModel, you can display ModName -->
                                 <TextBlock Text="{Binding ModName}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
                                            Background="#AAFFFFFF" FontSize="10" Padding="3,1"
                                            TextTrimming="CharacterEllipsis"

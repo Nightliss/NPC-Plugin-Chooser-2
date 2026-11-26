@@ -12,7 +12,7 @@ namespace NPC2.Gui.Views
     /// <summary>
     /// Interaction logic for SettingsView.xaml
     /// </summary>
-    public partial class SettingsView : ReactiveUserControl<VM_Settings>
+    public partial class SettingsView : ReactiveUserControl<SettingsViewModel>
     {
         public SettingsView()
         {
@@ -22,7 +22,7 @@ namespace NPC2.Gui.Views
             {
                 try
                 {
-                    var vm = Locator.Current.GetService<VM_Settings>();
+                    var vm = Locator.Current.GetService<SettingsViewModel>();
                     if (vm != null)
                     {
                         Console.WriteLine("DEBUG: Manually setting DataContext in SettingsView constructor!");
@@ -31,7 +31,7 @@ namespace NPC2.Gui.Views
                     }
                     else
                     {
-                        Console.WriteLine("DEBUG: Failed to resolve VM_Settings manually in constructor.");
+                        Console.WriteLine("DEBUG: Failed to resolve SettingsViewModel manually in constructor.");
                     }
                 }
                 catch (Exception ex)
@@ -61,10 +61,10 @@ namespace NPC2.Gui.Views
         // the selection-changed event rather than a binding.
         private void RejectedNpcsTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            var vm = ViewModel ?? DataContext as VM_Settings;
+            var vm = ViewModel ?? DataContext as SettingsViewModel;
             if (vm != null)
             {
-                vm.RejectedNpcs.SelectedNode = e.NewValue as VM_RejectedNode;
+                vm.RejectedNpcs.SelectedNode = e.NewValue as RejectedNodeViewModel;
             }
         }
 

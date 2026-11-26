@@ -14,7 +14,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost.Adapters;
 /// <para>The plain <see cref="WpfDispatcherMarshaller"/> only gets the thread
 /// right, which is enough when exactly one GL context exists in the process. It
 /// is not enough here: every 3D-preview popup mints its OWN context (
-/// <c>UC_InternalMugshotPreview.TryStartGl</c> passes neither <c>ContextToUse</c>
+/// <c>InternalMugshotPreviewView.TryStartGl</c> passes neither <c>ContextToUse</c>
 /// nor <c>SharedContext</c>), GL object names are per-context, and two freshly
 /// created contexts hand out the SAME low integers for the same allocation
 /// sequence. GLWpfControl makes its context current to render and never releases

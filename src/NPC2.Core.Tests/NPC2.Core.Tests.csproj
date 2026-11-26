@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
+        <ProjectReference Include="..\NPC2.Cli\NPC2.Cli.csproj" />
+    </ItemGroup>
+
+</Project>

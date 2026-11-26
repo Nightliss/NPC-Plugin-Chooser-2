@@ -12,7 +12,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 
 /// <summary>One NPCs-menu tile the prewarmer may warm: the same (source NPC, mod, target NPC)
 /// triple the tile passes to <see cref="BatchMugshotGenerator.RunSelectedRendererAsync"/>.</summary>
-public readonly record struct PrewarmTile(FormKey SourceNpc, VM_ModSetting Mod, FormKey TargetNpc);
+public readonly record struct PrewarmTile(FormKey SourceNpc, ModSettingViewModel Mod, FormKey TargetNpc);
 
 /// <summary>
 /// Background warm-ups that hide mugshot preparation time without changing output.

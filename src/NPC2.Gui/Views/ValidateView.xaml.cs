@@ -4,7 +4,7 @@ using Splat;
 
 namespace NPC2.Gui.Views
 {
-    public partial class ValidateView : ReactiveUserControl<VM_Validate>
+    public partial class ValidateView : ReactiveUserControl<ValidateViewModel>
     {
         public ValidateView()
         {
@@ -15,7 +15,7 @@ namespace NPC2.Gui.Views
             // same pattern as the other tab views.
             if (this.DataContext == null)
             {
-                ViewModel = Locator.Current.GetService<VM_Validate>();
+                ViewModel = Locator.Current.GetService<ValidateViewModel>();
                 DataContext = ViewModel;
             }
         }

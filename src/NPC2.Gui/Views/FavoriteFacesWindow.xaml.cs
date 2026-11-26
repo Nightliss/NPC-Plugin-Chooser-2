@@ -14,7 +14,7 @@ using System.Linq;
 
 namespace NPC2.Gui.Views
 {
-    public partial class FavoriteFacesWindow : ReactiveWindow<VM_FavoriteFaces>
+    public partial class FavoriteFacesWindow : ReactiveWindow<FavoriteFacesViewModel>
     {
         private const double _minZoomPercentage = 1.0;
         private const double _maxZoomPercentage = 1000.0;
@@ -43,7 +43,7 @@ namespace NPC2.Gui.Views
         
         private void Mugshot_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            if (ViewModel != null && sender is FrameworkElement element && element.DataContext is VM_SummaryMugshot selectedMugshot)
+            if (ViewModel != null && sender is FrameworkElement element && element.DataContext is SummaryMugshotViewModel selectedMugshot)
             {
                 ViewModel.SelectedMugshot = selectedMugshot;
 

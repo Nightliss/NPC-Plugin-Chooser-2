@@ -158,7 +158,7 @@ namespace NPC2.Core.Models
         /// filenames whose records grade CLEAN for this NPC (individual names, in the
         /// mod's plugin order). Fuels the green repin-remedy line under the row's
         /// headline and the post-scan switch-suggestion dialog; the sentence itself is
-        /// composed in one place (VM_ModIssueEntry.BuildRepinRemedyText). Null/empty
+        /// composed in one place (ModIssueEntryViewModel.BuildRepinRemedyText). Null/empty
         /// when no sibling grades clean or the mod is single-plugin.</summary>
         public List<string>? CleanSiblingPlugins { get; set; }
     }

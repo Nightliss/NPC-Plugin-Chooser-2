@@ -1002,7 +1002,7 @@ public class BsaHandler : OptionalUIModule
     /// <para><b>Why this exists.</b> Every other writer of the index takes a
     /// <see cref="ModSetting"/>, so a BSA is only ever indexed if its owning plugin
     /// belongs to a mod in NPC2's list — and a mod only enters that list if it ships
-    /// FaceGen (<c>VM_Mods.ProcessNewModFolderForParallelScanAsync</c> rejects the rest
+    /// FaceGen (<c>ModsViewModel.ProcessNewModFolderForParallelScanAsync</c> rejects the rest
     /// before even loading their plugins). An armor mod that is active in the load order
     /// but has no FaceGen therefore had its archives invisible to the renderer, so an
     /// outfit distributed onto an NPC by SkyPatcher / SPID / the conflict winner rendered
@@ -1101,7 +1101,7 @@ public class BsaHandler : OptionalUIModule
 
     // --- Vanilla (base game + Creation Club) asset-path index ---------------------------------
     // Union of every archive-internal path shipped in the base game + Creation Club BSAs. Used
-    // for base-game-overwrite protection: detecting (VM_Mods scan) and skipping (AssetHandler)
+    // for base-game-overwrite protection: detecting (ModsViewModel scan) and skipping (AssetHandler)
     // mod assets that sit at vanilla paths and would otherwise stomp the user's installed
     // replacers (e.g. skin mods) game-wide. Built lazily on first request and cached for the
     // session, keyed on data folder + release so a game-path change rebuilds it. Paths follow

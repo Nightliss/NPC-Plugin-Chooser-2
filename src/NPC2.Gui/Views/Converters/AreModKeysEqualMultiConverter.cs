@@ -15,7 +15,7 @@ namespace NPC2.Gui.Views
                 return false;
 
             var modKey1 = values[0] as ModKey?; // The ModKey for the current MenuItem
-            var modKey2 = values[1] as ModKey?; // The VM_ModsMenuMugshot.CurrentSourcePlugin
+            var modKey2 = values[1] as ModKey?; // The ModsMenuMugshotViewModel.CurrentSourcePlugin
 
             if (modKey1.HasValue && modKey2.HasValue)
             {

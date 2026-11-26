@@ -203,7 +203,7 @@ public class Settings
     // keyword (e.g. non-intelligible names the scan can't detect). Keyed by
     // EditorID with (mod, NPC) provenance so ManualAntlerBlockScope can restrict
     // blocking. Stored on the root Settings (not ModSetting) so it survives
-    // VM_Mods.SaveModSettingsToModel, which rebuilds ModSettings from the VM list.
+    // ModsViewModel.SaveModSettingsToModel, which rebuilds ModSettings from the VM list.
     // Eligibility only — actual removal still requires the mod's Antler Handling
     // Mode to be Remove (see IsAntlerHeadPart consumers).
     public AntlerBlockScope ManualAntlerBlockScope { get; set; } = AntlerBlockScope.AllNpcs;
@@ -216,7 +216,7 @@ public class Settings
     // with (mod, NPC) provenance, scope-filtered by ManualWigBlockScope
     // (reuses the AntlerBlockScope enum TYPE — the semantics are identical).
     // Stored on the root Settings (not ModSetting) so they survive
-    // VM_Mods.SaveModSettingsToModel. Eligibility only — what actually happens
+    // ModsViewModel.SaveModSettingsToModel. Eligibility only — what actually happens
     // to an effective wig ARMA is gated by the mod's effective wig mode.
     public AntlerBlockScope ManualWigBlockScope { get; set; } = AntlerBlockScope.AllNpcs;
     public List<ManualWigArmature> ManualWigArmatures { get; set; } = new();
@@ -324,7 +324,7 @@ public class Settings
 
     /// <summary>
     /// <see cref="GetEffectiveTemplateHandlingMode"/> for callers that hold the per-mod override
-    /// without the model — the view models keep it on <c>VM_ModSetting</c>. Separate name rather
+    /// without the model — the view models keep it on <c>ModSettingViewModel</c>. Separate name rather
     /// than an overload: <c>GetEffectiveTemplateHandlingMode(null)</c> is an existing call and
     /// would become ambiguous.
     /// </summary>
@@ -741,7 +741,7 @@ public class Settings
     // Unlike NpcsViewCollapsedGroups the sections don't share one default (most start
     // closed, a few start open), so state is stored explicitly rather than as a
     // collapsed-only set — but only for sections the user has actually toggled. An absent
-    // key therefore still means "use that section's built-in default" (VM_Settings), so a
+    // key therefore still means "use that section's built-in default" (SettingsViewModel), so a
     // section added later needs no migration.
     public Dictionary<string, bool> SettingsViewExpandedSections { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
@@ -983,7 +983,7 @@ public class Settings
     public bool LogPerformance { get; set; } = true;
     // When on, the Run tab logs routine per-NPC narration, not just errors and forced messages.
     // Toggled by the Run tab's "Verbose Logging" checkbox; the gate itself lives in
-    // VM_Run.AppendLog, which reads the mirrored VM property rather than this field.
+    // RunViewModel.AppendLog, which reads the mirrored VM property rather than this field.
     public bool LogVerbose { get; set; } = false;
     public bool FixGarbledText { get; set; } = true;
 

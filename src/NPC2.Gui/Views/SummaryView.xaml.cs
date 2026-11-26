@@ -16,7 +16,7 @@ using System.Windows.Threading;
 
 namespace NPC2.Gui.Views
 {
-    public partial class SummaryView : ReactiveUserControl<VM_Summary>
+    public partial class SummaryView : ReactiveUserControl<SummaryViewModel>
     {
         private const double _minZoomPercentage = 1.0;
         private const double _maxZoomPercentage = 1000.0;
@@ -29,7 +29,7 @@ namespace NPC2.Gui.Views
             // This manual ViewModel resolution is acceptable if you're not using a navigation framework.
             if (this.DataContext == null)
             {
-                ViewModel = Locator.Current.GetService<VM_Summary>();
+                ViewModel = Locator.Current.GetService<SummaryViewModel>();
                 DataContext = ViewModel;
             }
 
@@ -99,7 +99,7 @@ namespace NPC2.Gui.Views
 
         private void RefreshMugshotImageSizes()
         {
-            if (ViewModel?.GalleryItems == null || ViewModel.ViewMode != VM_Summary.SummaryViewMode.Gallery) return;
+            if (ViewModel?.GalleryItems == null || ViewModel.ViewMode != SummaryViewModel.SummaryViewMode.Gallery) return;
 
             var imagesToProcess = ViewModel.GalleryItems.OfType<IHasMugshotImage>().ToList();
             if (!imagesToProcess.Any()) return;
