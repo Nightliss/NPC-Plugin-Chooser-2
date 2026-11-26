@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC_Plugin_Chooser_2.Models;
@@ -382,7 +381,7 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
             if (enabledKeys.Count == 0) return false;
             try
             {
-                var keys = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
+                var keys = NpcRenderRules.SelectEnabledLoadOrderPluginsToIndex(
                         enabledKeys.Select(k => (k, true)),
                         _env.BaseGamePlugins,
                         _env.CreationClubPlugins)

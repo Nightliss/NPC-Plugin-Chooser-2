@@ -265,7 +265,7 @@ namespace NPC_Plugin_Chooser_2
         private async Task<IContainer> InitializeCoreApplicationAsync(VM_SplashScreen splashVM)
         {
             splashVM.UpdateProgress(5, "Configuring type descriptors...");
-            TypeDescriptor.AddAttributes(typeof(FormKey), new TypeConverterAttribute(typeof(FormKeyTypeConverter)));
+            FormKeyTypeConverter.Register();
 
             splashVM.UpdateProgress(10, "Setting up HTTP services...");
             var services = new ServiceCollection();

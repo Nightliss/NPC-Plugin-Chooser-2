@@ -14,6 +14,10 @@ using System.Collections.Generic;
 
 public class FormKeyTypeConverter : TypeConverter
 {
+    /// <summary>Newtonsoft reads FormKey dictionary keys of Settings.json through this converter; call once at startup.</summary>
+    public static void Register() =>
+        TypeDescriptor.AddAttributes(typeof(FormKey), new TypeConverterAttribute(typeof(FormKeyTypeConverter)));
+
     // The regex expects a string without the surrounding brackets, so you add them if needed.
     private static readonly Regex formatRegex = new Regex(
         @"^(?<key>[0-9A-Fa-f]{6}):(?<filename>.+)\.(?<ext>esp|esm|esl)$",

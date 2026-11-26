@@ -1962,20 +1962,7 @@ public class NpcMeshResolver
         IEnumerable<(ModKey Key, bool Enabled)>? loadOrder,
         IEnumerable<ModKey>? baseGamePlugins,
         IEnumerable<ModKey>? creationClubPlugins)
-    {
-        var keys = new HashSet<ModKey>();
-        if (loadOrder == null) return keys;
-
-        foreach (var (key, enabled) in loadOrder)
-        {
-            if (enabled) keys.Add(key);
-        }
-
-        if (baseGamePlugins != null) keys.ExceptWith(baseGamePlugins);
-        if (creationClubPlugins != null) keys.ExceptWith(creationClubPlugins);
-        keys.Remove(ModKey.Null);
-        return keys;
-    }
+        => NpcRenderRules.SelectEnabledLoadOrderPluginsToIndex(loadOrder, baseGamePlugins, creationClubPlugins);
 
     /// <summary>
     /// The game-relative asset paths of every fallback-eligible override

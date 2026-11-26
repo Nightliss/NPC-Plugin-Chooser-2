@@ -50,6 +50,9 @@ public class EnvironmentStateProvider : ReactiveObject
     // so building the environment never memory-maps (and thus never locks) a previously generated
     // output plugin that a mod manager has enabled in the load order.
     public string? OutputModFolderPath { get; private set; }
+
+    /// <summary>Plugins.txt-style load order file used in place of Mutagen's per-OS discovery.</summary>
+    public string? LoadOrderFileOverride { get; set; }
     
     // Additional properties (for logging and diagnostics)
     [Reactive] public string CreationClubListingsFilePath { get; set; } = string.Empty;
@@ -181,7 +184,7 @@ public class EnvironmentStateProvider : ReactiveObject
         {
             builder = builder.WithTargetDataFolder(_targetDataFolderPath);
         }
-        builder = WithCreationClubListingsNextToDataFolder(builder);
+        builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride);
 
         var validatedName = Path.GetFileNameWithoutExtension(OutputPluginName);
         
@@ -371,20 +374,25 @@ public class EnvironmentStateProvider : ReactiveObject
     // configured, so hand that one to Mutagen whenever it exists. Preferring it over the
     // registry also keeps a stale registry entry (old install still on disk) from
     // supplying a different game's CC list.
-    private GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithCreationClubListingsNextToDataFolder(
-        GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder)
-        => WithCreationClubListingsPath(builder, FindCreationClubListingsNextToDataFolder());
-
     internal static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithCreationClubListingsPath(
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath)
+        => WithInjections(builder, cccPath, null);
+
+    private static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithInjections(
+        GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath, string? loadOrderFile)
     {
-        if (cccPath == null) return builder;
+        if (cccPath == null && loadOrderFile == null) return builder;
 
         // The resolver is consulted for every DI component the builder constructs; returning
         // null for the others leaves Mutagen's defaults in place.
-        var injection = new CreationClubListingsPathInjection(new FilePath(cccPath));
+        var cccInjection = cccPath == null ? null : new CreationClubListingsPathInjection(new FilePath(cccPath));
+        var loadOrderInjection = loadOrderFile == null ? null : new PluginListingsPathInjection(new FilePath(loadOrderFile));
         return builder.WithResolver(type =>
-            type == typeof(ICreationClubListingsPathProvider) ? injection : null);
+        {
+            if (cccInjection != null && type == typeof(ICreationClubListingsPathProvider)) return cccInjection;
+            if (loadOrderInjection != null && type == typeof(IPluginListingsPathContext)) return loadOrderInjection;
+            return null;
+        });
     }
 
     private string? FindCreationClubListingsNextToDataFolder()
@@ -529,7 +537,7 @@ public class EnvironmentStateProvider : ReactiveObject
             {
                 builder = builder.WithTargetDataFolder(_targetDataFolderPath);
             }
-            builder = WithCreationClubListingsNextToDataFolder(builder);
+            builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride);
 
             // Only OnlyEnabledAndExisting() — the set the game actually loads. No
             // TrimDependentPlugins, no WithOutputMod: the deployed output plugin and any
