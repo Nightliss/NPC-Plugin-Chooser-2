@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Windows;
 using NPC2.Gui.ViewModels;
 
@@ -28,8 +26,15 @@ public partial class EasyNpcTransferWindow : Window
         var window = new EasyNpcTransferWindow { DataContext = vm, Title = options.Title };
         // DataGrid columns are not in the visual tree, so their headers cannot bind to the VM.
         window.NewColumn.Header = vm.NewHeader;
-        if (vm.CurrentHeader == null) window.CurrentColumn.Visibility = Visibility.Collapsed;
-        else window.CurrentColumn.Header = vm.CurrentHeader;
+        if (vm.CurrentHeader == null)
+        {
+            window.CurrentColumn.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            window.CurrentColumn.Header = vm.CurrentHeader;
+        }
+
         TrySetOwner(window);
 
         bool? result = window.ShowDialog();
@@ -42,7 +47,7 @@ public partial class EasyNpcTransferWindow : Window
     {
         try
         {
-            var owner = Application.Current?.MainWindow
+            Window? owner = Application.Current?.MainWindow
                         ?? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
             if (owner != null && owner != window && owner.IsLoaded)
             {

@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
@@ -30,7 +29,7 @@ public class FaceTintSourceOracleTests
 
     private static void WriteFile(string root, string rel, byte[] bytes)
     {
-        var path = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
+        string path = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
     }
@@ -50,8 +49,8 @@ public class FaceTintSourceOracleTests
 
     private static void WriteArchive(string path, string archiveRelPath, byte[] bytes)
     {
-        var folder = Path.GetDirectoryName(archiveRelPath)!;
-        var name = Path.GetFileName(archiveRelPath);
+        string folder = Path.GetDirectoryName(archiveRelPath)!;
+        string name = Path.GetFileName(archiveRelPath);
         BsaFixtureWriter.Write(path, new[]
         {
             (folder, (IReadOnlyList<(string Name, byte[] Data)>)new[] { (name, bytes) }),
@@ -62,11 +61,11 @@ public class FaceTintSourceOracleTests
     public void GuestFace_DeliveredTintEqualsTheDonorsFile_IsVerified()
     {
         using var tmp = new TempDir("tintoracle");
-        var mod = tmp.Dir("mod"); var data = tmp.Dir("data"); var output = tmp.Dir("out");
+        string mod = tmp.Dir("mod"); string data = tmp.Dir("data"); string output = tmp.Dir("out");
         WriteFile(mod, FaceTintSourceOracle.TintRelPath(Gerdur), DonorTint);
         WriteFile(output, FaceTintSourceOracle.TintRelPath(Delphine), DonorTint);
 
-        var v = VerdictFor(ConfigWithMod(mod), data, output, Delphine);
+        FaceTintSourceOracle.Verdict v = VerdictFor(ConfigWithMod(mod), data, output, Delphine);
 
         v.Outcome.Should().Be(FaceTintSourceOracle.Outcome.Verified);
         v.FreshHash.Should().Be(v.SourceHash);
@@ -78,12 +77,12 @@ public class FaceTintSourceOracleTests
         // The realistic failure: the guest face was not applied and the target kept a tint that is
         // perfectly valid, just not the donor's. The mod ships both, so only the selection tells them apart.
         using var tmp = new TempDir("tintoracle");
-        var mod = tmp.Dir("mod"); var data = tmp.Dir("data"); var output = tmp.Dir("out");
+        string mod = tmp.Dir("mod"); string data = tmp.Dir("data"); string output = tmp.Dir("out");
         WriteFile(mod, FaceTintSourceOracle.TintRelPath(Gerdur), DonorTint);
         WriteFile(mod, FaceTintSourceOracle.TintRelPath(Delphine), OtherTint);
         WriteFile(output, FaceTintSourceOracle.TintRelPath(Delphine), OtherTint);
 
-        var v = VerdictFor(ConfigWithMod(mod), data, output, Delphine);
+        FaceTintSourceOracle.Verdict v = VerdictFor(ConfigWithMod(mod), data, output, Delphine);
 
         v.Outcome.Should().Be(FaceTintSourceOracle.Outcome.Mismatch);
         v.FreshHash.Should().NotBe(v.SourceHash);
@@ -93,8 +92,8 @@ public class FaceTintSourceOracleTests
     public void OneChangedByte_IsAMismatch()
     {
         using var tmp = new TempDir("tintoracle");
-        var mod = tmp.Dir("mod"); var data = tmp.Dir("data"); var output = tmp.Dir("out");
-        var altered = (byte[])DonorTint.Clone();
+        string mod = tmp.Dir("mod"); string data = tmp.Dir("data"); string output = tmp.Dir("out");
+        byte[] altered = (byte[])DonorTint.Clone();
         altered[2048] ^= 0x01;
         WriteFile(mod, FaceTintSourceOracle.TintRelPath(Gerdur), DonorTint);
         WriteFile(output, FaceTintSourceOracle.TintRelPath(Delphine), altered);
@@ -107,7 +106,7 @@ public class FaceTintSourceOracleTests
     public void NothingDelivered_IsReportedAndNotJudged()
     {
         using var tmp = new TempDir("tintoracle");
-        var mod = tmp.Dir("mod"); var data = tmp.Dir("data"); var output = tmp.Dir("out");
+        string mod = tmp.Dir("mod"); string data = tmp.Dir("data"); string output = tmp.Dir("out");
         WriteFile(mod, FaceTintSourceOracle.TintRelPath(Gerdur), DonorTint);
 
         VerdictFor(ConfigWithMod(mod), data, output, Delphine)
@@ -118,10 +117,10 @@ public class FaceTintSourceOracleTests
     public void ModDoesNotShipTheDonorsTint_IsUnresolved_NotAMismatch()
     {
         using var tmp = new TempDir("tintoracle");
-        var mod = tmp.Dir("mod"); var data = tmp.Dir("data"); var output = tmp.Dir("out");
+        string mod = tmp.Dir("mod"); string data = tmp.Dir("data"); string output = tmp.Dir("out");
         WriteFile(output, FaceTintSourceOracle.TintRelPath(Delphine), DonorTint);
 
-        var v = VerdictFor(ConfigWithMod(mod), data, output, Delphine);
+        FaceTintSourceOracle.Verdict v = VerdictFor(ConfigWithMod(mod), data, output, Delphine);
 
         v.Outcome.Should().Be(FaceTintSourceOracle.Outcome.SourceUnresolved);
         v.SourceHash.Should().BeNull("an oracle with no source must not invent one");
@@ -131,13 +130,13 @@ public class FaceTintSourceOracleTests
     public void SkyPatcherOutput_IsReadUnderTheSurrogatesFormKey()
     {
         using var tmp = new TempDir("tintoracle");
-        var mod = tmp.Dir("mod"); var data = tmp.Dir("data"); var output = tmp.Dir("out");
+        string mod = tmp.Dir("mod"); string data = tmp.Dir("data"); string output = tmp.Dir("out");
         var surrogate = FormKey.Factory("000802:NPC.esp");
         WriteFile(mod, FaceTintSourceOracle.TintRelPath(Gerdur), DonorTint);
         WriteFile(output, FaceTintSourceOracle.TintRelPath(surrogate), DonorTint);
         var map = new Dictionary<FormKey, FormKey> { [Delphine] = surrogate };
 
-        var v = VerdictFor(ConfigWithMod(mod), data, output, Delphine, map);
+        FaceTintSourceOracle.Verdict v = VerdictFor(ConfigWithMod(mod), data, output, Delphine, map);
 
         v.Outcome.Should().Be(FaceTintSourceOracle.Outcome.Verified);
         v.FreshRel.Should().Be("textures/actors/character/facegendata/facetint/npc.esp/00000802.dds");
@@ -147,12 +146,12 @@ public class FaceTintSourceOracleTests
     public void BaseGame_SourceIsReadFromTheGamesArchive()
     {
         using var tmp = new TempDir("tintoracle");
-        var data = tmp.Dir("data"); var output = tmp.Dir("out");
-        var inArchive = FaceTintSourceOracle.TintRelPath(Tullius).Replace('/', '\\');
+        string data = tmp.Dir("data"); string output = tmp.Dir("out");
+        string inArchive = FaceTintSourceOracle.TintRelPath(Tullius).Replace('/', '\\');
         WriteArchive(Path.Combine(data, "Skyrim - Textures0.bsa"), inArchive, DonorTint);
         WriteFile(output, FaceTintSourceOracle.TintRelPath(Lucan), DonorTint);
 
-        var v = VerdictFor(new GoldenOutputConfig(), data, output, Lucan);
+        FaceTintSourceOracle.Verdict v = VerdictFor(new GoldenOutputConfig(), data, output, Lucan);
 
         v.Outcome.Should().Be(FaceTintSourceOracle.Outcome.Verified);
         v.Detail.Should().Contain("Skyrim - Textures0.bsa");
@@ -167,8 +166,8 @@ public class FaceTintSourceOracleTests
     public void BaseGame_TwoArchivesDisagree_IsUnresolved()
     {
         using var tmp = new TempDir("tintoracle");
-        var data = tmp.Dir("data"); var output = tmp.Dir("out");
-        var inArchive = FaceTintSourceOracle.TintRelPath(Tullius).Replace('/', '\\');
+        string data = tmp.Dir("data"); string output = tmp.Dir("out");
+        string inArchive = FaceTintSourceOracle.TintRelPath(Tullius).Replace('/', '\\');
         WriteArchive(Path.Combine(data, "Skyrim - Textures0.bsa"), inArchive, DonorTint);
         WriteArchive(Path.Combine(data, "Skyrim - Textures1.bsa"), inArchive, OtherTint);
         WriteFile(output, FaceTintSourceOracle.TintRelPath(Lucan), DonorTint);

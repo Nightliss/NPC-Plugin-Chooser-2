@@ -4,8 +4,8 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
@@ -46,8 +46,12 @@ public class CrossModRemapScopeTests
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
-        var fn = key.FileName.String;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
+        string fn = key.FileName.String;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);
     }
@@ -61,35 +65,35 @@ public class CrossModRemapScopeTests
     [InlineData(true)]  // SkyPatcher mode
     public async Task OneModsMerge_DoesNotRewriteAnotherModsPatchedRecords(bool skyPatcherMode)
     {
-        var root = Path.Combine(Path.GetTempPath(), "NpcRemapScope_" + Guid.NewGuid().ToString("N"));
-        var innocentFolder = Path.Combine(root, "InnocentMod");
-        var mergingFolder = Path.Combine(root, "MergingMod");
-        var outDir = Path.Combine(root, "Output");
-        var envOutDir = Path.Combine(root, "EnvOutput");
+        string root = Path.Combine(Path.GetTempPath(), "NpcRemapScope_" + Guid.NewGuid().ToString("N"));
+        string innocentFolder = Path.Combine(root, "InnocentMod");
+        string mergingFolder = Path.Combine(root, "MergingMod");
+        string outDir = Path.Combine(root, "Output");
+        string envOutDir = Path.Combine(root, "EnvOutput");
 
         try
         {
             var baseKey = ModKey.FromFileName("NPC2Scope.esp");
             var innocentKey = ModKey.FromFileName("NPC2ScopeInnocent.esp");
             var mergingKey = ModKey.FromFileName("NPC2ScopeMerging.esp");
-            var writeOrder = BaseMasters.Concat(new[] { baseKey, innocentKey, mergingKey }).ToArray();
+            ModKey[] writeOrder = BaseMasters.Concat(new[] { baseKey, innocentKey, mergingKey }).ToArray();
 
             // --- base: a shared race plus plain NPCs on it, one per appearance mod -------------
             // The race lives in the BASE plugin, i.e. it belongs to neither appearance mod. That is
             // the property that matters: the merging mod duplicates a record it does not own, so the
             // FormKey entering the remap map is one OTHER mods' NPCs also reference.
             var baseMod = new SkyrimMod(baseKey, SkyrimRelease.SkyrimSE);
-            var sharedRace = baseMod.Races.AddNew();
+            Race sharedRace = baseMod.Races.AddNew();
             sharedRace.EditorID = "NPC2Scope_SharedRace";
             sharedRace.Flags |= Race.Flag.FaceGenHead; // or screening drops every NPC on it
 
             Npc AddBaseNpc(string edid)
             {
-                var hp = baseMod.HeadParts.AddNew();
+                HeadPart hp = baseMod.HeadParts.AddNew();
                 hp.EditorID = edid + "_HP";
                 hp.Type = HeadPart.TypeEnum.Face;
 
-                var n = baseMod.Npcs.AddNew();
+                Npc n = baseMod.Npcs.AddNew();
                 n.EditorID = edid;
                 n.Name = edid;
                 n.Race.SetTo(sharedRace.FormKey);
@@ -97,29 +101,29 @@ public class CrossModRemapScopeTests
                 return n;
             }
 
-            var innocentNpc = AddBaseNpc("NPC2Scope_Innocent");
+            Npc innocentNpc = AddBaseNpc("NPC2Scope_Innocent");
             // The merging mod needs TWO NPCs: its first NPC is what puts the vanilla race into the
             // duplicate map (override handling runs after that NPC's merge), and the whole-mod
             // remap that leaked ran during the SECOND NPC's merge.
-            var mergingNpcA = AddBaseNpc("NPC2Scope_MergingA");
-            var mergingNpcB = AddBaseNpc("NPC2Scope_MergingB");
+            Npc mergingNpcA = AddBaseNpc("NPC2Scope_MergingA");
+            Npc mergingNpcB = AddBaseNpc("NPC2Scope_MergingB");
 
-            var basePath = Path.Combine(root, "Base", baseKey.FileName);
+            string basePath = Path.Combine(root, "Base", baseKey.FileName);
             WriteMod(baseMod, basePath, writeOrder);
 
             // --- innocent mod: a plain appearance override, nothing to merge -------------------
             var innocentMod = new SkyrimMod(innocentKey, SkyrimRelease.SkyrimSE);
-            var innocentOverride = innocentMod.Npcs.GetOrAddAsOverride(innocentNpc);
+            Npc innocentOverride = innocentMod.Npcs.GetOrAddAsOverride(innocentNpc);
             innocentOverride.Height = 1.05f;
             WriteMod(innocentMod, Path.Combine(innocentFolder, innocentKey.FileName), writeOrder);
 
             // --- merging mod: overrides the SHARED race, and Include As New duplicates it -------
             var mergingMod = new SkyrimMod(mergingKey, SkyrimRelease.SkyrimSE);
-            var raceOverride = mergingMod.Races.GetOrAddAsOverride(sharedRace);
+            Race raceOverride = mergingMod.Races.GetOrAddAsOverride(sharedRace);
             raceOverride.Description = "overridden"; // any edit; it just has to be a real override
-            foreach (var npc in new[] { mergingNpcA, mergingNpcB })
+            foreach (Npc? npc in new[] { mergingNpcA, mergingNpcB })
             {
-                var o = mergingMod.Npcs.GetOrAddAsOverride(npc);
+                Npc o = mergingMod.Npcs.GetOrAddAsOverride(npc);
                 o.Height = 1.1f;
             }
 
@@ -213,13 +217,13 @@ public class CrossModRemapScopeTests
             };
 
             Directory.CreateDirectory(outDir);
-            var run = await GoldenPatchRunner.RunAsync(provider, settings);
+            GoldenPatchResult run = await GoldenPatchRunner.RunAsync(provider, settings);
             _output.WriteLine("--- RUN LOG ---\n" + run.Log + "\n--- END RUN LOG ---");
 
-            var outPlugin = Path.Combine(outDir, "NPC.esp");
+            string outPlugin = Path.Combine(outDir, "NPC.esp");
             File.Exists(outPlugin).Should().BeTrue("the patcher must write an output plugin");
 
-            using var outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
             ISkyrimModGetter outMod = outHandle;
 
             _output.WriteLine("output records: " + string.Join(", ",
@@ -233,7 +237,7 @@ public class CrossModRemapScopeTests
                 "Include As New must duplicate the merging mod's race override, or this fixture " +
                 "never reproduces the condition");
 
-            var innocentOut = outMod.Npcs.SingleOrDefault(n =>
+            INpcGetter? innocentOut = outMod.Npcs.SingleOrDefault(n =>
                 n.EditorID != null && n.EditorID.StartsWith("NPC2Scope_Innocent", StringComparison.Ordinal));
             innocentOut.Should().NotBeNull("the innocent mod's NPC must be in the output");
 
@@ -254,7 +258,7 @@ public class CrossModRemapScopeTests
         }
         finally
         {
-            try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { /* overlay may hold a map */ }
+            try { if (Directory.Exists(root)) { Directory.Delete(root, true); } } catch { /* overlay may hold a map */ }
         }
     }
 
@@ -266,7 +270,7 @@ public class CrossModRemapScopeTests
 
     private static void WriteFaceGen(string modFolder, FormKey npcKey)
     {
-        var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(npcKey, regularized: true);
+        (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(npcKey, regularized: true);
         WriteText(Path.Combine(modFolder, meshRel), "npc2-remapscope-nif");
         WriteText(Path.Combine(modFolder, texRel), "npc2-remapscope-dds");
     }

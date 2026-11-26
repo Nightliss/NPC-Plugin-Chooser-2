@@ -1,8 +1,7 @@
-using System.Collections.Generic;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -74,11 +73,11 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void RecordMergedRecordOrigin_ThenLookup_ReturnsStoredProvenance()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.RecordMergedRecordOrigin(Src1, Out1, "Donor");
 
-        handler.TryGetMergedRecordOrigin(Out1, out var origin).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin origin).Should().BeTrue();
         origin.SourceFormKey.Should().Be(Src1);
         origin.SourceEditorId.Should().Be("Donor");
     }
@@ -86,11 +85,11 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void RecordMergedRecordOrigin_AllowsNullEditorId()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.RecordMergedRecordOrigin(Src1, Out1, null);
 
-        handler.TryGetMergedRecordOrigin(Out1, out var origin).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin origin).Should().BeTrue();
         origin.SourceFormKey.Should().Be(Src1);
         origin.SourceEditorId.Should().BeNull();
     }
@@ -98,9 +97,9 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void TryGetMergedRecordOrigin_Unknown_ReturnsFalseWithDefaultOrigin()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
-        handler.TryGetMergedRecordOrigin(Out1, out var origin).Should().BeFalse();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin origin).Should().BeFalse();
         origin.SourceFormKey.Should().Be(FormKey.Null);
         origin.SourceEditorId.Should().BeNull();
     }
@@ -108,19 +107,19 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void RecordMergedRecordOrigin_NullOutputFormKey_IsNoOp()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.RecordMergedRecordOrigin(Src1, FormKey.Null, "Donor");
 
         // Nothing was recorded; the null output key resolves nothing.
-        handler.TryGetMergedRecordOrigin(FormKey.Null, out var origin).Should().BeFalse();
+        handler.TryGetMergedRecordOrigin(FormKey.Null, out RecordHandler.MergedRecordOrigin origin).Should().BeFalse();
         origin.SourceEditorId.Should().BeNull();
     }
 
     [Fact]
     public void RecordMergedRecordOrigin_NullSourceFormKey_IsNoOp()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.RecordMergedRecordOrigin(FormKey.Null, Out1, "Donor");
 
@@ -130,12 +129,12 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void RecordMergedRecordOrigin_FirstWins_LaterCallForSameOutputKeyIgnored()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.RecordMergedRecordOrigin(Src1, Out1, "FirstSource");
         handler.RecordMergedRecordOrigin(Src2, Out1, "SecondSource");
 
-        handler.TryGetMergedRecordOrigin(Out1, out var origin).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin origin).Should().BeTrue();
         origin.SourceFormKey.Should().Be(Src1, "output FormKeys are unique so the root source is retained");
         origin.SourceEditorId.Should().Be("FirstSource");
     }
@@ -143,13 +142,13 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void RecordMergedRecordOrigin_DistinctOutputKeys_TrackedIndependently()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.RecordMergedRecordOrigin(Src1, Out1, "A");
         handler.RecordMergedRecordOrigin(Src2, Out2, "B");
 
-        handler.TryGetMergedRecordOrigin(Out1, out var o1).Should().BeTrue();
-        handler.TryGetMergedRecordOrigin(Out2, out var o2).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin o1).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out2, out RecordHandler.MergedRecordOrigin o2).Should().BeTrue();
         o1.SourceFormKey.Should().Be(Src1);
         o2.SourceFormKey.Should().Be(Src2);
     }
@@ -161,7 +160,7 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ResetMergedRecordTracking_ClearsAllProvenance()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         handler.RecordMergedRecordOrigin(Src1, Out1, "A");
         handler.RecordMergedRecordOrigin(Src2, Out2, "B");
 
@@ -174,14 +173,14 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ResetMergedRecordTracking_AllowsReRecordingAfterReset()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         handler.RecordMergedRecordOrigin(Src1, Out1, "First");
         handler.ResetMergedRecordTracking();
 
         // After a reset the same output key is no longer "first-seen", so a new source sticks.
         handler.RecordMergedRecordOrigin(Src2, Out1, "Second");
 
-        handler.TryGetMergedRecordOrigin(Out1, out var origin).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin origin).Should().BeTrue();
         origin.SourceFormKey.Should().Be(Src2);
         origin.SourceEditorId.Should().Be("Second");
     }
@@ -189,8 +188,8 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ResetMergedRecordTracking_OnEmptyMap_IsSafe()
     {
-        var handler = MakeHandler();
-        var act = () => handler.ResetMergedRecordTracking();
+        RecordHandler handler = MakeHandler();
+        Action act = () => handler.ResetMergedRecordTracking();
         act.Should().NotThrow();
         handler.TryGetMergedRecordOrigin(Out1, out _).Should().BeFalse();
     }
@@ -206,11 +205,11 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ProtectRecordFromDuplication_SeedsIdentityRemap()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.ProtectRecordFromDuplication(Src1);
 
-        var map = Mappings(handler);
+        Dictionary<FormKey, FormKey> map = Mappings(handler);
         map.Should().ContainKey(Src1);
         map[Src1].Should().Be(Src1, "the record is remapped to itself so it is treated as already handled");
     }
@@ -218,7 +217,7 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ProtectRecordFromDuplication_NullFormKey_IsNoOp()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.ProtectRecordFromDuplication(FormKey.Null);
 
@@ -228,8 +227,8 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ProtectRecordFromDuplication_DoesNotOverwriteExistingMapping()
     {
-        var handler = MakeHandler();
-        var map = Mappings(handler);
+        RecordHandler handler = MakeHandler();
+        Dictionary<FormKey, FormKey> map = Mappings(handler);
         // Pre-seed a NON-identity mapping for Src1 (as the merge walker would do for a
         // record that was actually deep-copied into a new output FormKey).
         map[Src1] = Out1;
@@ -242,12 +241,12 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ProtectRecordFromDuplication_IsIdempotent()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
         handler.ProtectRecordFromDuplication(Src1);
         handler.ProtectRecordFromDuplication(Src1);
 
-        var map = Mappings(handler);
+        Dictionary<FormKey, FormKey> map = Mappings(handler);
         map.Should().HaveCount(1);
         map[Src1].Should().Be(Src1);
     }
@@ -255,7 +254,7 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ResetMapping_ClearsDuplicateInMappingsAndTraversedLinks()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         handler.ProtectRecordFromDuplication(Src1);
         handler.ProtectRecordFromDuplication(Src2);
         Mappings(handler).Should().HaveCount(2);
@@ -270,7 +269,7 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void ResetMapping_DoesNotAffectMergedRecordOrigins()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         handler.RecordMergedRecordOrigin(Src1, Out1, "A");
         handler.ProtectRecordFromDuplication(Src2);
 
@@ -278,15 +277,15 @@ public class RecordHandlerBookkeepingTests
 
         // The per-batch ResetMapping must NOT touch the run-scoped provenance map.
         Mappings(handler).Should().BeEmpty();
-        handler.TryGetMergedRecordOrigin(Out1, out var origin).Should().BeTrue();
+        handler.TryGetMergedRecordOrigin(Out1, out RecordHandler.MergedRecordOrigin origin).Should().BeTrue();
         origin.SourceFormKey.Should().Be(Src1);
     }
 
     [Fact]
     public void ResetMapping_OnEmptyHandler_IsSafe()
     {
-        var handler = MakeHandler();
-        var act = () => handler.ResetMapping();
+        RecordHandler handler = MakeHandler();
+        Action act = () => handler.ResetMapping();
         act.Should().NotThrow();
     }
 
@@ -327,7 +326,7 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void NormalizePath_PlainFileName_FullyQualifiesAndUppercases()
     {
-        var result = Normalize("Plugin.esp");
+        string result = Normalize("Plugin.esp");
         result.Should().EndWith("PLUGIN.ESP");
         // GetFullPath qualifies against the current directory -> an absolute, rooted path.
         System.IO.Path.IsPathRooted(result).Should().BeTrue();
@@ -337,7 +336,7 @@ public class RecordHandlerBookkeepingTests
     public void NormalizePath_InvalidPath_FallsBackToUpperInvariant()
     {
         // Embedded null char makes GetFullPath throw; the catch returns ToUpperInvariant().
-        var bad = "bad\0path.esp";
+        string bad = "bad\0path.esp";
         Normalize(bad).Should().Be(bad.ToUpperInvariant());
     }
 
@@ -367,7 +366,7 @@ public class RecordHandlerBookkeepingTests
     [Fact]
     public void GetStatusReport_NoLinkCaches_ReturnsEmptyMessage()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         handler.GetStatusReport().Should().Be("No plugins link caches currently created.");
     }
 }

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
@@ -35,7 +34,11 @@ public class AppearanceRaceRuleTests : IClassFixture<GoldenEnvFixture>
 
     private bool Skip()
     {
-        if (_env.Available) return false;
+        if (_env.Available)
+        {
+            return false;
+        }
+
         _output.WriteLine("SKIPPED: " + _env.SkipReason);
         return true;
     }
@@ -91,19 +94,22 @@ public class AppearanceRaceRuleTests : IClassFixture<GoldenEnvFixture>
     [MemberData(nameof(Specimens))]
     public void Rule_MatchesInGameVerifiedVerdict(FormKey npcFormKey, bool expectedValid, string why)
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
 
-        var provider = _env.Env!.Provider;
+        EnvironmentStateProvider provider = _env.Env!.Provider;
         var aux = new Auxilliary(provider);
 
-        provider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out var npc).Should().BeTrue(
+        provider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out INpcGetter? npc).Should().BeTrue(
             $"{npcFormKey} ({why}) must exist in the test load order");
 
         INpcGetter? Resolve(FormKey fk) =>
-            provider.LinkCache.TryResolve<INpcGetter>(fk, out var g) ? g : null;
+            provider.LinkCache.TryResolve<INpcGetter>(fk, out INpcGetter? g) ? g : null;
 
-        var isValid = aux.IsValidAppearanceRace(npc!.Race.FormKey, npc, null,
-            out var rejectionMessage, out _, resolveNpc: Resolve);
+        bool isValid = aux.IsValidAppearanceRace(npc!.Race.FormKey, npc, null,
+            out string? rejectionMessage, out _, resolveNpc: Resolve);
 
         _output.WriteLine($"{npcFormKey} [{npc.EditorID}] -> valid={isValid} {rejectionMessage}");
         isValid.Should().Be(expectedValid, $"{npc.EditorID} is {why}");
@@ -122,26 +128,38 @@ public class AppearanceRaceRuleTests : IClassFixture<GoldenEnvFixture>
     [Fact]
     public void TerminusResolution_ChangesTheVerdictForRecordsWithAnInertRaceField()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
 
-        var provider = _env.Env!.Provider;
+        EnvironmentStateProvider provider = _env.Env!.Provider;
         var aux = new Auxilliary(provider);
 
         INpcGetter? Resolve(FormKey fk) =>
-            provider.LinkCache.TryResolve<INpcGetter>(fk, out var g) ? g : null;
+            provider.LinkCache.TryResolve<INpcGetter>(fk, out INpcGetter? g) ? g : null;
 
         INpcGetter? specimen = null;
         string ownRaceRejection = string.Empty;
 
-        foreach (var npc in provider.LoadOrder.PriorityOrder.Npc().WinningOverrides())
+        foreach (INpcGetter npc in provider.LoadOrder.PriorityOrder.Npc().WinningOverrides())
         {
-            if (!Auxilliary.IsValidTemplatedNpc(npc)) continue;
+            if (!Auxilliary.IsValidTemplatedNpc(npc))
+            {
+                continue;
+            }
 
             // Judged on its own (inert) race field.
-            if (aux.IsValidAppearanceRace(npc.Race.FormKey, npc, null, out var ownMessage, out _)) continue;
+            if (aux.IsValidAppearanceRace(npc.Race.FormKey, npc, null, out string? ownMessage, out _))
+            {
+                continue;
+            }
 
             // Judged on the record that actually renders.
-            if (!aux.IsValidAppearanceRace(npc.Race.FormKey, npc, null, out _, out _, resolveNpc: Resolve)) continue;
+            if (!aux.IsValidAppearanceRace(npc.Race.FormKey, npc, null, out _, out _, resolveNpc: Resolve))
+            {
+                continue;
+            }
 
             specimen = npc;
             ownRaceRejection = ownMessage;

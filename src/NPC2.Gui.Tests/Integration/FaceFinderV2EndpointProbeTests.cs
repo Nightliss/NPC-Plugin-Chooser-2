@@ -1,12 +1,10 @@
-using System.Globalization;
 using System.IO;
 using System.Net.Http;
-using System.Reflection;
 using FluentAssertions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
@@ -43,20 +41,20 @@ public class FaceFinderV2EndpointProbeTests
     [Fact]
     public async Task Probe_V2ModAndModsEndpoints_ReportShape()
     {
-        if (!IsLiveRunRequested(out var liveSkip))
+        if (!IsLiveRunRequested(out string? liveSkip))
         {
             _output.WriteLine("SKIPPED: " + liveSkip);
             return;
         }
 
-        var apiKey = Reflect.InvokeStatic<FaceFinderClient, string>("GetAPIKey")!;
+        string apiKey = Reflect.InvokeStatic<FaceFinderClient, string>("GetAPIKey")!;
         using var http = new HttpClient();
 
         // Grab a real modId to probe the per-mod faces endpoint with. Use the v1 mods walk
         // (the thing we're investigating replacing) just to source a valid id.
         using var tmp = new TempDir();
-        var client = MakeClient(new Settings(), tmp.Path);
-        var v1Mods = await client.GetAllModsAsync();
+        FaceFinderClient client = MakeClient(new Settings(), tmp.Path);
+        Dictionary<string, int> v1Mods = await client.GetAllModsAsync();
         _output.WriteLine($"v1 GetAllModsAsync returned {v1Mods.Count} mod(s).");
         int? sampleModId = v1Mods.Count > 0 ? v1Mods.Values.OrderBy(id => id).First() : (int?)null;
 
@@ -78,7 +76,7 @@ public class FaceFinderV2EndpointProbeTests
             _output.WriteLine("WARNING: no modId available; skipping the mod/faces probes.");
         }
 
-        foreach (var (label, uri) in probes)
+        foreach ((string? label, string? uri) in probes)
         {
             _output.WriteLine("");
             _output.WriteLine($"=== {label} ===");
@@ -88,8 +86,8 @@ public class FaceFinderV2EndpointProbeTests
             {
                 using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + uri));
                 req.Headers.Add("X-API-Key", apiKey);
-                using var resp = await http.SendAsync(req);
-                var body = await resp.Content.ReadAsStringAsync();
+                using HttpResponseMessage resp = await http.SendAsync(req);
+                string body = await resp.Content.ReadAsStringAsync();
 
                 _output.WriteLine($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}");
                 if (!resp.IsSuccessStatusCode)
@@ -142,7 +140,7 @@ public class FaceFinderV2EndpointProbeTests
 
         if (root is JObject obj)
         {
-            var keys = string.Join(", ", obj.Properties().Select(p => p.Name));
+            string keys = string.Join(", ", obj.Properties().Select(p => p.Name));
             var sb = new System.Text.StringBuilder();
             sb.Append($"Top level: OBJECT (envelope, v2-style). keys=[{keys}].");
 
@@ -152,11 +150,16 @@ public class FaceFinderV2EndpointProbeTests
             {
                 sb.Append($" results: array count={results.Count}, first element: {DescribeElement(results.FirstOrDefault())}.");
             }
-            var hasMore = obj["hasMore"] ?? obj["has_more"];
+            JToken? hasMore = obj["hasMore"] ?? obj["has_more"];
             if (hasMore != null)
+            {
                 sb.Append($" paging flag '{(obj["hasMore"] != null ? "hasMore" : "has_more")}'={hasMore} (type {hasMore.Type}).");
+            }
             else
+            {
                 sb.Append(" NO hasMore/has_more flag found.");
+            }
+
             return sb.ToString();
         }
 
@@ -165,8 +168,16 @@ public class FaceFinderV2EndpointProbeTests
 
     private static string DescribeElement(JToken? el)
     {
-        if (el is null) return "(none)";
-        if (el is JObject o) return "{ " + string.Join(", ", o.Properties().Select(p => p.Name + ":" + p.Value.Type)) + " }";
+        if (el is null)
+        {
+            return "(none)";
+        }
+
+        if (el is JObject o)
+        {
+            return "{ " + string.Join(", ", o.Properties().Select(p => p.Name + ":" + p.Value.Type)) + " }";
+        }
+
         return el.Type.ToString();
     }
 
@@ -175,7 +186,7 @@ public class FaceFinderV2EndpointProbeTests
 
     private static bool IsLiveRunRequested(out string skipReason)
     {
-        var raw = Environment.GetEnvironmentVariable(LiveEnvVar);
+        string? raw = Environment.GetEnvironmentVariable(LiveEnvVar);
         if (string.IsNullOrWhiteSpace(raw)
             || raw.Equals("0", StringComparison.Ordinal)
             || raw.Equals("false", StringComparison.OrdinalIgnoreCase))
@@ -191,7 +202,7 @@ public class FaceFinderV2EndpointProbeTests
 
     private static FaceFinderClient MakeClient(Settings settings, string cwd)
     {
-        var previous = Directory.GetCurrentDirectory();
+        string previous = Directory.GetCurrentDirectory();
         Directory.SetCurrentDirectory(cwd);
         try
         {

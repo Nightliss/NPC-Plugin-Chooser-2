@@ -1,17 +1,12 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using SkyRender;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -164,7 +159,10 @@ public sealed class ModIssueScanner
         Action<string, ModIssueScanResult>? onModCompleted = null)
     {
         var results = new Dictionary<string, ModIssueScanResult>(StringComparer.OrdinalIgnoreCase);
-        if (mods.Count == 0) return results;
+        if (mods.Count == 0)
+        {
+            return results;
+        }
 
         _cache.Load();
 
@@ -197,10 +195,13 @@ public sealed class ModIssueScanner
             var map = new Dictionary<string, IHeadPartGetter>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                foreach (var hp in _env.LoadOrder?.PriorityOrder.HeadPart().WinningOverrides()
+                foreach (IHeadPartGetter hp in _env.LoadOrder?.PriorityOrder.HeadPart().WinningOverrides()
                                    ?? Enumerable.Empty<IHeadPartGetter>())
                 {
-                    if (!string.IsNullOrEmpty(hp.EditorID)) map.TryAdd(hp.EditorID!, hp);
+                    if (!string.IsNullOrEmpty(hp.EditorID))
+                    {
+                        map.TryAdd(hp.EditorID!, hp);
+                    }
                 }
             }
             catch { /* typing orphan shapes is best-effort */ }
@@ -216,13 +217,13 @@ public sealed class ModIssueScanner
             for (int i = 0; i < mods.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                var target = mods[i];
-                var mod = target.Model;
+                ModScanTarget target = mods[i];
+                ModSetting mod = target.Model;
                 int baseNpcs = completedNpcs;
 
                 progress.Report(new ProgressInfo(baseNpcs, totalNpcs, mod.DisplayName));
 
-                var trees = await Task.Run(
+                List<LooseAssetTreeSnapshot> trees = await Task.Run(
                     () => ModIssuesCache.BuildLooseAssetTrees(mod.CorrespondingFolderPaths), ct)
                     .ConfigureAwait(false);
 
@@ -231,18 +232,22 @@ public sealed class ModIssueScanner
                 // on-disk state (the post-switch flow: pins changed, files did
                 // not). Without one, widen to a full scan — a partial result
                 // stored alone would erase every other NPC's rows.
-                var onlyNpcs = target.OnlyNpcs;
+                IReadOnlySet<FormKey>? onlyNpcs = target.OnlyNpcs;
                 ModIssueScanResult? baseline = null;
                 if (onlyNpcs != null)
                 {
-                    if (_cache.TryGetValid(mod.DisplayName, target.Snapshot, trees, out var b))
+                    if (_cache.TryGetValid(mod.DisplayName, target.Snapshot, trees, out ModIssueScanResult? b))
+                    {
                         baseline = b;
+                    }
                     else
+                    {
                         onlyNpcs = null;
+                    }
                 }
 
                 if (!ignoreCache && onlyNpcs == null &&
-                    _cache.TryGetValid(mod.DisplayName, target.Snapshot, trees, out var cached))
+                    _cache.TryGetValid(mod.DisplayName, target.Snapshot, trees, out ModIssueScanResult? cached))
                 {
                     results[mod.DisplayName] = cached;
                     completedNpcs = baseNpcs + Weight(target);
@@ -252,7 +257,7 @@ public sealed class ModIssueScanner
                     continue;
                 }
 
-                var result = await Task.Run(
+                ModIssueScanResult result = await Task.Run(
                     () => ScanModAsync(mod, target.Snapshot, trees, nifParseCache,
                         (j, n) => progress.Report(new ProgressInfo(baseNpcs + j, totalNpcs,
                             $"{mod.DisplayName} ({j}/{n} NPCs)")), ct, onlyNpcs), ct)
@@ -277,12 +282,20 @@ public sealed class ModIssueScanner
             // drop out, so a deleted mod's row disappears on the next rescan instead of
             // lingering as "mod not installed".
             int pruned = _cache.Prune(_settings.ModSettings.Where(IsEligible).Select(m => m.DisplayName));
-            if (anyStored || pruned > 0) await _cache.SaveAsync().ConfigureAwait(false);
+            if (anyStored || pruned > 0)
+            {
+                await _cache.SaveAsync().ConfigureAwait(false);
+            }
+
             progress.Report(new ProgressInfo(totalNpcs, totalNpcs, "Done."));
         }
         catch (OperationCanceledException)
         {
-            if (anyStored) await _cache.SaveAsync().ConfigureAwait(false);
+            if (anyStored)
+            {
+                await _cache.SaveAsync().ConfigureAwait(false);
+            }
+
             progress.Report(new ProgressInfo(completedNpcs, totalNpcs, "Cancelled."));
             throw;
         }
@@ -376,13 +389,19 @@ public sealed class ModIssueScanner
             try
             {
                 bool ok = await Task.Run(() => ScanNpc(mod, npcKey, nifParseCache, issues, ct), ct).ConfigureAwait(false);
-                if (!ok) Interlocked.Increment(ref failedNpcs);
+                if (!ok)
+                {
+                    Interlocked.Increment(ref failedNpcs);
+                }
             }
             finally
             {
                 gate.Release();
                 int done = Interlocked.Increment(ref completed);
-                if (done % 10 == 0 || done == npcKeys.Count) reportNpcProgress(done, npcKeys.Count);
+                if (done % 10 == 0 || done == npcKeys.Count)
+                {
+                    reportNpcProgress(done, npcKeys.Count);
+                }
             }
         }).ToList();
 
@@ -410,7 +429,7 @@ public sealed class ModIssueScanner
     {
         ct.ThrowIfCancellationRequested();
 
-        string npcName = mod.NpcFormKeysToDisplayName.TryGetValue(npcKey, out var n) ? n : npcKey.ToString();
+        string npcName = mod.NpcFormKeysToDisplayName.TryGetValue(npcKey, out string? n) ? n : npcKey.ToString();
         // Per-NPC dedupe: the same shape/texture miss can surface through several
         // body parts sharing one NIF.
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -424,7 +443,11 @@ public sealed class ModIssueScanner
             // recordPlugin joins the dedupe key: per-plugin dark-face verdicts share
             // one AffectedPath (the FaceGen NIF), and the second variant's row must
             // not be swallowed as a duplicate of the first.
-            if (!seen.Add($"{type}|{nifPath}|{shapeName}|{affectedPath}|{recordPlugin}")) return;
+            if (!seen.Add($"{type}|{nifPath}|{shapeName}|{affectedPath}|{recordPlugin}"))
+            {
+                return;
+            }
+
             issues.Add(new ModIssue
             {
                 Type = type,
@@ -456,9 +479,21 @@ public sealed class ModIssueScanner
 
         void CollectOutOfScope(string? gamePath, AssetSource? source, string referencer, bool isOutfit)
         {
-            if (source is not { ViaDataFolderFallback: true }) return;
-            if (string.IsNullOrWhiteSpace(gamePath)) return;
-            if (!Auxilliary.TryRegularizePath(gamePath!, out var rel) || string.IsNullOrWhiteSpace(rel)) return;
+            if (source is not { ViaDataFolderFallback: true })
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(gamePath))
+            {
+                return;
+            }
+
+            if (!Auxilliary.TryRegularizePath(gamePath!, out string? rel) || string.IsNullOrWhiteSpace(rel))
+            {
+                return;
+            }
+
             outOfScope.TryAdd(rel, (source, referencer, isOutfit));
         }
 
@@ -467,17 +502,23 @@ public sealed class ModIssueScanner
             // Same scope chain the mugshot renderer would use for this (mod, NPC).
             _assetResolver.SetAdditionalScopes(_resolver.BuildResolutionScopes(mod, npcKey));
 
-            var (npc, resolveHeadPart, resolveRace, npcFromModPlugins) =
+            (INpcGetter? npc, Func<FormKey, IHeadPartGetter?>? resolveHeadPart, Func<FormKey, IRaceGetter?>? resolveRace, bool npcFromModPlugins) =
                 _resolver.ResolveNpcForConsistency(npcKey, mod);
-            if (npc == null) return true; // Record-level problems are the Validator's domain.
+            if (npc == null)
+            {
+                return true; // Record-level problems are the Validator's domain.
+            }
 
             // Never-manifested NPCs (Player, chargen presets): nothing they carry can
             // render in game, so the whole scan is moot for them.
-            if (IsNeverManifestedNpc(npcKey, npc)) return true;
+            if (IsNeverManifestedNpc(npcKey, npc))
+            {
+                return true;
+            }
 
-            var appearanceKey = _resolver.ResolveAppearanceNpcKey(npcKey, mod);
+            FormKey appearanceKey = _resolver.ResolveAppearanceNpcKey(npcKey, mod);
             bool shouldHaveFaceGen = OutputValidator.SubjectShouldHaveOwnFaceGen(npc, resolveRace);
-            var (faceGenMeshRel, faceGenTintRel) = Auxilliary.GetFaceGenSubPathStrings(appearanceKey, regularized: true);
+            (string? faceGenMeshRel, string? faceGenTintRel) = Auxilliary.GetFaceGenSubPathStrings(appearanceKey, regularized: true);
 
             // FaceGen paths belong to the appearance TERMINUS: a Traits-templated NPC has
             // no face of its own and the whole template group misses the SAME file — say
@@ -493,8 +534,11 @@ public sealed class ModIssueScanner
                             + (templateNote == null ? "" : "\n" + templateNote));
             }
 
-            var paths = _resolver.Resolve(npcKey, mod);
-            if (paths == null) return true;
+            ResolvedNpcMeshPaths? paths = _resolver.Resolve(npcKey, mod);
+            if (paths == null)
+            {
+                return true;
+            }
 
             // Tint-symptom rows (missing tint, dark-face mismatch, unreadable FaceGen)
             // demote to Warning on ghost-keyword NPCs — the ghost effect usually hides
@@ -510,7 +554,7 @@ public sealed class ModIssueScanner
             // resolved FaceGen counts, per the mugshot badge's ruling).
             if (shouldHaveFaceGen && !string.IsNullOrWhiteSpace(paths.FaceTintPath))
             {
-                var tintSource = ResolveSource(paths.FaceTintPath!, allowLoadOrderFallback: true);
+                AssetSource? tintSource = ResolveSource(paths.FaceTintPath!, allowLoadOrderFallback: true);
                 if (tintSource == null)
                 {
                     AddIssue(ModIssueType.MissingFaceGenTint, faceGenTintRel,
@@ -553,7 +597,7 @@ public sealed class ModIssueScanner
             // that itself resolved via the data-folder fallback reports ITSELF
             // as out-of-scope and suppresses its internal references (the
             // mugshot badge's referencer-scoping rule, mirrored in NifJob.IsOutOfScope).
-            var headSource = ResolveSource(paths.HeadMeshPath, allowLoadOrderFallback: true);
+            AssetSource? headSource = ResolveSource(paths.HeadMeshPath, allowLoadOrderFallback: true);
             string? headDisk = headSource?.ResolvedDiskPath;
             if (headDisk != null)
             {
@@ -577,13 +621,16 @@ public sealed class ModIssueScanner
                 overrides = Array.Empty<MeshOverride>();
             }
 
-            foreach (var over in overrides)
+            foreach (MeshOverride over in overrides)
             {
                 ct.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(over.MeshPath)) continue;
+                if (string.IsNullOrWhiteSpace(over.MeshPath))
+                {
+                    continue;
+                }
                 // Weight siblings only when the ARMA's weight slider is on for
                 // this sex — the engine's own signal that a _0/_1 pair exists.
-                var overrideSource = CheckMesh(mod, over.MeshPath, over.Key, over.AllowLoadOrderFallback,
+                AssetSource? overrideSource = CheckMesh(mod, over.MeshPath, over.Key, over.AllowLoadOrderFallback,
                     isOutfit: true, checkWeightSibling: over.HasWeightVariants, nifJobs, AddIssue, CollectOutOfScope,
                     npcWeight: npc.Weight);
                 // Referencer scoping for the record-driven textures below: only an
@@ -595,9 +642,9 @@ public sealed class ModIssueScanner
                 // engine applies over NIF-baked paths.
                 if (over.AlternateTextures != null)
                 {
-                    foreach (var spec in over.AlternateTextures)
+                    foreach (AlternateTextureSpec spec in over.AlternateTextures)
                     {
-                        foreach (var tex in spec.Textures.Values)
+                        foreach (string tex in spec.Textures.Values)
                         {
                             CheckAltTexture(mod, tex, over, spec.ShapeName, AddIssue,
                                 CollectOutOfScope, overrideMeshInScope);
@@ -606,9 +653,9 @@ public sealed class ModIssueScanner
                 }
                 else if (over.ShapeTextures != null)
                 {
-                    foreach (var (shapeName, slots) in over.ShapeTextures)
+                    foreach ((string? shapeName, IReadOnlyDictionary<int, string>? slots) in over.ShapeTextures)
                     {
-                        foreach (var tex in slots.Values)
+                        foreach (string tex in slots.Values)
                         {
                             CheckAltTexture(mod, tex, over, shapeName, AddIssue,
                                 CollectOutOfScope, overrideMeshInScope);
@@ -621,7 +668,7 @@ public sealed class ModIssueScanner
             // engine samples. Per-texture verdicts, grouped per shape via ShapeName.
             // Which SLOT a path occupies decides whether the engine reads it at all
             // and how visible a miss is — see ClassifyNifTextureSlot.
-            foreach (var job in nifJobs)
+            foreach (NifJob job in nifJobs)
             {
                 ct.ThrowIfCancellationRequested();
                 IReadOnlyList<NifHandler.NifShapeTextureInfo> byShape;
@@ -637,23 +684,37 @@ public sealed class ModIssueScanner
                     continue; // Unparseable NIF — the renderer has its own reporting for that.
                 }
 
-                foreach (var shape in byShape)
+                foreach (NifHandler.NifShapeTextureInfo shape in byShape)
                 {
                     // A shape the engine cannot draw cannot render untextured
                     // (wig mods keep alpha-0 hair shapes whose textures were
                     // never meant to be installed).
-                    if (!shape.DrawnInGame) continue;
-
-                    foreach (var slotTex in shape.Slots)
+                    if (!shape.DrawnInGame)
                     {
-                        var tex = slotTex.Path;
-                        if (string.IsNullOrWhiteSpace(tex)) continue;
-                        if (!Auxilliary.TryRegularizePath(tex, out var rel) || string.IsNullOrWhiteSpace(rel)) continue;
+                        continue;
+                    }
 
-                        var severity = ClassifyNifTextureSlot(slotTex.Slot, job.IsFaceGen,
+                    foreach (NifHandler.NifSlotTexture slotTex in shape.Slots)
+                    {
+                        string tex = slotTex.Path;
+                        if (string.IsNullOrWhiteSpace(tex))
+                        {
+                            continue;
+                        }
+
+                        if (!Auxilliary.TryRegularizePath(tex, out string? rel) || string.IsNullOrWhiteSpace(rel))
+                        {
+                            continue;
+                        }
+
+                        ModIssueSeverity? severity = ClassifyNifTextureSlot(slotTex.Slot, job.IsFaceGen,
                             shape.ShaderType, shape.ShaderFlags1, rel);
-                        if (severity == null) continue; // slot the engine never reads
-                        var texSource = ResolveSource(rel, job.AllowLoadOrderFallback);
+                        if (severity == null)
+                        {
+                            continue; // slot the engine never reads
+                        }
+
+                        AssetSource? texSource = ResolveSource(rel, job.AllowLoadOrderFallback);
                         if (texSource != null)
                         {
                             // Resolved — not missing. It may still be an out-of-scope
@@ -678,16 +739,21 @@ public sealed class ModIssueScanner
                         // texture here is invisible (Bijin Brelyna: the body NIF bakes Astrid's
                         // burnt textures and a dead _msn path; in game she wears her WornArmor
                         // ARMA's textures), so it is a Note, never an Issue.
-                        if (job.IsSkin) severity = ModIssueSeverity.Note;
+                        if (job.IsSkin)
+                        {
+                            severity = ModIssueSeverity.Note;
+                        }
 
                         string shapeDisplay = string.IsNullOrWhiteSpace(shape.ShapeName)
                             ? "(unnamed shape)"
                             : shape.ShapeName;
                         string detail = $"Texture slot {slotTex.Slot} of shape '{shapeDisplay}'.";
                         if (job.IsSkin)
+                        {
                             detail += " Skin shapes get their textures from the ArmorAddon / race skin " +
                                       "TextureSet at runtime, so the path baked in the NIF is not what the " +
                                       "engine samples — this miss is not visible in game.";
+                        }
 
                         // Partition slots are only worth mentioning when they imply
                         // redundancy — another drawn shape covering the same biped
@@ -706,14 +772,20 @@ public sealed class ModIssueScanner
                             if (sameSlotShapes.Count > 0)
                             {
                                 string others = string.Join("', '", sameSlotShapes.Take(4));
-                                if (sameSlotShapes.Count > 4) others += $"', … +{sameSlotShapes.Count - 4} more";
+                                if (sameSlotShapes.Count > 4)
+                                {
+                                    others += $"', … +{sameSlotShapes.Count - 4} more";
+                                }
+
                                 detail += $" Shape(s) '{others}' occupy the same biped slot(s) " +
                                           $"({string.Join(", ", shape.PartitionSlots)}).";
                             }
                         }
 
                         if (!string.IsNullOrEmpty(job.SourceDescription))
+                        {
                             detail += $"\nReferencing NIF resolved from: {job.SourceDescription}";
+                        }
 
                         AddIssue(ModIssueType.MissingNifTexture, rel,
                             nifPath: job.GamePath,
@@ -736,10 +808,14 @@ public sealed class ModIssueScanner
             // renders correctly while the supplying mod stays activated — these
             // are keep-activated dependencies, the scan-time twin of the mugshot
             // tiles' data-folder badge.
-            foreach (var (rel, hit) in outOfScope)
+            foreach ((string? rel, (AssetSource Source, string Referencer, bool IsOutfit) hit) in outOfScope)
             {
-                if (IsVanillaPath(rel, _vanillaAssetPaths)) continue;
-                var (providerColumn, detail) = DescribeOutOfScopeHit(rel, hit.Source, _modsLocator);
+                if (IsVanillaPath(rel, _vanillaAssetPaths))
+                {
+                    continue;
+                }
+
+                (string? providerColumn, string? detail) = DescribeOutOfScopeHit(rel, hit.Source, _modsLocator);
                 AddIssue(ModIssueType.OutOfScopeAsset, rel,
                     referencer: hit.Referencer,
                     detail: detail,
@@ -761,7 +837,7 @@ public sealed class ModIssueScanner
             {
                 try
                 {
-                    var variants = BuildRecordVariants(npc, appearanceKey, mod, npcFromModPlugins);
+                    List<RecordVariant> variants = BuildRecordVariants(npc, appearanceKey, mod, npcFromModPlugins);
 
                     // Analyze every variant up front so a broken plugin's row can
                     // point at a sibling plugin that grades clean (the repin remedy
@@ -769,7 +845,7 @@ public sealed class ModIssueScanner
                     var graded = variants
                         .Select(v => (Variant: v,
                             Analysis: _faceGenConsistency.Analyze(v.Record, resolveHeadPart, resolveRace, headDisk,
-                                edid => _headPartsByEditorId.TryGetValue(edid, out var hp) ? hp : null)))
+                                edid => _headPartsByEditorId.TryGetValue(edid, out IHeadPartGetter? hp) ? hp : null)))
                         .ToList();
 
                     // File present but unreadable: the engine can't parse it either and
@@ -796,7 +872,7 @@ public sealed class ModIssueScanner
                     // Resource-only carriers are excluded: RefreshNpcLists never
                     // offers them as an NPC's source plugin, so "switch to it" would
                     // be advice the Mods tab cannot follow.
-                    var resourceOnlyPlugins = ResourceOnlyPluginFileNames(mod);
+                    HashSet<string> resourceOnlyPlugins = ResourceOnlyPluginFileNames(mod);
                     var cleanSiblingPlugins = graded
                         .Where(g => g.Analysis.MissingBakedShapes.Count == 0 &&
                                     g.Analysis.NullHeadPartLinks == 0 &&
@@ -805,13 +881,13 @@ public sealed class ModIssueScanner
                         .Where(p => !resourceOnlyPlugins.Contains(p))
                         .ToList();
 
-                    foreach (var (variant, analysis) in graded)
+                    foreach ((RecordVariant? variant, FaceGenConsistencyAnalyzer.Result? analysis) in graded)
                     {
                         // Head parts from a plugin that resolves nowhere = a missing hard
                         // dependency. One rollup row per absent plugin instead of folding
                         // it into the dark-face wall of text — one absent plugin used to
                         // produce thousands of DarkFaceMismatch rows across a mod.
-                        foreach (var group in analysis.UnresolvedHeadParts.GroupBy(fk => fk.ModKey))
+                        foreach (IGrouping<ModKey, FormKey> group in analysis.UnresolvedHeadParts.GroupBy(fk => fk.ModKey))
                         {
                             AddIssue(ModIssueType.MissingHeadPartPlugin, group.Key.FileName.String,
                                 nifPath: paths.HeadMeshPath,
@@ -992,7 +1068,7 @@ public sealed class ModIssueScanner
     {
         if (mod.CorrespondingModKeys.Count > 1)
         {
-            var perPlugin = _resolver.ResolveNpcRecordPerPlugin(appearanceKey, mod);
+            IReadOnlyList<(ModKey Plugin, INpcGetter Record)> perPlugin = _resolver.ResolveNpcRecordPerPlugin(appearanceKey, mod);
             if (perPlugin.Count > 0)
             {
                 return GroupPluginRecordsBySignature(perPlugin)
@@ -1018,10 +1094,10 @@ public sealed class ModIssueScanner
     {
         var order = new List<string>();
         var groups = new Dictionary<string, (INpcGetter Record, List<string> Plugins)>(StringComparer.Ordinal);
-        foreach (var (plugin, record) in perPlugin)
+        foreach ((ModKey plugin, INpcGetter? record) in perPlugin)
         {
-            var sig = NpcDarkFaceSignature(record);
-            if (groups.TryGetValue(sig, out var existing))
+            string sig = NpcDarkFaceSignature(record);
+            if (groups.TryGetValue(sig, out (INpcGetter Record, List<string> Plugins) existing))
             {
                 existing.Plugins.Add(plugin.FileName.String);
             }
@@ -1044,7 +1120,7 @@ public sealed class ModIssueScanner
     /// Traits-template state (the inert demotion).</summary>
     internal static string NpcDarkFaceSignature(INpcGetter npc)
     {
-        var parts = npc.HeadParts != null
+        string parts = npc.HeadParts != null
             ? string.Join("|", npc.HeadParts.Select(hp => hp.FormKey.ToString()))
             : string.Empty;
         return parts +
@@ -1062,9 +1138,12 @@ public sealed class ModIssueScanner
         List<NifJob> nifJobs, AddIssueDelegate addIssue, CollectOutOfScopeDelegate collectOutOfScope,
         bool isSkin = false, float? npcWeight = null)
     {
-        if (string.IsNullOrWhiteSpace(gamePath)) return null;
+        if (string.IsNullOrWhiteSpace(gamePath))
+        {
+            return null;
+        }
 
-        var source = ResolveSource(gamePath, allowLoadOrderFallback);
+        AssetSource? source = ResolveSource(gamePath, allowLoadOrderFallback);
         string? disk = source?.ResolvedDiskPath;
         if (disk == null)
         {
@@ -1096,11 +1175,15 @@ public sealed class ModIssueScanner
         // enabled — then the engine morphs between both files and a missing
         // counterpart pops or crashes at non-matching weights. With the slider
         // off, a lone weight file is the normal shipping shape.
-        if (!checkWeightSibling) return source;
+        if (!checkWeightSibling)
+        {
+            return source;
+        }
+
         string? sibling = DeriveWeightSibling(gamePath!);
         if (sibling != null)
         {
-            var siblingSource = ResolveSource(sibling, allowLoadOrderFallback);
+            AssetSource? siblingSource = ResolveSource(sibling, allowLoadOrderFallback);
             if (siblingSource?.ResolvedDiskPath == null)
             {
                 // The engine interpolates between the _0 and _1 models at the
@@ -1138,16 +1221,27 @@ public sealed class ModIssueScanner
     private void CheckAltTexture(ModSetting scannedMod, string texPath, MeshOverride over, string shapeName,
         AddIssueDelegate addIssue, CollectOutOfScopeDelegate collectOutOfScope, bool referencingMeshInScope)
     {
-        if (string.IsNullOrWhiteSpace(texPath)) return;
-        if (!Auxilliary.TryRegularizePath(texPath, out var rel) || string.IsNullOrWhiteSpace(rel)) return;
-        var source = ResolveSource(rel, over.AllowLoadOrderFallback);
+        if (string.IsNullOrWhiteSpace(texPath))
+        {
+            return;
+        }
+
+        if (!Auxilliary.TryRegularizePath(texPath, out string? rel) || string.IsNullOrWhiteSpace(rel))
+        {
+            return;
+        }
+
+        AssetSource? source = ResolveSource(rel, over.AllowLoadOrderFallback);
         if (source != null)
         {
             // Resolved, possibly from the data folder. Record-driven TXST textures
             // applied to an out-of-scope mesh are suppressed with it — the mugshot
             // badge's documented trade-off, mirrored so scan and badge agree.
             if (referencingMeshInScope)
+            {
                 collectOutOfScope(rel, source, over.Key, isOutfit: true);
+            }
+
             return;
         }
 
@@ -1186,7 +1280,9 @@ public sealed class ModIssueScanner
         const uint ShaderTypeEyeEnvMap = 16;
 
         if (regularizedPath.Contains(@"facegendata\facetint", StringComparison.OrdinalIgnoreCase))
+        {
             return null;
+        }
 
         switch (slot)
         {
@@ -1231,7 +1327,7 @@ public sealed class ModIssueScanner
     {
         bool fromArchive = !string.IsNullOrEmpty(source.BsaPath);
         string archiveName = fromArchive ? Path.GetFileName(source.BsaPath!) : string.Empty;
-        var providers = fromArchive
+        IReadOnlyList<string> providers = fromArchive
             ? locator.FindArchiveProviders(archiveName)
             : locator.FindLooseProviders(regularizedRel);
 
@@ -1247,9 +1343,16 @@ public sealed class ModIssueScanner
             sb.Append(providers.Count == 1
                 ? ", which comes from the following mod:"
                 : ", which comes from one of the following:");
-            foreach (var p in providers.Take(maxListed)) sb.Append('\n').Append(p);
+            foreach (string? p in providers.Take(maxListed))
+            {
+                sb.Append('\n').Append(p);
+            }
+
             if (providers.Count > maxListed)
+            {
                 sb.Append("\n(+").Append(providers.Count - maxListed).Append(" more)");
+            }
+
             sb.Append('\n').Append(providers.Count == 1
                 ? "The asset will fail to load in-game if you deactivate this mod. To forward the " +
                   "asset to the NPC2 output folder, allowing you to deactivate it, add the " +
@@ -1290,7 +1393,11 @@ public sealed class ModIssueScanner
     /// data-folder-fallback flag. Null = missing/unresolvable.</summary>
     private AssetSource? ResolveSource(string? path, bool allowLoadOrderFallback)
     {
-        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
         try
         {
             if (Path.IsPathRooted(path))
@@ -1301,7 +1408,7 @@ public sealed class ModIssueScanner
             }
             using (_assetResolver.PushLoadOrderFallback(allowLoadOrderFallback))
             {
-                var source = _assetResolver.ResolveAssetSource(path!);
+                AssetSource source = _assetResolver.ResolveAssetSource(path!);
                 return source.ResolvedDiskPath == null ? null : source;
             }
         }
@@ -1318,8 +1425,12 @@ public sealed class ModIssueScanner
     private string? AttributeProviderMod(AssetSource? source, ModSetting scannedMod)
     {
         string? path = source?.LoosePath ?? source?.BsaPath;
-        if (string.IsNullOrWhiteSpace(path)) return null;
-        foreach (var (folder, name) in _folderOwners)
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        foreach ((string? folder, string? name) in _folderOwners)
         {
             if (path.StartsWith(folder, StringComparison.OrdinalIgnoreCase) &&
                 (path.Length == folder.Length || path[folder.Length] == '\\' || path[folder.Length] == '/'))
@@ -1338,16 +1449,31 @@ public sealed class ModIssueScanner
     /// convention); the ModSetting owning that plugin is the mod to look at.</summary>
     private string? AttributeProviderByReferencer(string? referencer, ModSetting scannedMod)
     {
-        if (string.IsNullOrWhiteSpace(referencer)) return null;
-        var parts = referencer.Split(':');
-        if (parts.Length < 3) return null;
-        string pluginToken = parts[2].Trim();
-        if (pluginToken.Length == 0) return null;
+        if (string.IsNullOrWhiteSpace(referencer))
+        {
+            return null;
+        }
 
-        var owner = _settings.ModSettings.FirstOrDefault(ms =>
+        string[] parts = referencer.Split(':');
+        if (parts.Length < 3)
+        {
+            return null;
+        }
+
+        string pluginToken = parts[2].Trim();
+        if (pluginToken.Length == 0)
+        {
+            return null;
+        }
+
+        ModSetting? owner = _settings.ModSettings.FirstOrDefault(ms =>
             ms.CorrespondingModKeys.Any(k =>
                 k.FileName.String.Equals(pluginToken, StringComparison.OrdinalIgnoreCase)));
-        if (owner == null) return null;
+        if (owner == null)
+        {
+            return null;
+        }
+
         return owner.DisplayName.Equals(scannedMod.DisplayName, StringComparison.OrdinalIgnoreCase)
             ? null
             : owner.DisplayName;
@@ -1357,11 +1483,21 @@ public sealed class ModIssueScanner
     /// null when the filename doesn't follow the weight-pair convention.</summary>
     internal static string? DeriveWeightSibling(string nifPath)
     {
-        if (string.IsNullOrWhiteSpace(nifPath)) return null;
+        if (string.IsNullOrWhiteSpace(nifPath))
+        {
+            return null;
+        }
+
         if (nifPath.EndsWith("_0.nif", StringComparison.OrdinalIgnoreCase))
+        {
             return nifPath[..^"_0.nif".Length] + "_1.nif";
+        }
+
         if (nifPath.EndsWith("_1.nif", StringComparison.OrdinalIgnoreCase))
+        {
             return nifPath[..^"_1.nif".Length] + "_0.nif";
+        }
+
         return null;
     }
 }

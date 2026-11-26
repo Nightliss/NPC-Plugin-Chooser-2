@@ -29,12 +29,12 @@ public sealed record MultiSourceMasterWarning(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var sourcesStr = string.Join(", ", unionSources);
+        string sourcesStr = string.Join(", ", unionSources);
 
         if (items.Count == 1)
         {
-            var only = items[0];
-            var originalSources = string.Join(", ", only.CandidateSources);
+            MultiSourceMasterWarning only = items[0];
+            string originalSources = string.Join(", ", only.CandidateSources);
             return $"Found multiple sources for master '{only.MasterFileName}' needed by '{only.RequestingMod}': [{originalSources}]. Choosing the newest version from '{only.ChosenSource}'.";
         }
 
@@ -43,7 +43,7 @@ public sealed record MultiSourceMasterWarning(
         sb.AppendLine($"({items.Count} mods need it). Choosing the newest version from '{ChosenSource}'.");
         sb.AppendLine($"  Available sources: [{sourcesStr}]");
         sb.AppendLine("  Needed by:");
-        foreach (var w in items
+        foreach (MultiSourceMasterWarning? w in items
                      .OrderBy(w => w.RequestingMod, StringComparer.OrdinalIgnoreCase))
         {
             sb.AppendLine($"    - {w.RequestingMod}");
@@ -61,7 +61,7 @@ public sealed record UnscannedInjectedRecordsWarning(
     {
         get
         {
-            var key = string.Join(",",
+            string key = string.Join(",",
                 MissingMasters
                     .Select(m => m.ToLowerInvariant())
                     .OrderBy(m => m, StringComparer.Ordinal));
@@ -75,17 +75,17 @@ public sealed record UnscannedInjectedRecordsWarning(
 
         if (items.Count == 1)
         {
-            var only = items[0];
-            var mastersJoined = string.Join(" and ", only.MissingMasters);
+            UnscannedInjectedRecordsWarning only = items[0];
+            string mastersJoined = string.Join(" and ", only.MissingMasters);
             return $"Warning: {only.PluginFileName} in {only.RequestingMod} could not be fully scanned for injected records because its master(s) {mastersJoined} are not in your load order. You can complete the scan by adding the master and clicking the Refresh button for {only.RequestingMod} in the Mods Menu.";
         }
 
-        var mastersDisplay = string.Join(" and ", MissingMasters);
+        string mastersDisplay = string.Join(" and ", MissingMasters);
         var sb = new StringBuilder();
         sb.AppendLine($"Warning: {items.Count} mods could not be fully scanned for injected records because their master(s) {mastersDisplay} are not in your load order.");
         sb.AppendLine("Add the missing master(s) to your load order and click Refresh for each mod in the Mods Menu to complete the scan.");
         sb.AppendLine("Affected mods:");
-        foreach (var w in items
+        foreach (UnscannedInjectedRecordsWarning? w in items
                      .OrderBy(w => w.RequestingMod, StringComparer.OrdinalIgnoreCase)
                      .ThenBy(w => w.PluginFileName, StringComparer.OrdinalIgnoreCase))
         {
@@ -103,7 +103,7 @@ public sealed record SkippedMissingMasterWarning(
     {
         get
         {
-            var key = string.Join(",",
+            string key = string.Join(",",
                 UnresolvedMasters
                     .Select(m => m.ToLowerInvariant())
                     .OrderBy(m => m, StringComparer.Ordinal));
@@ -117,15 +117,15 @@ public sealed record SkippedMissingMasterWarning(
 
         if (items.Count == 1)
         {
-            var only = items[0];
+            SkippedMissingMasterWarning only = items[0];
             return $"'{only.RequestingMod}' was skipped because the following masters are not installed in any mod folder: {string.Join(", ", only.UnresolvedMasters)}.";
         }
 
-        var mastersDisplay = string.Join(", ", UnresolvedMasters);
+        string mastersDisplay = string.Join(", ", UnresolvedMasters);
         var sb = new StringBuilder();
         sb.AppendLine($"{items.Count} mods were skipped because the following masters are not installed in any mod folder: {mastersDisplay}.");
         sb.AppendLine("Skipped mods:");
-        foreach (var w in items
+        foreach (SkippedMissingMasterWarning? w in items
                      .OrderBy(w => w.RequestingMod, StringComparer.OrdinalIgnoreCase))
         {
             sb.AppendLine($"    - {w.RequestingMod}");

@@ -1,4 +1,4 @@
-﻿namespace NPC2.Core.Models;
+namespace NPC2.Core.Models;
 
 public enum RecordOverrideHandlingMode
 {

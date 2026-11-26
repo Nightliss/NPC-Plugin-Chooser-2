@@ -1,4 +1,3 @@
-using System;
 using System.Windows;
 using SkyRender;
 using SkyRender.Character;
@@ -15,7 +14,7 @@ public sealed class WpfDispatcherMarshaller : IRenderThreadMarshaller
 {
     public void Invoke(Action action)
     {
-        var app = Application.Current;
+        Application app = Application.Current;
         if (app?.Dispatcher == null)
         {
             action();

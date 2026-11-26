@@ -1,15 +1,7 @@
-﻿using Mutagen.Bethesda;
+using System.IO;
 using NPC2.Gui.ViewModels;
 
 namespace NPC2.Gui.Services;
-
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using Mutagen.Bethesda.Plugins;
-
 /// <summary>
 /// A container for the results of the asynchronous FaceGen scan.
 /// </summary>
@@ -47,7 +39,7 @@ public static class FaceGenScanner
 {
     private const string FaceGeom = "facegeom";
     private const string FaceTint = "facetint";
-    
+
     /// <summary>
     /// Creates a FaceGenScanResult by processing pre-cached collections of file paths.
     /// This is a purely computational method with no file I/O.
@@ -79,11 +71,11 @@ public static class FaceGenScanner
         bool texturesExist = false;
 
         // 1. Process loose files from the cache
-        foreach (var modPath in folderPaths)
+        foreach (string modPath in folderPaths)
         {
-            if (allFaceGenLooseFiles.TryGetValue(modPath, out var looseFiles))
+            if (allFaceGenLooseFiles.TryGetValue(modPath, out HashSet<string>? looseFiles))
             {
-                foreach (var filePath in looseFiles)
+                foreach (string filePath in looseFiles)
                 {
                     ProcessFilePath(filePath, ref meshesExist, ref texturesExist, filesDict);
                 }
@@ -91,9 +83,9 @@ public static class FaceGenScanner
         }
 
         // 2. Process BSA files from the cache
-        if (allFaceGenBsaFiles.TryGetValue(displayName, out var bsaFiles))
+        if (allFaceGenBsaFiles.TryGetValue(displayName, out HashSet<string>? bsaFiles))
         {
-            foreach (var filePath in bsaFiles)
+            foreach (string filePath in bsaFiles)
             {
                 ProcessFilePath(filePath, ref meshesExist, ref texturesExist, filesDict);
             }
@@ -121,7 +113,7 @@ public static class FaceGenScanner
         bool isValidTexturePath = isTexture && normalizedPath.Contains("textures/actors/character/facegendata/facetint", StringComparison.OrdinalIgnoreCase);
 
         // If it doesn't match the strict criteria, ignore it immediately.
-        if (!isValidMeshPath && !isValidTexturePath) 
+        if (!isValidMeshPath && !isValidTexturePath)
         {
             return;
         }
@@ -129,19 +121,32 @@ public static class FaceGenScanner
         // 3. Extract Plugin Name (Parent Directory)
         // We handle this via string manipulation on the normalized path to avoid FileInfo overhead/OS inconsistencies.
         // Expected structure: .../facegeom/PluginName.esp/00001234.nif
-        var segments = normalizedPath.Split('/');
-        if (segments.Length < 2) return;
+        string[] segments = normalizedPath.Split('/');
+        if (segments.Length < 2)
+        {
+            return;
+        }
 
         string pluginName = segments[segments.Length - 2];
         string fileId = Path.GetFileNameWithoutExtension(normalizedPath);
 
-        if (string.IsNullOrWhiteSpace(pluginName) || string.IsNullOrWhiteSpace(fileId)) return;
+        if (string.IsNullOrWhiteSpace(pluginName) || string.IsNullOrWhiteSpace(fileId))
+        {
+            return;
+        }
 
         // 4. Update flags and dictionary
-        if (isValidMeshPath) meshesExist = true;
-        if (isValidTexturePath) texturesExist = true;
+        if (isValidMeshPath)
+        {
+            meshesExist = true;
+        }
 
-        if (!filesDict.TryGetValue(pluginName, out var set))
+        if (isValidTexturePath)
+        {
+            texturesExist = true;
+        }
+
+        if (!filesDict.TryGetValue(pluginName, out HashSet<string>? set))
         {
             set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             filesDict[pluginName] = set;

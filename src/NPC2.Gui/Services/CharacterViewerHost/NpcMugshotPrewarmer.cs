@@ -1,9 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Globalization;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
@@ -51,23 +47,43 @@ public sealed class NpcMugshotPrewarmer
     /// (<c>GC.GetGCMemoryInfo</c>): total available minus system-wide load.</summary>
     public static bool HasHeadroom(long totalBytes, long loadBytes)
     {
-        if (totalBytes <= 0) return false;
+        if (totalBytes <= 0)
+        {
+            return false;
+        }
+
         long free = totalBytes - loadBytes;
         return free >= Math.Max(4L << 30, totalBytes / 4);
     }
 
     private static bool HasHeadroomNow()
     {
-        var info = GC.GetGCMemoryInfo();
+        GCMemoryInfo info = GC.GetGCMemoryInfo();
         return HasHeadroom(info.TotalAvailableMemoryBytes, info.MemoryLoadBytes);
     }
 
     public void WarmUpOnce()
     {
-        if (!_settings.InternalMugshot.WarmUpRendererAtStartup) return;
-        if (!_settings.UsePortraitCreatorFallback || _settings.SelectedRenderer != MugshotRenderer.Internal) return;
-        if (Interlocked.Exchange(ref _warmedUp, 1) == 1) return;
-        if (!HasHeadroomNow()) return;
+        if (!_settings.InternalMugshot.WarmUpRendererAtStartup)
+        {
+            return;
+        }
+
+        if (!_settings.UsePortraitCreatorFallback || _settings.SelectedRenderer != MugshotRenderer.Internal)
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _warmedUp, 1) == 1)
+        {
+            return;
+        }
+
+        if (!HasHeadroomNow())
+        {
+            return;
+        }
+
         _ = Task.Run(() =>
         {
             try { _generator.EnsureArchivesOpened(); }
@@ -84,7 +100,11 @@ public sealed class NpcMugshotPrewarmer
         {
             _cts?.Cancel();
             _cts = null;
-            if (tiles.Count == 0) return;
+            if (tiles.Count == 0)
+            {
+                return;
+            }
+
             if (!_settings.InternalMugshot.PrewarmNextNpcMugshots)
             {
                 LogEvent(tiles[0].TargetNpc, null, "disabled", 0);
@@ -103,7 +123,7 @@ public sealed class NpcMugshotPrewarmer
         var current = (PrewarmTile?)null;
         try
         {
-            foreach (var tile in tiles)
+            foreach (PrewarmTile tile in tiles)
             {
                 current = tile;
                 await WaitForIdleAsync(token).ConfigureAwait(false);
@@ -115,7 +135,11 @@ public sealed class NpcMugshotPrewarmer
                 var sw = Stopwatch.StartNew();
                 bool ran = await _generator.PrewarmTileIfNeededAsync(tile.SourceNpc, tile.Mod, tile.TargetNpc, token)
                     .ConfigureAwait(false);
-                if (ran) warmed++;
+                if (ran)
+                {
+                    warmed++;
+                }
+
                 LogEvent(tile.TargetNpc, tile, ran ? "warmed" : (token.IsCancellationRequested ? "cancelled" : "skipped"),
                     sw.ElapsedMilliseconds);
                 current = null;
@@ -123,7 +147,10 @@ public sealed class NpcMugshotPrewarmer
         }
         catch (OperationCanceledException)
         {
-            if (current is { } t) LogEvent(t.TargetNpc, t, "cancelled", 0);
+            if (current is { } t)
+            {
+                LogEvent(t.TargetNpc, t, "cancelled", 0);
+            }
         }
         catch (Exception ex) { Debug.WriteLine($"NpcMugshotPrewarmer failed: {ex.Message}"); }
         Debug.WriteLine($"[NpcPerf] next-NPC prewarm warmed={warmed} of {tiles.Count} cancelled={token.IsCancellationRequested}");
@@ -139,10 +166,14 @@ public sealed class NpcMugshotPrewarmer
 
     private static void LogEvent(FormKey targetNpc, PrewarmTile? tile, string outcome, long ms)
     {
-        if (!InternalMugshotGenerator.RenderTimingsEnabled) return;
+        if (!InternalMugshotGenerator.RenderTimingsEnabled)
+        {
+            return;
+        }
+
         try
         {
-            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             string Q(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
             string row = string.Join(",", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff", ci),
                 Q(targetNpc.ToString()), Q(tile?.SourceNpc.ToString() ?? ""), Q(tile?.Mod.DisplayName ?? ""),
@@ -154,7 +185,9 @@ public sealed class NpcMugshotPrewarmer
                 {
                     _logStarted = true;
                     if (!System.IO.File.Exists(_logPath))
+                    {
                         System.IO.File.AppendAllText(_logPath, "at,targetNpc,sourceNpc,mod,outcome,ms\n");
+                    }
                 }
                 System.IO.File.AppendAllText(_logPath, row + "\n");
             }
@@ -171,7 +204,10 @@ public sealed class NpcMugshotPrewarmer
         while (idle.ElapsedMilliseconds < IdleSettleMs)
         {
             await Task.Delay(IdlePollMs, token).ConfigureAwait(false);
-            if (_generator.InFlightRenders > 0) idle.Restart();
+            if (_generator.InFlightRenders > 0)
+            {
+                idle.Restart();
+            }
         }
     }
 }

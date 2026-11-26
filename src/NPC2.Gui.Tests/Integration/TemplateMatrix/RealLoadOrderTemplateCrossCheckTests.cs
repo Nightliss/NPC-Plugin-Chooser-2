@@ -1,9 +1,10 @@
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -51,7 +52,11 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
 
     private bool Skip()
     {
-        if (_env.Available) return false;
+        if (_env.Available)
+        {
+            return false;
+        }
+
         _output.WriteLine("SKIPPED: " + _env.SkipReason);
         return true;
     }
@@ -63,8 +68,12 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
     [Fact]
     public void OrcAdventurers_ShareOneResolvableTerminus()
     {
-        if (Skip()) return;
-        var terminus = ResolveSharedTerminus(out var describe);
+        if (Skip())
+        {
+            return;
+        }
+
+        FormKey terminus = ResolveSharedTerminus(out string? describe);
         _output.WriteLine(describe);
         terminus.Should().NotBe(FormKey.Null);
     }
@@ -78,24 +87,24 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
     /// </summary>
     private FormKey ResolveSharedTerminus(out string description)
     {
-        var linkCache = _env.Env!.Provider.LinkCache!;
-        INpcGetter? Resolve(FormKey fk) => linkCache.TryResolve<INpcGetter>(fk, out var n) ? n : null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache = _env.Env!.Provider.LinkCache!;
+        INpcGetter? Resolve(FormKey fk) => linkCache.TryResolve<INpcGetter>(fk, out INpcGetter? n) ? n : null;
         bool IsLeveled(FormKey fk) => linkCache.TryResolve<ILeveledNpcGetter>(fk, out _);
 
         var termini = new List<FormKey>();
         var lines = new List<string>();
 
-        foreach (var adventurer in new[] { AdventurerA, AdventurerB })
+        foreach (FormKey adventurer in new[] { AdventurerA, AdventurerB })
         {
-            var npc = Resolve(adventurer);
+            INpcGetter? npc = Resolve(adventurer);
             npc.Should().NotBeNull($"{adventurer} must exist in the load order");
 
             Auxilliary.IsValidTemplatedNpc(npc).Should().BeTrue(
                 $"{adventurer} ('{npc!.EditorID}') is expected to carry the Traits template flag");
 
             var hops = new List<string>();
-            var status = Auxilliary.TryResolveAppearanceTerminus(
-                npc, Resolve, out var terminus, IsLeveled, trace: hops.Add);
+            FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(
+                npc, Resolve, out FormKey terminus, IsLeveled, trace: hops.Add);
 
             status.Should().Be(FaceGenChainStatus.Resolved,
                 $"{adventurer} ('{npc.EditorID}') must reach a concrete NPC");
@@ -106,13 +115,13 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
         termini[0].Should().Be(termini[1],
             "the whole point of this specimen group is that both Adventurers share one terminus");
 
-        var terminusRecord = Resolve(termini[0]);
+        INpcGetter? terminusRecord = Resolve(termini[0]);
         terminusRecord.Should().NotBeNull();
         Auxilliary.IsValidTemplatedNpc(terminusRecord).Should().BeFalse(
             "the terminus must render its own face, or it is not a terminus");
 
         // Documented for the record: the immediate target both handoffs name as "the terminus".
-        var immediate = Resolve(ImmediateTemplate);
+        INpcGetter? immediate = Resolve(ImmediateTemplate);
         lines.Add($"immediate template {ImmediateTemplate} '{immediate?.EditorID}' is itself templated: " +
                   Auxilliary.IsValidTemplatedNpc(immediate));
         lines.Add($"shared terminus = {termini[0]} '{terminusRecord!.EditorID}'");
@@ -133,11 +142,15 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
     [InlineData(TemplateHandlingMode.GiveEachNpcOwnCopy)]
     public async Task OrcAdventurers_FollowTheTemplateSetting(TemplateHandlingMode templateMode)
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         using var _ = new StaticStateGuard();
 
-        var config = _env.Config!;
-        var terminus = ResolveSharedTerminus(out var describe);
+        GoldenOutputConfig config = _env.Config!;
+        FormKey terminus = ResolveSharedTerminus(out string? describe);
         _output.WriteLine(describe);
 
         var suppliers = ModsSupplyingFaceGen(config, terminus).ToList();
@@ -146,7 +159,7 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
 
         if (suppliers.Count < 2)
         {
-            var (meshRel, _) = Auxilliary.GetFaceGenSubPathStrings(terminus, regularized: true);
+            (string? meshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(terminus, regularized: true);
             _output.WriteLine("SKIPPED: this check needs at least two configured appearance mods shipping " +
                               $"'{meshRel}'. Add e.g. High Poly NPC Overhaul and Lawless - A Bandit Overhaul " +
                               "to src/NPC2.Gui.Tests/TestData/EnvironmentMap.local.json to enable it.");
@@ -156,7 +169,7 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
         // A third supplier lets the terminus hold a selection distinct from both followers', which is
         // what makes the "neither follower writes while inheriting" half meaningful.
         bool terminusHasOwnMod = suppliers.Count >= 3;
-        var settings = BuildSettings(config, templateMode, suppliers, terminus, terminusHasOwnMod,
+        Settings settings = BuildSettings(config, templateMode, suppliers, terminus, terminusHasOwnMod,
             Path.Combine(Path.GetTempPath(), "NpcOrcCrossCheck_" + Guid.NewGuid().ToString("N")));
 
         FaceGenLadderDiag.Reset();
@@ -167,16 +180,19 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
 
         try
         {
-            var processed = ReferenceToken.ProcessedTargets(settings.OutputDirectory);
+            IReadOnlySet<FormKey> processed = ReferenceToken.ProcessedTargets(settings.OutputDirectory);
             _output.WriteLine($"processed={processed.Count} invalid={run.InvalidSelections.Count}");
-            foreach (var d in FaceGenLadderDiag.Decisions) _output.WriteLine("  ladder: " + d.LogLine);
+            foreach (FaceGenLadderDecision d in FaceGenLadderDiag.Decisions)
+            {
+                _output.WriteLine("  ladder: " + d.LogLine);
+            }
 
             // Presence gate first — measured from the output, not from the screening cache.
             processed.Should().Contain(AdventurerA).And.Contain(AdventurerB);
 
-            var hashA = FaceGenHash(settings.OutputDirectory, AdventurerA);
-            var hashB = FaceGenHash(settings.OutputDirectory, AdventurerB);
-            var hashTerminus = FaceGenHash(settings.OutputDirectory, terminus);
+            string? hashA = FaceGenHash(settings.OutputDirectory, AdventurerA);
+            string? hashB = FaceGenHash(settings.OutputDirectory, AdventurerB);
+            string? hashTerminus = FaceGenHash(settings.OutputDirectory, terminus);
             _output.WriteLine($"A={hashA ?? "none"} B={hashB ?? "none"} terminus={hashTerminus ?? "none"}");
 
             if (templateMode == TemplateHandlingMode.GiveEachNpcOwnCopy)
@@ -207,10 +223,13 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
     /// <summary>Configured appearance mods with a loose FaceGen mesh for the given NPC, in config order.</summary>
     private static IEnumerable<string> ModsSupplyingFaceGen(GoldenOutputConfig config, FormKey subject)
     {
-        var (meshRel, _) = Auxilliary.GetFaceGenSubPathStrings(subject, regularized: true);
-        foreach (var (name, entry) in config.AppearanceMods)
+        (string? meshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(subject, regularized: true);
+        foreach ((string? name, GoldenOutputConfig.AppearanceModEntry? entry) in config.AppearanceMods)
         {
-            if (entry.Folders.Any(f => File.Exists(Path.Combine(f, meshRel)))) yield return name;
+            if (entry.Folders.Any(f => File.Exists(Path.Combine(f, meshRel))))
+            {
+                yield return name;
+            }
         }
     }
 
@@ -265,8 +284,8 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
 
     private static string? FaceGenHash(string outputDirectory, FormKey formKey)
     {
-        var (meshRel, _) = Auxilliary.GetFaceGenSubPathStrings(formKey, regularized: true);
-        var path = Path.Combine(outputDirectory, meshRel);
+        (string? meshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(formKey, regularized: true);
+        string path = Path.Combine(outputDirectory, meshRel);
         return File.Exists(path) ? TemplateMatrixRunner.ShortHash(path) : null;
     }
 }

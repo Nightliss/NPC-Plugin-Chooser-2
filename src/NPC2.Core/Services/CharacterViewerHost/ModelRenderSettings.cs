@@ -1,5 +1,5 @@
-using SkyRender;
 using NPC2.Core.Models;
+using SkyRender;
 
 namespace NPC2.Core.Services.CharacterViewerHost;
 

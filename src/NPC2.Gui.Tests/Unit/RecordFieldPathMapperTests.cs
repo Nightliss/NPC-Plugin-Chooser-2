@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
@@ -34,7 +32,7 @@ public class RecordFieldPathMapperTests
     [Fact]
     public void NamesADirectLinkField()
     {
-        var npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
+        Npc npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
         npc.Race.SetTo(NordRace);
 
         RecordFieldPathMapper.FindFieldPath(npc, NordRace).Should().Be("Race");
@@ -43,7 +41,7 @@ public class RecordFieldPathMapperTests
     [Fact]
     public void NamesAListEntryByIndex()
     {
-        var npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
+        Npc npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
         npc.HeadParts.Add(FormKey.Factory("02425E:Skyrim.esm").ToLink<IHeadPartGetter>());
         npc.HeadParts.Add(SomeHeadPart.ToLink<IHeadPartGetter>());
 
@@ -55,7 +53,7 @@ public class RecordFieldPathMapperTests
     [Fact]
     public void NamesAPapyrusScriptPropertyAtFullDepth()
     {
-        var npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
+        Npc npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
         var adapter = new VirtualMachineAdapter();
         var unrelated = new ScriptEntry { Name = "DLC2MiraakScript" };
         var carrying = new ScriptEntry { Name = "DLC2MiraakSoulStealScript" };
@@ -75,7 +73,7 @@ public class RecordFieldPathMapperTests
     {
         // The property that matters more than any single path: a link the walk cannot reach would
         // silently print as "(field unknown)" rather than fail anything.
-        var npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
+        Npc npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
         npc.Race.SetTo(NordRace);
         npc.HeadParts.Add(SomeHeadPart.ToLink<IHeadPartGetter>());
         var adapter = new VirtualMachineAdapter();
@@ -95,7 +93,7 @@ public class RecordFieldPathMapperTests
     [Fact]
     public void ReturnsNullForAKeyTheRecordDoesNotHold()
     {
-        var npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
+        Npc npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
         npc.Race.SetTo(NordRace);
 
         RecordFieldPathMapper.FindFieldPath(npc, PlayerRef).Should().BeNull();
@@ -104,7 +102,7 @@ public class RecordFieldPathMapperTests
     [Fact]
     public void ToleratesANullRecordAndANullKey()
     {
-        var npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
+        Npc npc = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Paths.esp"), "PathNpc");
 
         RecordFieldPathMapper.FindFieldPath(null, PlayerRef).Should().BeNull();
         RecordFieldPathMapper.FindFieldPath(npc, FormKey.Null).Should().BeNull();

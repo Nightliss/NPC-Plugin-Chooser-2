@@ -1,9 +1,9 @@
-﻿using System.IO;
+using System.IO;
 using System.Text;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -36,14 +36,20 @@ public class OutputValidatorLastRunCoverageTests
     {
         var token = new NpcToken { CreationDate = "2026-08-01T22:05:03.0000000-07:00" };
         token.CreatedPlugins.Add(Output);
-        foreach (var (npc, mod) in processed ?? [])
+        foreach ((FormKey npc, string? mod) in processed ?? [])
         {
             token.ProcessedNpcs[npc] = new NpcAppearanceData
             {
-                ModName = mod, AppearancePlugin = Appearance, OutputPlugin = Output
+                ModName = mod,
+                AppearancePlugin = Appearance,
+                OutputPlugin = Output
             };
         }
-        foreach (var (npc, reason) in skipped ?? []) token.SkippedNpcs[npc] = reason;
+        foreach ((FormKey npc, string? reason) in skipped ?? [])
+        {
+            token.SkippedNpcs[npc] = reason;
+        }
+
         return token;
     }
 
@@ -52,9 +58,9 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void PatchedWithTheSelectedMod_IsCovered()
     {
-        var ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
+        NpcToken ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
 
-        var coverage = OutputValidator.ClassifyLastRunCoverage(Assur, "RS Children Overhaul", ledger, out var detail);
+        OutputValidator.LastRunCoverage coverage = OutputValidator.ClassifyLastRunCoverage(Assur, "RS Children Overhaul", ledger, out string? detail);
 
         coverage.Should().Be(OutputValidator.LastRunCoverage.Covered);
         detail.Should().BeNull();
@@ -65,7 +71,7 @@ public class OutputValidatorLastRunCoverageTests
     {
         // Display names round-trip through JSON and the settings UI; a case difference is not a
         // selection change and must not fire the stale-output warning.
-        var ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
+        NpcToken ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
 
         OutputValidator.ClassifyLastRunCoverage(Assur, "rs children overhaul", ledger, out _)
             .Should().Be(OutputValidator.LastRunCoverage.Covered);
@@ -78,11 +84,11 @@ public class OutputValidatorLastRunCoverageTests
     {
         // The real shape of the 2026-08-01 run: screening rejected the selection, the patcher
         // never saw the NPC, and BSHeartland.esm stayed the conflict winner.
-        var ledger = Ledger(
+        NpcToken ledger = Ledger(
             processed: [(Assur, "RS Children Overhaul")],
             skipped: [(Aera, "Skipped before patching: Appearance references a record missing from your 'BSHeartland.esm'")]);
 
-        var coverage = OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim Bruma NPC replacer", ledger, out var detail);
+        OutputValidator.LastRunCoverage coverage = OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim Bruma NPC replacer", ledger, out string? detail);
 
         coverage.Should().Be(OutputValidator.LastRunCoverage.NotPatched);
         detail.Should().Contain("Appearance references a record missing");
@@ -93,9 +99,9 @@ public class OutputValidatorLastRunCoverageTests
     {
         // Tokens written before SkippedNpcs existed carry no reasons. Absence from the processed
         // set is the load-bearing signal; a missing reason must not be read as "covered".
-        var ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
+        NpcToken ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
 
-        var coverage = OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim Bruma NPC replacer", ledger, out var detail);
+        OutputValidator.LastRunCoverage coverage = OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim Bruma NPC replacer", ledger, out string? detail);
 
         coverage.Should().Be(OutputValidator.LastRunCoverage.NotPatched);
         detail.Should().BeNull();
@@ -106,11 +112,11 @@ public class OutputValidatorLastRunCoverageTests
     {
         // The other skip source: NPC2 patched nothing on purpose, to avoid the dark-face bug.
         // Same verdict as a screening rejection — nothing of ours is in the game either way.
-        var ledger = Ledger(
+        NpcToken ledger = Ledger(
             processed: [(Assur, "RS Children Overhaul")],
             skipped: [(Aera, "Face could not be assembled safely: supplies a face tint but no face mesh")]);
 
-        OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim - Assets", ledger, out var detail)
+        OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim - Assets", ledger, out string? detail)
             .Should().Be(OutputValidator.LastRunCoverage.NotPatched);
         detail.Should().Contain("assembled safely");
     }
@@ -120,9 +126,9 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void PatchedWithADifferentMod_IsSelectionChanged_AndNamesTheModUsed()
     {
-        var ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
+        NpcToken ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
 
-        var coverage = OutputValidator.ClassifyLastRunCoverage(Assur, "Children of the Hist", ledger, out var detail);
+        OutputValidator.LastRunCoverage coverage = OutputValidator.ClassifyLastRunCoverage(Assur, "Children of the Hist", ledger, out string? detail);
 
         coverage.Should().Be(OutputValidator.LastRunCoverage.SelectionChanged);
         detail.Should().Be("RS Children Overhaul");
@@ -133,7 +139,7 @@ public class OutputValidatorLastRunCoverageTests
     {
         // Defensive: a re-run that patches an NPC previously skipped should read as patched even
         // if a stale reason lingers, since the processed set is what the output actually contains.
-        var ledger = Ledger(
+        NpcToken ledger = Ledger(
             processed: [(Aera, "Beyond Skyrim Bruma NPC replacer")],
             skipped: [(Aera, "Skipped before patching: some earlier reason")]);
 
@@ -148,17 +154,17 @@ public class OutputValidatorLastRunCoverageTests
     {
         // The whole feature is worthless if the FormKey-keyed skip map does not persist, and the
         // validator reads the file the patcher wrote — never the in-memory object.
-        var ledger = Ledger(
+        NpcToken ledger = Ledger(
             processed: [(Assur, "RS Children Overhaul")],
             skipped: [(Aera, "Skipped before patching: Missing required master: SomeMod.esp")]);
 
-        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
         try
         {
             JSONhandler<NpcToken>.SaveJSONFile(ledger, path, out bool saved, out string saveError);
             saved.Should().BeTrue(saveError);
 
-            var reloaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loaded, out string loadError);
+            NpcToken? reloaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loaded, out string loadError);
             loaded.Should().BeTrue(loadError);
             reloaded.Should().NotBeNull();
 
@@ -166,13 +172,16 @@ public class OutputValidatorLastRunCoverageTests
             reloaded.SkippedNpcs.Should().ContainKey(Aera);
             reloaded.SkippedNpcs[Aera].Should().Contain("Missing required master");
 
-            OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim Bruma NPC replacer", reloaded, out var detail)
+            OutputValidator.ClassifyLastRunCoverage(Aera, "Beyond Skyrim Bruma NPC replacer", reloaded, out string? detail)
                 .Should().Be(OutputValidator.LastRunCoverage.NotPatched);
             detail.Should().Contain("Missing required master");
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 
@@ -182,7 +191,7 @@ public class OutputValidatorLastRunCoverageTests
         // A FaceGen this run rewrote (shape rename / wig bake / hair strip) is deliberately no
         // longer byte-identical to the appearance mod's copy. That list is the only thing keeping
         // the validator from reporting our own edit as a lost conflict, so it has to persist.
-        var ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
+        NpcToken ledger = Ledger(processed: [(Assur, "RS Children Overhaul")]);
         ledger.EditedFaceGen.Add(@"meshes\actors\character\facegendata\facegeom\skyrim.esm\0001c18a.nif");
 
         using var dir = new TempDir("ledger");
@@ -193,7 +202,7 @@ public class OutputValidatorLastRunCoverageTests
         // Through the real read path, which is where the comparer is restored: Newtonsoft rebuilds
         // a HashSet with the DEFAULT comparer, so a raw deserialize is case-sensitive and the
         // lookup would depend on both ends happening to stay lowercase.
-        var reloaded = Reflect.InvokeStatic<OutputValidator, NpcToken?>(
+        NpcToken? reloaded = Reflect.InvokeStatic<OutputValidator, NpcToken?>(
             "LoadDeployedRunLedger", dir.Path, new StringBuilder());
 
         reloaded.Should().NotBeNull();
@@ -208,7 +217,7 @@ public class OutputValidatorLastRunCoverageTests
     {
         // Backwards compatibility: a token written before this field existed must load cleanly
         // rather than null-ref the triage.
-        var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json");
         try
         {
             File.WriteAllText(path,
@@ -226,7 +235,7 @@ public class OutputValidatorLastRunCoverageTests
                 }
                 """);
 
-            var reloaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loaded, out string loadError);
+            NpcToken? reloaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loaded, out string loadError);
 
             loaded.Should().BeTrue(loadError);
             reloaded!.SkippedNpcs.Should().NotBeNull().And.BeEmpty();
@@ -235,7 +244,10 @@ public class OutputValidatorLastRunCoverageTests
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 
@@ -251,11 +263,11 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void ModeMismatch_FiresWhenThePatchingModeChanged()
     {
-        var ledger = Ledger();
+        NpcToken ledger = Ledger();
         ledger.PatchingMode = nameof(PatchingMode.CreateAndPatch);
         ledger.UseSkyPatcherMode = false;
 
-        var note = OutputValidator.DescribeModeMismatch(ledger, ModeSettings(PatchingMode.Create));
+        string? note = OutputValidator.DescribeModeMismatch(ledger, ModeSettings(PatchingMode.Create));
 
         note.Should().NotBeNull("wig/antler expectations differ between the modes");
         note.Should().Contain("produced in CreateAndPatch mode")
@@ -266,7 +278,7 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void ModeMismatch_FiresWhenOnlyTheSkyPatcherFlagChanged()
     {
-        var ledger = Ledger();
+        NpcToken ledger = Ledger();
         ledger.PatchingMode = nameof(PatchingMode.CreateAndPatch);
         ledger.UseSkyPatcherMode = true;
 
@@ -278,7 +290,7 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void ModeMismatch_FiresWhenOnlyTheRecastModeChanged()
     {
-        var ledger = Ledger();
+        NpcToken ledger = Ledger();
         ledger.PatchingMode = nameof(PatchingMode.CreateAndPatch);
         ledger.OutputBackend = nameof(OutputBackend.Recast);
         ledger.RecastMode = nameof(RecastMode.Hybrid);
@@ -298,7 +310,7 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void ModeMismatch_NewBackendFieldWinsOverTheLegacyBool()
     {
-        var ledger = Ledger();
+        NpcToken ledger = Ledger();
         ledger.PatchingMode = nameof(PatchingMode.Create);
         ledger.OutputBackend = nameof(OutputBackend.SkyPatcher);
 
@@ -309,7 +321,7 @@ public class OutputValidatorLastRunCoverageTests
     [Fact]
     public void ModeMismatch_IsSilentWhenTheModesMatch()
     {
-        var ledger = Ledger();
+        NpcToken ledger = Ledger();
         ledger.PatchingMode = nameof(PatchingMode.Create);
         ledger.UseSkyPatcherMode = false;
 
@@ -322,7 +334,7 @@ public class OutputValidatorLastRunCoverageTests
     {
         // An absent stamp means "unknown", never "mismatch" — old outputs must not gain a scary
         // banner they cannot deserve.
-        var ledger = Ledger(); // PatchingMode stays null
+        NpcToken ledger = Ledger(); // PatchingMode stays null
 
         OutputValidator.DescribeModeMismatch(ledger, ModeSettings(PatchingMode.Create))
             .Should().BeNull();

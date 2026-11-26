@@ -1,10 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
-using NPC2.Core.Services;
+using NiflySharp;
+using NiflySharp.Structs;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -75,11 +74,14 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void Auto_OverwritesPlaceholderTint_WithTheFaceGensOwnHairColor()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
         // The FaceGen's own hair color wins over the supplied record value, so
         // the wig ends up the same color as this NPC's brows and beard.
-        var tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
             WigHairTintMode.Auto, RecordHairColor, synthesizePartition: true);
 
         tints.Should().NotBeEmpty();
@@ -90,9 +92,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void Always_OverwritesPlaceholderTint_WithTheFaceGensOwnHairColor()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
-        var tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
             WigHairTintMode.Always, RecordHairColor, synthesizePartition: true);
 
         tints.Should().NotBeEmpty();
@@ -108,7 +113,7 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void HclrToFaceGenTint_DoublesAndClamps()
     {
-        var alvor = NifHandler.HclrToFaceGenTint((56 / 255f, 59 / 255f, 44 / 255f));
+        (float R, float G, float B) alvor = NifHandler.HclrToFaceGenTint((56 / 255f, 59 / 255f, 44 / 255f));
         Approximately(alvor, (112 / 255f, 118 / 255f, 88 / 255f)).Should().BeTrue();
 
         NifHandler.HclrToFaceGenTint((0.9f, 0.5f, 0.1f))
@@ -118,9 +123,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void Never_LeavesPlaceholderTintUntouched()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
-        var tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
             WigHairTintMode.Never, RecordHairColor, synthesizePartition: true);
 
         tints.Should().NotBeEmpty();
@@ -131,9 +139,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void NoHairColorRecord_StillUsesTheFaceGenHairTint()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
-        var tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
             WigHairTintMode.Auto, hairTintRgb: null, synthesizePartition: true);
 
         tints.Should().NotBeEmpty();
@@ -150,9 +161,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void FaceGenHairColor_BeatsTheRecord_WhenTheyDisagree()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
-        var tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(HpnoFaceGen, HpnoWig, Array.Empty<string>(),
             WigHairTintMode.Always, RecordHairColor, synthesizePartition: true);
 
         tints.Should().NotBeEmpty();
@@ -164,9 +178,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void GetFaceGenHairTint_ReadsTheCkBakedHairColor()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
-        var tint = NifHandler.GetFaceGenHairTint(HpnoFaceGen);
+        (float R, float G, float B)? tint = NifHandler.GetFaceGenHairTint(HpnoFaceGen);
 
         tint.Should().NotBeNull();
         Approximately(tint!.Value, HpnoFaceGenHairTint).Should().BeTrue();
@@ -186,9 +203,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void Auto_LeavesNeutralWhiteTintUntouched()
     {
-        if (FoxGloveMissing) return;
+        if (FoxGloveMissing)
+        {
+            return;
+        }
 
-        var tints = BakeAndReadWigTints(FoxGloveFaceGen, FoxGloveWig, FoxGloveDonorHair,
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(FoxGloveFaceGen, FoxGloveWig, FoxGloveDonorHair,
             WigHairTintMode.Auto, RecordHairColor);
 
         tints.Should().NotBeEmpty();
@@ -199,9 +219,12 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void Always_OverwritesEvenANeutralWhiteTint()
     {
-        if (FoxGloveMissing) return;
+        if (FoxGloveMissing)
+        {
+            return;
+        }
 
-        var tints = BakeAndReadWigTints(FoxGloveFaceGen, FoxGloveWig, FoxGloveDonorHair,
+        List<(float R, float G, float B)> tints = BakeAndReadWigTints(FoxGloveFaceGen, FoxGloveWig, FoxGloveDonorHair,
             WigHairTintMode.Always, RecordHairColor);
 
         tints.Should().NotBeEmpty();
@@ -216,7 +239,10 @@ public class NifHandlerWigHairTintTests
     [Fact]
     public void Always_DoesNotRetintTheDonorFaceGensOwnHairTintShapes()
     {
-        if (HpnoMissing) return;
+        if (HpnoMissing)
+        {
+            return;
+        }
 
         // 00013261's brows and beard are HairTint shapes too. They are the
         // NPC's existing FaceGen geometry, not the baked wig, and the bake must
@@ -224,21 +250,24 @@ public class NifHandlerWigHairTintTests
         string tempFaceGen = CopyToTemp(HpnoFaceGen, out string tempDir);
         try
         {
-            var renames = BuildRenames(NifHandler.GetRenderShapeNames(HpnoWig));
+            Dictionary<string, string> renames = BuildRenames(NifHandler.GetRenderShapeNames(HpnoWig));
             NifHandler.BakeWigIntoFaceGen(new NifHandler.WigBakeInstruction(
                 tempFaceGen, HpnoWig, renames, Array.Empty<string>(), null,
                 SynthesizeHairPartitionIfNoDonor: true,
                 HairTintMode: WigHairTintMode.Always,
                 HairTintRgb: RecordHairColor));
 
-            var donorTints = ReadHairTints(tempFaceGen, name => !renames.ContainsValue(name));
+            List<(float R, float G, float B)> donorTints = ReadHairTints(tempFaceGen, name => !renames.ContainsValue(name));
 
             donorTints.Should().NotBeEmpty("the FaceGen carries HairTint brows/beard");
             donorTints.Should().OnlyContain(t => Approximately(t, HpnoFaceGenHairTint));
         }
         finally
         {
-            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -256,7 +285,7 @@ public class NifHandlerWigHairTintTests
         string tempFaceGen = CopyToTemp(faceGenNif, out string tempDir);
         try
         {
-            var renames = BuildRenames(NifHandler.GetRenderShapeNames(wigNif));
+            Dictionary<string, string> renames = BuildRenames(NifHandler.GetRenderShapeNames(wigNif));
             int baked = NifHandler.BakeWigIntoFaceGen(new NifHandler.WigBakeInstruction(
                 tempFaceGen, wigNif, renames, donorHairShapes, null,
                 SynthesizeHairPartitionIfNoDonor: synthesizePartition,
@@ -268,7 +297,10 @@ public class NifHandlerWigHairTintTests
         }
         finally
         {
-            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -280,14 +312,25 @@ public class NifHandlerWigHairTintTests
         var tints = new List<(float R, float G, float B)>();
         var nif = new NiflySharp.NifFile();
         nif.Load(nifPath).Should().Be(0);
-        foreach (var shape in nif.GetShapes())
+        foreach (INiShape? shape in nif.GetShapes())
         {
             string? name = shape.Name?.String;
-            if (string.IsNullOrEmpty(name) || !nameFilter(name)) continue;
-            if (nif.GetBlock<NiflySharp.Blocks.BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } bslsp)
+            if (string.IsNullOrEmpty(name) || !nameFilter(name))
+            {
                 continue;
-            if ((uint)bslsp.ShaderType_SK_FO4 != 6) continue; // BSLSP_HAIRTINT
-            var tint = bslsp.HairTintColor;
+            }
+
+            if (nif.GetBlock<NiflySharp.Blocks.BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } bslsp)
+            {
+                continue;
+            }
+
+            if ((uint)bslsp.ShaderType_SK_FO4 != 6)
+            {
+                continue; // BSLSP_HAIRTINT
+            }
+
+            Color3 tint = bslsp.HairTintColor;
             tints.Add((tint.R, tint.G, tint.B));
         }
         return tints;

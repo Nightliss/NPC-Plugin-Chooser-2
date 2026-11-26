@@ -35,7 +35,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
 
     private bool Skip()
     {
-        if (_fixture.Available) return false;
+        if (_fixture.Available)
+        {
+            return false;
+        }
+
         _output.WriteLine("SKIPPED: " + _fixture.SkipReason);
         return true;
     }
@@ -43,8 +47,8 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     private async Task AssertGroup(string group)
     {
         using var _ = new StaticStateGuard();
-        var cells = await _fixture.AllCellsAsync();
-        var checks = TemplateMatrixChecks.Evaluate(_fixture.Fixture!, cells);
+        IReadOnlyList<CellResult> cells = await _fixture.AllCellsAsync();
+        List<MatrixCheck> checks = TemplateMatrixChecks.Evaluate(_fixture.Fixture!, cells);
         var mine = checks.Where(c => c.Name.StartsWith("[" + group + "]", StringComparison.Ordinal)).ToList();
 
         mine.Should().NotBeEmpty($"group '{group}' must actually evaluate something");
@@ -52,7 +56,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
         var failures = mine.Where(c => !c.Passed)
             .Select(c => $"{c.Name}\n    {c.Detail}")
             .ToList();
-        if (failures.Count > 0) _output.WriteLine(string.Join("\n", failures));
+        if (failures.Count > 0)
+        {
+            _output.WriteLine(string.Join("\n", failures));
+        }
+
         _output.WriteLine($"{group}: {mine.Count - failures.Count}/{mine.Count} passed.");
         failures.Should().BeEmpty($"every '{group}' invariant must hold");
     }
@@ -68,7 +76,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task EverySpecimen_IsAccountedFor_InEveryCell()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         await AssertGroup(TemplateMatrixChecks.Presence);
     }
 
@@ -80,7 +92,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task UntouchedSpecimens_AreIdentical_AcrossBothTemplateSettings()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         await AssertGroup(TemplateMatrixChecks.Control);
     }
 
@@ -93,7 +109,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task SharedTerminusSpecimens_GetIndependentFaceGen_UnderOwnCopy()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         await AssertGroup(TemplateMatrixChecks.FaceGen);
     }
 
@@ -102,7 +122,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task TemplatedRecords_FollowTheTemplateSetting()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         await AssertGroup(TemplateMatrixChecks.Record);
     }
 
@@ -110,7 +134,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task SkyPatcherSurrogates_AreEmittedAndReferenced()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         await AssertGroup(TemplateMatrixChecks.SkyPatcher);
     }
 
@@ -121,7 +149,11 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task LadderDecisions_MatchEachSpecimensShape()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         await AssertGroup(TemplateMatrixChecks.Ladder);
     }
 
@@ -134,19 +166,23 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task CreateAndPatch_SkyPatcher_OwnCopy_ActuallyFlattensTheSurrogate()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         using var _ = new StaticStateGuard();
 
-        var cell = TemplateMatrixCells.All.Single(c =>
+        TemplateMatrixCell cell = TemplateMatrixCells.All.Single(c =>
             c.PatchingMode == PatchingMode.CreateAndPatch
             && c.UseSkyPatcher
             && c.TemplateMode == TemplateHandlingMode.GiveEachNpcOwnCopy);
 
-        var result = await _fixture.CellAsync(cell);
+        CellResult result = await _fixture.CellAsync(cell);
 
-        foreach (var role in new[] { SpecimenRole.TemplatedA, SpecimenRole.TemplatedB })
+        foreach (string? role in new[] { SpecimenRole.TemplatedA, SpecimenRole.TemplatedB })
         {
-            var o = result[role];
+            SpecimenObservation o = result[role];
             _output.WriteLine($"{role}: surrogate={o.RecordFormKey} traits={o.TraitsFlag} " +
                               $"height={o.Height} weight={o.Weight} female={o.Female} " +
                               $"headParts=[{string.Join(",", o.HeadPartEditorIds)}]");
@@ -180,26 +216,30 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     public async Task PerModTemplateOverride_BeatsTheGlobalSetting(
         TemplateHandlingMode global, TemplateHandlingMode modXOverride)
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         using var _ = new StaticStateGuard();
 
         // CreateAndPatch without SkyPatcher: the plain record path, where "flattened" and "inheriting"
         // are visible as a FaceGen file existing at the NPC's own FormID path or not.
-        var cell = TemplateMatrixCells.All.Single(c =>
+        TemplateMatrixCell cell = TemplateMatrixCells.All.Single(c =>
             c.PatchingMode == PatchingMode.CreateAndPatch && !c.UseSkyPatcher && c.TemplateMode == global);
 
-        var outDir = System.IO.Path.Combine(_fixture.CellsDirectory,
+        string outDir = System.IO.Path.Combine(_fixture.CellsDirectory,
             $"override - global {global} - ModX {modXOverride}");
 
-        var result = await TemplateMatrixRunner.RunAsync(
+        CellResult result = await TemplateMatrixRunner.RunAsync(
             _fixture.Fixture!, _fixture.Provider!, cell, outDir,
             new Dictionary<string, TemplateHandlingMode>
             {
                 [TemplateFixtureBuilder.ModXName] = modXOverride,
             });
 
-        var a = result[SpecimenRole.TemplatedA];   // Mod X -> follows the override
-        var b = result[SpecimenRole.TemplatedB];   // Mod Y -> follows the global setting
+        SpecimenObservation a = result[SpecimenRole.TemplatedA];   // Mod X -> follows the override
+        SpecimenObservation b = result[SpecimenRole.TemplatedB];   // Mod Y -> follows the global setting
 
         _output.WriteLine($"global={global} ModX={modXOverride}");
         _output.WriteLine($"  #3 (Mod X): flatten={a.Ladder?.Inputs.FlattenTemplateChain} traits={a.TraitsFlag} " +
@@ -231,12 +271,16 @@ public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
     [Fact]
     public async Task EmitsHtmlReport()
     {
-        if (Skip()) return;
+        if (Skip())
+        {
+            return;
+        }
+
         using var _ = new StaticStateGuard();
 
-        var cells = await _fixture.AllCellsAsync();
-        var checks = TemplateMatrixChecks.Evaluate(_fixture.Fixture!, cells);
-        var path = TemplateMatrixReport.Write(_fixture, cells, checks);
+        IReadOnlyList<CellResult> cells = await _fixture.AllCellsAsync();
+        List<MatrixCheck> checks = TemplateMatrixChecks.Evaluate(_fixture.Fixture!, cells);
+        string path = TemplateMatrixReport.Write(_fixture, cells, checks);
 
         _output.WriteLine("Report: " + path);
         _output.WriteLine($"{checks.Count(c => c.Passed)}/{checks.Count} checks passed.");

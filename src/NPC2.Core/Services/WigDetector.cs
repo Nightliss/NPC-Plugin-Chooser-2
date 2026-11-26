@@ -64,15 +64,34 @@ public static class WigDetector
         Func<IArmorAddonGetter, bool> isEffectiveWig,
         Func<IArmorAddonGetter, bool>? extraFilter = null)
     {
-        if (wnam?.Armature == null) yield break;
-
-        foreach (var armaLink in wnam.Armature)
+        if (wnam?.Armature == null)
         {
-            if (armaLink == null || armaLink.IsNull) continue;
-            var arma = resolveArma(armaLink);
-            if (arma == null) continue;
-            if (extraFilter != null && !extraFilter(arma)) continue;
-            if (!isEffectiveWig(arma)) continue;
+            yield break;
+        }
+
+        foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in wnam.Armature)
+        {
+            if (armaLink == null || armaLink.IsNull)
+            {
+                continue;
+            }
+
+            IArmorAddonGetter? arma = resolveArma(armaLink);
+            if (arma == null)
+            {
+                continue;
+            }
+
+            if (extraFilter != null && !extraFilter(arma))
+            {
+                continue;
+            }
+
+            if (!isEffectiveWig(arma))
+            {
+                continue;
+            }
+
             yield return arma;
         }
     }
@@ -129,32 +148,32 @@ public static class WigDetector
         var localArmors = new Dictionary<FormKey, IArmorGetter>();
         var localRaces = new Dictionary<FormKey, IRaceGetter>();
         var localOutfits = new Dictionary<FormKey, IOutfitGetter>();
-        foreach (var plugin in plugins)
+        foreach (ISkyrimModGetter plugin in plugins)
         {
-            foreach (var arma in plugin.ArmorAddons)
+            foreach (IArmorAddonGetter arma in plugin.ArmorAddons)
             {
                 localArmas[arma.FormKey] = arma;
             }
-            foreach (var armor in plugin.Armors)
+            foreach (IArmorGetter armor in plugin.Armors)
             {
                 localArmors[armor.FormKey] = armor;
             }
-            foreach (var race in plugin.Races)
+            foreach (IRaceGetter race in plugin.Races)
             {
                 localRaces[race.FormKey] = race;
             }
-            foreach (var outfit in plugin.Outfits)
+            foreach (IOutfitGetter outfit in plugin.Outfits)
             {
                 localOutfits[outfit.FormKey] = outfit;
             }
         }
 
-        foreach (var plugin in plugins)
+        foreach (ISkyrimModGetter plugin in plugins)
         {
             // Source 2: an antler ArmorAddon baked into a WornArmor. ARMAs have
             // EditorIDs; an antler addon usually names itself even when its parent
             // armor doesn't. (No slot guard — antler slots aren't standardized.)
-            foreach (var arma in plugin.ArmorAddons)
+            foreach (IArmorAddonGetter arma in plugin.ArmorAddons)
             {
                 if ((arma.EditorID ?? string.Empty).Contains("antler", StringComparison.OrdinalIgnoreCase))
                 {
@@ -166,7 +185,7 @@ public static class WigDetector
             // Name or EditorID only — non-intelligible head-part names (e.g.
             // "000CotG_FaendalHairlineExtra04") need manual designation, which is
             // a separate feature; those are out of scope here.
-            foreach (var hp in plugin.HeadParts)
+            foreach (IHeadPartGetter hp in plugin.HeadParts)
             {
                 if ((hp.Name?.String ?? string.Empty).Contains("antler", StringComparison.OrdinalIgnoreCase) ||
                     (hp.EditorID ?? string.Empty).Contains("antler", StringComparison.OrdinalIgnoreCase))
@@ -175,7 +194,7 @@ public static class WigDetector
                 }
             }
 
-            foreach (var armor in plugin.Armors)
+            foreach (IArmorGetter armor in plugin.Armors)
             {
                 string name = armor.Name?.String ?? string.Empty;
                 string editorId = armor.EditorID ?? string.Empty;
@@ -186,9 +205,12 @@ public static class WigDetector
                     antlerArmors.Add(armor.FormKey);
                     if (armor.Armature != null)
                     {
-                        foreach (var armaLink in armor.Armature)
+                        foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in armor.Armature)
                         {
-                            if (armaLink != null && !armaLink.IsNull) antlerArmatures.Add(armaLink.FormKey);
+                            if (armaLink != null && !armaLink.IsNull)
+                            {
+                                antlerArmatures.Add(armaLink.FormKey);
+                            }
                         }
                     }
                     continue;
@@ -200,14 +222,26 @@ public static class WigDetector
                     continue;
                 }
 
-                if (armor.Armature == null) continue;
-                foreach (var armaLink in armor.Armature)
+                if (armor.Armature == null)
                 {
-                    if (armaLink == null || armaLink.IsNull) continue;
-                    var arma = localArmas.TryGetValue(armaLink.FormKey, out var local)
+                    continue;
+                }
+
+                foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in armor.Armature)
+                {
+                    if (armaLink == null || armaLink.IsNull)
+                    {
+                        continue;
+                    }
+
+                    IArmorAddonGetter? arma = localArmas.TryGetValue(armaLink.FormKey, out IArmorAddonGetter? local)
                         ? local
                         : fallbackArmaResolver?.Invoke(armaLink.FormKey);
-                    if (arma?.BodyTemplate == null) continue;
+                    if (arma?.BodyTemplate == null)
+                    {
+                        continue;
+                    }
+
                     if ((arma.BodyTemplate.FirstPersonFlags & HairSlots) != 0)
                     {
                         wigs.Add(armor.FormKey);
@@ -220,19 +254,23 @@ public static class WigDetector
         // Skin-carried (WNAM) wig passes. Run AFTER the main loop so the antler
         // exclusion below sees the complete antler-armature set regardless of
         // plugin order.
-        foreach (var plugin in plugins)
+        foreach (ISkyrimModGetter plugin in plugins)
         {
             // Pass 1 (slot, NPC-scoped): every hair-slot ARMA reachable from an
             // NPC's WornArmor auto-detects. Scoped to NPC records — not all
             // plugin ARMAs — so unreferenced addons never enter; a WNAM that IS
             // the NPC's race default skin is skipped entirely (beast-race manes
             // and custom-race anatomy are the race's skin, not a wig).
-            foreach (var npc in plugin.Npcs)
+            foreach (INpcGetter npc in plugin.Npcs)
             {
-                if (npc.WornArmor.IsNull) continue;
+                if (npc.WornArmor.IsNull)
+                {
+                    continue;
+                }
+
                 if (!npc.Race.IsNull)
                 {
-                    var race = localRaces.TryGetValue(npc.Race.FormKey, out var localRace)
+                    IRaceGetter? race = localRaces.TryGetValue(npc.Race.FormKey, out IRaceGetter? localRace)
                         ? localRace
                         : fallbackRaceResolver?.Invoke(npc.Race.FormKey);
                     if (race != null && !race.Skin.IsNull &&
@@ -242,19 +280,39 @@ public static class WigDetector
                     }
                 }
 
-                var wnam = localArmors.TryGetValue(npc.WornArmor.FormKey, out var localWnam)
+                IArmorGetter? wnam = localArmors.TryGetValue(npc.WornArmor.FormKey, out IArmorGetter? localWnam)
                     ? localWnam
                     : fallbackArmorResolver?.Invoke(npc.WornArmor.FormKey);
-                if (wnam?.Armature == null) continue;
-                foreach (var armaLink in wnam.Armature)
+                if (wnam?.Armature == null)
                 {
-                    if (armaLink == null || armaLink.IsNull) continue;
-                    if (antlerArmatures.Contains(armaLink.FormKey)) continue;
-                    var arma = localArmas.TryGetValue(armaLink.FormKey, out var localArma)
+                    continue;
+                }
+
+                foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in wnam.Armature)
+                {
+                    if (armaLink == null || armaLink.IsNull)
+                    {
+                        continue;
+                    }
+
+                    if (antlerArmatures.Contains(armaLink.FormKey))
+                    {
+                        continue;
+                    }
+
+                    IArmorAddonGetter? arma = localArmas.TryGetValue(armaLink.FormKey, out IArmorAddonGetter? localArma)
                         ? localArma
                         : fallbackArmaResolver?.Invoke(armaLink.FormKey);
-                    if (arma?.BodyTemplate == null) continue;
-                    if ((arma.BodyTemplate.FirstPersonFlags & HairSlots) == 0) continue;
+                    if (arma?.BodyTemplate == null)
+                    {
+                        continue;
+                    }
+
+                    if ((arma.BodyTemplate.FirstPersonFlags & HairSlots) == 0)
+                    {
+                        continue;
+                    }
+
                     if (IsRaceDefaultSkinArma(arma, localArmors, localRaces,
                             fallbackArmorResolver, fallbackRaceResolver))
                     {
@@ -268,7 +326,7 @@ public static class WigDetector
             // even when the NPC wearing its WNAM lives in a plugin outside this
             // mod. The slot requirement stays mandatory — keyword alone never
             // detects, so "Wight"-style substring hits stay excluded.
-            foreach (var arma in plugin.ArmorAddons)
+            foreach (IArmorAddonGetter arma in plugin.ArmorAddons)
             {
                 if (wigArmatures.Contains(arma.FormKey) ||
                     antlerArmatures.Contains(arma.FormKey))
@@ -313,9 +371,9 @@ public static class WigDetector
         // Later plugin wins: an override of the same NPC REPLACES its entry
         // list (including replacing it with nothing), matching intra-mod
         // override order.
-        foreach (var plugin in plugins)
+        foreach (ISkyrimModGetter plugin in plugins)
         {
-            foreach (var npc in plugin.Npcs)
+            foreach (INpcGetter npc in plugin.Npcs)
             {
                 var entries = new List<NpcWigSource>();
                 FormKey? npcRaceKey = npc.Race.IsNull ? null : npc.Race.FormKey;
@@ -331,7 +389,7 @@ public static class WigDetector
                     bool wnamIsRaceSkin = false;
                     if (npcRaceKey != null)
                     {
-                        var race = localRaces.TryGetValue(npcRaceKey.Value, out var localRace)
+                        IRaceGetter? race = localRaces.TryGetValue(npcRaceKey.Value, out IRaceGetter? localRace)
                             ? localRace
                             : fallbackRaceResolver?.Invoke(npcRaceKey.Value);
                         armorRaceKey = Auxilliary.GetArmorRaceKey(race);
@@ -341,22 +399,42 @@ public static class WigDetector
 
                     if (!wnamIsRaceSkin)
                     {
-                        var wnam = localArmors.TryGetValue(npc.WornArmor.FormKey, out var localWnam)
+                        IArmorGetter? wnam = localArmors.TryGetValue(npc.WornArmor.FormKey, out IArmorGetter? localWnam)
                             ? localWnam
                             : fallbackArmorResolver?.Invoke(npc.WornArmor.FormKey);
                         if (wnam?.Armature != null)
                         {
                             var seenArmas = new HashSet<FormKey>();
-                            foreach (var armaLink in wnam.Armature)
+                            foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in wnam.Armature)
                             {
-                                if (armaLink == null || armaLink.IsNull || !seenArmas.Add(armaLink.FormKey)) continue;
-                                if (antlerArmatures.Contains(armaLink.FormKey)) continue;
-                                var arma = localArmas.TryGetValue(armaLink.FormKey, out var localArma)
+                                if (armaLink == null || armaLink.IsNull || !seenArmas.Add(armaLink.FormKey))
+                                {
+                                    continue;
+                                }
+
+                                if (antlerArmatures.Contains(armaLink.FormKey))
+                                {
+                                    continue;
+                                }
+
+                                IArmorAddonGetter? arma = localArmas.TryGetValue(armaLink.FormKey, out IArmorAddonGetter? localArma)
                                     ? localArma
                                     : fallbackArmaResolver?.Invoke(armaLink.FormKey);
-                                if (arma?.BodyTemplate == null) continue;
-                                if ((arma.BodyTemplate.FirstPersonFlags & HairSlots) == 0) continue;
-                                if (!IsArmatureForRace(arma, npcRaceKey, armorRaceKey)) continue;
+                                if (arma?.BodyTemplate == null)
+                                {
+                                    continue;
+                                }
+
+                                if ((arma.BodyTemplate.FirstPersonFlags & HairSlots) == 0)
+                                {
+                                    continue;
+                                }
+
+                                if (!IsArmatureForRace(arma, npcRaceKey, armorRaceKey))
+                                {
+                                    continue;
+                                }
+
                                 if (IsRaceDefaultSkinArma(arma, localArmors, localRaces,
                                         fallbackArmorResolver, fallbackRaceResolver))
                                 {
@@ -375,17 +453,25 @@ public static class WigDetector
 
                 if (!npc.DefaultOutfit.IsNull)
                 {
-                    var outfit = localOutfits.TryGetValue(npc.DefaultOutfit.FormKey, out var localOutfit)
+                    IOutfitGetter? outfit = localOutfits.TryGetValue(npc.DefaultOutfit.FormKey, out IOutfitGetter? localOutfit)
                         ? localOutfit
                         : fallbackOutfitResolver?.Invoke(npc.DefaultOutfit.FormKey);
                     if (outfit?.Items != null)
                     {
                         var seenItems = new HashSet<FormKey>();
-                        foreach (var item in outfit.Items)
+                        foreach (IFormLinkGetter<IOutfitTargetGetter> item in outfit.Items)
                         {
-                            if (item == null || item.IsNull || !seenItems.Add(item.FormKey)) continue;
-                            if (!wigs.Contains(item.FormKey)) continue;
-                            var armo = localArmors.TryGetValue(item.FormKey, out var localArmo)
+                            if (item == null || item.IsNull || !seenItems.Add(item.FormKey))
+                            {
+                                continue;
+                            }
+
+                            if (!wigs.Contains(item.FormKey))
+                            {
+                                continue;
+                            }
+
+                            IArmorGetter? armo = localArmors.TryGetValue(item.FormKey, out IArmorGetter? localArmo)
                                 ? localArmo
                                 : fallbackArmorResolver?.Invoke(item.FormKey);
                             entries.Add(new NpcWigSource
@@ -420,7 +506,11 @@ public static class WigDetector
     /// wig selector uses (NpcMeshResolver.IsArmatureForRace).</summary>
     private static bool IsArmatureForRace(IArmorAddonGetter arma, FormKey? npcRaceKey, FormKey? armorRaceKey)
     {
-        if (npcRaceKey == null) return true;
+        if (npcRaceKey == null)
+        {
+            return true;
+        }
+
         return Auxilliary.ArmaNamesRace(arma, npcRaceKey, armorRaceKey);
     }
 
@@ -443,27 +533,49 @@ public static class WigDetector
     {
         IEnumerable<FormKey> RaceKeys()
         {
-            if (!arma.Race.IsNull) yield return arma.Race.FormKey;
-            if (arma.AdditionalRaces == null) yield break;
-            foreach (var extra in arma.AdditionalRaces)
+            if (!arma.Race.IsNull)
             {
-                if (extra != null && !extra.IsNull) yield return extra.FormKey;
+                yield return arma.Race.FormKey;
+            }
+
+            if (arma.AdditionalRaces == null)
+            {
+                yield break;
+            }
+
+            foreach (IFormLinkGetter<IRaceGetter> extra in arma.AdditionalRaces)
+            {
+                if (extra != null && !extra.IsNull)
+                {
+                    yield return extra.FormKey;
+                }
             }
         }
 
-        foreach (var raceKey in RaceKeys())
+        foreach (FormKey raceKey in RaceKeys())
         {
-            var race = localRaces.TryGetValue(raceKey, out var localRace)
+            IRaceGetter? race = localRaces.TryGetValue(raceKey, out IRaceGetter? localRace)
                 ? localRace
                 : fallbackRaceResolver?.Invoke(raceKey);
-            if (race == null || race.Skin.IsNull) continue;
-            var skin = localArmors.TryGetValue(race.Skin.FormKey, out var localSkin)
+            if (race == null || race.Skin.IsNull)
+            {
+                continue;
+            }
+
+            IArmorGetter? skin = localArmors.TryGetValue(race.Skin.FormKey, out IArmorGetter? localSkin)
                 ? localSkin
                 : fallbackArmorResolver?.Invoke(race.Skin.FormKey);
-            if (skin?.Armature == null) continue;
-            foreach (var link in skin.Armature)
+            if (skin?.Armature == null)
             {
-                if (link != null && !link.IsNull && link.FormKey == arma.FormKey) return true;
+                continue;
+            }
+
+            foreach (IFormLinkGetter<IArmorAddonGetter> link in skin.Armature)
+            {
+                if (link != null && !link.IsNull && link.FormKey == arma.FormKey)
+                {
+                    return true;
+                }
             }
         }
 
@@ -478,17 +590,25 @@ public static class WigDetector
     public static IEnumerable<IFormLinkGetter<IArmorAddonGetter>> GetForwardableArmatures(
         IArmorGetter armor, bool isAntler, Func<FormKey, IArmorAddonGetter?> armaResolver)
     {
-        if (armor.Armature == null) yield break;
-        foreach (var armaLink in armor.Armature)
+        if (armor.Armature == null)
         {
-            if (armaLink == null || armaLink.IsNull) continue;
+            yield break;
+        }
+
+        foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in armor.Armature)
+        {
+            if (armaLink == null || armaLink.IsNull)
+            {
+                continue;
+            }
+
             if (isAntler)
             {
                 yield return armaLink;
                 continue;
             }
 
-            var arma = armaResolver(armaLink.FormKey);
+            IArmorAddonGetter? arma = armaResolver(armaLink.FormKey);
             if (arma?.BodyTemplate != null && (arma.BodyTemplate.FirstPersonFlags & HairSlots) != 0)
             {
                 yield return armaLink;

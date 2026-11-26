@@ -24,19 +24,34 @@ public class LoadSettingsMigrationTests
     /// hands the result to <paramref name="assert"/>, then restores the pre-existing file.</summary>
     private static void WithSettingsJson(string? json, Action<Settings> assert)
     {
-        var path = SettingsPath;
-        var backup = File.Exists(path) ? File.ReadAllBytes(path) : null;
+        string path = SettingsPath;
+        byte[]? backup = File.Exists(path) ? File.ReadAllBytes(path) : null;
         try
         {
-            if (json == null) { if (File.Exists(path)) File.Delete(path); }
-            else File.WriteAllText(path, json);
+            if (json == null)
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            else
+            {
+                File.WriteAllText(path, json);
+            }
 
             assert(SettingsViewModel.LoadSettings());
         }
         finally
         {
-            if (backup != null) File.WriteAllBytes(path, backup);
-            else if (File.Exists(path)) File.Delete(path);
+            if (backup != null)
+            {
+                File.WriteAllBytes(path, backup);
+            }
+            else if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 

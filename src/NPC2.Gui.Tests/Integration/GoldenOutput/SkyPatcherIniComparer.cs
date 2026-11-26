@@ -1,5 +1,5 @@
 using System.IO;
-using System.Linq;
+using Mutagen.Bethesda.Plugins;
 
 namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
@@ -34,11 +34,17 @@ internal static class SkyPatcherIniComparer
         SurrogateByTarget(string iniPath)
     {
         var map = new Dictionary<Mutagen.Bethesda.Plugins.FormKey, Mutagen.Bethesda.Plugins.FormKey>();
-        foreach (var (target, dirs) in Parse(iniPath))
+        foreach ((string? target, Dictionary<string, string>? dirs) in Parse(iniPath))
         {
-            if (!dirs.TryGetValue("copyVisualStyle", out var surrogate)) continue;
-            if (TryFormKey(target, out var targetFk) && TryFormKey(surrogate, out var surrogateFk))
+            if (!dirs.TryGetValue("copyVisualStyle", out string? surrogate))
+            {
+                continue;
+            }
+
+            if (TryFormKey(target, out FormKey targetFk) && TryFormKey(surrogate, out FormKey surrogateFk))
+            {
                 map[targetFk] = surrogateFk;
+            }
         }
         return map;
     }
@@ -53,9 +59,12 @@ internal static class SkyPatcherIniComparer
         DirectivesByTarget(string iniPath)
     {
         var map = new Dictionary<Mutagen.Bethesda.Plugins.FormKey, IReadOnlyDictionary<string, string>>();
-        foreach (var (target, dirs) in Parse(iniPath))
+        foreach ((string? target, Dictionary<string, string>? dirs) in Parse(iniPath))
         {
-            if (TryFormKey(target, out var targetFk)) map[targetFk] = dirs;
+            if (TryFormKey(target, out FormKey targetFk))
+            {
+                map[targetFk] = dirs;
+            }
         }
         return map;
     }
@@ -68,33 +77,41 @@ internal static class SkyPatcherIniComparer
     private static bool TryFormKey(string pluginBarHex, out Mutagen.Bethesda.Plugins.FormKey formKey)
     {
         formKey = default;
-        var bar = pluginBarHex.IndexOf('|');
-        if (bar <= 0) return false;
-        var plugin = pluginBarHex.Substring(0, bar).Trim();
-        var hex = pluginBarHex.Substring(bar + 1).Trim();
-        if (!int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var id)) return false;
+        int bar = pluginBarHex.IndexOf('|');
+        if (bar <= 0)
+        {
+            return false;
+        }
+
+        string plugin = pluginBarHex.Substring(0, bar).Trim();
+        string hex = pluginBarHex.Substring(bar + 1).Trim();
+        if (!int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out int id))
+        {
+            return false;
+        }
+
         try { formKey = Mutagen.Bethesda.Plugins.FormKey.Factory($"{id:X6}:{plugin}"); return true; }
         catch { return false; }
     }
 
     public static Result Compare(string referenceIniPath, string freshIniPath, string outputPluginFileName)
     {
-        var reference = Parse(referenceIniPath);
-        var fresh = Parse(freshIniPath);
+        Dictionary<string, Dictionary<string, string>> reference = Parse(referenceIniPath);
+        Dictionary<string, Dictionary<string, string>> fresh = Parse(freshIniPath);
         var result = new Result();
 
-        foreach (var target in reference.Keys.Union(fresh.Keys))
+        foreach (string? target in reference.Keys.Union(fresh.Keys))
         {
             result.TargetsCompared++;
-            bool inRef = reference.TryGetValue(target, out var refDirs);
-            bool inFresh = fresh.TryGetValue(target, out var freshDirs);
+            bool inRef = reference.TryGetValue(target, out Dictionary<string, string>? refDirs);
+            bool inFresh = fresh.TryGetValue(target, out Dictionary<string, string>? freshDirs);
             if (!inRef) { result.Diffs.Add($"{target}: present in fresh, absent in reference"); continue; }
             if (!inFresh) { result.Diffs.Add($"{target}: present in reference, absent in fresh"); continue; }
 
-            foreach (var key in refDirs!.Keys.Union(freshDirs!.Keys))
+            foreach (string? key in refDirs!.Keys.Union(freshDirs!.Keys))
             {
-                bool hasRef = refDirs.TryGetValue(key, out var rv);
-                bool hasFresh = freshDirs.TryGetValue(key, out var fv);
+                bool hasRef = refDirs.TryGetValue(key, out string? rv);
+                bool hasFresh = freshDirs.TryGetValue(key, out string? fv);
                 if (!hasRef || !hasFresh)
                 {
                     result.Diffs.Add($"{target}: directive '{key}' present ref={hasRef} fresh={hasFresh}");
@@ -106,7 +123,9 @@ internal static class SkyPatcherIniComparer
                 {
                     // Pointer into the output plugin: compare presence + that BOTH point to the output, not the FormID.
                     if (refPointsToOutput != freshPointsToOutput)
+                    {
                         result.Diffs.Add($"{target}.{key}: output-pointer mismatch ref='{rv}' fresh='{fv}'");
+                    }
                 }
                 else if (!string.Equals(Normalize(rv!), Normalize(fv!), StringComparison.OrdinalIgnoreCase))
                 {
@@ -119,9 +138,13 @@ internal static class SkyPatcherIniComparer
 
     private static bool PointsToOutput(string value, string outputPluginFileName)
     {
-        var bar = value.IndexOf('|');
-        if (bar <= 0) return false;
-        var plugin = value.Substring(0, bar).Trim();
+        int bar = value.IndexOf('|');
+        if (bar <= 0)
+        {
+            return false;
+        }
+
+        string plugin = value.Substring(0, bar).Trim();
         return string.Equals(plugin, outputPluginFileName, StringComparison.OrdinalIgnoreCase)
                || string.Equals(plugin, Path.GetFileNameWithoutExtension(outputPluginFileName), StringComparison.OrdinalIgnoreCase);
     }
@@ -130,9 +153,9 @@ internal static class SkyPatcherIniComparer
     /// FormID parsed to an int so 1347A == 01347A).</summary>
     private static string Normalize(string value)
     {
-        var bar = value.IndexOf('|');
+        int bar = value.IndexOf('|');
         if (bar > 0 && int.TryParse(value.Substring(bar + 1).Trim(),
-                System.Globalization.NumberStyles.HexNumber, null, out var id))
+                System.Globalization.NumberStyles.HexNumber, null, out int id))
         {
             return value.Substring(0, bar).Trim().ToLowerInvariant() + "|" + id.ToString("X");
         }
@@ -143,23 +166,37 @@ internal static class SkyPatcherIniComparer
     private static Dictionary<string, Dictionary<string, string>> Parse(string path)
     {
         var map = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
-        if (!File.Exists(path)) return map;
-
-        foreach (var raw in File.ReadAllLines(path))
+        if (!File.Exists(path))
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#') || !line.StartsWith("filterByNPCs=")) continue;
+            return map;
+        }
 
-            var colon = line.IndexOf(':');
-            if (colon < 0) continue;
-            var target = Normalize(line.Substring("filterByNPCs=".Length, colon - "filterByNPCs=".Length));
-            var directivePart = line.Substring(colon + 1);
+        foreach (string raw in File.ReadAllLines(path))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#') || !line.StartsWith("filterByNPCs="))
+            {
+                continue;
+            }
+
+            int colon = line.IndexOf(':');
+            if (colon < 0)
+            {
+                continue;
+            }
+
+            string target = Normalize(line.Substring("filterByNPCs=".Length, colon - "filterByNPCs=".Length));
+            string directivePart = line.Substring(colon + 1);
 
             var dirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var token in directivePart.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            foreach (string token in directivePart.Split(',', StringSplitOptions.RemoveEmptyEntries))
             {
-                var eq = token.IndexOf('=');
-                if (eq <= 0) continue;
+                int eq = token.IndexOf('=');
+                if (eq <= 0)
+                {
+                    continue;
+                }
+
                 dirs[token.Substring(0, eq).Trim()] = token.Substring(eq + 1).Trim();
             }
             map[target] = dirs;

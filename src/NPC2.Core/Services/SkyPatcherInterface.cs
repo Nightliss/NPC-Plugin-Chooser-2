@@ -1,9 +1,7 @@
-﻿using System.Globalization;
-using System.IO;
+using System.Globalization;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 
 namespace NPC2.Core.Services;
@@ -12,7 +10,7 @@ public class SkyPatcherInterface : OptionalUIModule
 {
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly SurrogateNpcRegistry _surrogates;
-    private Dictionary<FormKey, NpcContainer> _outputs = new();
+    private readonly Dictionary<FormKey, NpcContainer> _outputs = new();
 
     private class NpcContainer
     {
@@ -85,10 +83,13 @@ public class SkyPatcherInterface : OptionalUIModule
     /// the game's SkyPatcher tree, not in the output mod.</summary>
     private void ClearAllGeneratedInis(string outputRootFolder)
     {
-        var outputDir = GetOutputDir(outputRootFolder);
-        if (!Directory.Exists(outputDir)) return;
+        string outputDir = GetOutputDir(outputRootFolder);
+        if (!Directory.Exists(outputDir))
+        {
+            return;
+        }
 
-        foreach (var file in Directory.EnumerateFiles(outputDir, "*.ini"))
+        foreach (string file in Directory.EnumerateFiles(outputDir, "*.ini"))
         {
             try
             {
@@ -127,34 +128,34 @@ public class SkyPatcherInterface : OptionalUIModule
 
     public void ApplyFace(FormKey applyTo, FormKey faceTemplate) // This doesn't work if the face texture isn't baked into the facegen nif. Not useful for SynthEBD.
     {
-        if (applyTo.IsNull || faceTemplate.IsNull || !_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (applyTo.IsNull || faceTemplate.IsNull || !_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
 
         npcContainer.Actions.Add(new SkyPatcherAction("copyVisualStyle", faceTemplate));
     }
-    
+
     public void ApplySkin(FormKey applyTo, FormKey skinFk)
     {
-        if (applyTo.IsNull || skinFk.IsNull || !_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (applyTo.IsNull || skinFk.IsNull || !_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
-        
+
         npcContainer.Actions.Add(new SkyPatcherAction("skin", skinFk));
     }
-    
+
     public void ApplyRace(FormKey applyTo, FormKey raceFk)
     {
-        if (applyTo.IsNull || raceFk.IsNull || !_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (applyTo.IsNull || raceFk.IsNull || !_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
-        
+
         npcContainer.Actions.Add(new SkyPatcherAction("race", raceFk));
     }
-    
+
     public void ApplyHeight(FormKey applyTo, float heightFlt)
     {
         // Always emit with '.' as the decimal separator. SkyPatcher parses the .ini
@@ -162,7 +163,7 @@ public class SkyPatcherInterface : OptionalUIModule
         // ',' as the decimal mark (e.g. de-DE) would write "height=0,975" and corrupt the line.
         string height = heightFlt.ToString(CultureInfo.InvariantCulture);
 
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
@@ -174,7 +175,7 @@ public class SkyPatcherInterface : OptionalUIModule
     {
         string weight = weightFlt.ToString(CultureInfo.InvariantCulture);
 
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
@@ -184,11 +185,11 @@ public class SkyPatcherInterface : OptionalUIModule
 
     public void ToggleGender(FormKey applyTo, Gender gender)
     {
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
-        
+
         if (gender == Gender.Female)
         {
             npcContainer.Actions.Add(new SkyPatcherAction("setFlags=female"));
@@ -201,11 +202,11 @@ public class SkyPatcherInterface : OptionalUIModule
 
     public void ToggleTemplateTraitsStatus(FormKey applyTo, bool useTraits)
     {
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
-        
+
         if (useTraits)
         {
             npcContainer.Actions.Add(new SkyPatcherAction("setTemplateFlags=traits"));
@@ -218,7 +219,7 @@ public class SkyPatcherInterface : OptionalUIModule
 
     public void SetOutfit(FormKey applyTo, FormKey outfitFk)
     {
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
@@ -227,7 +228,7 @@ public class SkyPatcherInterface : OptionalUIModule
 
     public void SetSleepOutfit(FormKey applyTo, FormKey outfitFk)
     {
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
@@ -265,36 +266,39 @@ public class SkyPatcherInterface : OptionalUIModule
             return;
         }
 
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             npcContainer = new NpcContainer(applyTo);
             _outputs[applyTo] = npcContainer;
         }
 
         npcContainer.Actions.Add(new SkyPatcherAction("outfitDefault", outfitFk));
-        if (!string.IsNullOrWhiteSpace(comment)) npcContainer.Comment = comment;
+        if (!string.IsNullOrWhiteSpace(comment))
+        {
+            npcContainer.Comment = comment;
+        }
     }
 
     /// <summary>Whether any NPC line would be written. Unlike
     /// <see cref="HasSkinEntries"/>'s intent this is also true for a record-mode ini
     /// that carries only outfit directives, and false when every line is empty.</summary>
     public bool HasEntries => _outputs.Values.Any(c => c.Actions.Count > 0);
-    
+
     public void ApplyKeywords(FormKey surrogateFk, IEnumerable<string> keywords)
     {
-        if (!_surrogates.TryGetOriginalFormKey(surrogateFk, out var applyTo))
+        if (!_surrogates.TryGetOriginalFormKey(surrogateFk, out FormKey applyTo))
         {
             return;
         }
-        
-        if (!_outputs.TryGetValue(applyTo, out var npcContainer) || npcContainer == null)
+
+        if (!_outputs.TryGetValue(applyTo, out NpcContainer? npcContainer) || npcContainer == null)
         {
             return;
         }
 
         // Omit the directive entirely when there are no keywords. An empty "keywordsToAdd="
         // contributes nothing and an empty value can throw off the SkyPatcher parser.
-        var kwStr = string.Join(",", keywords.Where(k => !string.IsNullOrWhiteSpace(k)));
+        string kwStr = string.Join(",", keywords.Where(k => !string.IsNullOrWhiteSpace(k)));
         if (kwStr.Length == 0)
         {
             return;
@@ -312,8 +316,8 @@ public class SkyPatcherInterface : OptionalUIModule
     /// </param>
     public bool WriteIni(string outputRootFolder, IReadOnlyDictionary<FormKey, FormKey>? formKeyRemap = null)
     {
-        var outputPlugin = _environmentStateProvider.OutputMod.ModKey;
-        (var outputDir, var outputPath) = GetOutputPath(outputPlugin, outputRootFolder);
+        ModKey outputPlugin = _environmentStateProvider.OutputMod.ModKey;
+        (string? outputDir, string? outputPath) = GetOutputPath(outputPlugin, outputRootFolder);
 
         try
         {
@@ -324,7 +328,7 @@ public class SkyPatcherInterface : OptionalUIModule
 
             StringBuilder sb = new();
 
-            foreach (var entry in _outputs.Values)
+            foreach (NpcContainer entry in _outputs.Values)
             {
                 if (entry.Actions.Count == 0)
                 {
@@ -352,7 +356,7 @@ public class SkyPatcherInterface : OptionalUIModule
         catch (Exception ex)
         {
             // Handle potential file writing errors (permissions, disk full, etc.).
-            var exceptionStr = "Failed to write SkyPatcher ini to: " + outputPath + Environment.NewLine +
+            string exceptionStr = "Failed to write SkyPatcher ini to: " + outputPath + Environment.NewLine +
                            ExceptionLogger.GetExceptionStack(ex);
             AppendLog(exceptionStr, true, true);
             return false;
@@ -377,7 +381,7 @@ public class SkyPatcherInterface : OptionalUIModule
         {
             return true;
         }
-        (var outputDir, var outputPath) = GetOutputPath(outputPlugin.Value, outputRootFolder);
+        (string? outputDir, string? outputPath) = GetOutputPath(outputPlugin.Value, outputRootFolder);
         if (File.Exists(outputPath))
         {
             try
@@ -401,10 +405,10 @@ public class SkyPatcherInterface : OptionalUIModule
     {
         return _outputs.Any();
     }
-    
+
     public static string FormatFormKeyForSkyPatcher(FormKey FK)
     {
-        return FK.ModKey.ToString() + "|" + FK.IDString().TrimStart(new Char[] { '0' });
+        return FK.ModKey.ToString() + "|" + FK.IDString().TrimStart(new char[] { '0' });
     }
 
     /// <summary>
@@ -416,7 +420,7 @@ public class SkyPatcherInterface : OptionalUIModule
     {
         if (action.FormKeyRef is FormKey fk)
         {
-            if (formKeyRemap != null && formKeyRemap.TryGetValue(fk, out var mapped))
+            if (formKeyRemap != null && formKeyRemap.TryGetValue(fk, out FormKey mapped))
             {
                 fk = mapped;
             }

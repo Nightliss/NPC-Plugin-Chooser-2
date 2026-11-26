@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
@@ -38,10 +39,13 @@ public class ValidationChecker
     /// "NPC Output - A-skypatcher" / "-record", so one checker run covers every mode tried.</summary>
     private static IEnumerable<(string Mode, string Dir)> Runs(string test)
     {
-        foreach (var mode in new[] { "skypatcher", "record" })
+        foreach (string? mode in new[] { "skypatcher", "record" })
         {
-            var dir = Path.Combine(Mods, $"NPC Output - {test}-{mode}");
-            if (Directory.Exists(dir)) yield return (mode, dir);
+            string dir = Path.Combine(Mods, $"NPC Output - {test}-{mode}");
+            if (Directory.Exists(dir))
+            {
+                yield return (mode, dir);
+            }
         }
     }
 
@@ -59,23 +63,30 @@ public class ValidationChecker
 
     private Ctx? Open(string pluginDir)
     {
-        var esp = Directory.GetFiles(pluginDir, "*.esp").Concat(Directory.GetFiles(pluginDir, "*.esm")).FirstOrDefault();
+        string? esp = Directory.GetFiles(pluginDir, "*.esp").Concat(Directory.GetFiles(pluginDir, "*.esm")).FirstOrDefault();
         if (esp == null) { _o.WriteLine($"SKIPPED: no plugin in {pluginDir}"); return null; }
 
         var loaded = new List<ISkyrimModGetter>();
-        foreach (var f in new[] { "Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm" })
+        foreach (string? f in new[] { "Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm" })
+        {
             loaded.Add(SkyrimMod.CreateFromBinaryOverlay(Path.Combine(Data, f), SkyrimRelease.SkyrimSE));
+        }
+
         loaded.Add(SkyrimMod.CreateFromBinaryOverlay(
             Mods + @"\High Poly NPC Overhaul - Resources\High Poly NPC Overhaul - Resources.esp", SkyrimRelease.SkyrimSE));
         loaded.Add(SkyrimMod.CreateFromBinaryOverlay(
             Mods + @"\High Poly NPC Overhaul - Skyrim Special Edition 2.0 (All Vanilla NPCs)\High Poly NPC Overhaul - Skyrim Special Edition.esp",
             SkyrimRelease.SkyrimSE));
-        var output = SkyrimMod.CreateFromBinaryOverlay(esp, SkyrimRelease.SkyrimSE);
+        ISkyrimModDisposableGetter output = SkyrimMod.CreateFromBinaryOverlay(esp, SkyrimRelease.SkyrimSE);
         loaded.Add(output);
 
         _o.WriteLine($"output plugin: {esp}");
-        var ini = Path.Combine(pluginDir, SkyPatcherIniComparer.DefaultIniRelativePath);
-        if (File.Exists(ini)) _o.WriteLine($"skypatcher ini: {ini}");
+        string ini = Path.Combine(pluginDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+        if (File.Exists(ini))
+        {
+            _o.WriteLine($"skypatcher ini: {ini}");
+        }
+
         return new Ctx
         {
             Cache = loaded.ToImmutableLinkCache<ISkyrimMod, ISkyrimModGetter>(),
@@ -93,24 +104,30 @@ public class ValidationChecker
     /// <summary>Every ArmorAddon EditorID reachable from an NPC's WornArmor, in the output's terms.</summary>
     private static List<string> Armature(Ctx c, INpcGetter npc)
     {
-        if (npc.WornArmor.IsNull || !c.Cache.TryResolve<IArmorGetter>(npc.WornArmor.FormKey, out var a) || a.Armature == null)
+        if (npc.WornArmor.IsNull || !c.Cache.TryResolve<IArmorGetter>(npc.WornArmor.FormKey, out IArmorGetter? a) || a.Armature == null)
+        {
             return new List<string>();
+        }
+
         return a.Armature
-            .Select(l => c.Cache.TryResolve<IArmorAddonGetter>(l.FormKey, out var arma) ? arma.EditorID ?? "?" : l.FormKey.ToString())
+            .Select(l => c.Cache.TryResolve<IArmorAddonGetter>(l.FormKey, out IArmorAddonGetter? arma) ? arma.EditorID ?? "?" : l.FormKey.ToString())
             .ToList();
     }
 
     private static List<string> OutfitItems(Ctx c, INpcGetter npc)
     {
-        if (npc.DefaultOutfit.IsNull || !c.Cache.TryResolve<IOutfitGetter>(npc.DefaultOutfit.FormKey, out var o) || o.Items == null)
+        if (npc.DefaultOutfit.IsNull || !c.Cache.TryResolve<IOutfitGetter>(npc.DefaultOutfit.FormKey, out IOutfitGetter? o) || o.Items == null)
+        {
             return new List<string>();
-        return o.Items.Select(l => c.Cache.TryResolve(l.FormKey, out var r) ? r.EditorID ?? "?" : l.FormKey.ToString()).ToList();
+        }
+
+        return o.Items.Select(l => c.Cache.TryResolve(l.FormKey, out IMajorRecordGetter? r) ? r.EditorID ?? "?" : l.FormKey.ToString()).ToList();
     }
 
     /// <summary>Every head part on the NPC, hair or not — the minted wig set is a Hair parent plus
     /// Misc extras, so a wig-name search has to see all of them.</summary>
     private static List<string> AllHeadParts(Ctx c, INpcGetter npc) => npc.HeadParts
-        .Select(h => c.Cache.TryResolve<IHeadPartGetter>(h.FormKey, out var hp) ? hp.EditorID ?? "?" : h.FormKey.ToString())
+        .Select(h => c.Cache.TryResolve<IHeadPartGetter>(h.FormKey, out IHeadPartGetter? hp) ? hp.EditorID ?? "?" : h.FormKey.ToString())
         .ToList();
 
     /// <summary>
@@ -123,13 +140,13 @@ public class ValidationChecker
         names.Any(n => Regex.IsMatch(n, Regex.Escape(wig) + "(?![0-9])", RegexOptions.IgnoreCase));
 
     private static List<string> HairParts(Ctx c, INpcGetter npc) => npc.HeadParts
-        .Select(h => c.Cache.TryResolve<IHeadPartGetter>(h.FormKey, out var hp) ? hp : null)
+        .Select(h => c.Cache.TryResolve<IHeadPartGetter>(h.FormKey, out IHeadPartGetter? hp) ? hp : null)
         .Where(hp => hp is { Type: HeadPart.TypeEnum.Hair })
         .Select(hp => $"{hp!.EditorID}{(string.IsNullOrEmpty(hp.Model?.File.GivenPath) ? "(modeless)" : "")}")
         .ToList();
 
     private static string OutfitName(Ctx c, FormKey outfit) =>
-        c.Cache.TryResolve<IOutfitGetter>(outfit, out var o) ? $"{o.EditorID} [{outfit}]" : outfit.ToString();
+        c.Cache.TryResolve<IOutfitGetter>(outfit, out IOutfitGetter? o) ? $"{o.EditorID} [{outfit}]" : outfit.ToString();
 
     /// <summary>
     /// The template an NPC takes its whole inventory from — the default outfit with it — or null when
@@ -138,10 +155,22 @@ public class ValidationChecker
     /// </summary>
     private static string? InventoryTemplate(Ctx c, FormKey npcKey)
     {
-        if (!c.Cache.TryResolve<INpcGetter>(npcKey, out var npc)) return null;
-        if (!npc.Configuration.TemplateFlags.HasFlag(NpcConfiguration.TemplateFlag.Inventory)) return null;
-        if (npc.Template.IsNull) return null;
-        return c.Cache.TryResolve<INpcGetter>(npc.Template.FormKey, out var t)
+        if (!c.Cache.TryResolve<INpcGetter>(npcKey, out INpcGetter? npc))
+        {
+            return null;
+        }
+
+        if (!npc.Configuration.TemplateFlags.HasFlag(NpcConfiguration.TemplateFlag.Inventory))
+        {
+            return null;
+        }
+
+        if (npc.Template.IsNull)
+        {
+            return null;
+        }
+
+        return c.Cache.TryResolve<INpcGetter>(npc.Template.FormKey, out INpcGetter? t)
             ? $"{t.EditorID} [{npc.Template.FormKey}]"
             : npc.Template.FormKey.ToString();
     }
@@ -151,10 +180,18 @@ public class ValidationChecker
         var key = FormKey.Factory(fk);
         // Record mode: an override of the recipient. SkyPatcher mode: a "_Template" surrogate whose
         // FormKey is the output's, found by the directive; fall back to matching EditorID suffix.
-        var direct = c.Output.Npcs.FirstOrDefault(n => n.FormKey == key);
-        if (direct != null) return direct;
-        if (!c.Cache.TryResolve<INpcGetter>(key, out var orig)) return null;
-        var edid = orig.EditorID;
+        INpcGetter? direct = c.Output.Npcs.FirstOrDefault(n => n.FormKey == key);
+        if (direct != null)
+        {
+            return direct;
+        }
+
+        if (!c.Cache.TryResolve<INpcGetter>(key, out INpcGetter? orig))
+        {
+            return null;
+        }
+
+        string? edid = orig.EditorID;
         return c.Output.Npcs.FirstOrDefault(n =>
             n.EditorID != null && edid != null && n.EditorID.StartsWith(edid, StringComparison.OrdinalIgnoreCase));
     }
@@ -164,14 +201,18 @@ public class ValidationChecker
     public void A_FlattenSeam()
     {
         int runs = 0, fails = 0;
-        foreach (var (mode, dir) in Runs("A"))
+        foreach ((string? mode, string? dir) in Runs("A"))
         {
-            var c = Open(dir); if (c == null) continue;
+            Ctx? c = Open(dir); if (c == null)
+            {
+                continue;
+            }
+
             runs++;
 
             // Under GiveEachNpcOwnCopy the output record carries the TERMINUS's appearance. The wig
             // pass must therefore have read the TERMINUS's WornArmor — the donor's wig must NOT appear.
-            foreach (var (fk, name, wantWig, dontWantWig) in new[]
+            foreach ((string? fk, string? name, string? wantWig, string? dontWantWig) in new[]
                      {
                          ("0D0573:Skyrim.esm", "Legate Rikke", "HighPoly_WigAA_HairFemaleNord03", "HighPoly_WigAA_HairFemaleNord12"),
                          ("06A152:Skyrim.esm", "Arniel's Shade", "HighPoly_WigAA_HairMaleElder3", "HighPoly_WigAA_HairMaleNord01"),
@@ -179,7 +220,7 @@ public class ValidationChecker
                          ("10C471:Skyrim.esm", "Vigilant 02NordM01", "HighPoly_WigAA_HairMaleRedguard2", "HighPoly_WigAA_HairMaleNord03"),
                      })
             {
-                var npc = Patched(c, fk);
+                INpcGetter? npc = Patched(c, fk);
                 if (npc == null) { Check(c, $"{name} present in output", false, "an output record", "not found"); continue; }
 
                 // The wig can legitimately land in any of three places, and WHICH one is not what
@@ -213,12 +254,16 @@ public class ValidationChecker
     public void B_SkinCarriedWigHair()
     {
         int runs = 0, fails = 0;
-        foreach (var (mode, dir) in Runs("B"))
+        foreach ((string? mode, string? dir) in Runs("B"))
         {
-            var c = Open(dir); if (c == null) continue;
+            Ctx? c = Open(dir); if (c == null)
+            {
+                continue;
+            }
+
             runs++;
 
-            foreach (var (fk, name, deadHair) in new[]
+            foreach ((string? fk, string? name, string? deadHair) in new[]
                      {
                          ("044310:Skyrim.esm", "Forsworn Briarheart", "HairFemaleNord19"),
                          ("0558F3:Skyrim.esm", "Pit Fan", "HairMaleNord10"),
@@ -226,18 +271,18 @@ public class ValidationChecker
                          ("016F69:Skyrim.esm", "Dremora Kynval", "MaleDremoraHair01"),
                      })
             {
-                var npc = Patched(c, fk);
+                INpcGetter? npc = Patched(c, fk);
                 if (npc == null) { Check(c, $"{name} present in output", false, "an output record", "not found"); continue; }
 
-                var hair = HairParts(c, npc);
-                var joined = string.Join(", ", hair);
+                List<string> hair = HairParts(c, npc);
+                string joined = string.Join(", ", hair);
                 bool removed = !hair.Any(h => h.StartsWith(deadHair, StringComparison.OrdinalIgnoreCase));
                 bool bald = hair.Any(h => h.StartsWith("NPC2_HairBald", StringComparison.OrdinalIgnoreCase));
                 Check(c, $"{name}: clashing '{deadHair}' removed + bald back-fill", removed && bald,
                     $"no {deadHair}, and NPC2_HairBald present", joined.Length == 0 ? "(no hair parts)" : joined);
 
                 // The wig itself must still be on the skin — the removal must not have cost the wig.
-                var arm = string.Join(", ", Armature(c, npc));
+                string arm = string.Join(", ", Armature(c, npc));
                 Check(c, $"{name}: skin wig survives", arm.Contains("_WigAA_", StringComparison.OrdinalIgnoreCase),
                     "a HighPoly_WigAA_* armature on the WornArmor", arm);
             }
@@ -255,9 +300,13 @@ public class ValidationChecker
     public void C_InertIncludeOutfit()
     {
         int runs = 0, fails = 0;
-        foreach (var (mode, dir) in Runs("C"))
+        foreach ((string? mode, string? dir) in Runs("C"))
         {
-            var c = Open(dir); if (c == null) continue;
+            Ctx? c = Open(dir); if (c == null)
+            {
+                continue;
+            }
+
             runs++;
 
             // The write itself is deliberately LEFT IN PLACE (it is harmless), so there is no
@@ -280,14 +329,20 @@ public class ValidationChecker
                 ("034FC5:Dragonborn.esm", "DLC2EncCultist06NordM"),
                 ("034FC3:Dragonborn.esm", "DLC2EncCultist06DarkElfF"),
             };
-            if (mode == "record") specimens.Add(("006E5C:Dawnguard.esm", "DLC1VQ03VampireDriverDead"));
-
-            foreach (var (fk, name) in specimens)
+            if (mode == "record")
             {
-                var npc = Patched(c, fk);
+                specimens.Add(("006E5C:Dawnguard.esm", "DLC1VQ03VampireDriverDead"));
+            }
+
+            foreach ((string? fk, string? name) in specimens)
+            {
+                INpcGetter? npc = Patched(c, fk);
                 Check(c, $"{name} was patched (face still applies)", npc != null, "an output record",
                     npc == null ? "not found" : $"outfit={(npc.DefaultOutfit.IsNull ? "(none)" : npc.DefaultOutfit.FormKey.ToString())}");
-                if (npc == null) continue;
+                if (npc == null)
+                {
+                    continue;
+                }
 
                 var key = FormKey.Factory(fk);
                 if (mode == "record")
@@ -300,7 +355,7 @@ public class ValidationChecker
                     // Half two: that record's inventory — the default outfit with it — comes from a
                     // template, so the field above is dead. If a specimen ever stops being
                     // Inventory-templated, this test is measuring nothing and says so.
-                    var inv = InventoryTemplate(c, key);
+                    string? inv = InventoryTemplate(c, key);
                     Check(c, $"{name}: takes its inventory from a template (so the write is inert)",
                         inv != null, "TemplateFlags carrying Inventory, plus a TPLT",
                         inv == null ? "not Inventory-templated" : $"inventory template {inv}");
@@ -309,11 +364,11 @@ public class ValidationChecker
                 {
                     // The negative control's premise, from the artifact rather than from prose: the
                     // outfit arrives as a runtime directive, which no record flag can make inert.
-                    var hasDirective = c.Directives.TryGetValue(key, out var dirs)
+                    bool hasDirective = c.Directives.TryGetValue(key, out IReadOnlyDictionary<string, string>? dirs)
                                        && dirs.TryGetValue("outfitDefault", out _);
                     Check(c, $"{name}: outfitDefault= reaches the actor (nothing to report as inert)",
                         hasDirective, "an outfitDefault= directive in the run's SkyPatcher ini",
-                        c.Directives.TryGetValue(key, out var d)
+                        c.Directives.TryGetValue(key, out IReadOnlyDictionary<string, string>? d)
                             ? string.Join(", ", d.Select(kv => $"{kv.Key}={kv.Value}"))
                             : "no ini line for this NPC");
                 }

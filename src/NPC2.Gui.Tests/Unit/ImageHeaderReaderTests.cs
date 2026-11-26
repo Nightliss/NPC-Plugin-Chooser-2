@@ -30,9 +30,13 @@ public class ImageHeaderReaderTests
     private static byte[] Segment(byte marker, int payloadLength, byte fill = 0)
     {
         int len = payloadLength + 2;
-        var s = new byte[2 + len];
+        byte[] s = new byte[2 + len];
         s[0] = 0xFF; s[1] = marker; s[2] = (byte)(len >> 8); s[3] = (byte)len;
-        for (int i = 4; i < s.Length; i++) s[i] = fill;
+        for (int i = 4; i < s.Length; i++)
+        {
+            s[i] = fill;
+        }
+
         return s;
     }
 
@@ -45,7 +49,11 @@ public class ImageHeaderReaderTests
     private static byte[] Jpeg(params byte[][] parts)
     {
         var b = new List<byte> { 0xFF, 0xD8 };
-        foreach (var p in parts) b.AddRange(p);
+        foreach (byte[] p in parts)
+        {
+            b.AddRange(p);
+        }
+
         b.AddRange(new byte[] { 0xFF, 0xD9 });
         return b.ToArray();
     }
@@ -71,7 +79,7 @@ public class ImageHeaderReaderTests
     public void Jpeg_SkipsAppSegmentsToBaselineFrame()
     {
         // APP0 (JFIF) + a large APP1 (EXIF with thumbnail) before the frame header, as cameras write.
-        var data = Jpeg(Segment(0xE0, 14), Segment(0xE1, 60000, fill: 0xFF), Sof(0xC0, 795, 640));
+        byte[] data = Jpeg(Segment(0xE0, 14), Segment(0xE1, 60000, fill: 0xFF), Sof(0xC0, 795, 640));
 
         ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue();
         (w, h).Should().Be((795, 640));
@@ -83,7 +91,7 @@ public class ImageHeaderReaderTests
     [InlineData(0xC3)] // lossless
     public void Jpeg_ReadsOtherFrameTypes(byte sofMarker)
     {
-        var data = Jpeg(Segment(0xE0, 14), Sof(sofMarker, 616, 616));
+        byte[] data = Jpeg(Segment(0xE0, 14), Sof(sofMarker, 616, 616));
 
         ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue();
         (w, h).Should().Be((616, 616));
@@ -93,8 +101,8 @@ public class ImageHeaderReaderTests
     public void Jpeg_DhtAndDqtMarkersInTheSofRangeAreNotMistakenForFrames()
     {
         // 0xC4 (DHT) sits inside 0xC0-0xCF but carries no dimensions; its payload here would read as 0x4142 x 0x4344.
-        var dht = new byte[] { 0xFF, 0xC4, 0x00, 0x07, 0x00, 0x41, 0x42, 0x43, 0x44 };
-        var data = Jpeg(Segment(0xDB, 65), dht, Sof(0xC0, 100, 200));
+        byte[] dht = new byte[] { 0xFF, 0xC4, 0x00, 0x07, 0x00, 0x41, 0x42, 0x43, 0x44 };
+        byte[] data = Jpeg(Segment(0xDB, 65), dht, Sof(0xC0, 100, 200));
 
         ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue();
         (w, h).Should().Be((100, 200));
@@ -103,7 +111,7 @@ public class ImageHeaderReaderTests
     [Fact]
     public void Jpeg_FillBytesBeforeAMarkerAreSkipped()
     {
-        var data = Jpeg(new byte[] { 0xFF, 0xFF, 0xFF }, Sof(0xC0, 320, 240)[1..]);
+        byte[] data = Jpeg(new byte[] { 0xFF, 0xFF, 0xFF }, Sof(0xC0, 320, 240)[1..]);
         // ^ three 0xFF fill bytes then the SOF marker byte: FF FF FF C0 ...
 
         ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue();
@@ -113,14 +121,14 @@ public class ImageHeaderReaderTests
     [Fact]
     public void Jpeg_ScanBeforeAnyFrameHeader_IsRejected()
     {
-        var data = Jpeg(Segment(0xE0, 14), Segment(0xDA, 10));
+        byte[] data = Jpeg(Segment(0xE0, 14), Segment(0xDA, 10));
         ImageHeaderReader.TryGetDimensions(data, out _, out _).Should().BeFalse();
     }
 
     [Fact]
     public void Jpeg_SegmentLengthRunningPastTheEnd_IsRejected()
     {
-        var data = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xF0, 0x00, 0x00 };
+        byte[] data = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xF0, 0x00, 0x00 };
         ImageHeaderReader.TryGetDimensions(data, out _, out _).Should().BeFalse();
     }
 
@@ -138,7 +146,7 @@ public class ImageHeaderReaderTests
     public void FilePath_ReadsHeaderFromDisk_AndMissingFileIsFalse()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("head.png");
+        string path = tmp.Combine("head.png");
         File.WriteAllBytes(path, PngHeader(640, 480));
 
         ImageHeaderReader.TryGetDimensions(path, out int w, out int h).Should().BeTrue();

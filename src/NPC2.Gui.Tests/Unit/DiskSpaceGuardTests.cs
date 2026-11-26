@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
 using FluentAssertions;
 using NPC2.Core.Services;

@@ -1,6 +1,6 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Collections.Concurrent;
-using System.IO;
+using System.Numerics;
 using System.Runtime.ExceptionServices;
 using NiflySharp;
 using NiflySharp.Blocks;
@@ -40,7 +40,10 @@ public class NifHandler
         }
         finally
         {
-            if (buffer != null) ArrayPool<byte>.Shared.Return(buffer);
+            if (buffer != null)
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
     }
 
@@ -52,7 +55,11 @@ public class NifHandler
             {
                 var nif = new NifFile();
                 code = nif.Load(stream);
-                if (code != 0) return null;
+                if (code != 0)
+                {
+                    return null;
+                }
+
                 NifEdit.TrimTexturePaths(nif);
                 return nif;
             }
@@ -142,7 +149,11 @@ public class NifHandler
         try
         {
             var info = new FileInfo(path);
-            if (!info.Exists) return new NifReadSummary(null);
+            if (!info.Exists)
+            {
+                return new NifReadSummary(null);
+            }
+
             length = info.Length;
             lastWriteUtc = info.LastWriteTimeUtc;
         }
@@ -156,7 +167,7 @@ public class NifHandler
             Interlocked.Increment(ref _readParses);
             return new NifReadSummary(TryLoad(path));
         }));
-        var entry = ReadCache.AddOrUpdate(path, _ => Fresh(),
+        CachedRead entry = ReadCache.AddOrUpdate(path, _ => Fresh(),
             (_, cached) => cached.Length == length && cached.LastWriteUtc == lastWriteUtc ? cached : Fresh());
         return entry.Summary.Value;
     }
@@ -180,13 +191,20 @@ public class NifHandler
 
     private static HashSet<string> ReadTextureSetPaths(NifFile? nif)
     {
-        HashSet<string> uniqueTextures = new HashSet<string>();
-        if (nif == null) return uniqueTextures;
-
-        foreach (var textureSet in nif.Blocks.OfType<BSShaderTextureSet>())
+        var uniqueTextures = new HashSet<string>();
+        if (nif == null)
         {
-            if (textureSet.Textures == null) continue;
-            foreach (var tex in textureSet.Textures)
+            return uniqueTextures;
+        }
+
+        foreach (BSShaderTextureSet textureSet in nif.Blocks.OfType<BSShaderTextureSet>())
+        {
+            if (textureSet.Textures == null)
+            {
+                continue;
+            }
+
+            foreach (NiString4? tex in textureSet.Textures)
             {
                 string? path = tex?.Content;
                 if (!string.IsNullOrEmpty(path))
@@ -264,7 +282,11 @@ public class NifHandler
     public static IReadOnlyList<NifShapeTextureInfo> GetShapeTextureDetails(string nifPath,
         SkyRender.GameAssetResolver? resolver)
     {
-        if (resolver == null) return GetShapeTextureDetails(nifPath);
+        if (resolver == null)
+        {
+            return GetShapeTextureDetails(nifPath);
+        }
+
         Stream stream;
         try { stream = resolver.OpenResolvedRead(nifPath); }
         catch (Exception) { return new List<NifShapeTextureInfo>(); }
@@ -274,18 +296,24 @@ public class NifHandler
     private static IReadOnlyList<NifShapeTextureInfo> ReadShapeTextureDetails(NifFile? nif)
     {
         var results = new List<NifShapeTextureInfo>();
-        if (nif == null) return results;
+        if (nif == null)
+        {
+            return results;
+        }
 
-        foreach (var shape in NifEdit.GetShapes(nif))
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             string name = shape.Name?.String ?? string.Empty;
             var slots = new List<NifSlotTexture>();
             for (int slot = 0; slot < 9; slot++)
             {
                 string tex = NifEdit.GetTexturePathByIndex(nif, shape, slot);
-                if (!string.IsNullOrWhiteSpace(tex)) slots.Add(new NifSlotTexture(slot, tex));
+                if (!string.IsNullOrWhiteSpace(tex))
+                {
+                    slots.Add(new NifSlotTexture(slot, tex));
+                }
             }
-            var (shaderType, flags1) = ReadShaderInfo(nif, shape);
+            (uint shaderType, uint flags1) = ReadShaderInfo(nif, shape);
             results.Add(new NifShapeTextureInfo(name, ShapeIsDrawnInGame(nif, shape),
                 shaderType, flags1, slots, ReadPartitionSlots(nif, shape)));
         }
@@ -300,10 +328,21 @@ public class NifHandler
         try
         {
             if (nif.GetBlock<BSDismemberSkinInstance>(shape.SkinInstanceRef) is not { } dismember)
+            {
                 return Array.Empty<int>();
-            if (dismember.Partitions == null) return Array.Empty<int>();
+            }
+
+            if (dismember.Partitions == null)
+            {
+                return Array.Empty<int>();
+            }
+
             var ids = new List<int>(dismember.Partitions.Count);
-            foreach (var partition in dismember.Partitions) ids.Add((int)partition.BodyPart);
+            foreach (BodyPartList partition in dismember.Partitions)
+            {
+                ids.Add((int)partition.BodyPart);
+            }
+
             return ids;
         }
         catch
@@ -322,7 +361,10 @@ public class NifHandler
         try
         {
             if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } shader)
+            {
                 return (UnknownShaderType, 0);
+            }
+
             uint flags1 = shader.Type == NiflySharp.Helpers.ShaderHelper.ShaderGameType.FO4
                 ? (uint)shader.ShaderFlags_F4SPF1
                 : (uint)shader.ShaderFlags_SSPF1;
@@ -363,12 +405,25 @@ public class NifHandler
         const float invisible = 0.001f;
         try
         {
-            if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } shader) return true;
-            if (shader.Alpha > invisible) return true;
-
-            if (!shape.HasAlphaProperty) return true;
-            if (shape.AlphaPropertyRef is null || nif.GetBlock(shape.AlphaPropertyRef) is not { } alphaProp)
+            if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } shader)
+            {
                 return true;
+            }
+
+            if (shader.Alpha > invisible)
+            {
+                return true;
+            }
+
+            if (!shape.HasAlphaProperty)
+            {
+                return true;
+            }
+
+            if (shape.AlphaPropertyRef is null || nif.GetBlock(shape.AlphaPropertyRef) is not { } alphaProp)
+            {
+                return true;
+            }
 
             ushort flags = alphaProp.Flags?.Value ?? 0;
             bool alphaBlend = (flags & 1) != 0;          // bit 0
@@ -396,20 +451,24 @@ public class NifHandler
         Action<string>? log = null)
     {
         int rewritten = 0;
-        var nif = TryLoad(nifPath);
+        NifFile? nif = TryLoad(nifPath);
         if (nif == null)
         {
             log?.Invoke($"RewriteTexturePaths: could not load '{nifPath}'.");
             return 0;
         }
 
-        foreach (var shape in NifEdit.GetShapes(nif))
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             for (int slot = 0; slot < 9; slot++)
             {
                 string tex = NifEdit.GetTexturePathByIndex(nif, shape, slot);
-                if (string.IsNullOrWhiteSpace(tex)) continue;
-                if (!pathMap.TryGetValue(tex, out var newPath) ||
+                if (string.IsNullOrWhiteSpace(tex))
+                {
+                    continue;
+                }
+
+                if (!pathMap.TryGetValue(tex, out string? newPath) ||
                     string.Equals(tex, newPath, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
@@ -447,9 +506,9 @@ public class NifHandler
     public static int RemoveShapesByName(string nifPath, IReadOnlyCollection<string> shapeNames,
         Action<string>? log = null)
     {
-        var wanted = shapeNames as ISet<string> ??
+        ISet<string> wanted = shapeNames as ISet<string> ??
                      new HashSet<string>(shapeNames, StringComparer.OrdinalIgnoreCase);
-        var nif = TryLoad(nifPath, out int loadResult);
+        NifFile? nif = TryLoad(nifPath, out int loadResult);
         if (nif == null)
         {
             log?.Invoke($"RemoveShapesByName: failed to load NIF (code {loadResult}): {nifPath}");
@@ -457,7 +516,10 @@ public class NifHandler
         }
 
         int removedCount = RemoveShapesByNameCore(nif, wanted, nifPath, log);
-        if (removedCount == 0) return 0;
+        if (removedCount == 0)
+        {
+            return 0;
+        }
 
         int saveResult = Save(nif, nifPath);
         if (saveResult != 0)
@@ -487,9 +549,12 @@ public class NifHandler
     public static int RenameShapesByName(string nifPath, IReadOnlyDictionary<string, string> renames,
         Action<string>? log = null)
     {
-        if (renames.Count == 0) return 0;
+        if (renames.Count == 0)
+        {
+            return 0;
+        }
 
-        var nif = TryLoad(nifPath, out int loadResult);
+        NifFile? nif = TryLoad(nifPath, out int loadResult);
         if (nif == null)
         {
             log?.Invoke($"RenameShapesByName: failed to load NIF (code {loadResult}): {nifPath}");
@@ -501,12 +566,16 @@ public class NifHandler
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var toRename = new List<(INiShape Shape, string OldName, string NewName)>();
         int renamed = 0;
-        foreach (var shape in NifEdit.GetShapes(nif))
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             string? name = shape.Name?.String;
-            if (string.IsNullOrEmpty(name)) continue;
+            if (string.IsNullOrEmpty(name))
+            {
+                continue;
+            }
+
             present.Add(name);
-            if (renames.TryGetValue(name, out var newName) &&
+            if (renames.TryGetValue(name, out string? newName) &&
                 !string.IsNullOrEmpty(newName) &&
                 !string.Equals(name, newName, StringComparison.OrdinalIgnoreCase))
             {
@@ -514,7 +583,7 @@ public class NifHandler
             }
         }
 
-        foreach (var (shape, oldName, newName) in toRename)
+        foreach ((INiShape? shape, string? oldName, string? newName) in toRename)
         {
             if (present.Contains(newName))
             {
@@ -530,7 +599,10 @@ public class NifHandler
             log?.Invoke($"RenameShapesByName: '{oldName}' -> '{newName}' in {Path.GetFileName(nifPath)}");
         }
 
-        if (renamed == 0) return 0;
+        if (renamed == 0)
+        {
+            return 0;
+        }
 
         int saveResult = Save(nif, nifPath);
         if (saveResult != 0)
@@ -549,17 +621,21 @@ public class NifHandler
         Action<string>? log)
     {
         var toRemove = new List<(INiShape Shape, string Name)>();
-        foreach (var shape in NifEdit.GetShapes(nif))
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             string? name = shape.Name?.String;
-            if (string.IsNullOrEmpty(name)) continue;
+            if (string.IsNullOrEmpty(name))
+            {
+                continue;
+            }
+
             if (wanted.Contains(name))
             {
                 toRemove.Add((shape, name));
             }
         }
 
-        foreach (var (shape, name) in toRemove)
+        foreach ((INiShape? shape, string? name) in toRemove)
         {
             NifEdit.DeleteShape(nif, shape);
             log?.Invoke($"RemoveShapesByName: removed shape '{name}' from {Path.GetFileName(nifPathForLog)}");
@@ -589,15 +665,21 @@ public class NifHandler
 
     private static HashSet<string> ReadPhysicsXmlPaths(NifFile? nif)
     {
-        HashSet<string> xmlPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (nif == null) return xmlPaths;
+        var xmlPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (nif == null)
+        {
+            return xmlPaths;
+        }
 
-        foreach (var sed in nif.Blocks.OfType<NiStringExtraData>())
+        foreach (NiStringExtraData sed in nif.Blocks.OfType<NiStringExtraData>())
         {
             // Name lives on the NiExtraData base; StringData holds the XML path.
             string? blockName = sed.Name?.String;
             string? value = sed.StringData?.String;
-            if (string.IsNullOrWhiteSpace(value)) continue;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
 
             bool isPhysicsMarker = !string.IsNullOrEmpty(blockName) &&
                 blockName.Equals(SmpPhysicsExtraDataName, StringComparison.OrdinalIgnoreCase);
@@ -664,13 +746,24 @@ public class NifHandler
     public static IReadOnlyList<string> GetRenderShapeNames(string nifPath)
     {
         var names = new List<string>();
-        var nif = TryLoad(nifPath);
-        if (nif == null) return names;
-        foreach (var shape in NifEdit.GetShapes(nif))
+        NifFile? nif = TryLoad(nifPath);
+        if (nif == null)
+        {
+            return names;
+        }
+
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             string? name = shape.Name?.String;
-            if (string.IsNullOrEmpty(name)) continue;
-            if (shape.HasShaderProperty) names.Add(name);
+            if (string.IsNullOrEmpty(name))
+            {
+                continue;
+            }
+
+            if (shape.HasShaderProperty)
+            {
+                names.Add(name);
+            }
         }
         return names;
     }
@@ -688,16 +781,31 @@ public class NifHandler
     /// </summary>
     public static bool HasShapeWithPartitions(string nifPath, IReadOnlyCollection<string> shapeNames)
     {
-        if (shapeNames.Count == 0) return false;
-        var wanted = shapeNames as ISet<string> ??
+        if (shapeNames.Count == 0)
+        {
+            return false;
+        }
+
+        ISet<string> wanted = shapeNames as ISet<string> ??
                      new HashSet<string>(shapeNames, StringComparer.OrdinalIgnoreCase);
-        var nif = TryLoad(nifPath);
-        if (nif == null) return false;
-        foreach (var shape in NifEdit.GetShapes(nif))
+        NifFile? nif = TryLoad(nifPath);
+        if (nif == null)
+        {
+            return false;
+        }
+
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             string? name = shape.Name?.String;
-            if (string.IsNullOrEmpty(name) || !wanted.Contains(name)) continue;
-            if (NifEdit.GetShapePartitions(nif, shape, out _)) return true;
+            if (string.IsNullOrEmpty(name) || !wanted.Contains(name))
+            {
+                continue;
+            }
+
+            if (NifEdit.GetShapePartitions(nif, shape, out _))
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -722,9 +830,17 @@ public class NifHandler
     /// no BSLightingShaderProperty or is not a HairTint shape.</summary>
     private static (float R, float G, float B)? TryGetHairTint(NifFile nif, INiShape shape)
     {
-        if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } bslsp) return null;
-        if ((uint)bslsp.ShaderType_SK_FO4 != HairTintShaderType) return null;
-        var tint = bslsp.HairTintColor;
+        if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } bslsp)
+        {
+            return null;
+        }
+
+        if ((uint)bslsp.ShaderType_SK_FO4 != HairTintShaderType)
+        {
+            return null;
+        }
+
+        Color3 tint = bslsp.HairTintColor;
         return (tint.R, tint.G, tint.B);
     }
 
@@ -732,8 +848,16 @@ public class NifHandler
     /// No-op (returns false) for shapes that aren't HairTint.</summary>
     private static bool TrySetHairTint(NifFile nif, INiShape shape, (float R, float G, float B) rgb)
     {
-        if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } bslsp) return false;
-        if ((uint)bslsp.ShaderType_SK_FO4 != HairTintShaderType) return false;
+        if (nif.GetBlock<BSLightingShaderProperty>(shape.ShaderPropertyRef) is not { } bslsp)
+        {
+            return false;
+        }
+
+        if ((uint)bslsp.ShaderType_SK_FO4 != HairTintShaderType)
+        {
+            return false;
+        }
+
         bslsp.HairTintColor = new Color3 { R = rgb.R, G = rgb.G, B = rgb.B };
         return true;
     }
@@ -750,15 +874,19 @@ public class NifHandler
     private static (float R, float G, float B)? HarvestFaceGenHairTint(
         NifFile faceGen, IReadOnlyCollection<string> preferredShapeNames, Action<string>? log = null)
     {
-        var preferred = preferredShapeNames as ISet<string> ??
+        ISet<string> preferred = preferredShapeNames as ISet<string> ??
                         new HashSet<string>(preferredShapeNames, StringComparer.OrdinalIgnoreCase);
         (float R, float G, float B)? fallback = null;
         string fallbackName = string.Empty;
 
-        foreach (var shape in NifEdit.GetShapes(faceGen))
+        foreach (INiShape shape in NifEdit.GetShapes(faceGen))
         {
-            var tint = TryGetHairTint(faceGen, shape);
-            if (tint == null || IsNeutralTint(tint.Value)) continue;
+            (float R, float G, float B)? tint = TryGetHairTint(faceGen, shape);
+            if (tint == null || IsNeutralTint(tint.Value))
+            {
+                continue;
+            }
+
             string name = shape.Name?.String ?? string.Empty;
             if (preferred.Contains(name))
             {
@@ -807,9 +935,17 @@ public class NifHandler
     /// </summary>
     public static (float R, float G, float B)? GetFaceGenHairTint(string faceGenNifPath)
     {
-        if (string.IsNullOrWhiteSpace(faceGenNifPath) || !File.Exists(faceGenNifPath)) return null;
-        var nif = TryLoad(faceGenNifPath);
-        if (nif == null) return null;
+        if (string.IsNullOrWhiteSpace(faceGenNifPath) || !File.Exists(faceGenNifPath))
+        {
+            return null;
+        }
+
+        NifFile? nif = TryLoad(faceGenNifPath);
+        if (nif == null)
+        {
+            return null;
+        }
+
         return HarvestFaceGenHairTint(nif, Array.Empty<string>());
     }
 
@@ -911,14 +1047,14 @@ public class NifHandler
     /// </summary>
     public static int BakeWigIntoFaceGen(WigBakeInstruction ins, Action<string>? log = null)
     {
-        var faceGen = TryLoad(ins.FaceGenNifPath);
+        NifFile? faceGen = TryLoad(ins.FaceGenNifPath);
         if (faceGen == null)
         {
             log?.Invoke($"BakeWigIntoFaceGen: failed to load FaceGen NIF: {ins.FaceGenNifPath}");
             return 0;
         }
 
-        var wig = TryLoad(ins.WigNifPath);
+        NifFile? wig = TryLoad(ins.WigNifPath);
         if (wig == null)
         {
             log?.Invoke($"BakeWigIntoFaceGen: failed to load wig NIF: {ins.WigNifPath}");
@@ -932,11 +1068,15 @@ public class NifHandler
         //     no working facegen precedent carries. Transplanting the donor
         //     hair's partition entry normalizes the wig shapes to CK shape.
         List<BodyPartList>? hairPartitionTemplate = null;
-        foreach (var stripName in ins.ShapeNamesToStrip)
+        foreach (string stripName in ins.ShapeNamesToStrip)
         {
-            var donorShape = FindShapeByName(faceGen, stripName);
-            if (donorShape == null) continue;
-            if (NifEdit.GetShapePartitions(faceGen, donorShape, out var template))
+            INiShape? donorShape = FindShapeByName(faceGen, stripName);
+            if (donorShape == null)
+            {
+                continue;
+            }
+
+            if (NifEdit.GetShapePartitions(faceGen, donorShape, out List<BodyPartList>? template))
             {
                 hairPartitionTemplate = template;
                 log?.Invoke($"BakeWigIntoFaceGen: harvested dismember partition template from '{stripName}'.");
@@ -998,10 +1138,10 @@ public class NifHandler
         DropShaderlessShapes(wig, log);
         if (ins.OnlyRenderShapes != null)
         {
-            var keep = ins.OnlyRenderShapes as ISet<string> ??
+            ISet<string> keep = ins.OnlyRenderShapes as ISet<string> ??
                        new HashSet<string>(ins.OnlyRenderShapes, StringComparer.OrdinalIgnoreCase);
             var excluded = new List<(INiShape Shape, string Name)>();
-            foreach (var shape in NifEdit.GetShapes(wig))
+            foreach (INiShape shape in NifEdit.GetShapes(wig))
             {
                 string? shapeName = shape.Name?.String;
                 if (!string.IsNullOrEmpty(shapeName) && !keep.Contains(shapeName))
@@ -1009,7 +1149,7 @@ public class NifHandler
                     excluded.Add((shape, shapeName));
                 }
             }
-            foreach (var (shape, shapeName) in excluded)
+            foreach ((INiShape? shape, string? shapeName) in excluded)
             {
                 NifEdit.DeleteShape(wig, shape);
                 log?.Invoke($"BakeWigIntoFaceGen: excluded render shape '{shapeName}' (OnlyRenderShapes bisect).");
@@ -1024,12 +1164,12 @@ public class NifHandler
         //    ForwardToSkin strip, but in-memory so it's one load/save).
         if (ins.ShapeNamesToStrip.Count > 0)
         {
-            var wanted = ins.ShapeNamesToStrip as ISet<string> ??
+            ISet<string> wanted = ins.ShapeNamesToStrip as ISet<string> ??
                          new HashSet<string>(ins.ShapeNamesToStrip, StringComparer.OrdinalIgnoreCase);
             RemoveShapesByNameCore(faceGen, wanted, ins.FaceGenNifPath, log);
         }
 
-        var destRoot = faceGen.GetRootNode();
+        NiNode destRoot = faceGen.GetRootNode();
         if (destRoot == null)
         {
             log?.Invoke("BakeWigIntoFaceGen: FaceGen NIF has no root node.");
@@ -1037,7 +1177,7 @@ public class NifHandler
         }
         NiNode skinNode = FindNodeByName(faceGen, FaceGenSkinNodeName) ?? destRoot;
 
-        var srcRoot = wig.GetRootNode();
+        NiNode srcRoot = wig.GetRootNode();
         if (srcRoot == null)
         {
             log?.Invoke("BakeWigIntoFaceGen: wig NIF has no root node.");
@@ -1051,10 +1191,17 @@ public class NifHandler
         // A duplicate "NPC Head [Head]"-style node alone dark-faces the NPC
         // (the engine merges facegen nodes onto the skeleton by name).
         var boneUnion = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var shape in NifEdit.GetShapes(wig))
+        foreach (INiShape shape in NifEdit.GetShapes(wig))
         {
-            if (!shape.IsSkinned) continue;
-            foreach (string boneName in wig.GetShapeBoneNames(shape)) boneUnion.Add(boneName);
+            if (!shape.IsSkinned)
+            {
+                continue;
+            }
+
+            foreach (string boneName in wig.GetShapeBoneNames(shape))
+            {
+                boneUnion.Add(boneName);
+            }
         }
 
         // The FaceGen's own blocks, captured before the clone appends the wig's.
@@ -1066,8 +1213,8 @@ public class NifHandler
         //    block IDs, which is how the cloned top-level blocks are found again
         //    afterwards — but the SOURCE ids must be captured now (needed to pair
         //    source shapes with their clones for the bone remap).
-        var childSlots = SnapshotRefArray(srcRoot.Children);
-        var extraSlots = SnapshotRefArray(srcRoot.ExtraDataList);
+        List<int> childSlots = SnapshotRefArray(srcRoot.Children);
+        List<int> extraSlots = SnapshotRefArray(srcRoot.ExtraDataList);
 
         // 3. Whole-tree merge. Every block referenced (recursively) from the wig
         //    root is cloned into the FaceGen NIF with hierarchy and strings
@@ -1093,16 +1240,20 @@ public class NifHandler
         for (int slot = 0; slot < childSlots.Count; slot++)
         {
             int srcId = childSlots[slot];
-            if (srcId == NiRef.NPOS) continue;
+            if (srcId == NiRef.NPOS)
+            {
+                continue;
+            }
+
             int destId = srcRoot.Children.GetBlockRef(slot);
-            var destBlock = faceGen.GetBlock(destId);
+            INiObject destBlock = faceGen.GetBlock(destId);
             if (destBlock == null || preCloneBlocks.Contains(destBlock))
             {
                 log?.Invoke($"BakeWigIntoFaceGen: WARNING - child slot {slot} was not rewritten to a cloned block (got {destId}); skipping.");
                 continue;
             }
 
-            var srcBlock = wig.GetBlock(srcId);
+            INiObject srcBlock = wig.GetBlock(srcId);
 
             if (srcBlock is INiShape srcShape && destBlock is INiShape destShape)
             {
@@ -1143,7 +1294,11 @@ public class NifHandler
                     int grafted = 0;
                     foreach (int childId in clonedNode.Children.Indices.ToList())
                     {
-                        if (childId == NiRef.NPOS) continue;
+                        if (childId == NiRef.NPOS)
+                        {
+                            continue;
+                        }
+
                         existing.Children.AddBlockRef(childId);
                         grafted++;
                     }
@@ -1163,11 +1318,15 @@ public class NifHandler
         }
 
         // 5. Rename render shapes to their minted HeadPart EditorIDs.
-        foreach (var (src, dest, isRender) in clonedShapePairs)
+        foreach ((INiShape? src, INiShape? dest, bool isRender) in clonedShapePairs)
         {
-            if (!isRender) continue;
+            if (!isRender)
+            {
+                continue;
+            }
+
             string? srcName = src.Name?.String;
-            if (srcName != null && ins.ShapeRenames.TryGetValue(srcName, out var newName) &&
+            if (srcName != null && ins.ShapeRenames.TryGetValue(srcName, out string? newName) &&
                 !string.IsNullOrEmpty(newName))
             {
                 NifEdit.RenameShape(dest, newName);
@@ -1180,11 +1339,19 @@ public class NifHandler
         if (bakedHairTint != null)
         {
             int tinted = 0, skipped = 0;
-            foreach (var (_, dest, isRender) in clonedShapePairs)
+            foreach ((INiShape _, INiShape? dest, bool isRender) in clonedShapePairs)
             {
-                if (!isRender) continue;
-                var current = TryGetHairTint(faceGen, dest);
-                if (current == null) continue; // not a HairTint shape
+                if (!isRender)
+                {
+                    continue;
+                }
+
+                (float R, float G, float B)? current = TryGetHairTint(faceGen, dest);
+                if (current == null)
+                {
+                    continue; // not a HairTint shape
+                }
+
                 if (ins.HairTintMode == Models.WigHairTintMode.Auto && IsNeutralTint(current.Value))
                 {
                     skipped++;
@@ -1218,21 +1385,27 @@ public class NifHandler
         // graft, so skinning must resolve to the surviving originals. Chain
         // bones exist only as clones and resolve there.
         var nodesByName = new Dictionary<string, NiNode>(StringComparer.OrdinalIgnoreCase);
-        foreach (var node in preCloneNodes.Concat(faceGen.Blocks.OfType<NiNode>().Where(n => !preCloneBlocks.Contains(n))))
+        foreach (NiNode? node in preCloneNodes.Concat(faceGen.Blocks.OfType<NiNode>().Where(n => !preCloneBlocks.Contains(n))))
         {
             string? nodeName = node.Name?.String;
-            if (!string.IsNullOrEmpty(nodeName)) nodesByName.TryAdd(nodeName, node);
+            if (!string.IsNullOrEmpty(nodeName))
+            {
+                nodesByName.TryAdd(nodeName, node);
+            }
         }
 
         faceGen.GetBlockIndex(destRoot, out int destRootId);
-        foreach (var (src, dest, _) in clonedShapePairs)
+        foreach ((INiShape? src, INiShape? dest, bool _) in clonedShapePairs)
         {
-            if (!src.IsSkinned) continue;
+            if (!src.IsSkinned)
+            {
+                continue;
+            }
 
             var destBoneIds = new List<int>();
             foreach (string boneName in wig.GetShapeBoneNames(src))
             {
-                if (nodesByName.TryGetValue(boneName, out var boneNode) &&
+                if (nodesByName.TryGetValue(boneName, out NiNode? boneNode) &&
                     faceGen.GetBlockIndex(boneNode, out int destBoneId))
                 {
                     destBoneIds.Add(destBoneId);
@@ -1253,8 +1426,14 @@ public class NifHandler
             // FaceGen root (matches how the baked head shapes are rigged).
             if (faceGen.GetBlock<NiSkinInstance>(dest.SkinInstanceRef) is { } skinInst)
             {
-                if (skinInst.SkeletonRoot is { } skeletonRoot) skeletonRoot.Index = destRootId;
-                else skinInst.SkeletonRoot = new NiBlockPtr<NiNode>(destRootId);
+                if (skinInst.SkeletonRoot is { } skeletonRoot)
+                {
+                    skeletonRoot.Index = destRootId;
+                }
+                else
+                {
+                    skinInst.SkeletonRoot = new NiBlockPtr<NiNode>(destRootId);
+                }
             }
         }
 
@@ -1263,10 +1442,17 @@ public class NifHandler
         //    and repoint its value at the rewritten XML.
         for (int slot = 0; slot < extraSlots.Count; slot++)
         {
-            if (extraSlots[slot] == NiRef.NPOS) continue;
+            if (extraSlots[slot] == NiRef.NPOS)
+            {
+                continue;
+            }
+
             int destId = srcRoot.ExtraDataList.GetBlockRef(slot);
-            var destBlock = faceGen.GetBlock(destId);
-            if (destBlock == null || preCloneBlocks.Contains(destBlock)) continue;
+            INiObject destBlock = faceGen.GetBlock(destId);
+            if (destBlock == null || preCloneBlocks.Contains(destBlock))
+            {
+                continue;
+            }
 
             destRoot.ExtraDataList ??= new NiBlockRefArray<NiExtraData>();
             destRoot.ExtraDataList.AddBlockRef(destId);
@@ -1277,8 +1463,14 @@ public class NifHandler
                 if (sedName != null &&
                     sedName.Equals(SmpPhysicsExtraDataName, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (sed.StringData is { } stringData) stringData.String = ins.PhysicsXmlNewDataRelPath;
-                    else sed.StringData = new NiStringRef(ins.PhysicsXmlNewDataRelPath);
+                    if (sed.StringData is { } stringData)
+                    {
+                        stringData.String = ins.PhysicsXmlNewDataRelPath;
+                    }
+                    else
+                    {
+                        sed.StringData = new NiStringRef(ins.PhysicsXmlNewDataRelPath);
+                    }
                 }
             }
         }
@@ -1288,7 +1480,7 @@ public class NifHandler
         // duplicate-named node poisons the engine's name-based facegen/skeleton
         // merge just like an attached one (G1 bisect).
         var deleteBlocks = new List<INiObject>(duplicateNodes);
-        foreach (var subtreeRoot in unkeptSubtreeRoots)
+        foreach (INiObject subtreeRoot in unkeptSubtreeRoots)
         {
             CollectSubtreeBlocks(faceGen, subtreeRoot, deleteBlocks);
         }
@@ -1326,14 +1518,14 @@ public class NifHandler
     private static void DropShaderlessShapes(NifFile nif, Action<string>? log)
     {
         var doomed = new List<(INiShape Shape, string Name)>();
-        foreach (var shape in NifEdit.GetShapes(nif))
+        foreach (INiShape shape in NifEdit.GetShapes(nif))
         {
             if (!shape.HasShaderProperty)
             {
                 doomed.Add((shape, shape.Name?.String ?? "(unnamed)"));
             }
         }
-        foreach (var (shape, name) in doomed)
+        foreach ((INiShape? shape, string? name) in doomed)
         {
             NifEdit.DeleteShape(nif, shape);
             log?.Invoke($"BakeWigIntoFaceGen: dropped shader-less shape '{name}' " +
@@ -1357,13 +1549,13 @@ public class NifHandler
     private static bool ConvertRenderShapesToDynamic(NifFile nif,
         List<BodyPartList>? partitionTemplate, Action<string>? log)
     {
-        var version = nif.Header.Version;
+        NiVersion version = nif.Header.Version;
 
         var toConvert = NifEdit.GetShapes(nif)
             .Where(s => s.HasShaderProperty && s is not BSDynamicTriShape)
             .ToList();
 
-        foreach (var shape in toConvert)
+        foreach (INiShape? shape in toConvert)
         {
             nif.GetBlockIndex(shape, out int id);
             if (shape is not BSTriShape src)
@@ -1374,9 +1566,9 @@ public class NifHandler
             }
 
             string name = src.Name?.String ?? string.Empty;
-            var verts = src.VertexPositions;
-            var uvs = src.UVs;
-            var normals = src.HasNormals ? src.Normals : null;
+            List<Vector3> verts = src.VertexPositions;
+            List<TexCoord> uvs = src.UVs;
+            List<Vector3>? normals = src.HasNormals ? src.Normals : null;
             var tris = new List<Triangle>(src.Triangles ?? new List<Triangle>());
 
             // Capture the per-vertex GPU skin weights/bone indices BEFORE
@@ -1393,16 +1585,16 @@ public class NifHandler
                 vertWeightBones = new byte[numVerts][];
                 for (int v = 0; v < numVerts; v++)
                 {
-                    var w = new float[4];
-                    var b = new byte[4];
+                    float[] w = new float[4];
+                    byte[] b = new byte[4];
                     if (src.VertexDataSSE is { } sse && v < sse.Count)
                     {
-                        var item = sse[v];
+                        BSVertexDataSSE item = sse[v];
                         for (int k = 0; k < 4; k++) { w[k] = (float)item.BoneWeights[k]; b[k] = item.BoneIndices[k]; }
                     }
                     else if (src.VertexData is { } data && v < data.Count)
                     {
-                        var item = data[v];
+                        BSVertexData item = data[v];
                         for (int k = 0; k < 4; k++) { w[k] = (float)item.BoneWeights[k]; b[k] = item.BoneIndices[k]; }
                     }
                     vertWeights[v] = w;
@@ -1423,9 +1615,15 @@ public class NifHandler
             dyn.Bounds = src.Bounds;
 
             if (src.ShaderPropertyRef is { } shaderRef && !shaderRef.IsEmpty())
+            {
                 dyn.ShaderPropertyRef = new NiBlockRef<BSShaderProperty>(shaderRef.Index);
+            }
+
             if (src.AlphaPropertyRef is { } alphaRef && !alphaRef.IsEmpty())
+            {
                 dyn.AlphaPropertyRef = new NiBlockRef<NiAlphaProperty>(alphaRef.Index);
+            }
+
             bool skinned = src.SkinInstanceRef is { } skinRef && !skinRef.IsEmpty();
             if (skinned)
             {
@@ -1444,7 +1642,7 @@ public class NifHandler
                 // happen later in the facegen). Mirrors what nifly's own
                 // LE→SSE headParts conversion does before repartitioning.
                 // Resolved once: the per-vertex lookup is the same first-by-name shape.
-                var weightTarget = NifEdit.FindShapeForVertWeights(nif, name);
+                INiShape? weightTarget = NifEdit.FindShapeForVertWeights(nif, name);
                 var boneIds = new List<byte>(4);
                 var weightsVec = new List<float>(4);
                 for (ushort v = 0; v < numVerts; v++)
@@ -1459,7 +1657,11 @@ public class NifHandler
                             weightsVec.Add(vertWeights[v][k]);
                         }
                     }
-                    if (weightsVec.Count == 0) continue;
+                    if (weightsVec.Count == 0)
+                    {
+                        continue;
+                    }
+
                     NifEdit.SetShapeVertWeights(weightTarget, v, boneIds, weightsVec);
                 }
 
@@ -1474,7 +1676,7 @@ public class NifHandler
                 // vertData, without which the shape renders nothing.
                 if (partitionTemplate != null)
                 {
-                    var allFirstPartition = new int[tris.Count];
+                    int[] allFirstPartition = new int[tris.Count];
                     NifEdit.SetShapePartitions(nif, dyn, partitionTemplate, allFirstPartition, true);
                     NifEdit.RemoveEmptyPartitions(nif, dyn);
                 }
@@ -1491,11 +1693,22 @@ public class NifHandler
     private static void CollectSubtreeNodeNames(NifFile nif, NiNode node, HashSet<string> names)
     {
         string? nodeName = node.Name?.String;
-        if (!string.IsNullOrEmpty(nodeName)) names.Add(nodeName);
-        if (node.Children == null) return;
-        foreach (var childRef in node.Children.References)
+        if (!string.IsNullOrEmpty(nodeName))
         {
-            if (nif.GetBlock(childRef) is NiNode child) CollectSubtreeNodeNames(nif, child, names);
+            names.Add(nodeName);
+        }
+
+        if (node.Children == null)
+        {
+            return;
+        }
+
+        foreach (NiBlockRef<NiAVObject>? childRef in node.Children.References)
+        {
+            if (nif.GetBlock(childRef) is NiNode child)
+            {
+                CollectSubtreeNodeNames(nif, child, names);
+            }
         }
     }
 
@@ -1503,10 +1716,17 @@ public class NifHandler
     private static void CollectSubtreeBlocks(NifFile nif, INiObject block, List<INiObject> blocks)
     {
         blocks.Add(block);
-        if (block is not NiNode node || node.Children == null) return;
-        foreach (var childRef in node.Children.References)
+        if (block is not NiNode node || node.Children == null)
         {
-            if (nif.GetBlock(childRef) is { } child) CollectSubtreeBlocks(nif, child, blocks);
+            return;
+        }
+
+        foreach (NiBlockRef<NiAVObject>? childRef in node.Children.References)
+        {
+            if (nif.GetBlock(childRef) is { } child)
+            {
+                CollectSubtreeBlocks(nif, child, blocks);
+            }
         }
     }
 

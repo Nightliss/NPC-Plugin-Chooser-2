@@ -1,12 +1,10 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -40,15 +38,15 @@ public class ValidatorWrittenLinkCheckTests
 
     private static ModSetting Mod(bool mergeIn, ModKey[] plugins, ModKey[]? resourceOnly = null,
         Dictionary<ModKey, bool>? overrides = null, bool includeOutfits = false) => new()
-    {
-        DisplayName = "Lawless - A Bandit Overhaul",
-        MergeInDependencyRecords = mergeIn,
-        CorrespondingModKeys = plugins.ToList(),
-        ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? new ModKey[0]),
-        NpcFormKeys = new HashSet<FormKey> { FormKey.Factory("000801:Bandit War.esp") },
-        PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
-        IncludeOutfits = includeOutfits,
-    };
+        {
+            DisplayName = "Lawless - A Bandit Overhaul",
+            MergeInDependencyRecords = mergeIn,
+            CorrespondingModKeys = plugins.ToList(),
+            ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? new ModKey[0]),
+            NpcFormKeys = new HashSet<FormKey> { FormKey.Factory("000801:Bandit War.esp") },
+            PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
+            IncludeOutfits = includeOutfits,
+        };
 
     private static HashSet<ModKey> Absent(ModSetting mod, IEnumerable<ModKey>? loadOrder = null,
         IEnumerable<ModKey>? implicits = null)
@@ -77,7 +75,7 @@ public class ValidatorWrittenLinkCheckTests
     /// <summary>A donor templated for stats/inventory/AI with Traits deliberately OFF.</summary>
     private static Npc NonTraitsTemplatedDonor(SkyrimMod mod, INpcGetter template)
     {
-        var donor = MutagenFixtures.NewNpc(mod, "OREO_EncBandit01ChampionNordF");
+        Npc donor = MutagenFixtures.NewNpc(mod, "OREO_EncBandit01ChampionNordF");
         donor.Template.SetTo(template.FormKey);
         donor.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Stats |
                                             NpcConfiguration.TemplateFlag.Inventory |
@@ -93,7 +91,7 @@ public class ValidatorWrittenLinkCheckTests
         // The overwhelmingly common case — the whole check short-circuits here, resolving nothing.
         // Such a mod's donors are already live in the user's game, so its links are exactly as
         // valid as the game itself and the output cannot add breakage that was not there.
-        var mod = Mod(mergeIn: false, new[] { AbsentKey, Resource });
+        ModSetting mod = Mod(mergeIn: false, new[] { AbsentKey, Resource });
 
         Absent(mod, loadOrder: new[] { Vanilla, AbsentKey, Resource }).Should().BeEmpty();
     }
@@ -103,7 +101,7 @@ public class ValidatorWrittenLinkCheckTests
     {
         // Merging fixes the "output cannot reference it" half, but not the version-drift half: the
         // donor still comes out of a file the user is not running. So the gate must still open.
-        var mod = Mod(mergeIn: true, new[] { AbsentKey, Resource });
+        ModSetting mod = Mod(mergeIn: true, new[] { AbsentKey, Resource });
 
         Absent(mod, loadOrder: new[] { Vanilla }).Should().BeEquivalentTo(new[] { AbsentKey, Resource });
     }
@@ -111,7 +109,7 @@ public class ValidatorWrittenLinkCheckTests
     [Fact]
     public void AbsentPlugins_NamesEveryPluginTheUserIsNotRunning()
     {
-        var mod = Mod(mergeIn: false, new[] { AbsentKey, Resource }, resourceOnly: new[] { Resource });
+        ModSetting mod = Mod(mergeIn: false, new[] { AbsentKey, Resource }, resourceOnly: new[] { Resource });
 
         Absent(mod, loadOrder: new[] { Vanilla }).Should().BeEquivalentTo(new[] { AbsentKey, Resource });
     }
@@ -119,7 +117,7 @@ public class ValidatorWrittenLinkCheckTests
     [Fact]
     public void AbsentPlugins_TreatsImplicitVanillaMastersAsPresent()
     {
-        var mod = Mod(mergeIn: false, new[] { Vanilla });
+        ModSetting mod = Mod(mergeIn: false, new[] { Vanilla });
 
         Absent(mod, implicits: new[] { Vanilla }).Should().BeEmpty();
     }
@@ -129,16 +127,16 @@ public class ValidatorWrittenLinkCheckTests
     [Fact]
     public void WrittenLinks_RecordMode_ScreensATemplateOnlyWhenTheFaceIsInherited()
     {
-        var mod = MutagenFixtures.NewMod("Bandit War.esp");
-        var template = MutagenFixtures.NewNpc(mod, "OREO_EncBandit01TemplateChampion");
+        SkyrimMod mod = MutagenFixtures.NewMod("Bandit War.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "OREO_EncBandit01TemplateChampion");
 
         // Traits OFF: record mode's SyncTemplateInheritance never mirrors this TPLT, so screening
         // it would reject a selection that patches cleanly.
-        var statsOnly = NonTraitsTemplatedDonor(mod, template);
+        Npc statsOnly = NonTraitsTemplatedDonor(mod, template);
         WrittenPairs(statsOnly, statsOnly).Select(l => l.Field).Should().NotContain("Template");
 
         // Traits ON: the TPLT IS written onto the recipient, and can dangle.
-        var inheritor = MutagenFixtures.NewNpc(mod, "Inheritor", traitsTemplate: true, template: template);
+        Npc inheritor = MutagenFixtures.NewNpc(mod, "Inheritor", traitsTemplate: true, template: template);
         WrittenPairs(inheritor, inheritor).Should().Contain(("Template", template.FormKey));
     }
 
@@ -148,9 +146,9 @@ public class ValidatorWrittenLinkCheckTests
         // The surrogate is a DeepCopyIn, so it carries the donor's TPLT whether or not the donor
         // inherits its face through it — which is exactly how Bandit War.esp's bandits mastered the
         // output to a plugin outside the load order.
-        var mod = MutagenFixtures.NewMod("Bandit War.esp");
-        var template = MutagenFixtures.NewNpc(mod, "OREO_EncBandit01TemplateChampion");
-        var statsOnly = NonTraitsTemplatedDonor(mod, template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Bandit War.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "OREO_EncBandit01TemplateChampion");
+        Npc statsOnly = NonTraitsTemplatedDonor(mod, template);
 
         WrittenPairs(statsOnly, statsOnly, useSkyPatcherMode: true)
             .Should().Contain(("Template", template.FormKey));
@@ -159,16 +157,16 @@ public class ValidatorWrittenLinkCheckTests
     [Fact]
     public void WrittenLinks_CoverEveryCopiedAppearanceField_AndIndexHeadParts()
     {
-        var mod = MutagenFixtures.NewMod("Appearance.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
-        var skin = mod.Armors.AddNew();
-        var headPart0 = mod.HeadParts.AddNew();
-        var headPart1 = mod.HeadParts.AddNew();
-        var hairColor = mod.Colors.AddNew();
-        var headTexture = mod.TextureSets.AddNew();
-        var outfit = mod.Outfits.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Appearance.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
+        Armor skin = mod.Armors.AddNew();
+        HeadPart headPart0 = mod.HeadParts.AddNew();
+        HeadPart headPart1 = mod.HeadParts.AddNew();
+        ColorRecord hairColor = mod.Colors.AddNew();
+        TextureSet headTexture = mod.TextureSets.AddNew();
+        Outfit outfit = mod.Outfits.AddNew();
 
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", race: race);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", race: race);
         donor.WornArmor.SetTo(skin);
         donor.HeadParts.Add(headPart0.ToLink());
         donor.HeadParts.Add(headPart1.ToLink());
@@ -176,7 +174,7 @@ public class ValidatorWrittenLinkCheckTests
         donor.HeadTexture.SetTo(headTexture);
         donor.DefaultOutfit.SetTo(outfit);
 
-        var withOutfit = WrittenPairs(donor, donor, includeOutfit: true);
+        IReadOnlyList<(string Field, FormKey Key)> withOutfit = WrittenPairs(donor, donor, includeOutfit: true);
 
         withOutfit.Should().Contain(("Race", race.FormKey));
         withOutfit.Should().Contain(("WornArmor(skin)", skin.FormKey));
@@ -194,11 +192,11 @@ public class ValidatorWrittenLinkCheckTests
     [Fact]
     public void WrittenLinks_SkipUnsetFields()
     {
-        var mod = MutagenFixtures.NewMod("Sparse.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
-        var donor = MutagenFixtures.NewNpc(mod, "Sparse", race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("Sparse.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Sparse", race: race);
 
-        var links = WrittenPairs(donor, donor, includeOutfit: true);
+        IReadOnlyList<(string Field, FormKey Key)> links = WrittenPairs(donor, donor, includeOutfit: true);
 
         links.Should().ContainSingle().Which.Should().Be(("Race", race.FormKey));
         links.Select(l => l.Key).Should().NotContain(FormKey.Null);
@@ -210,17 +208,17 @@ public class ValidatorWrittenLinkCheckTests
         // The flatten overlays the TERMINUS's appearance (Auxilliary.CopyInheritedAppearance), so
         // the donor's own head parts are overwritten and must not be screened — while the TPLT
         // that is mirrored still comes from the donor.
-        var mod = MutagenFixtures.NewMod("Flatten.esp");
-        var donorHeadPart = mod.HeadParts.AddNew();
-        var terminusHeadPart = mod.HeadParts.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Flatten.esp");
+        HeadPart donorHeadPart = mod.HeadParts.AddNew();
+        HeadPart terminusHeadPart = mod.HeadParts.AddNew();
 
-        var terminus = MutagenFixtures.NewNpc(mod, "Terminus");
+        Npc terminus = MutagenFixtures.NewNpc(mod, "Terminus");
         terminus.HeadParts.Add(terminusHeadPart.ToLink());
 
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: terminus);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: terminus);
         donor.HeadParts.Add(donorHeadPart.ToLink());
 
-        var links = WrittenPairs(appearanceRecord: terminus, donor: donor);
+        IReadOnlyList<(string Field, FormKey Key)> links = WrittenPairs(appearanceRecord: terminus, donor: donor);
 
         links.Select(l => l.Key).Should().Contain(terminusHeadPart.FormKey);
         links.Select(l => l.Key).Should().NotContain(donorHeadPart.FormKey);
@@ -242,8 +240,8 @@ public class ValidatorWrittenLinkCheckTests
     public void IncludeOutfit_HonoursThePerNpcOverride()
     {
         var npc = FormKey.Factory("000801:Skyrim.esm");
-        var modOn = Mod(false, new[] { AbsentKey }, includeOutfits: true);
-        var modOff = Mod(false, new[] { AbsentKey }, includeOutfits: false);
+        ModSetting modOn = Mod(false, new[] { AbsentKey }, includeOutfits: true);
+        ModSetting modOff = Mod(false, new[] { AbsentKey }, includeOutfits: false);
 
         IncludeOutfit(modOn, npc, new() { [npc] = OutfitOverride.No }).Should().BeFalse();
         IncludeOutfit(modOff, npc, new() { [npc] = OutfitOverride.Yes }).Should().BeTrue();
@@ -271,8 +269,8 @@ public class ValidatorWrittenLinkCheckTests
         // The surrogate keeps appearance data plus Class and drops everything else
         // (SkyPatcherInterface.StripNonAppearanceData), so Voice and CombatStyle cannot reach the
         // output and screening them would reject selections that patch cleanly.
-        var plugin = MutagenFixtures.NewMod("Bandit War.esp");
-        var donor = MutagenFixtures.NewNpc(plugin, "OREO_EncBandit01ChampionNordF",
+        SkyrimMod plugin = MutagenFixtures.NewMod("Bandit War.esp");
+        Npc donor = MutagenFixtures.NewNpc(plugin, "OREO_EncBandit01ChampionNordF",
             race: MutagenFixtures.NewRace(plugin, "BanditRace"));
         donor.Class.SetTo(plugin.Classes.AddNew());
         donor.Voice.SetTo(plugin.VoiceTypes.AddNew());
@@ -287,8 +285,8 @@ public class ValidatorWrittenLinkCheckTests
     {
         // Plain Create forwards the donor's whole record by contract — appearanceOnly is passed
         // only in the Create-and-Patch branch — so nothing is stripped and everything is screened.
-        var plugin = MutagenFixtures.NewMod("Bandit War.esp");
-        var donor = MutagenFixtures.NewNpc(plugin, "OREO_EncBandit01ChampionNordF",
+        SkyrimMod plugin = MutagenFixtures.NewMod("Bandit War.esp");
+        Npc donor = MutagenFixtures.NewNpc(plugin, "OREO_EncBandit01ChampionNordF",
             race: MutagenFixtures.NewRace(plugin, "BanditRace"));
         donor.Class.SetTo(plugin.Classes.AddNew());
         donor.Voice.SetTo(plugin.VoiceTypes.AddNew());
@@ -306,8 +304,8 @@ public class ValidatorWrittenLinkCheckTests
     {
         // The ordinary appearance replacer: its donor points at vanilla, so nothing is swept up
         // and the selection is not rejected.
-        var vanilla = MutagenFixtures.NewMod("Skyrim.esm");
-        var donor = MutagenFixtures.NewNpc(vanilla, "VanillaDonor",
+        SkyrimMod vanilla = MutagenFixtures.NewMod("Skyrim.esm");
+        Npc donor = MutagenFixtures.NewNpc(vanilla, "VanillaDonor",
             race: MutagenFixtures.NewRace(vanilla, "NordRace"));
         donor.Class.SetTo(vanilla.Classes.AddNew());
 
@@ -321,10 +319,10 @@ public class ValidatorWrittenLinkCheckTests
     {
         // The resolve-check asks the link cache "does this record exist", and a typed lookup is
         // both cheaper and more accurate than an untyped one — so every field must name its type.
-        var mod = MutagenFixtures.NewMod("Typed.esp");
-        var race = MutagenFixtures.NewRace(mod, "R");
-        var template = MutagenFixtures.NewNpc(mod, "T");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", race: race, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Typed.esp");
+        Race race = MutagenFixtures.NewRace(mod, "R");
+        Npc template = MutagenFixtures.NewNpc(mod, "T");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", race: race, template: template);
         donor.WornArmor.SetTo(mod.Armors.AddNew());
         donor.HeadTexture.SetTo(mod.TextureSets.AddNew());
         donor.HairColor.SetTo(mod.Colors.AddNew());
@@ -352,9 +350,9 @@ public class ValidatorWrittenLinkCheckTests
         // Class is the one non-appearance link the surrogate keeps — CNAM is required, so it cannot
         // be nulled like the rest, which makes screening the only way to catch a bad one. Record
         // mode never copies it at all.
-        var mod = MutagenFixtures.NewMod("Bandit War.esp");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", race: MutagenFixtures.NewRace(mod, "R"));
-        var cls = mod.Classes.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Bandit War.esp");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", race: MutagenFixtures.NewRace(mod, "R"));
+        Class cls = mod.Classes.AddNew();
         donor.Class.SetTo(cls);
 
         WrittenPairs(donor, donor, useSkyPatcherMode: true).Should().Contain(("Class", cls.FormKey));
@@ -384,13 +382,13 @@ public class ValidatorWrittenLinkCheckTests
     /// through a real PluginProvider, everything else uninitialized.</summary>
     private static Validator HarnessValidator(Settings settings)
     {
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "SkyrimVersion", SkyrimRelease.SkyrimSE);
 
         var pluginProvider = new PluginProvider(env, settings);
         var recordHandler = new RecordHandler(env, pluginProvider, settings);
 
-        var validator = Reflect.Uninitialized<Validator>();
+        Validator validator = Reflect.Uninitialized<Validator>();
         Reflect.SetField(validator, "_environmentStateProvider", env);
         Reflect.SetField(validator, "_recordHandler", recordHandler);
         Reflect.SetField(validator, "_pluginProvider", pluginProvider);
@@ -416,7 +414,7 @@ public class ValidatorWrittenLinkCheckTests
     public void FindUnwritableLink_SweepsNonAppearanceLinksInBothCreateFlavors_ButNotCreateAndPatch()
     {
         using var dir = new TempDir("createsweep");
-        var folder = BuildSweepFixture(dir);
+        string folder = BuildSweepFixture(dir);
         var loadOrder = new List<ModKey> { MutagenFixtures.Mk("WLTestMaster.esm") };
         var implicits = new HashSet<ModKey>();
         var owners = new Dictionary<ModKey, ModSetting>();
@@ -427,7 +425,7 @@ public class ValidatorWrittenLinkCheckTests
                 "FindUnwritableLink",
                 SweepNpc, SweepNpc, SweepMod(folder), loadOrder, implicits, owners);
 
-        var plainCreate = Screen(PatchingMode.Create, skyPatcher: false);
+        object? plainCreate = Screen(PatchingMode.Create, skyPatcher: false);
         plainCreate.Should().NotBeNull("plain Create forwards the donor record wholesale");
         plainCreate!.ToString().Should().Contain("WLMissingQuest.esp");
 
@@ -510,7 +508,7 @@ public class ValidatorWrittenLinkCheckTests
     {
         // Pins the set the exemption is drawn from: if Mutagen ever stopped listing PlayerRef, the
         // exemption above would still "pass" while the real NPCs went back to being rejected.
-        var validator = HarnessValidator(new Settings());
+        Validator validator = HarnessValidator(new Settings());
 
         Reflect.Invoke<IReadOnlySet<FormKey>>(validator, "GetImplicitRecordFormKeys")
             .Should().Contain(PlayerRef);
@@ -524,15 +522,15 @@ public class ValidatorWrittenLinkCheckTests
         // Bandit War.esp: disabled in the mod manager, merge-in off, and the donor's TPLT points
         // at one of its own records. Nothing about the plugin's DECLARED masters is wrong — every
         // one of them is vanilla — so only a content check can see this.
-        var mod = Mod(mergeIn: false, new[] { AbsentKey, Resource }, resourceOnly: new[] { Resource });
-        var loadOrder = new[] { Vanilla };
-        var implicits = new[] { Vanilla };
+        ModSetting mod = Mod(mergeIn: false, new[] { AbsentKey, Resource }, resourceOnly: new[] { Resource });
+        ModKey[] loadOrder = new[] { Vanilla };
+        ModKey[] implicits = new[] { Vanilla };
 
         Absent(mod, loadOrder, implicits).Should().Contain(AbsentKey);
 
-        var plugin = MutagenFixtures.NewMod("Bandit War.esp");
-        var template = MutagenFixtures.NewNpc(plugin, "OREO_EncBandit01TemplateChampion");
-        var donor = NonTraitsTemplatedDonor(plugin, template);
+        SkyrimMod plugin = MutagenFixtures.NewMod("Bandit War.esp");
+        Npc template = MutagenFixtures.NewNpc(plugin, "OREO_EncBandit01TemplateChampion");
+        Npc donor = NonTraitsTemplatedDonor(plugin, template);
         donor.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
 
         var offending = WrittenPairs(donor, donor).Where(l =>
@@ -576,8 +574,8 @@ public class ValidatorWrittenLinkCheckTests
     {
         // The sweep hands over "record data" rather than a field, so the path has to come from
         // walking the record. Without it a generic link says nothing at all: no type, no field.
-        var plugin = MutagenFixtures.NewMod("Sweep.esp");
-        var npc = MutagenFixtures.NewNpc(plugin, "SweepDescribeNpc");
+        SkyrimMod plugin = MutagenFixtures.NewMod("Sweep.esp");
+        Npc npc = MutagenFixtures.NewNpc(plugin, "SweepDescribeNpc");
         npc.Race.SetTo(FormKey.Factory("013746:Skyrim.esm"));
 
         Describe("record data", npc.Race.FormKey, typeof(ISkyrimMajorRecordGetter), npc)
@@ -587,8 +585,8 @@ public class ValidatorWrittenLinkCheckTests
     [Fact]
     public void DescribeUnwritableLink_SaysSoWhenTheFieldCannotBeNamed()
     {
-        var plugin = MutagenFixtures.NewMod("Sweep.esp");
-        var npc = MutagenFixtures.NewNpc(plugin, "SweepUnknownFieldNpc");
+        SkyrimMod plugin = MutagenFixtures.NewMod("Sweep.esp");
+        Npc npc = MutagenFixtures.NewNpc(plugin, "SweepUnknownFieldNpc");
 
         Describe("record data", FormKey.Factory("00BEEF:Nowhere.esp"), null, npc)
             .Should().Be("(field unknown) = 00BEEF:Nowhere.esp");

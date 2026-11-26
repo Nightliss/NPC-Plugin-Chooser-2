@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using FluentAssertions;
 using NPC2.Gui.Services.CharacterViewerHost;
@@ -30,7 +29,10 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+            if (Directory.Exists(_root))
+            {
+                Directory.Delete(_root, recursive: true);
+            }
         }
         catch
         {
@@ -41,7 +43,7 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     /// <summary>Builds &lt;root&gt;\Mods\&lt;mod&gt;\&lt;plugin&gt; and returns the leaf.</summary>
     private string MakeMugshotTree(string modName, string pluginName)
     {
-        var leaf = Path.Combine(_root, "Mugshots", modName, pluginName);
+        string leaf = Path.Combine(_root, "Mugshots", modName, pluginName);
         Directory.CreateDirectory(leaf);
         return leaf;
     }
@@ -57,7 +59,7 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     {
         // The whole tree is empty, so an unguarded walk would consume the root
         // and keep going. It must stop with the root still standing.
-        var leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
+        string leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
 
         MugshotFolderPruner.Prune(leaf, MugshotsRoot);
 
@@ -72,10 +74,10 @@ public sealed class MugshotFolderPrunerTests : IDisposable
         // root doesn't cover (moved drive, hand-edited path). Deleting nothing is
         // the only safe answer — the walk must not treat an unrelated parent chain
         // as prunable.
-        var outside = Path.Combine(_root, "SomewhereElse", "Skyrim.esm");
+        string outside = Path.Combine(_root, "SomewhereElse", "Skyrim.esm");
         Directory.CreateDirectory(outside);
 
-        var deleted = MugshotFolderPruner.Prune(outside, MugshotsRoot);
+        IReadOnlyList<string> deleted = MugshotFolderPruner.Prune(outside, MugshotsRoot);
 
         deleted.Should().BeEmpty();
         Directory.Exists(outside).Should().BeTrue();
@@ -86,10 +88,10 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     {
         // Another NPC's mugshot still lives in the plugin folder, so nothing above
         // it may go either.
-        var leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
+        string leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
         File.WriteAllText(Path.Combine(leaf, "0001A6D2.png"), "not really a png");
 
-        var deleted = MugshotFolderPruner.Prune(leaf, MugshotsRoot);
+        IReadOnlyList<string> deleted = MugshotFolderPruner.Prune(leaf, MugshotsRoot);
 
         deleted.Should().BeEmpty();
         Directory.Exists(leaf).Should().BeTrue();
@@ -100,11 +102,11 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     {
         // Deleting the last image for one plugin must not take the sibling plugin's
         // folder with it.
-        var emptied = MakeMugshotTree("Bijin", "Skyrim.esm");
-        var sibling = MakeMugshotTree("Bijin", "Dawnguard.esm");
+        string emptied = MakeMugshotTree("Bijin", "Skyrim.esm");
+        string sibling = MakeMugshotTree("Bijin", "Dawnguard.esm");
         File.WriteAllText(Path.Combine(sibling, "0001A6D2.png"), "x");
 
-        var deleted = MugshotFolderPruner.Prune(emptied, MugshotsRoot);
+        IReadOnlyList<string> deleted = MugshotFolderPruner.Prune(emptied, MugshotsRoot);
 
         deleted.Should().ContainSingle().Which.Should().Be(Path.GetFullPath(emptied));
         Directory.Exists(sibling).Should().BeTrue();
@@ -120,10 +122,10 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     {
         // The layout is <Root>\<Mod>\<Plugin>\<FormID>.png, so the last image for a
         // mod strands two levels. Both go, outermost last.
-        var leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
-        var modFolder = Path.Combine(MugshotsRoot, "Bijin");
+        string leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
+        string modFolder = Path.Combine(MugshotsRoot, "Bijin");
 
-        var deleted = MugshotFolderPruner.Prune(leaf, MugshotsRoot);
+        IReadOnlyList<string> deleted = MugshotFolderPruner.Prune(leaf, MugshotsRoot);
 
         deleted.Should().Equal(Path.GetFullPath(leaf), Path.GetFullPath(modFolder));
         Directory.Exists(leaf).Should().BeFalse();
@@ -137,9 +139,9 @@ public sealed class MugshotFolderPrunerTests : IDisposable
         // Folder paths reach us from user settings and from MugShotFolderPaths, and
         // both sources sometimes carry a trailing slash. It must not turn the root
         // guard into a mismatch (which would silently disable pruning).
-        var leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
+        string leaf = MakeMugshotTree("Bijin", "Skyrim.esm");
 
-        var deleted = MugshotFolderPruner.Prune(leaf, MugshotsRoot + Path.DirectorySeparatorChar);
+        IReadOnlyList<string> deleted = MugshotFolderPruner.Prune(leaf, MugshotsRoot + Path.DirectorySeparatorChar);
 
         deleted.Should().HaveCount(2);
     }
@@ -156,7 +158,7 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     [Fact]
     public void Prune_MissingStartFolder_DeletesNothing()
     {
-        var missing = Path.Combine(MugshotsRoot, "Bijin", "Skyrim.esm");
+        string missing = Path.Combine(MugshotsRoot, "Bijin", "Skyrim.esm");
 
         MugshotFolderPruner.Prune(missing, MugshotsRoot).Should().BeEmpty();
     }
@@ -175,7 +177,7 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     [Fact]
     public void Contains_RecognisesADescendantFile()
     {
-        var file = Path.Combine(MugshotsRoot, "Bijin", "Skyrim.esm", "0001A6D2.png");
+        string file = Path.Combine(MugshotsRoot, "Bijin", "Skyrim.esm", "0001A6D2.png");
         MugshotFolderPruner.Contains(MugshotsRoot, file).Should().BeTrue();
     }
 
@@ -184,14 +186,14 @@ public sealed class MugshotFolderPrunerTests : IDisposable
     {
         // "Mugshots2" starts with "Mugshots" as a string but is a different folder;
         // a naive prefix test would let a delete walk into it.
-        var sibling = Path.Combine(_root, "Mugshots2", "Bijin", "x.png");
+        string sibling = Path.Combine(_root, "Mugshots2", "Bijin", "x.png");
         MugshotFolderPruner.Contains(MugshotsRoot, sibling).Should().BeFalse();
     }
 
     [Fact]
     public void Contains_IsCaseInsensitive()
     {
-        var file = Path.Combine(MugshotsRoot.ToUpperInvariant(), "Bijin", "x.png");
+        string file = Path.Combine(MugshotsRoot.ToUpperInvariant(), "Bijin", "x.png");
         MugshotFolderPruner.Contains(MugshotsRoot, file).Should().BeTrue();
     }
 

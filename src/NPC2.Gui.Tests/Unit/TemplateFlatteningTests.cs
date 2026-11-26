@@ -2,8 +2,8 @@ using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -28,7 +28,7 @@ public class TemplateFlatteningTests
     /// <summary>A terminus with every Traits-governed field populated distinctly.</summary>
     private static Npc FullTerminus(SkyrimMod mod)
     {
-        var terminus = MutagenFixtures.NewNpc(mod, "Terminus", female: true,
+        Npc terminus = MutagenFixtures.NewNpc(mod, "Terminus", female: true,
             race: MutagenFixtures.NewRace(mod, "TerminusRace"));
         terminus.HeadTexture.SetTo(mod.TextureSets.AddNew().FormKey);
         terminus.HairColor.SetTo(mod.Colors.AddNew().FormKey);
@@ -47,9 +47,9 @@ public class TemplateFlatteningTests
     [Fact]
     public void CopyInheritedAppearance_CopiesEveryTraitsGovernedField()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminus = FullTerminus(mod);
-        var target = MutagenFixtures.NewNpc(mod, "Target");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminus = FullTerminus(mod);
+        Npc target = MutagenFixtures.NewNpc(mod, "Target");
 
         Auxilliary.CopyInheritedAppearance(target, terminus);
 
@@ -72,9 +72,9 @@ public class TemplateFlatteningTests
     {
         // The target's own head parts / tint layers are the inert donor leftovers; keeping them
         // alongside the terminus's would hand the engine a head no FaceGen matches.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminus = FullTerminus(mod);
-        var target = MutagenFixtures.NewNpc(mod, "Target");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminus = FullTerminus(mod);
+        Npc target = MutagenFixtures.NewNpc(mod, "Target");
         target.HeadParts.Add(mod.HeadParts.AddNew().FormKey.ToLink<IHeadPartGetter>());
         target.TintLayers.Add(new TintLayer { Index = 99 });
 
@@ -92,9 +92,9 @@ public class TemplateFlatteningTests
     {
         // Sex drives which head parts and FaceGen the engine builds, so it must follow the
         // terminus in BOTH directions — clearing matters as much as setting.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminus = MutagenFixtures.NewNpc(mod, "Terminus", female: terminusFemale);
-        var target = MutagenFixtures.NewNpc(mod, "Target", female: !terminusFemale);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminus = MutagenFixtures.NewNpc(mod, "Terminus", female: terminusFemale);
+        Npc target = MutagenFixtures.NewNpc(mod, "Target", female: !terminusFemale);
 
         Auxilliary.CopyInheritedAppearance(target, terminus);
 
@@ -107,9 +107,9 @@ public class TemplateFlatteningTests
     {
         // Clearing Traits is the CALLER's half of the flatten, kept at the decision site. The
         // copier changing it too would hide the decision and break callers that only want fields.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminus = MutagenFixtures.NewNpc(mod, "Terminus");
-        var target = MutagenFixtures.NewNpc(mod, "Target", traitsTemplate: true, template: terminus);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminus = MutagenFixtures.NewNpc(mod, "Terminus");
+        Npc target = MutagenFixtures.NewNpc(mod, "Target", traitsTemplate: true, template: terminus);
 
         Auxilliary.CopyInheritedAppearance(target, terminus);
 
@@ -221,14 +221,14 @@ public class TemplateFlatteningTests
 
     private static bool OutfitInert(Settings settings, INpcGetter winner, INpcGetter donor)
     {
-        var patcher = Reflect.Uninitialized<Patcher>();
+        Patcher patcher = Reflect.Uninitialized<Patcher>();
         Reflect.SetField(patcher, "_settings", settings);
         return Reflect.Invoke<bool>(patcher, "RecordOutfitIsInert", winner, donor);
     }
 
     private static Npc InventoryTemplated(SkyrimMod mod, string editorId, INpcGetter template)
     {
-        var npc = MutagenFixtures.NewNpc(mod, editorId);
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId);
         npc.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Inventory;
         npc.Template.SetTo(template);
         return npc;
@@ -240,13 +240,13 @@ public class TemplateFlatteningTests
     public void OutfitIsInert_WhenTheWrittenRecordInheritsItsInventory(PatchingMode mode)
     {
         // Each mode writes a different record, so each has to read the flag off its own.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var plain = MutagenFixtures.NewNpc(mod, "Plain");
-        var templated = InventoryTemplated(mod, "Templated", template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc plain = MutagenFixtures.NewNpc(mod, "Plain");
+        Npc templated = InventoryTemplated(mod, "Templated", template);
 
         var settings = new Settings { PatchingMode = mode, OutputBackend = OutputBackend.ESP };
-        var (winner, donor) = mode == PatchingMode.CreateAndPatch
+        (INpcGetter? winner, INpcGetter? donor) = mode == PatchingMode.CreateAndPatch
             ? ((INpcGetter)templated, (INpcGetter)plain)
             : (plain, templated);
 
@@ -259,8 +259,8 @@ public class TemplateFlatteningTests
     {
         // The flag alone decides nothing: with no template link there is nowhere for the engine
         // to read an inventory from, so the record's own outfit stands.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Dangling");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Dangling");
         npc.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Inventory;
 
         OutfitInert(new Settings { PatchingMode = PatchingMode.CreateAndPatch }, npc, npc)
@@ -272,9 +272,9 @@ public class TemplateFlatteningTests
     {
         // SkyPatcher applies the outfit at runtime with SetOutfit, which acts on the actor and
         // never consults the record's template flags — so nothing needs rerouting there.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var templated = InventoryTemplated(mod, "Templated", template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc templated = InventoryTemplated(mod, "Templated", template);
 
         var settings = new Settings
         {
@@ -290,9 +290,9 @@ public class TemplateFlatteningTests
     {
         // Traits governs the face, not the inventory. A flatten clears Traits and never touches
         // Inventory, so the two must not be conflated.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var traitsOnly = MutagenFixtures.NewNpc(mod, "TraitsOnly", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc traitsOnly = MutagenFixtures.NewNpc(mod, "TraitsOnly", traitsTemplate: true, template: template);
 
         OutfitInert(new Settings { PatchingMode = PatchingMode.CreateAndPatch }, traitsOnly, traitsOnly)
             .Should().BeFalse();
@@ -337,7 +337,7 @@ public class TemplateFlatteningTests
         // It REPLACES the scan-time message (which states the opposite rule) rather than being
         // appended to it, so it has to stand alone: name the mod, name the setting that caused
         // this, and carry none of the jargon or FormKeys the stored message uses.
-        var text = NpcSelectionBarViewModel.BuildPerNpcTemplateTooltip("Some Appearance Mod");
+        string text = NpcSelectionBarViewModel.BuildPerNpcTemplateTooltip("Some Appearance Mod");
 
         text.Should().Contain("Some Appearance Mod", "the user needs to know whose face they get");
         text.Should().Contain(HandlingModeDisplay.ToDisplayString(TemplateHandlingMode.GiveEachNpcOwnCopy),
@@ -366,7 +366,7 @@ public class TemplateFlatteningTests
     [Fact]
     public void TemplateConflict_InheritMode_FlagsEveryDifferentMod()
     {
-        var conflicts = NpcSelectionBarViewModel.SelectTemplateConflicts("template mod", TemplateRefs(), _ => false);
+        List<(string ModName, FormKey NpcFormKey, string NpcDisplayName)> conflicts = NpcSelectionBarViewModel.SelectTemplateConflicts("template mod", TemplateRefs(), _ => false);
 
         conflicts.Select(c => c.NpcFormKey).Should().BeEquivalentTo(new[] { TemplateUserA, TemplateUserB },
             "an inheriting NPC really does wear the template's face, not its own pick; the same " +
@@ -383,7 +383,7 @@ public class TemplateFlatteningTests
     [Fact]
     public void TemplateConflict_PerModOverride_OnlyClearsThatMod()
     {
-        var conflicts = NpcSelectionBarViewModel.SelectTemplateConflicts("Template Mod", TemplateRefs(),
+        List<(string ModName, FormKey NpcFormKey, string NpcDisplayName)> conflicts = NpcSelectionBarViewModel.SelectTemplateConflicts("Template Mod", TemplateRefs(),
             modName => modName == "Mod A");
 
         conflicts.Select(c => c.NpcFormKey).Should().Equal(TemplateUserB);
@@ -392,7 +392,7 @@ public class TemplateFlatteningTests
     [Fact]
     public void TemplateConflictTooltip_StatesTheOutcome_AndNamesTheSetting()
     {
-        var text = NpcSelectionBarViewModel.BuildTemplateConflictTooltip("Template Mod",
+        string text = NpcSelectionBarViewModel.BuildTemplateConflictTooltip("Template Mod",
             new[] { ("Mod A", TemplateUserA, "Bandit A") });
 
         text.Should().Contain("Bandit A").And.Contain("[Mod A]").And.Contain("[Template Mod]");
@@ -412,7 +412,7 @@ public class TemplateFlatteningTests
     [Fact]
     public void InheritedTemplateNote_ReadsAsAnOutcome_NotAFailure()
     {
-        var text = NpcSelectionBarViewModel.BuildInheritedTemplateRandomizeNote(570);
+        string text = NpcSelectionBarViewModel.BuildInheritedTemplateRandomizeNote(570);
 
         text.Should().Contain("570");
         text.Should().NotContainAny("failed", "invalid", "could not", "error");
@@ -438,7 +438,7 @@ public class TemplateFlatteningTests
     [Fact]
     public void ClearedSelectionsNote_SaysSelectionsWereRemoved()
     {
-        var text = NpcSelectionBarViewModel.BuildClearedSelectionsRandomizeNote(91);
+        string text = NpcSelectionBarViewModel.BuildClearedSelectionsRandomizeNote(91);
 
         text.Should().Contain("91");
         text.Should().ContainAny("removed", "unselected");
@@ -456,7 +456,7 @@ public class TemplateFlatteningTests
     [Fact]
     public void NotInLoadOrderNote_ExplainsTheSkipAndTheSurvivingSelection()
     {
-        var text = NpcSelectionBarViewModel.BuildNotInLoadOrderRandomizeNote(4);
+        string text = NpcSelectionBarViewModel.BuildNotInLoadOrderRandomizeNote(4);
 
         text.Should().Contain("4");
         text.Should().Contain("load order", "the reason has to match what the Validator will later report");
@@ -531,7 +531,7 @@ public class TemplateFlatteningTests
         // The dropdown's visibility gate: derived from the persisted per-NPC notification map
         // (same lifecycle as the wig detection sets), specifically the Template entries — a mod
         // with only FaceGen-only notifications is not a templated-NPC mod.
-        var npc = MutagenFixtures.Fk("083279:Skyrim.esm");
+        FormKey npc = MutagenFixtures.Fk("083279:Skyrim.esm");
         var mod = new ModSetting { DisplayName = "Some Mod" };
 
         mod.HasTemplatedNpcs.Should().BeFalse("no notifications at all");

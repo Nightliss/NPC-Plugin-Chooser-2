@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Core.Tests;
@@ -23,10 +23,10 @@ public sealed class SettingsLoaderTests : IDisposable
             SelectedAppearanceMods = new() { [npc] = ("Mod", npc) },
             MugshotBackgroundColor = RgbaColor.FromRgb(1, 2, 3),
         };
-        JSONhandler<Settings>.SaveJSONFile(saved, _path, out var ok, out var error);
+        JSONhandler<Settings>.SaveJSONFile(saved, _path, out bool ok, out string? error);
         ok.Should().BeTrue(error);
 
-        var loaded = SettingsLoader.Load(_path, out var fresh);
+        Settings loaded = SettingsLoader.Load(_path, out bool fresh);
 
         fresh.Should().BeFalse();
         loaded.SelectedAppearanceMods.Should().ContainKey(npc).WhoseValue.Should().Be(("Mod", npc));

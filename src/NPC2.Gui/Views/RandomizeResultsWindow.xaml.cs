@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -42,11 +40,14 @@ public partial class RandomizeResultsWindow : Window
     /// </summary>
     private void AppendCandidateFailureColumns(int count)
     {
-        if (count <= 0) return;
+        if (count <= 0)
+        {
+            return;
+        }
 
         // Wrap long reasons; derive from the theme's implicit TextBlock style when present so the
         // appended columns keep matching the XAML-declared ones.
-        var wrap = TryFindResource(typeof(TextBlock)) is Style baseStyle
+        Style wrap = TryFindResource(typeof(TextBlock)) is Style baseStyle
             ? new Style(typeof(TextBlock), baseStyle)
             : new Style(typeof(TextBlock));
         wrap.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
@@ -67,7 +68,7 @@ public partial class RandomizeResultsWindow : Window
     {
         try
         {
-            var owner = Application.Current?.MainWindow
+            Window? owner = Application.Current?.MainWindow
                         ?? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
             if (owner != null && owner != window && owner.IsLoaded)
             {

@@ -1,8 +1,4 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 
 namespace NPC2.Core.Services;
 
@@ -59,7 +55,10 @@ public sealed class ModsFolderAssetLocator
     {
         try
         {
-            if (!IsAvailable) return Empty;
+            if (!IsAvailable)
+            {
+                return Empty;
+            }
             // Sorted so provider lists are deterministic across runs (raw enumeration
             // order is filesystem-dependent).
             return Directory.EnumerateDirectories(_modsFolder!)
@@ -77,14 +76,22 @@ public sealed class ModsFolderAssetLocator
     /// when the path is unusable, or when the Mods folder is unavailable.</summary>
     public IReadOnlyList<string> FindLooseProviders(string? relativePath)
     {
-        if (string.IsNullOrWhiteSpace(relativePath)) return Empty;
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            return Empty;
+        }
+
         string rel = relativePath.Replace('/', '\\').TrimStart('\\');
         return _looseMemo.GetOrAdd(rel, key =>
         {
-            var dirs = _modDirs.Value;
-            if (dirs.Count == 0) return Empty;
+            IReadOnlyList<string> dirs = _modDirs.Value;
+            if (dirs.Count == 0)
+            {
+                return Empty;
+            }
+
             List<string>? matches = null;
-            foreach (var dir in dirs)
+            foreach (string dir in dirs)
             {
                 try
                 {
@@ -109,19 +116,30 @@ public sealed class ModsFolderAssetLocator
     /// unavailable.</summary>
     public IReadOnlyList<string> FindArchiveProviders(string? archiveFileName)
     {
-        if (string.IsNullOrWhiteSpace(archiveFileName)) return Empty;
+        if (string.IsNullOrWhiteSpace(archiveFileName))
+        {
+            return Empty;
+        }
         // Guard against full paths sneaking in — only the file name is meaningful
         // across machines/folders.
         string name;
         try { name = Path.GetFileName(archiveFileName); }
         catch { return Empty; }
-        if (string.IsNullOrWhiteSpace(name)) return Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Empty;
+        }
+
         return _archiveMemo.GetOrAdd(name, key =>
         {
-            var dirs = _modDirs.Value;
-            if (dirs.Count == 0) return Empty;
+            IReadOnlyList<string> dirs = _modDirs.Value;
+            if (dirs.Count == 0)
+            {
+                return Empty;
+            }
+
             List<string>? matches = null;
-            foreach (var dir in dirs)
+            foreach (string dir in dirs)
             {
                 try
                 {
@@ -144,8 +162,16 @@ public sealed class ModsFolderAssetLocator
     /// "or", not "and"), sampling past <paramref name="max"/> entries.</summary>
     public static string FormatProviderList(IReadOnlyList<string> providers, int max = 4)
     {
-        if (providers.Count == 0) return string.Empty;
-        if (providers.Count == 1) return $"'{providers[0]}'";
+        if (providers.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        if (providers.Count == 1)
+        {
+            return $"'{providers[0]}'";
+        }
+
         var shown = providers.Take(max).Select(p => $"'{p}'").ToList();
         string joined = string.Join(", ", shown.Take(shown.Count - 1)) + " or " + shown[^1];
         int remaining = providers.Count - shown.Count;

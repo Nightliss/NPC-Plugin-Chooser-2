@@ -1,11 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
-using SkyRender;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
+using SkyRender;
 
 namespace NPC2.Core.Services.CharacterViewerHost.Adapters;
 
@@ -46,9 +44,9 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
     {
         try
         {
-            var keys = ms.CorrespondingModKeys.Select(k => k.FileName.String)
+            IOrderedEnumerable<string> keys = ms.CorrespondingModKeys.Select(k => k.FileName.String)
                 .OrderBy(s => s, StringComparer.OrdinalIgnoreCase);
-            var folders = ms.CorrespondingFolderPaths.ToList()
+            IOrderedEnumerable<string> folders = ms.CorrespondingFolderPaths.ToList()
                 .OrderBy(s => s, StringComparer.OrdinalIgnoreCase);
             return $"{ms.DisplayName}|{string.Join(",", keys)}|{string.Join("|", folders)}";
         }
@@ -69,10 +67,17 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
 
     public void EnsureAllArchivesOpened()
     {
-        if (_allOpened) return;
+        if (_allOpened)
+        {
+            return;
+        }
+
         lock (_ensureLock)
         {
-            if (_allOpened) return;
+            if (_allOpened)
+            {
+                return;
+            }
 
             var sw = Stopwatch.StartNew();
             int tid = Environment.CurrentManagedThreadId;
@@ -80,7 +85,7 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
             string baseGameSummary;
             try
             {
-                var bg = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == "Base Game");
+                ModSetting? bg = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == "Base Game");
                 if (bg == null)
                 {
                     baseGameSummary = "(no Base Game entry in _settings.ModSettings)";
@@ -119,13 +124,17 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
             // user edits). Iterating the live list intermittently died with
             // "Collection was modified", which skipped the latch and pushed
             // this whole walk into the first mugshot render instead.
-            foreach (var ms in _settings.ModSettings.ToList())
+            foreach (ModSetting? ms in _settings.ModSettings.ToList())
             {
                 i++;
                 long modStart = sw.ElapsedMilliseconds;
                 _bsa.AddMissingModToCache(ms, release).GetAwaiter().GetResult();
                 _bsa.OpenBsaReadersFor(ms, release);
-                if (ScopeSignature(ms) is { } sig) _indexedModScopes.TryAdd(sig, 0);
+                if (ScopeSignature(ms) is { } sig)
+                {
+                    _indexedModScopes.TryAdd(sig, 0);
+                }
+
                 long modElapsed = sw.ElapsedMilliseconds - modStart;
                 if (modElapsed > 50)
                 {
@@ -148,9 +157,9 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
             // fallback (archives owned by a dummy-loader plugin no record names). A
             // miss logged below must be read against this block PLUS any such lines
             // that precede it.
-            var bsaPaths = _bsa.GetIndexedBsaPaths();
+            IReadOnlyCollection<string> bsaPaths = _bsa.GetIndexedBsaPaths();
             Trace($"Indexed BSA inventory ({bsaPaths.Count} archive(s)):");
-            foreach (var bsaPath in bsaPaths)
+            foreach (string bsaPath in bsaPaths)
             {
                 Trace($"  {bsaPath}");
             }
@@ -175,7 +184,11 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
     /// </summary>
     public void RefreshArchivesForMod(ModSetting? modSetting)
     {
-        if (modSetting == null) return;
+        if (modSetting == null)
+        {
+            return;
+        }
+
         lock (_ensureLock)
         {
             try
@@ -184,7 +197,11 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
                 var sw = Stopwatch.StartNew();
                 _bsa.AddMissingModToCache(modSetting, release).GetAwaiter().GetResult();
                 _bsa.OpenBsaReadersFor(modSetting, release);
-                if (ScopeSignature(modSetting) is { } sig) _indexedModScopes.TryAdd(sig, 0);
+                if (ScopeSignature(modSetting) is { } sig)
+                {
+                    _indexedModScopes.TryAdd(sig, 0);
+                }
+
                 Trace($"RefreshArchivesForMod '{modSetting.DisplayName}' folders=[{string.Join("|", modSetting.CorrespondingFolderPaths)}] elapsed={sw.ElapsedMilliseconds}ms");
             }
             catch (Exception ex)
@@ -206,9 +223,17 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
     /// </summary>
     public void EnsureArchivesForMod(ModSetting? modSetting)
     {
-        if (modSetting == null) return;
-        var sig = ScopeSignature(modSetting);
-        if (sig != null && _indexedModScopes.ContainsKey(sig)) return;
+        if (modSetting == null)
+        {
+            return;
+        }
+
+        string? sig = ScopeSignature(modSetting);
+        if (sig != null && _indexedModScopes.ContainsKey(sig))
+        {
+            return;
+        }
+
         Trace($"EnsureArchivesForMod: '{modSetting.DisplayName}' not indexed this session; indexing now");
         RefreshArchivesForMod(modSetting);
     }
@@ -240,14 +265,17 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
         {
             containingBsaPath = null;
 
-            var ranking = GetEnabledRanking();
+            EnabledRanking ranking = GetEnabledRanking();
             if (ranking.KeysAscending.Count == 0)
             {
                 Trace($"TryLocateInBsa: NO ENABLED LOAD-ORDER PLUGINS (environment not resolved?) — file=[{subpath}]");
                 return false;
             }
 
-            if (TryLocateAmongEnabled(subpath, ranking, out containingBsaPath)) return hit = true;
+            if (TryLocateAmongEnabled(subpath, ranking, out containingBsaPath))
+            {
+                return hit = true;
+            }
 
             // First miss: make sure every enabled plugin's data-folder archives are
             // actually in the index, then retry. Memoized — later misses are final.
@@ -275,10 +303,13 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
     private bool TryLocateAmongEnabled(string subpath, EnabledRanking ranking, out string? containingBsaPath)
     {
         containingBsaPath = null;
-        var candidates = _bsa.LocateAllInBsas(subpath);
-        if (candidates.Count == 0) return false;
+        IReadOnlyList<(ModKey ModKey, string BsaPath)> candidates = _bsa.LocateAllInBsas(subpath);
+        if (candidates.Count == 0)
+        {
+            return false;
+        }
 
-        var best = SelectByLoadOrderRanked(candidates, ranking.Rank);
+        (ModKey ModKey, string BsaPath, int LoadOrderIndex)? best = SelectByLoadOrderRanked(candidates, ranking.Rank);
         if (best == null)
         {
             // Present in the index, but only in archives no enabled plugin
@@ -320,15 +351,18 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
     /// "no plugins" for the session.</summary>
     private EnabledRanking GetEnabledRanking()
     {
-        var loadOrder = _env.LoadOrder;
+        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _env.LoadOrder;
         if (loadOrder == null)
         {
             return new EnabledRanking(this, Array.Empty<ModKey>(),
                 new Dictionary<ModKey, int>());
         }
 
-        var cached = _enabledRanking;
-        if (cached != null && ReferenceEquals(cached.LoadOrderIdentity, loadOrder)) return cached;
+        EnabledRanking? cached = _enabledRanking;
+        if (cached != null && ReferenceEquals(cached.LoadOrderIdentity, loadOrder))
+        {
+            return cached;
+        }
 
         var keys = loadOrder.ListedOrder.Where(l => l.Enabled).Select(l => l.ModKey).ToList();
         var rank = new Dictionary<ModKey, int>(keys.Count);
@@ -339,7 +373,11 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
         }
 
         var built = new EnabledRanking(loadOrder, keys, rank);
-        if (keys.Count > 0) _enabledRanking = built;
+        if (keys.Count > 0)
+        {
+            _enabledRanking = built;
+        }
+
         return built;
     }
 
@@ -365,20 +403,39 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
     /// </summary>
     public void PrewarmEnabledLoadOrderArchives()
     {
-        var ranking = GetEnabledRanking();
-        if (ranking.KeysAscending.Count == 0) return;
+        EnabledRanking ranking = GetEnabledRanking();
+        if (ranking.KeysAscending.Count == 0)
+        {
+            return;
+        }
+
         TryWidenToEnabledLoadOrder(ranking.KeysAscending);
     }
 
     private bool TryWidenToEnabledLoadOrder(IReadOnlyList<ModKey> enabledKeys)
     {
-        if (_loadOrderWidened) return false;
+        if (_loadOrderWidened)
+        {
+            return false;
+        }
         // Harness A/B: legacy mode never widened on a broadcast miss.
-        if (RenderResolutionMode.ForceLegacy) return false;
+        if (RenderResolutionMode.ForceLegacy)
+        {
+            return false;
+        }
+
         lock (_ensureLock)
         {
-            if (_loadOrderWidened) return false;
-            if (enabledKeys.Count == 0) return false;
+            if (_loadOrderWidened)
+            {
+                return false;
+            }
+
+            if (enabledKeys.Count == 0)
+            {
+                return false;
+            }
+
             try
             {
                 var keys = NpcRenderRules.SelectEnabledLoadOrderPluginsToIndex(
@@ -428,15 +485,22 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
         IReadOnlyList<(ModKey ModKey, string BsaPath)> candidates,
         IEnumerable<ModKey> loadOrder)
     {
-        if (candidates == null || candidates.Count == 0 || loadOrder == null) return null;
+        if (candidates == null || candidates.Count == 0 || loadOrder == null)
+        {
+            return null;
+        }
 
         var loadOrderIndex = new Dictionary<ModKey, int>();
         int i = 0;
-        foreach (var mk in loadOrder)
+        foreach (ModKey mk in loadOrder)
         {
             // First listing wins if a key somehow repeats — the position a
             // duplicate would occupy is not meaningful either way.
-            if (!loadOrderIndex.ContainsKey(mk)) loadOrderIndex[mk] = i;
+            if (!loadOrderIndex.ContainsKey(mk))
+            {
+                loadOrderIndex[mk] = i;
+            }
+
             i++;
         }
 
@@ -450,12 +514,18 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
         IReadOnlyList<(ModKey ModKey, string BsaPath)> candidates,
         IReadOnlyDictionary<ModKey, int> loadOrderIndex)
     {
-        if (candidates == null || candidates.Count == 0 || loadOrderIndex == null) return null;
+        if (candidates == null || candidates.Count == 0 || loadOrderIndex == null)
+        {
+            return null;
+        }
 
         (ModKey ModKey, string BsaPath, int LoadOrderIndex)? best = null;
-        foreach (var candidate in candidates)
+        foreach ((ModKey ModKey, string BsaPath) candidate in candidates)
         {
-            if (!loadOrderIndex.TryGetValue(candidate.ModKey, out int idx)) continue;
+            if (!loadOrderIndex.TryGetValue(candidate.ModKey, out int idx))
+            {
+                continue;
+            }
             // Strictly greater: among archives owned by the SAME plugin, the
             // first enumerated stays the winner. Load order cannot separate
             // them, so there is nothing to prefer.
@@ -485,7 +555,7 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
             Trace($"TryExtractToDisk: REJECTED — empty containingBsaPath, file=[{subpath}] dest=[{destPath}]");
             return false;
         }
-        var (ok, extractError) = _bsa.ExtractFileAsync(containingBsaPath, subpath, destPath).GetAwaiter().GetResult();
+        (bool ok, string? extractError) = _bsa.ExtractFileAsync(containingBsaPath, subpath, destPath).GetAwaiter().GetResult();
         if (!ok)
         {
             Trace($"TryExtractToDisk: FAILED — file=[{subpath}] from bsa=[{containingBsaPath}] dest=[{destPath}] :: {extractError}");
@@ -547,11 +617,19 @@ public sealed class NpcChooserBsaProviderAdapter : IBsaArchiveProvider, IBsaArch
         // located at folderPath. First hit wins. This mirrors the user-spec
         // step "Does it have a BSA file associated with any of the
         // CorrespondingModKeys? If so, does it contain the given file?"
-        foreach (var keyName in modKeyFileNames)
+        foreach (string keyName in modKeyFileNames)
         {
-            if (string.IsNullOrEmpty(keyName)) continue;
-            if (!ModKey.TryFromNameAndExtension(keyName, out var modKey)) continue;
-            if (_bsa.FileExistsInArchiveAtFolder(subpath, modKey, folderPath, out var bsaPath) &&
+            if (string.IsNullOrEmpty(keyName))
+            {
+                continue;
+            }
+
+            if (!ModKey.TryFromNameAndExtension(keyName, out ModKey modKey))
+            {
+                continue;
+            }
+
+            if (_bsa.FileExistsInArchiveAtFolder(subpath, modKey, folderPath, out string? bsaPath) &&
                 bsaPath != null)
             {
                 containingBsaPath = bsaPath;

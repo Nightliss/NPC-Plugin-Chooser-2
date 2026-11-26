@@ -1,14 +1,7 @@
-﻿using DynamicData;
-using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Json;
+using Newtonsoft.Json;
 
 namespace NPC2.Core.Services;
-
-using Newtonsoft.Json;
-using Mutagen.Bethesda.Json;
-using System.IO;
-using Newtonsoft.Json.Linq;
-using Mutagen.Bethesda.Skyrim;
-
 
 public class JSONhandler<T>
 {
@@ -21,7 +14,7 @@ public class JSONhandler<T>
         jsonSettings.Converters.Add(new Newtonsoft.Json.Converters.StringEnumConverter()); // https://stackoverflow.com/questions/2441290/javascriptserializer-json-serialization-of-enum-as-string
 
         jsonSettings.Converters.Add(new ModSettingConverter()); // For 2.0.5 upgrade to convert string MugShotFolderPath to List<string> MugShotFolderPaths
-        
+
         return jsonSettings;
     }
 
@@ -31,7 +24,7 @@ public class JSONhandler<T>
         {
             success = true;
             exception = "";
-            var output = JsonConvert.DeserializeObject<T>(jsonInputStr, GetMyMutagenJSONSettings());
+            T? output = JsonConvert.DeserializeObject<T>(jsonInputStr, GetMyMutagenJSONSettings());
             if (output == null && !canBeNull)
             {
                 success = false;
@@ -56,7 +49,7 @@ public class JSONhandler<T>
             return default(T);
         }
 
-        string contents = String.Empty;
+        string contents = string.Empty;
 
         try
         {
@@ -100,11 +93,15 @@ public class JSONhandler<T>
         try
         {
             string json = Serialize(input, out success, out exception);
-            if (!success) return;
+            if (!success)
+            {
+                return;
+            }
+
             Auxilliary.CreateDirectoryIfNeeded(saveLoc, Auxilliary.PathType.File);
             WriteAllTextAtomic(saveLoc, json, keepBackup ? saveLoc + ".bak" : null);
         }
-        catch(Exception ex)
+        catch (Exception ex)
         {
             exception = ex.Message;
             success = false;
@@ -140,7 +137,10 @@ public class JSONhandler<T>
             // File.Replace is unavailable on some file systems (and under some virtual file
             // systems). Fall back to backup copy + overwriting move, which is still never
             // left half-written: the move either happens or it doesn't.
-            if (backupPath != null) File.Copy(path, backupPath, overwrite: true);
+            if (backupPath != null)
+            {
+                File.Copy(path, backupPath, overwrite: true);
+            }
         }
         File.Move(tempPath, path, overwrite: true);
     }

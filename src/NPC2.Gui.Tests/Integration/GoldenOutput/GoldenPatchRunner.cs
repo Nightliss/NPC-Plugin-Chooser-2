@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 
 namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
@@ -45,25 +45,28 @@ internal static class GoldenPatchRunner
         // the end of a run; delete it so each combo allocates from a clean slate (deterministic per run).
         try
         {
-            var allocatorPath = provider.GetAllocatorPath();
-            if (System.IO.File.Exists(allocatorPath)) System.IO.File.Delete(allocatorPath);
+            string allocatorPath = provider.GetAllocatorPath();
+            if (System.IO.File.Exists(allocatorPath))
+            {
+                System.IO.File.Delete(allocatorPath);
+            }
         }
         catch { /* best effort */ }
 
         using var harness = new NpcChooserHarness(provider, settings);
         configure?.Invoke(harness);
-        var patcher = harness.Patcher;
-        var validator = harness.Validator;
+        Patcher patcher = harness.Patcher;
+        Validator validator = harness.Validator;
 
         var log = new ConcurrentQueue<string>();
         void Append(string msg, bool isError, bool force) => log.Enqueue(msg);
         patcher.ConnectToUILogger(Append, (_, _, _) => { }, () => { }, () => { });
         validator.ConnectToUILogger(Append, (_, _, _) => { }, () => { }, () => { });
 
-        var modSettingsMap = patcher.BuildModSettingsMap();
+        Dictionary<string, ModSetting> modSettingsMap = patcher.BuildModSettingsMap();
         await patcher.PreInitializationLogicAsync();
 
-        var report = await validator.ScreenSelectionsAsync(modSettingsMap, "<All NPCs>", CancellationToken.None);
+        Validator.ValidationReport report = await validator.ScreenSelectionsAsync(modSettingsMap, "<All NPCs>", CancellationToken.None);
 
         // Mirror RunViewModel: recreate a fresh output mod immediately before the patch run.
         provider.OutputMod = new SkyrimMod(

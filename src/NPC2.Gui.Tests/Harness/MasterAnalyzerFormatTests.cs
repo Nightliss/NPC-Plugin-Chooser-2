@@ -1,4 +1,3 @@
-using System.Text;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
@@ -50,7 +49,7 @@ public class MasterAnalyzerFormatTests
     {
         var result = new MasterAnalysisResult { ErrorMessage = "No masters selected for analysis." };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Be($"ERROR: No masters selected for analysis.{NL}");
     }
@@ -70,7 +69,7 @@ public class MasterAnalyzerFormatTests
             Ref("SomeRecord", "Path -> Skyrim.esm:001234"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Be($"ERROR: Failed to load target plugin: boom{NL}");
         report.Should().NotContain("Master Analysis Report");
@@ -91,7 +90,7 @@ public class MasterAnalyzerFormatTests
             TargetPlugin = ModKey.FromFileName("Target.esp"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().NotStartWith("ERROR:");
         report.Should().Contain("Master Analysis Report for: Target.esp");
@@ -111,9 +110,9 @@ public class MasterAnalyzerFormatTests
             // AnalyzedMasters is empty -> the per-master loop produces nothing.
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var equalsRule = new string('=', 60);
+        string equalsRule = new string('=', 60);
         report.Should().StartWith(
             $"Master Analysis Report for: MyMod.esp{NL}{equalsRule}{NL}{NL}");
         report.Should().Contain($"{equalsRule}{NL}Analysis completed at ");
@@ -126,7 +125,7 @@ public class MasterAnalyzerFormatTests
         var target = ModKey.FromFileName("SomeAppearanceMod.esp");
         var result = new MasterAnalysisResult { TargetPlugin = target };
 
-        var report = Format(result);
+        string report = Format(result);
 
         // Self-consistent with the production interpolation: {result.TargetPlugin.FileName}.
         report.Should().StartWith($"Master Analysis Report for: {target.FileName}{NL}");
@@ -137,9 +136,9 @@ public class MasterAnalyzerFormatTests
     {
         var result = new MasterAnalysisResult { TargetPlugin = ModKey.FromFileName("X.esp") };
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var lines = report.Split(NL);
+        string[] lines = report.Split(NL);
         // Two distinct '=' rules: one under the header, one above the footer.
         var ruleLines = lines.Where(l => l.Length > 0 && l.All(c => c == '=')).ToList();
         ruleLines.Should().HaveCount(2);
@@ -151,10 +150,10 @@ public class MasterAnalyzerFormatTests
     {
         var result = new MasterAnalysisResult { TargetPlugin = ModKey.FromFileName("X.esp") };
 
-        var report = Format(result);
+        string report = Format(result);
 
         // AppendLine adds a trailing newline after the timestamp line.
-        var lines = report.Split(NL);
+        string[] lines = report.Split(NL);
         // last element is "" because of the trailing newline; the real last line precedes it.
         lines[^1].Should().BeEmpty();
         lines[^2].Should().StartWith("Analysis completed at ");
@@ -176,9 +175,9 @@ public class MasterAnalyzerFormatTests
         };
         // ReferencesByMaster has no entry -> GetValueOrDefault yields an empty list.
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var dashRule = new string('-', 40);
+        string dashRule = new string('-', 40);
         report.Should().Contain(
             $"Master: {master.FileName}{NL}" +
             $"{dashRule}{NL}" +
@@ -200,7 +199,7 @@ public class MasterAnalyzerFormatTests
         // Explicitly present but empty list takes the same Count == 0 branch.
         result.ReferencesByMaster[master] = new List<MasterReference>();
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("  No references found to this master.");
         report.Should().NotContain("Found 0 reference(s):");
@@ -216,9 +215,9 @@ public class MasterAnalyzerFormatTests
             AnalyzedMasters = { master },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var lines = report.Split(NL);
+        string[] lines = report.Split(NL);
         var dashRules = lines.Where(l => l.Length > 0 && l.All(c => c == '-')).ToList();
         dashRules.Should().ContainSingle();
         dashRules[0].Should().HaveLength(40);
@@ -242,7 +241,7 @@ public class MasterAnalyzerFormatTests
             Ref("Lydia | HousecarlNPC | 0A0001:Target.esp", "Race -> NordRace [001234:Skyrim.esm]"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain($"  Found 1 reference(s):{NL}");
         report.Should().Contain("  [Lydia | HousecarlNPC | 0A0001:Target.esp]");
@@ -265,7 +264,7 @@ public class MasterAnalyzerFormatTests
             Ref("RecordB", "p3"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         // Count is the raw reference count (3), independent of the 2 groups.
         report.Should().Contain("  Found 3 reference(s):");
@@ -286,7 +285,7 @@ public class MasterAnalyzerFormatTests
             Ref("SharedNpc", "Race -> RaceA"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         // The source-record header appears exactly once for the grouped references.
         CountOccurrences(report, "  [SharedNpc]").Should().Be(1);
@@ -309,7 +308,7 @@ public class MasterAnalyzerFormatTests
             Ref("RecordTwo", "path2"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("  [RecordOne]");
         report.Should().Contain("  [RecordTwo]");
@@ -333,7 +332,7 @@ public class MasterAnalyzerFormatTests
             Ref("SameRecord", "p2", appearance: "ModB"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("  [SameRecord | Appearance Mod: ModA]");
         report.Should().Contain("  [SameRecord | Appearance Mod: ModB]");
@@ -353,7 +352,7 @@ public class MasterAnalyzerFormatTests
             Ref("Lydia", "Race -> NordRace", appearance: "High Poly NPC (Shared from Mjoll | 0B0002:Mod.esp)"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain(
             "  [Lydia | Appearance Mod: High Poly NPC (Shared from Mjoll | 0B0002:Mod.esp)]");
@@ -375,7 +374,7 @@ public class MasterAnalyzerFormatTests
             Ref("PlainRecord", "some -> path", appearance: appearance),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("  [PlainRecord]");
         report.Should().NotContain("Appearance Mod:");
@@ -397,7 +396,7 @@ public class MasterAnalyzerFormatTests
             Ref("B", "p3"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         var arrowLines = report.Split(NL).Where(l => l.Contains("->") && l.TrimStart().StartsWith("->")).ToList();
         arrowLines.Should().HaveCount(3);
@@ -421,7 +420,7 @@ public class MasterAnalyzerFormatTests
         result.ReferencesByMaster[skyrim] = new List<MasterReference> { Ref("NpcA", "Race -> NordRace") };
         // Dawnguard has no references entry -> "No references found" branch.
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("Master: Skyrim.esm");
         report.Should().Contain("Master: Dawnguard.esm");
@@ -441,10 +440,10 @@ public class MasterAnalyzerFormatTests
             AnalyzedMasters = { second, first },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var idxSecond = report.IndexOf("Master: ZZZ.esm", StringComparison.Ordinal);
-        var idxFirst = report.IndexOf("Master: AAA.esm", StringComparison.Ordinal);
+        int idxSecond = report.IndexOf("Master: ZZZ.esm", StringComparison.Ordinal);
+        int idxFirst = report.IndexOf("Master: AAA.esm", StringComparison.Ordinal);
         idxSecond.Should().BeGreaterThan(0);
         idxFirst.Should().BeGreaterThan(0);
         idxSecond.Should().BeLessThan(idxFirst, "AnalyzedMasters order (ZZZ then AAA) is preserved");
@@ -464,7 +463,7 @@ public class MasterAnalyzerFormatTests
             },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         var dashRules = report.Split(NL).Where(l => l.Length > 0 && l.All(c => c == '-')).ToList();
         dashRules.Should().HaveCount(3, "one 40-char dash rule per master section");
@@ -490,11 +489,11 @@ public class MasterAnalyzerFormatTests
             Ref("Lydia", "WornArmor -> SkinNaked [00000019:Skyrim.esm]", appearance: "High Poly NPC"),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var eq = new string('=', 60);
-        var dash = new string('-', 40);
-        var expectedPrefix =
+        string eq = new string('=', 60);
+        string dash = new string('-', 40);
+        string expectedPrefix =
             $"Master Analysis Report for: MyAppearanceMod.esp{NL}" +
             $"{eq}{NL}" +
             $"{NL}" +
@@ -523,11 +522,11 @@ public class MasterAnalyzerFormatTests
             AnalyzedMasters = { master },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
-        var eq = new string('=', 60);
-        var dash = new string('-', 40);
-        var expectedPrefix =
+        string eq = new string('=', 60);
+        string dash = new string('-', 40);
+        string expectedPrefix =
             $"Master Analysis Report for: Mod.esp{NL}" +
             $"{eq}{NL}" +
             $"{NL}" +
@@ -552,7 +551,7 @@ public class MasterAnalyzerFormatTests
         // TargetPlugin left at default(ModKey) — should not throw; renders the null key's FileName.
         var result = new MasterAnalysisResult();
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().StartWith($"Master Analysis Report for: {default(ModKey).FileName}{NL}");
     }
@@ -572,7 +571,7 @@ public class MasterAnalyzerFormatTests
             new MasterReference(),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         // Empty SourceRecord with no appearance info -> group header is exactly "  []".
         report.Should().Contain($"  []{NL}");

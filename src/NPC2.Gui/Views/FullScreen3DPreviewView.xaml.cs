@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Input;
 using NPC2.Gui.ViewModels;
 using ReactiveUI;
@@ -52,8 +51,15 @@ public partial class FullScreen3DPreviewView : ReactiveWindow<FullScreen3DPrevie
     private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
     {
         var vm = DataContext as FullScreen3DPreviewViewModel;
-        if (vm == null) return;
-        if (!vm.RenderSettingsChanged()) return;
+        if (vm == null)
+        {
+            return;
+        }
+
+        if (!vm.RenderSettingsChanged())
+        {
+            return;
+        }
 
         bool keep = ScrollableMessageBox.Confirm(
             "You changed render settings while previewing this NPC.\n\n" +

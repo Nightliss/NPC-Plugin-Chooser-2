@@ -34,9 +34,9 @@ internal static class NpcChoiceImport
             {
                 DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
             });
-            var processedNpcs = root.GetValue("ProcessedNpcs", StringComparison.OrdinalIgnoreCase);
+            JToken? processedNpcs = root.GetValue("ProcessedNpcs", StringComparison.OrdinalIgnoreCase);
             bool isToken = processedNpcs != null;
-            var entries = isToken ? processedNpcs as JObject : root;
+            JObject? entries = isToken ? processedNpcs as JObject : root;
 
             if (entries == null || (!isToken && entries.Count > 0 &&
                 !entries.Properties().Any(p => p.Value is JObject entry &&
@@ -47,7 +47,7 @@ internal static class NpcChoiceImport
                 return false;
             }
 
-            foreach (var property in entries.Properties())
+            foreach (JProperty property in entries.Properties())
             {
                 if (property.Value is not JObject entry)
                 {
@@ -55,7 +55,7 @@ internal static class NpcChoiceImport
                     continue;
                 }
 
-                var source = entry.GetValue(nameof(NpcChoiceDto.SourceNpcFormKey), StringComparison.OrdinalIgnoreCase);
+                JToken? source = entry.GetValue(nameof(NpcChoiceDto.SourceNpcFormKey), StringComparison.OrdinalIgnoreCase);
                 // Older tokens recorded only the target NPC. Never infer a donor from
                 // AppearancePlugin or OutputPlugin: neither identifies a shared face.
                 bool inferSource = isToken && (source == null || source.Type == JTokenType.Null);
@@ -64,7 +64,8 @@ internal static class NpcChoiceImport
                     : ReadString(source);
                 choices[property.Name] = new NpcChoiceDto(
                     ReadString(entry.GetValue(nameof(NpcChoiceDto.ModName), StringComparison.OrdinalIgnoreCase)),
-                    sourceKey) { SourceNpcWasInferred = inferSource };
+                    sourceKey)
+                { SourceNpcWasInferred = inferSource };
             }
 
             return true;
@@ -85,16 +86,22 @@ internal static class NpcChoiceImport
         var fileNpcs = new HashSet<FormKey>();
         var protectedSharedNpcs = new HashSet<FormKey>();
         int inferredSourceCount = 0;
-        foreach (var (key, choice) in importedData)
+        foreach ((string? key, NpcChoiceDto? choice) in importedData)
         {
-            if (!FormKey.TryFactory(key, out var target)) continue;
+            if (!FormKey.TryFactory(key, out FormKey target))
+            {
+                continue;
+            }
             // Membership comes from the file, including rejected entries. Choosing to
             // clear ABSENT NPCs must not also erase a present but invalid choice.
             fileNpcs.Add(target);
-            if (choice?.SourceNpcWasInferred != true) continue;
+            if (choice?.SourceNpcWasInferred != true)
+            {
+                continue;
+            }
 
             inferredSourceCount++;
-            if (currentSelections.TryGetValue(target, out var current) && current.NpcFormKey != target)
+            if (currentSelections.TryGetValue(target, out (string ModName, FormKey NpcFormKey) current) && current.NpcFormKey != target)
             {
                 selections.Remove(target);
                 protectedSharedNpcs.Add(target);
@@ -110,16 +117,23 @@ internal static class NpcChoiceImport
     /// persisted choices, the selection cache and NPC menu notifications stay in sync.</summary>
     internal static bool Apply(NpcChoiceImportPlan plan, NpcConsistencyProvider provider, bool? keepMissing)
     {
-        if (keepMissing == null || plan.Selections.Count == 0) return false;
+        if (keepMissing == null || plan.Selections.Count == 0)
+        {
+            return false;
+        }
 
         if (!keepMissing.Value)
         {
-            foreach (var target in plan.MissingNpcs)
+            foreach (FormKey target in plan.MissingNpcs)
+            {
                 provider.ClearSelectedMod(target);
+            }
         }
 
-        foreach (var (target, choice) in plan.Selections)
+        foreach ((FormKey target, (string ModName, FormKey NpcFormKey) choice) in plan.Selections)
+        {
             provider.SetSelectedMod(target, choice.ModName, choice.NpcFormKey);
+        }
 
         return true;
     }

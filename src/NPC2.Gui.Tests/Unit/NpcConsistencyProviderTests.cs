@@ -1,8 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -23,7 +22,7 @@ public class NpcConsistencyProviderTests
 
     private static (NpcConsistencyProvider provider, List<NpcSelectionChangedEventArgs> events) MakeWithCapture(Settings s)
     {
-        var provider = Make(s);
+        NpcConsistencyProvider provider = Make(s);
         var events = new List<NpcSelectionChangedEventArgs>();
         provider.NpcSelectionChanged.Subscribe(events.Add);
         return (provider, events);
@@ -34,7 +33,7 @@ public class NpcConsistencyProviderTests
     {
         var s = new Settings();
         s.SelectedAppearanceMods[Npc1] = ("ModA", Src1);
-        var provider = Make(s);
+        NpcConsistencyProvider provider = Make(s);
         provider.DoesNpcHaveSelection(Npc1).Should().BeTrue();
         provider.GetSelectedMod(Npc1).Should().Be(("ModA", Src1));
     }
@@ -43,7 +42,7 @@ public class NpcConsistencyProviderTests
     public void SetSelectedMod_FirstSet_RaisesEventAndWritesSettings()
     {
         var s = new Settings();
-        var (provider, events) = MakeWithCapture(s);
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(s);
 
         provider.SetSelectedMod(Npc1, "ModA", Src1);
 
@@ -57,7 +56,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void SetSelectedMod_EmptyModName_IsNoOp()
     {
-        var (provider, events) = MakeWithCapture(new Settings());
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(new Settings());
         provider.SetSelectedMod(Npc1, "", Src1);
         events.Should().BeEmpty();
         provider.DoesNpcHaveSelection(Npc1).Should().BeFalse();
@@ -66,7 +65,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void SetSelectedMod_SameValue_DoesNotRaiseAgain()
     {
-        var (provider, events) = MakeWithCapture(new Settings());
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(new Settings());
         provider.SetSelectedMod(Npc1, "ModA", Src1);
         provider.SetSelectedMod(Npc1, "ModA", Src1);
         events.Should().ContainSingle("identical re-selection is suppressed");
@@ -75,7 +74,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void SetSelectedMod_DifferentSource_RaisesEvent()
     {
-        var (provider, events) = MakeWithCapture(new Settings());
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(new Settings());
         provider.SetSelectedMod(Npc1, "ModA", Src1);
         provider.SetSelectedMod(Npc1, "ModA", FormKey.Factory("0B0002:Mod.esp"));
         events.Should().HaveCount(2);
@@ -85,7 +84,7 @@ public class NpcConsistencyProviderTests
     public void ClearSelectedMod_RaisesNullEvent()
     {
         var s = new Settings();
-        var (provider, events) = MakeWithCapture(s);
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(s);
         provider.SetSelectedMod(Npc1, "ModA", Src1);
         events.Clear();
 
@@ -100,7 +99,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void ClearSelectedMod_NoSelection_IsNoOp()
     {
-        var (provider, events) = MakeWithCapture(new Settings());
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(new Settings());
         provider.ClearSelectedMod(Npc1);
         events.Should().BeEmpty();
     }
@@ -108,7 +107,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void ClearAllSelections_RaisesEventPerKey()
     {
-        var (provider, events) = MakeWithCapture(new Settings());
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(new Settings());
         provider.SetSelectedMod(Npc1, "ModA", Src1);
         provider.SetSelectedMod(Npc2, "ModB", Src1);
         events.Clear();
@@ -124,7 +123,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void IsModSelected_MatchesNameAndSource()
     {
-        var provider = Make(new Settings());
+        NpcConsistencyProvider provider = Make(new Settings());
         provider.SetSelectedMod(Npc1, "ModA", Src1);
         provider.IsModSelected(Npc1, "ModA", Src1).Should().BeTrue();
         provider.IsModSelected(Npc1, "ModA", FormKey.Null).Should().BeFalse();
@@ -140,7 +139,7 @@ public class NpcConsistencyProviderTests
     [Fact]
     public void RestoreSelections_ClearsThenReapplies()
     {
-        var (provider, events) = MakeWithCapture(new Settings());
+        (NpcConsistencyProvider? provider, List<NpcSelectionChangedEventArgs>? events) = MakeWithCapture(new Settings());
         provider.SetSelectedMod(Npc1, "Old", Src1);
         events.Clear();
 

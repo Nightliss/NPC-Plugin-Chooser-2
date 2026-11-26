@@ -1,16 +1,17 @@
-﻿namespace NPC2.Gui.Views;
-
-using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+
+namespace NPC2.Gui.Views;
 
 public class EnumToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value == null || parameter == null)
+        {
             return Visibility.Collapsed;
+        }
 
         string enumValue = value.ToString();
         string targetValue = parameter.ToString();

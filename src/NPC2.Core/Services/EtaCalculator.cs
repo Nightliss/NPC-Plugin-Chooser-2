@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace NPC2.Core.Services;
 
 /// <summary>
@@ -39,7 +36,10 @@ public sealed class EtaCalculator
     /// <summary>Records the wall-clock seconds spent on one processed item.</summary>
     public void RecordItem(double seconds)
     {
-        if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
+        if (double.IsNaN(seconds) || seconds < 0)
+        {
+            seconds = 0;
+        }
 
         _window.Enqueue(seconds);
         _windowSum += seconds;
@@ -59,7 +59,10 @@ public sealed class EtaCalculator
     /// </summary>
     public TimeSpan? Estimate(int remainingItems)
     {
-        if (remainingItems <= 0 || _totalCount == 0) return null;
+        if (remainingItems <= 0 || _totalCount == 0)
+        {
+            return null;
+        }
 
         double windowAvg = _window.Count > 0 ? _windowSum / _window.Count : 0;
         double cumulativeAvg = _totalSum / _totalCount;
@@ -69,7 +72,11 @@ public sealed class EtaCalculator
         double windowWeight = Math.Min(1.0, _window.Count / (double)_windowSize);
         double perItemSeconds = windowWeight * windowAvg + (1 - windowWeight) * cumulativeAvg;
 
-        if (perItemSeconds <= 0) return null;
+        if (perItemSeconds <= 0)
+        {
+            return null;
+        }
+
         return TimeSpan.FromSeconds(perItemSeconds * remainingItems);
     }
 }

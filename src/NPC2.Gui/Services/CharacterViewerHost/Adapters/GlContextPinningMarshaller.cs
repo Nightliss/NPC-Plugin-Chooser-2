@@ -1,8 +1,7 @@
-using System;
 using System.Windows;
-using SkyRender;
-using SkyRender.Character;
+using System.Windows.Threading;
 using OpenTK.Wpf;
+using SkyRender;
 
 namespace NPC2.Gui.Services.CharacterViewerHost.Adapters;
 
@@ -42,7 +41,7 @@ public sealed class GlContextPinningMarshaller : IRenderThreadMarshaller
         // same-thread fast path: a UI-thread caller (the popup's close handler
         // disposing the viewer, an attire toggle) must never be able to block
         // on the thread it is already running.
-        var dispatcher = Application.Current?.Dispatcher;
+        Dispatcher? dispatcher = Application.Current?.Dispatcher;
         if (dispatcher == null || dispatcher.CheckAccess())
         {
             RunPinned(action);

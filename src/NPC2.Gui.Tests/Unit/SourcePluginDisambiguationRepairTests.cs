@@ -1,13 +1,7 @@
-﻿using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Order;
-using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
-using NPC2.Gui.Services;
 using NPC2.Core.Models;
-using NPC2.Gui.Tests.TestSupport;
+using NPC2.Gui.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -56,9 +50,12 @@ public class SourcePluginDisambiguationRepairTests
     {
         var order = loadOrder.ToList();
         var position = new Dictionary<ModKey, int>();
-        for (int i = 0; i < order.Count; i++) position[order[i]] = i;
+        for (int i = 0; i < order.Count; i++)
+        {
+            position[order[i]] = i;
+        }
 
-        foreach (var mod in settings.ModSettings)
+        foreach (ModSetting mod in settings.ModSettings)
         {
             UpdateHandler.RepairDisambiguationMap(
                 mod.NpcPluginDisambiguation, mod.AvailablePluginsForNpcs, position);
@@ -69,7 +66,7 @@ public class SourcePluginDisambiguationRepairTests
     public void EarliestLoadingChoice_IsRewrittenToTheLoadOrderWinner()
     {
         // The measured specimen: Base Game pinned to Skyrim.esm when Dawnguard also carries it.
-        var (settings, mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard);
 
         Repair(settings, Env());
 
@@ -79,7 +76,7 @@ public class SourcePluginDisambiguationRepairTests
     [Fact]
     public void ChoiceAlreadyNamingTheWinner_IsLeftAlone()
     {
-        var (settings, mod) = SettingsWith(chosen: Dawnguard, Skyrim, Dawnguard);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Dawnguard, Skyrim, Dawnguard);
 
         Repair(settings, Env());
 
@@ -89,7 +86,7 @@ public class SourcePluginDisambiguationRepairTests
     [Fact]
     public void WinnerIsTheLastLoading_NotMerelyLaterThanTheChoice()
     {
-        var (settings, mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard, Dragonborn);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard, Dragonborn);
 
         Repair(settings, Env());
 
@@ -101,7 +98,7 @@ public class SourcePluginDisambiguationRepairTests
     {
         // That choice came from the master-depth / alphabetical fallbacks, not the inverted
         // comparison, so this repair has no business touching it.
-        var (settings, mod) = SettingsWith(chosen: Skyrim, Skyrim, Absent);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Skyrim, Skyrim, Absent);
 
         Repair(settings, Env());
 
@@ -111,7 +108,7 @@ public class SourcePluginDisambiguationRepairTests
     [Fact]
     public void EntryWithASingleSource_IsLeftAlone()
     {
-        var (settings, mod) = SettingsWith(chosen: Skyrim, Skyrim);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Skyrim, Skyrim);
 
         Repair(settings, Env());
 
@@ -136,7 +133,7 @@ public class SourcePluginDisambiguationRepairTests
     {
         // ProgramVersion lags the in-development version, so this migration re-fires on every
         // prerelease launch. A second pass must be a no-op.
-        var (settings, mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard);
 
         Repair(settings, Env());
         Repair(settings, Env());
@@ -158,7 +155,7 @@ public class SourcePluginDisambiguationRepairTests
         };
         var position = new Dictionary<ModKey, int> { [Skyrim] = 0, [Dawnguard] = 1 };
 
-        var repaired = UpdateHandler.RepairDisambiguationMap(vmDisambiguation, vmAvailable, position);
+        int repaired = UpdateHandler.RepairDisambiguationMap(vmDisambiguation, vmAvailable, position);
 
         repaired.Should().Be(1);
         vmDisambiguation[Vampire].Should().Be(Dawnguard);
@@ -182,7 +179,7 @@ public class SourcePluginDisambiguationRepairTests
     public void NoLoadOrder_LeavesEverythingAlone()
     {
         // Better to leave a wrong value than to rewrite it against an empty order.
-        var (settings, mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard);
+        (Settings? settings, ModSetting? mod) = SettingsWith(chosen: Skyrim, Skyrim, Dawnguard);
 
         Repair(settings, System.Array.Empty<ModKey>());
 

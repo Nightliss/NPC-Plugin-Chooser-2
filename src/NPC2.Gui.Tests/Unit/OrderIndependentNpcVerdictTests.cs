@@ -31,7 +31,7 @@ public class OrderIndependentNpcVerdictTests
     private static Auxilliary AuxOver(params SkyrimMod[] loadOrder)
     {
         var lo = new LoadOrder<IModListingGetter<ISkyrimModGetter>>();
-        foreach (var mod in loadOrder)
+        foreach (SkyrimMod mod in loadOrder)
         {
             lo.Add(new ModListing<ISkyrimModGetter>(mod, enabled: true));
         }
@@ -43,7 +43,7 @@ public class OrderIndependentNpcVerdictTests
 
     private static Race FaceRace(SkyrimMod mod, string editorId)
     {
-        var race = MutagenFixtures.NewRace(mod, editorId);
+        Race race = MutagenFixtures.NewRace(mod, editorId);
         race.Flags |= Race.Flag.FaceGenHead;
         return race;
     }
@@ -63,14 +63,14 @@ public class OrderIndependentNpcVerdictTests
     public void RaceSuppliedOnlyByAnotherMod_IsRejected_InEitherOrder(bool supplierFirst)
     {
         var baseMod = new SkyrimMod(BaseKey, MutagenFixtures.Release);
-        var companion = MutagenFixtures.NewMod("Companion.esp");
-        var race = FaceRace(companion, "CompanionRace");
-        var companionNpc = MutagenFixtures.NewNpc(companion, "Companion", race: race);
+        SkyrimMod companion = MutagenFixtures.NewMod("Companion.esp");
+        Race race = FaceRace(companion, "CompanionRace");
+        Npc companionNpc = MutagenFixtures.NewNpc(companion, "Companion", race: race);
 
-        var restyle = MutagenFixtures.NewMod("Restyle.esp");
-        var restyledNpc = restyle.Npcs.GetOrAddAsOverride(companionNpc);
+        SkyrimMod restyle = MutagenFixtures.NewMod("Restyle.esp");
+        Npc restyledNpc = restyle.Npcs.GetOrAddAsOverride(companionNpc);
 
-        var aux = AuxOver(baseMod);
+        Auxilliary aux = AuxOver(baseMod);
 
         bool SupplierVerdict() => aux.IsValidAppearanceRace(race.FormKey, companionNpc, null, out _, out _,
             sourcePluginRace: race);
@@ -105,15 +105,15 @@ public class OrderIndependentNpcVerdictTests
     public void SuppliedRaceCopies_AreJudgedPerSupplier_InEitherOrder(bool headlessCopyFirst)
     {
         var baseMod = new SkyrimMod(BaseKey, MutagenFixtures.Release);
-        var companion = MutagenFixtures.NewMod("Companion.esp");
-        var race = FaceRace(companion, "CompanionRace");
-        var npc = MutagenFixtures.NewNpc(companion, "Companion", race: race);
+        SkyrimMod companion = MutagenFixtures.NewMod("Companion.esp");
+        Race race = FaceRace(companion, "CompanionRace");
+        Npc npc = MutagenFixtures.NewNpc(companion, "Companion", race: race);
 
-        var patch = MutagenFixtures.NewMod("CompanionCreaturePatch.esp");
-        var headlessCopy = patch.Races.GetOrAddAsOverride(race);
+        SkyrimMod patch = MutagenFixtures.NewMod("CompanionCreaturePatch.esp");
+        Race headlessCopy = patch.Races.GetOrAddAsOverride(race);
         headlessCopy.Flags &= ~Race.Flag.FaceGenHead;
 
-        var aux = AuxOver(baseMod);
+        Auxilliary aux = AuxOver(baseMod);
 
         bool WithFace() => aux.IsValidAppearanceRace(race.FormKey, npc, null, out _, out _, sourcePluginRace: race);
         bool Headless() => aux.IsValidAppearanceRace(race.FormKey, npc, null, out _, out _, sourcePluginRace: headlessCopy);
@@ -142,14 +142,14 @@ public class OrderIndependentNpcVerdictTests
     public void LoadOrderRace_IsJudgedOnTheLoadOrderRecord()
     {
         var baseMod = new SkyrimMod(BaseKey, MutagenFixtures.Release);
-        var race = FaceRace(baseMod, "NordRace");
-        var npc = MutagenFixtures.NewNpc(baseMod, "Nord", race: race);
+        Race race = FaceRace(baseMod, "NordRace");
+        Npc npc = MutagenFixtures.NewNpc(baseMod, "Nord", race: race);
 
-        var stray = MutagenFixtures.NewMod("Stray.esp");
-        var headlessCopy = stray.Races.GetOrAddAsOverride(race);
+        SkyrimMod stray = MutagenFixtures.NewMod("Stray.esp");
+        Race headlessCopy = stray.Races.GetOrAddAsOverride(race);
         headlessCopy.Flags &= ~Race.Flag.FaceGenHead;
 
-        var aux = AuxOver(baseMod);
+        Auxilliary aux = AuxOver(baseMod);
 
         aux.IsValidAppearanceRace(race.FormKey, npc, null, out _, out _, sourcePluginRace: headlessCopy)
             .Should().BeTrue("the load order's NordRace has a FaceGen head");
@@ -171,17 +171,17 @@ public class OrderIndependentNpcVerdictTests
     public void ReTemplatedOverride_DoesNotDecideForOtherMods_InEitherOrder(bool overhaulFirst)
     {
         var baseMod = new SkyrimMod(BaseKey, MutagenFixtures.Release);
-        var race = FaceRace(baseMod, "NordRace");
-        var leveled = baseMod.LeveledNpcs.AddNew();
+        Race race = FaceRace(baseMod, "NordRace");
+        LeveledNpc leveled = baseMod.LeveledNpcs.AddNew();
         leveled.EditorID = "LvlBanditWizard";
-        var plain = MutagenFixtures.NewNpc(baseMod, "BanditWizardBase", race: race);
-        var ambush = MutagenFixtures.NewNpc(baseMod, "dunAmbush", traitsTemplate: true, template: plain, race: race);
+        Npc plain = MutagenFixtures.NewNpc(baseMod, "BanditWizardBase", race: race);
+        Npc ambush = MutagenFixtures.NewNpc(baseMod, "dunAmbush", traitsTemplate: true, template: plain, race: race);
 
-        var overhaul = MutagenFixtures.NewMod("LawlessOverhaul.esp");
-        var overhauledAmbush = overhaul.Npcs.GetOrAddAsOverride(ambush);
+        SkyrimMod overhaul = MutagenFixtures.NewMod("LawlessOverhaul.esp");
+        Npc overhauledAmbush = overhaul.Npcs.GetOrAddAsOverride(ambush);
         overhauledAmbush.Template.SetTo(leveled.FormKey);
 
-        var aux = AuxOver(baseMod);
+        Auxilliary aux = AuxOver(baseMod);
 
         bool BaseVerdict() => aux.TemplateChainTerminatesInLeveledNpc(ambush, new ISkyrimModGetter[] { baseMod });
         bool OverhaulVerdict() => aux.TemplateChainTerminatesInLeveledNpc(overhauledAmbush, new ISkyrimModGetter[] { overhaul });
@@ -212,17 +212,17 @@ public class OrderIndependentNpcVerdictTests
     public void ScopeMemo_IsSharedWithinAModButNotAcrossMods()
     {
         var baseMod = new SkyrimMod(BaseKey, MutagenFixtures.Release);
-        var race = FaceRace(baseMod, "NordRace");
-        var leveled = baseMod.LeveledNpcs.AddNew();
-        var plain = MutagenFixtures.NewNpc(baseMod, "Plain", race: race);
-        var middle = MutagenFixtures.NewNpc(baseMod, "Middle", traitsTemplate: true, template: plain, race: race);
-        var first = MutagenFixtures.NewNpc(baseMod, "First", traitsTemplate: true, template: middle, race: race);
-        var second = MutagenFixtures.NewNpc(baseMod, "Second", traitsTemplate: true, template: middle, race: race);
+        Race race = FaceRace(baseMod, "NordRace");
+        LeveledNpc leveled = baseMod.LeveledNpcs.AddNew();
+        Npc plain = MutagenFixtures.NewNpc(baseMod, "Plain", race: race);
+        Npc middle = MutagenFixtures.NewNpc(baseMod, "Middle", traitsTemplate: true, template: plain, race: race);
+        Npc first = MutagenFixtures.NewNpc(baseMod, "First", traitsTemplate: true, template: middle, race: race);
+        Npc second = MutagenFixtures.NewNpc(baseMod, "Second", traitsTemplate: true, template: middle, race: race);
 
-        var overhaul = MutagenFixtures.NewMod("Overhaul.esp");
+        SkyrimMod overhaul = MutagenFixtures.NewMod("Overhaul.esp");
         overhaul.Npcs.GetOrAddAsOverride(middle).Template.SetTo(leveled.FormKey);
 
-        var aux = AuxOver(baseMod);
+        Auxilliary aux = AuxOver(baseMod);
         var overhaulScope = new Auxilliary.TemplateChainScope(new ISkyrimModGetter[] { overhaul });
         var baseScope = new Auxilliary.TemplateChainScope(new ISkyrimModGetter[] { baseMod });
 

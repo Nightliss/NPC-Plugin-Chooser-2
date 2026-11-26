@@ -1,32 +1,26 @@
-﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Threading.Tasks;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Splat;
 
 namespace NPC2.Gui.ViewModels;
 
 public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDisposable, ISearchFilterHost
 {
     public delegate FavoriteFacesViewModel Factory(FavoriteFacesMode mode, NpcsMenuSelectionViewModel? targetNpcForApply);
-    
+
     public enum FavoriteFacesMode
     {
         Share, // Launched from global "Favs" button
@@ -146,7 +140,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
     public ReactiveCommand<Unit, Unit> ZoomOutCommand { get; }
     public ReactiveCommand<Unit, Unit> ResetZoomCommand { get; }
-    
+
     public delegate SummaryMugshotViewModel FavoriteMugshotFactory(
         string imagePath,
         FormKey targetNpcFormKey,
@@ -182,7 +176,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         _favoriteMugshotFactory = favoriteMugshotFactory;
         Mode = mode;
         _targetNpcForApply = targetNpcForApply;
-        
+
         if (Mode == FavoriteFacesMode.Apply)
         {
             CurrentTargetNpc = _targetNpcForApply;
@@ -194,7 +188,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
                 .DisposeWith(_disposables);
         }
 
-        var canExecuteWithSelection = this.WhenAnyValue(x => x.SelectedMugshot)
+        IObservable<bool> canExecuteWithSelection = this.WhenAnyValue(x => x.SelectedMugshot)
             .Select(mugshot => mugshot != null);
 
         ApplyCommand = ReactiveCommand.Create(ApplyFavorite, canExecuteWithSelection).DisposeWith(_disposables);
@@ -208,11 +202,11 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         CloseCommand = ReactiveCommand.Create(() => RequestClose?.Invoke()).DisposeWith(_disposables);
 
         // --- Favorite Group commands ---
-        var canActOnCurrentFavorite = this.WhenAnyValue(
+        IObservable<bool> canActOnCurrentFavorite = this.WhenAnyValue(
             x => x.SelectedMugshot,
             x => x.SelectedFavoriteGroupName,
             (mugshot, groupName) => mugshot != null && !string.IsNullOrWhiteSpace(groupName));
-        var canActOnVisibleFavorites = this.WhenAnyValue(
+        IObservable<bool> canActOnVisibleFavorites = this.WhenAnyValue(
             x => x.FilteredFavoriteMugshots.Count,
             x => x.SelectedFavoriteGroupName,
             (count, groupName) => count > 0 && !string.IsNullOrWhiteSpace(groupName));
@@ -260,7 +254,10 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         this.WhenAnyValue(x => x.ZoomLevel).Skip(1).Throttle(TimeSpan.FromMilliseconds(100))
             .Subscribe(zoom =>
             {
-                if (IsZoomLocked || HasUserManuallyZoomed) _refreshImageSizesSubject.OnNext(Unit.Default);
+                if (IsZoomLocked || HasUserManuallyZoomed)
+                {
+                    _refreshImageSizesSubject.OnNext(Unit.Default);
+                }
             }).DisposeWith(_disposables);
 
         // Per-row input-control visibility (which picker/textbox to show).
@@ -290,51 +287,73 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
             .ToPropertyEx(this, x => x.IsRaceSearch3).DisposeWith(_disposables);
 
         // Seed the Race combo from the shared cache the NPCs menu builds during init.
-        foreach (var race in _settings.CachedFilterRaces)
+        foreach (string race in _settings.CachedFilterRaces)
+        {
             AvailableRaces.Add(race);
+        }
 
         // When a row's type changes, clear inputs that no longer apply so a hidden
         // filter can't silently keep narrowing results (mirrors NpcsView).
         this.WhenAnyValue(x => x.SearchType1).ObserveOn(RxApp.MainThreadScheduler).Subscribe(type =>
         {
             if (type is FavoriteFaceSearchType.Group or FavoriteFaceSearchType.Gender or FavoriteFaceSearchType.Uniqueness)
+            {
                 SearchText1 = string.Empty;
-            if (type != FavoriteFaceSearchType.Group) SelectedGroupFilter1 = null;
+            }
+
+            if (type != FavoriteFaceSearchType.Group)
+            {
+                SelectedGroupFilter1 = null;
+            }
         }).DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SearchType2).ObserveOn(RxApp.MainThreadScheduler).Subscribe(type =>
         {
             if (type is FavoriteFaceSearchType.Group or FavoriteFaceSearchType.Gender or FavoriteFaceSearchType.Uniqueness)
+            {
                 SearchText2 = string.Empty;
-            if (type != FavoriteFaceSearchType.Group) SelectedGroupFilter2 = null;
+            }
+
+            if (type != FavoriteFaceSearchType.Group)
+            {
+                SelectedGroupFilter2 = null;
+            }
         }).DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SearchType3).ObserveOn(RxApp.MainThreadScheduler).Subscribe(type =>
         {
             if (type is FavoriteFaceSearchType.Group or FavoriteFaceSearchType.Gender or FavoriteFaceSearchType.Uniqueness)
+            {
                 SearchText3 = string.Empty;
-            if (type != FavoriteFaceSearchType.Group) SelectedGroupFilter3 = null;
+            }
+
+            if (type != FavoriteFaceSearchType.Group)
+            {
+                SelectedGroupFilter3 = null;
+            }
         }).DisposeWith(_disposables);
 
         // Normalize deserialized group sets to case-insensitive membership (JSON
         // round-trips a HashSet with the default comparer), then seed the combos.
-        foreach (var assignment in _settings.FavoriteFacesGroupAssignments)
+        foreach (FavoriteFaceGroupAssignment assignment in _settings.FavoriteFacesGroupAssignments)
         {
             if (!Equals(assignment.Groups.Comparer, StringComparer.OrdinalIgnoreCase))
+            {
                 assignment.Groups = new HashSet<string>(assignment.Groups, StringComparer.OrdinalIgnoreCase);
+            }
         }
         UpdateAvailableFavoriteGroups();
 
         // Filter subscription — recompute the filtered set when any row (or the
         // AND/OR logic) changes. Each row bundles its 6 inputs into one Unit stream.
-        var filter1Changes = this.WhenAnyValue(
+        IObservable<Unit> filter1Changes = this.WhenAnyValue(
             x => x.SearchText1, x => x.SearchType1, x => x.SearchInversion1, x => x.SelectedGenderFilter1, x => x.SelectedUniquenessFilter1, x => x.SelectedGroupFilter1,
             (_, _, _, _, _, _) => Unit.Default);
-        var filter2Changes = this.WhenAnyValue(
+        IObservable<Unit> filter2Changes = this.WhenAnyValue(
             x => x.SearchText2, x => x.SearchType2, x => x.SearchInversion2, x => x.SelectedGenderFilter2, x => x.SelectedUniquenessFilter2, x => x.SelectedGroupFilter2,
             (_, _, _, _, _, _) => Unit.Default);
-        var filter3Changes = this.WhenAnyValue(
+        IObservable<Unit> filter3Changes = this.WhenAnyValue(
             x => x.SearchText3, x => x.SearchType3, x => x.SearchInversion3, x => x.SelectedGenderFilter3, x => x.SelectedUniquenessFilter3, x => x.SelectedGroupFilter3,
             (_, _, _, _, _, _) => Unit.Default);
-        var logicChanges = this.WhenAnyValue(x => x.CurrentSearchLogic).Select(_ => Unit.Default);
+        IObservable<Unit> logicChanges = this.WhenAnyValue(x => x.CurrentSearchLogic).Select(_ => Unit.Default);
 
         Observable.Merge(filter1Changes, filter2Changes, filter3Changes, logicChanges)
             .Throttle(TimeSpan.FromMilliseconds(150))
@@ -398,7 +417,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         var filtered = results.ToList();
 
         FilteredFavoriteMugshots.Clear();
-        foreach (var item in filtered)
+        foreach (SummaryMugshotViewModel? item in filtered)
         {
             FilteredFavoriteMugshots.Add(item);
         }
@@ -443,16 +462,23 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
                 break;
         }
 
-        if (criterion == null) return;
+        if (criterion == null)
+        {
+            return;
+        }
 
-        var match = criterion;
+        Func<SummaryMugshotViewModel, bool> match = criterion;
         predicates.Add(inversion == FilterInversionType.IsNot ? m => !match(m) : match);
     }
 
     private Func<SummaryMugshotViewModel, bool>? BuildTextPredicate(FavoriteFaceSearchType type, string? searchText)
     {
-        if (string.IsNullOrWhiteSpace(searchText)) return null;
-        var text = searchText.Trim();
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            return null;
+        }
+
+        string text = searchText.Trim();
         switch (type)
         {
             case FavoriteFaceSearchType.Name:
@@ -475,13 +501,13 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     private bool EditorIdMatches(SummaryMugshotViewModel mugshot, string searchText)
     {
         // Target == Source for a favorite, but resolve both for robustness.
-        if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(mugshot.TargetNpcFormKey, out var targetGetter)
+        if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(mugshot.TargetNpcFormKey, out INpcGetter? targetGetter)
             && targetGetter.EditorID != null
             && targetGetter.EditorID.Contains(searchText, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
-        if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(mugshot.SourceNpcFormKey, out var sourceGetter)
+        if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(mugshot.SourceNpcFormKey, out INpcGetter? sourceGetter)
             && sourceGetter.EditorID != null
             && sourceGetter.EditorID.Contains(searchText, StringComparison.OrdinalIgnoreCase))
         {
@@ -492,10 +518,13 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private bool CheckGender(SummaryMugshotViewModel mugshot, GenderFilterType filterType)
     {
-        if (filterType == GenderFilterType.Any) return true;
+        if (filterType == GenderFilterType.Any)
+        {
+            return true;
+        }
         // Source NPC not resolvable (e.g. mugshot-only, not in load order) => unknown
         // gender, so it drops out of a concrete filter (matches the NPCs menu).
-        var sourceNpc = GetSourceNpc(mugshot.SourceNpcFormKey);
+        NpcsMenuSelectionViewModel? sourceNpc = GetSourceNpc(mugshot.SourceNpcFormKey);
         return filterType switch
         {
             GenderFilterType.Male => sourceNpc?.NpcData?.Gender == Gender.Male,
@@ -506,8 +535,12 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private bool CheckUniqueness(SummaryMugshotViewModel mugshot, UniquenessFilterType filterType)
     {
-        if (filterType == UniquenessFilterType.Any) return true;
-        var sourceNpc = GetSourceNpc(mugshot.SourceNpcFormKey);
+        if (filterType == UniquenessFilterType.Any)
+        {
+            return true;
+        }
+
+        NpcsMenuSelectionViewModel? sourceNpc = GetSourceNpc(mugshot.SourceNpcFormKey);
         return filterType switch
         {
             UniquenessFilterType.Unique => sourceNpc?.IsUnique ?? false,
@@ -524,7 +557,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         }
         return mugshot =>
         {
-            var groups = GetFavoriteGroups(mugshot.TargetNpcFormKey, mugshot.ModDisplayName);
+            HashSet<string>? groups = GetFavoriteGroups(mugshot.TargetNpcFormKey, mugshot.ModDisplayName);
             return groups != null && groups.Contains(selectedGroup);
         };
     }
@@ -534,7 +567,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         _sourceNpcMap ??= _npcsViewModel.AllNpcs
             .GroupBy(n => n.NpcFormKey)
             .ToDictionary(g => g.Key, g => g.First());
-        return _sourceNpcMap.TryGetValue(sourceNpcFormKey, out var vm) ? vm : null;
+        return _sourceNpcMap.TryGetValue(sourceNpcFormKey, out NpcsMenuSelectionViewModel? vm) ? vm : null;
     }
 
     // Matches a favorite by its source NPC's race Name or EditorID. A trailing '~'
@@ -542,15 +575,27 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     // NPCs menu's Race filter (Auxilliary.ParseRaceSearchTerm / RaceMatches).
     private Func<SummaryMugshotViewModel, bool>? BuildRacePredicate(string? searchText)
     {
-        if (string.IsNullOrWhiteSpace(searchText)) return null;
-        var (term, exact) = Auxilliary.ParseRaceSearchTerm(searchText);
-        if (string.IsNullOrEmpty(term)) return null;
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            return null;
+        }
+
+        (string? term, bool exact) = Auxilliary.ParseRaceSearchTerm(searchText);
+        if (string.IsNullOrEmpty(term))
+        {
+            return null;
+        }
+
         var raceInfoCache = new Dictionary<FormKey, (string? Name, string? EditorId)>();
         return mugshot =>
         {
-            var raceKey = GetSourceNpc(mugshot.SourceNpcFormKey)?.NpcData?.RaceFormKey;
-            if (raceKey == null || raceKey.Value.IsNull) return false;
-            var info = GetRaceInfo(raceKey.Value, raceInfoCache);
+            FormKey? raceKey = GetSourceNpc(mugshot.SourceNpcFormKey)?.NpcData?.RaceFormKey;
+            if (raceKey == null || raceKey.Value.IsNull)
+            {
+                return false;
+            }
+
+            (string? Name, string? EditorId) info = GetRaceInfo(raceKey.Value, raceInfoCache);
             return Auxilliary.RaceMatches(info.Name, info.EditorId, term, exact);
         };
     }
@@ -558,10 +603,17 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     private (string? Name, string? EditorId) GetRaceInfo(
         FormKey raceKey, Dictionary<FormKey, (string? Name, string? EditorId)> cache)
     {
-        if (cache.TryGetValue(raceKey, out var cached)) return cached;
+        if (cache.TryGetValue(raceKey, out (string? Name, string? EditorId) cached))
+        {
+            return cached;
+        }
+
         (string? Name, string? EditorId) result = (null, null);
-        if (_environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceKey, out var race))
+        if (_environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceKey, out IRaceGetter? race))
+        {
             result = (race.Name?.String, race.EditorID);
+        }
+
         cache[raceKey] = result;
         return result;
     }
@@ -576,7 +628,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private HashSet<string> GetOrCreateFavoriteGroups(FormKey npcFormKey, string modName)
     {
-        var record = FindFavoriteGroupRecord(npcFormKey, modName);
+        FavoriteFaceGroupAssignment? record = FindFavoriteGroupRecord(npcFormKey, modName);
         if (record == null)
         {
             record = new FavoriteFaceGroupAssignment
@@ -593,9 +645,13 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     // --- Favorite group commands ---
     private void AddCurrentFavoriteToGroup()
     {
-        if (SelectedMugshot == null || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName)) return;
-        var groupName = SelectedFavoriteGroupName.Trim();
-        var groups = GetOrCreateFavoriteGroups(SelectedMugshot.TargetNpcFormKey, SelectedMugshot.ModDisplayName);
+        if (SelectedMugshot == null || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName))
+        {
+            return;
+        }
+
+        string groupName = SelectedFavoriteGroupName.Trim();
+        HashSet<string> groups = GetOrCreateFavoriteGroups(SelectedMugshot.TargetNpcFormKey, SelectedMugshot.ModDisplayName);
         if (groups.Add(groupName))
         {
             UpdateAvailableFavoriteGroups();
@@ -605,12 +661,20 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void RemoveCurrentFavoriteFromGroup()
     {
-        if (SelectedMugshot == null || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName)) return;
-        var groupName = SelectedFavoriteGroupName.Trim();
-        var record = FindFavoriteGroupRecord(SelectedMugshot.TargetNpcFormKey, SelectedMugshot.ModDisplayName);
+        if (SelectedMugshot == null || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName))
+        {
+            return;
+        }
+
+        string groupName = SelectedFavoriteGroupName.Trim();
+        FavoriteFaceGroupAssignment? record = FindFavoriteGroupRecord(SelectedMugshot.TargetNpcFormKey, SelectedMugshot.ModDisplayName);
         if (record != null && record.Groups.Remove(groupName))
         {
-            if (record.Groups.Count == 0) _settings.FavoriteFacesGroupAssignments.Remove(record);
+            if (record.Groups.Count == 0)
+            {
+                _settings.FavoriteFacesGroupAssignments.Remove(record);
+            }
+
             UpdateAvailableFavoriteGroups();
             ApplyFilters();
         }
@@ -618,8 +682,12 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void AddAllVisibleFavoritesToGroup()
     {
-        if (FilteredFavoriteMugshots.Count == 0 || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName)) return;
-        var groupName = SelectedFavoriteGroupName.Trim();
+        if (FilteredFavoriteMugshots.Count == 0 || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName))
+        {
+            return;
+        }
+
+        string groupName = SelectedFavoriteGroupName.Trim();
         if (!ScrollableMessageBox.Confirm(
                 $"Add all {FilteredFavoriteMugshots.Count} currently visible favorite(s) to the group '{groupName}'?",
                 "Confirm Add Visible Favorites"))
@@ -628,19 +696,30 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         }
 
         bool changed = false;
-        foreach (var mugshot in FilteredFavoriteMugshots)
+        foreach (SummaryMugshotViewModel mugshot in FilteredFavoriteMugshots)
         {
-            var groups = GetOrCreateFavoriteGroups(mugshot.TargetNpcFormKey, mugshot.ModDisplayName);
-            if (groups.Add(groupName)) changed = true;
+            HashSet<string> groups = GetOrCreateFavoriteGroups(mugshot.TargetNpcFormKey, mugshot.ModDisplayName);
+            if (groups.Add(groupName))
+            {
+                changed = true;
+            }
         }
-        if (changed) UpdateAvailableFavoriteGroups();
+        if (changed)
+        {
+            UpdateAvailableFavoriteGroups();
+        }
+
         ApplyFilters();
     }
 
     private void RemoveAllVisibleFavoritesFromGroup()
     {
-        if (FilteredFavoriteMugshots.Count == 0 || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName)) return;
-        var groupName = SelectedFavoriteGroupName.Trim();
+        if (FilteredFavoriteMugshots.Count == 0 || string.IsNullOrWhiteSpace(SelectedFavoriteGroupName))
+        {
+            return;
+        }
+
+        string groupName = SelectedFavoriteGroupName.Trim();
         if (!ScrollableMessageBox.Confirm(
                 $"Remove all {FilteredFavoriteMugshots.Count} currently visible favorite(s) from the group '{groupName}'?",
                 "Confirm Remove Visible Favorites"))
@@ -650,27 +729,37 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
         bool changed = false;
         // Snapshot first: removing now-empty records mutates the settings list.
-        foreach (var mugshot in FilteredFavoriteMugshots.ToList())
+        foreach (SummaryMugshotViewModel? mugshot in FilteredFavoriteMugshots.ToList())
         {
-            var record = FindFavoriteGroupRecord(mugshot.TargetNpcFormKey, mugshot.ModDisplayName);
+            FavoriteFaceGroupAssignment? record = FindFavoriteGroupRecord(mugshot.TargetNpcFormKey, mugshot.ModDisplayName);
             if (record != null && record.Groups.Remove(groupName))
             {
                 changed = true;
-                if (record.Groups.Count == 0) _settings.FavoriteFacesGroupAssignments.Remove(record);
+                if (record.Groups.Count == 0)
+                {
+                    _settings.FavoriteFacesGroupAssignments.Remove(record);
+                }
             }
         }
-        if (changed) UpdateAvailableFavoriteGroups();
+        if (changed)
+        {
+            UpdateAvailableFavoriteGroups();
+        }
+
         ApplyFilters();
     }
 
     private void UpdateAvailableFavoriteGroups()
     {
         var distinctGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var assignment in _settings.FavoriteFacesGroupAssignments)
+        foreach (FavoriteFaceGroupAssignment assignment in _settings.FavoriteFacesGroupAssignments)
         {
-            foreach (var groupName in assignment.Groups)
+            foreach (string groupName in assignment.Groups)
             {
-                if (!string.IsNullOrWhiteSpace(groupName)) distinctGroups.Add(groupName.Trim());
+                if (!string.IsNullOrWhiteSpace(groupName))
+                {
+                    distinctGroups.Add(groupName.Trim());
+                }
             }
         }
 
@@ -679,10 +768,13 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         bool selectionStillExists = false;
         AvailableFavoriteGroups.Clear();
         AvailableFavoriteGroups.Add(AllFavoritesGroup);
-        foreach (var group in sortedGroups)
+        foreach (string? group in sortedGroups)
         {
             AvailableFavoriteGroups.Add(group);
-            if (group.Equals(currentSelection, StringComparison.OrdinalIgnoreCase)) selectionStillExists = true;
+            if (group.Equals(currentSelection, StringComparison.OrdinalIgnoreCase))
+            {
+                selectionStillExists = true;
+            }
         }
 
         SelectedFavoriteGroupName = selectionStillExists ? currentSelection! : string.Empty;
@@ -719,9 +811,12 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         selectorView.ShowDialog();
 
         bool confirmed = selectorVm.Confirmed;
-        var chosenMod = selectorVm.SelectedMod;
+        FavoriteBatchModSelectorViewModel.ModOption? chosenMod = selectorVm.SelectedMod;
         selectorVm.Dispose();
-        if (!confirmed || chosenMod == null) return;
+        if (!confirmed || chosenMod == null)
+        {
+            return;
+        }
 
         if (action == FavoriteBatchAction.Add)
         {
@@ -735,19 +830,28 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void AddAllFavoritesFromMod(string modName)
     {
-        var modSetting = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+        ModSettingViewModel? modSetting = _modsViewModel.AllModSettings.FirstOrDefault(m =>
             m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
-        if (modSetting == null) return;
+        if (modSetting == null)
+        {
+            return;
+        }
 
         // Key each favorite off the mod's own DisplayName, exactly as the mugshot tiles'
         // favorite toggle does, so a batch-added entry is indistinguishable from a manual one.
         int added = 0;
-        foreach (var npcFormKey in modSetting.NpcFormKeysToDisplayName.Keys)
+        foreach (FormKey npcFormKey in modSetting.NpcFormKeysToDisplayName.Keys)
         {
-            if (_settings.FavoriteFaces.Add((npcFormKey, modSetting.DisplayName))) added++;
+            if (_settings.FavoriteFaces.Add((npcFormKey, modSetting.DisplayName)))
+            {
+                added++;
+            }
         }
 
-        if (added > 0) ReloadAfterBatchChange();
+        if (added > 0)
+        {
+            ReloadAfterBatchChange();
+        }
 
         int alreadyPresent = modSetting.NpcFormKeysToDisplayName.Count - added;
         ScrollableMessageBox.Show(
@@ -774,13 +878,16 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
             return;
         }
 
-        foreach (var favorite in toRemove)
+        foreach ((FormKey NpcFormKey, string ModName) favorite in toRemove)
         {
             _settings.FavoriteFaces.Remove(favorite);
             // Drop group memberships alongside the favorite, as removing a single favorite
             // does, so no orphaned assignment lingers in settings.
-            var groupRecord = FindFavoriteGroupRecord(favorite.NpcFormKey, favorite.ModName);
-            if (groupRecord != null) _settings.FavoriteFacesGroupAssignments.Remove(groupRecord);
+            FavoriteFaceGroupAssignment? groupRecord = FindFavoriteGroupRecord(favorite.NpcFormKey, favorite.ModName);
+            if (groupRecord != null)
+            {
+                _settings.FavoriteFacesGroupAssignments.Remove(groupRecord);
+            }
         }
 
         UpdateAvailableFavoriteGroups();
@@ -791,7 +898,11 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     private void ReloadAfterBatchChange()
     {
         SelectedMugshot = null;
-        if (!IsZoomLocked) HasUserManuallyZoomed = false;
+        if (!IsZoomLocked)
+        {
+            HasUserManuallyZoomed = false;
+        }
+
         _ = LoadFavoritesAsync();
     }
 
@@ -800,44 +911,54 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         // Cancel any previous load and create a new token source for this load operation
         _imageLoadCts?.Cancel();
         _imageLoadCts = new CancellationTokenSource();
-        var token = _imageLoadCts.Token;
-        
+        CancellationToken token = _imageLoadCts.Token;
+
         await Task.Run(() =>
         {
             var npcViewModelMap = _npcsViewModel.AllNpcs.ToDictionary(npc => npc.NpcFormKey);
             string placeholderPath = Path.Combine(AppContext.BaseDirectory, @"Resources\No Mugshot.png");
             var favorites = new List<SummaryMugshotViewModel>();
 
-            foreach (var (sourceNpcKey, modName) in _settings.FavoriteFaces.OrderBy(f => f.ModName)
+            foreach ((FormKey sourceNpcKey, string? modName) in _settings.FavoriteFaces.OrderBy(f => f.ModName)
                          .ThenBy(f => f.NpcFormKey.ToString()))
             {
-                string sourceNpcName = npcViewModelMap.TryGetValue(sourceNpcKey, out var sNpc)
+                string sourceNpcName = npcViewModelMap.TryGetValue(sourceNpcKey, out NpcsMenuSelectionViewModel? sNpc)
                     ? sNpc.DisplayName
                     : sourceNpcKey.ToString();
                 string imagePath = _npcsViewModel.GetMugshotPathForNpc(modName, sourceNpcKey) ?? placeholderPath;
                 bool hasMugshot = !imagePath.Equals(placeholderPath, StringComparison.OrdinalIgnoreCase);
 
-                var modSetting = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+                ModSettingViewModel? modSetting = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                     m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
                 bool hasNoData = (modSetting == null ||
                                   (!modSetting.CorrespondingFolderPaths.Any() && !modSetting.IsAutoGenerated));
-                
-                var favVM = _favoriteMugshotFactory(
+
+                SummaryMugshotViewModel favVM = _favoriteMugshotFactory(
                     imagePath, sourceNpcKey, sourceNpcKey, sourceNpcName, modName, sourceNpcName,
-                    false, false, false, "", hasNoData, "", 
+                    false, false, false, "", hasNoData, "",
                     hasMugshot, modSetting);
 
                 favorites.Add(favVM);
             }
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
 
             // Switch to UI thread to update collection
             RxApp.MainThreadScheduler.Schedule(() =>
             {
-                if (token.IsCancellationRequested) return;
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 FavoriteMugshots.Clear();
-                foreach (var fav in favorites) FavoriteMugshots.Add(fav);
-                
+                foreach (SummaryMugshotViewModel fav in favorites)
+                {
+                    FavoriteMugshots.Add(fav);
+                }
+
                 // ApplyFilters will be triggered by CollectionChanged, but call it explicitly to ensure it runs
                 ApplyFilters();
                 _refreshImageSizesSubject.OnNext(Unit.Default);
@@ -845,9 +966,13 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
                 // Asynchronously load the actual image sources
                 Task.Run(async () =>
                 {
-                    foreach (var vm in FavoriteMugshots)
+                    foreach (SummaryMugshotViewModel vm in FavoriteMugshots)
                     {
-                        if (token.IsCancellationRequested) break;
+                        if (token.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
                         await vm.LoadRealImageAsync(token);
                     }
                 }, token);
@@ -857,7 +982,11 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void ApplyFavorite()
     {
-        if (SelectedMugshot == null) return;
+        if (SelectedMugshot == null)
+        {
+            return;
+        }
+
         if (CurrentTargetNpc == null)
         {
             ScrollableMessageBox.ShowWarning("Please select an NPC in the main window to apply this face to.", "No NPC Selected");
@@ -867,7 +996,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
             SelectedMugshot.TargetNpcFormKey, SelectedMugshot.SourceNpcDisplayName);
         _consistencyProvider.SetSelectedMod(CurrentTargetNpc.NpcFormKey, SelectedMugshot.ModDisplayName,
             SelectedMugshot.TargetNpcFormKey);
-    
+
         if (IsApplyMode)
         {
             RequestClose?.Invoke();
@@ -876,7 +1005,11 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void MakeFavoriteAvailable()
     {
-        if (SelectedMugshot == null) return;
+        if (SelectedMugshot == null)
+        {
+            return;
+        }
+
         if (CurrentTargetNpc == null)
         {
             ScrollableMessageBox.ShowWarning("Please select an NPC in the main window to make this face available to.", "No NPC Selected");
@@ -896,7 +1029,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
         _npcsViewModel.AddGuestAppearance(CurrentTargetNpc.NpcFormKey, SelectedMugshot.ModDisplayName,
             SelectedMugshot.TargetNpcFormKey, SelectedMugshot.SourceNpcDisplayName);
-    
+
         if (IsApplyMode)
         {
             RequestClose?.Invoke();
@@ -905,20 +1038,23 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void ShareFavoriteWithNpc()
     {
-        if (SelectedMugshot == null) return;
+        if (SelectedMugshot == null)
+        {
+            return;
+        }
 
         // The face's own source NPC is excluded from the picker: sharing an NPC with itself
         // produces an entry that can never be unshared (see NpcSelectionBarViewModel.AddGuestAppearance).
         var selectorVm = new NpcShareTargetSelectorViewModel(_npcsViewModel.AllNpcs, SelectedMugshot.TargetNpcFormKey);
         var selectorView = new NpcShareTargetSelectorView
-            { DataContext = selectorVm, Owner = Application.Current.MainWindow };
+        { DataContext = selectorVm, Owner = Application.Current.MainWindow };
         selectorView.ShowDialog();
 
-        var result = selectorVm.ReturnStatus;
+        ShareReturn result = selectorVm.ReturnStatus;
 
         if ((result == ShareReturn.ShareAndSelect || result == ShareReturn.Share) && selectorVm.SelectedNpc != null)
         {
-            var targetNpcKey = selectorVm.SelectedNpc.NpcFormKey;
+            FormKey targetNpcKey = selectorVm.SelectedNpc.NpcFormKey;
             _npcsViewModel.AddGuestAppearance(targetNpcKey, SelectedMugshot.ModDisplayName,
                 SelectedMugshot.TargetNpcFormKey, SelectedMugshot.SourceNpcDisplayName);
             if (result == ShareReturn.ShareAndSelect)
@@ -931,10 +1067,13 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
     private void RemoveSelectedFavorite()
     {
-        if (SelectedMugshot == null) return;
+        if (SelectedMugshot == null)
+        {
+            return;
+        }
 
         // Create the tuple that represents the favorite in the settings
-        var favoriteTuple = (SelectedMugshot.TargetNpcFormKey, SelectedMugshot.ModDisplayName);
+        (FormKey TargetNpcFormKey, string ModDisplayName) favoriteTuple = (SelectedMugshot.TargetNpcFormKey, SelectedMugshot.ModDisplayName);
 
         // Remove the favorite from the persistent settings
         _settings.FavoriteFaces.Remove(favoriteTuple);
@@ -942,7 +1081,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         // Drop any group memberships for this favorite so no orphaned assignment
         // lingers in settings, and refresh the group combos if the removal emptied
         // a group entirely.
-        var groupRecord = FindFavoriteGroupRecord(favoriteTuple.Item1, favoriteTuple.Item2);
+        FavoriteFaceGroupAssignment? groupRecord = FindFavoriteGroupRecord(favoriteTuple.Item1, favoriteTuple.Item2);
         if (groupRecord != null)
         {
             _settings.FavoriteFacesGroupAssignments.Remove(groupRecord);

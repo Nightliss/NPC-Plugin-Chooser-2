@@ -1,6 +1,6 @@
 using Autofac;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 
 namespace NPC2.Cli;
 
@@ -8,7 +8,7 @@ public static class PatchCommand
 {
     public static async Task<int> RunAsync(string[] args)
     {
-        var parseError = PatchOptions.TryParse(args, out var options);
+        string? parseError = PatchOptions.TryParse(args, out PatchOptions? options);
         if (options.ShowHelp)
         {
             Console.Out.WriteLine(PatchOptions.Help);
@@ -31,16 +31,31 @@ public static class PatchCommand
         FormKeyTypeConverter.Register();
         var notifier = new RecordingUserNotifier();
         UserNotification.Current = notifier;
-        var settings = SettingsLoader.Load(Path.GetFullPath(settingsPath), out _);
+        Settings settings = SettingsLoader.Load(Path.GetFullPath(settingsPath), out _);
         if (notifier.Count > 0)
         {
             Console.Error.WriteLine($"ERROR: could not load {settingsPath}; refusing to patch with default settings.");
             return Cli.ExitFailure;
         }
-        if (options.DataFolder != null) settings.SkyrimGamePath = Path.GetFullPath(options.DataFolder);
-        if (options.OutputDirectory != null) settings.OutputDirectory = Path.GetFullPath(options.OutputDirectory);
-        if (options.Release != null) settings.SkyrimRelease = options.Release.Value;
-        if (string.IsNullOrWhiteSpace(settings.OutputPluginName)) settings.OutputPluginName = EnvironmentStateProvider.DefaultPluginName;
+        if (options.DataFolder != null)
+        {
+            settings.SkyrimGamePath = Path.GetFullPath(options.DataFolder);
+        }
+
+        if (options.OutputDirectory != null)
+        {
+            settings.OutputDirectory = Path.GetFullPath(options.OutputDirectory);
+        }
+
+        if (options.Release != null)
+        {
+            settings.SkyrimRelease = options.Release.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.OutputPluginName))
+        {
+            settings.OutputPluginName = EnvironmentStateProvider.DefaultPluginName;
+        }
 
         var host = new ConsolePatchHost(options.Verbose || settings.LogVerbose, options.Strict);
         var environment = new EnvironmentStateProvider
@@ -69,13 +84,13 @@ public static class PatchCommand
             cts.Cancel();
         };
 
-        using var container = CliComposition.Build(settings, environment, host);
-        var service = container.Resolve<PatchRunService>();
+        using IContainer container = CliComposition.Build(settings, environment, host);
+        PatchRunService service = container.Resolve<PatchRunService>();
         service.ConnectToUILogger(host.Log, host.UpdateProgress, host.ResetProgress, () => { });
 
         try
         {
-            var outcome = await service.RunAsync(options.Group ?? Patcher.ALL_NPCS_GROUP, host, cts.Token);
+            PatchRunOutcome outcome = await service.RunAsync(options.Group ?? Patcher.ALL_NPCS_GROUP, host, cts.Token);
             host.Log($"Result: {outcome}, {host.ErrorCount} error(s), {host.WarningCount} warning(s).", forceLog: true);
             return outcome == PatchRunOutcome.Completed && host.ErrorCount == 0 ? Cli.ExitOk : Cli.ExitFailure;
         }
@@ -94,8 +109,12 @@ public static class PatchCommand
 
     private static string? ResolveOutputModFolder(Settings settings)
     {
-        var outDir = settings.OutputDirectory;
-        if (string.IsNullOrWhiteSpace(outDir)) return null;
+        string outDir = settings.OutputDirectory;
+        if (string.IsNullOrWhiteSpace(outDir))
+        {
+            return null;
+        }
+
         return Path.IsPathRooted(outDir) ? outDir : Path.Combine(settings.ModsFolder ?? string.Empty, outDir);
     }
 }

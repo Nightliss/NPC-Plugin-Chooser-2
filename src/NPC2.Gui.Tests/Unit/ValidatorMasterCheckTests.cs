@@ -1,9 +1,7 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -35,14 +33,14 @@ public class ValidatorMasterCheckTests
 
     private static ModSetting Mod(bool mergeIn, ModKey[] plugins, ModKey[]? resourceOnly = null,
         Dictionary<ModKey, bool>? overrides = null) => new()
-    {
-        DisplayName = "Lawless",
-        MergeInDependencyRecords = mergeIn,
-        CorrespondingModKeys = plugins.ToList(),
-        ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? new ModKey[0]),
-        NpcFormKeys = new HashSet<FormKey> { SomeNpc },
-        PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
-    };
+        {
+            DisplayName = "Lawless",
+            MergeInDependencyRecords = mergeIn,
+            CorrespondingModKeys = plugins.ToList(),
+            ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? new ModKey[0]),
+            NpcFormKeys = new HashSet<FormKey> { SomeNpc },
+            PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
+        };
 
     private static ModKey? ResolveSource(ModSetting mod, params ModKey[] available) =>
         Reflect.InvokeStatic<ModKey?>(typeof(Validator), "ResolvePatcherSourcePlugin", mod, available.ToList());
@@ -51,7 +49,7 @@ public class ValidatorMasterCheckTests
         IEnumerable<ModKey>? loadOrder = null, IEnumerable<ModKey>? implicits = null,
         IReadOnlyDictionary<ModKey, ModSetting>? index = null)
     {
-        var args = new object?[]
+        object?[] args = new object?[]
         {
             master, mod,
             (loadOrder ?? Enumerable.Empty<ModKey>()).ToList(),
@@ -59,7 +57,7 @@ public class ValidatorMasterCheckTests
             index ?? new Dictionary<ModKey, ModSetting>(),
             null,
         };
-        var ok = Reflect.InvokeStatic<bool>(typeof(Validator), "IsMasterSatisfied", args);
+        bool ok = Reflect.InvokeStatic<bool>(typeof(Validator), "IsMasterSatisfied", args);
         return (ok, (string)args[5]!);
     }
 
@@ -68,7 +66,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void SourcePlugin_MatchesThePatchersLastWinsWalk()
     {
-        var mod = Mod(mergeIn: false, new[] { Base, Patch });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Patch });
 
         // Both carry the record; the patcher walks CorrespondingModKeys bottom-up, so Patch wins.
         ResolveSource(mod, Base, Patch).Should().Be(Patch);
@@ -77,7 +75,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void SourcePlugin_IsIndependentOfTheAvailableListOrder()
     {
-        var mod = Mod(mergeIn: false, new[] { Base, Patch });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Patch });
 
         // Priority comes from CorrespondingModKeys, not from however the analysis happened to
         // append to AvailablePluginsForNpcs.
@@ -87,7 +85,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void SourcePlugin_SkipsResourceOnlyPluginsLikeThePatcherDoes()
     {
-        var mod = Mod(mergeIn: false, new[] { Base, Patch, Resource }, resourceOnly: new[] { Resource });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Patch, Resource }, resourceOnly: new[] { Resource });
 
         ResolveSource(mod, Base, Patch, Resource).Should().Be(Patch);
     }
@@ -95,7 +93,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void SourcePlugin_OnlyConsidersPluginsThatCarryTheRecord()
     {
-        var mod = Mod(mergeIn: false, new[] { Base, Patch });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Patch });
 
         ResolveSource(mod, Base).Should().Be(Base, "Patch doesn't carry this NPC's record");
     }
@@ -105,7 +103,7 @@ public class ValidatorMasterCheckTests
     {
         // Candidate isn't listed in CorrespondingModKeys at all — check something rather than
         // silently skipping the master check.
-        var mod = Mod(mergeIn: false, new[] { Base });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base });
 
         ResolveSource(mod, Patch).Should().Be(Patch);
     }
@@ -116,7 +114,7 @@ public class ValidatorMasterCheckTests
         // ModKey is a struct, so the fallback yields ModKey.Null rather than a null ModKey?.
         // The caller gates on `!sourcePlugin.Value.IsNull`, so this reads as "no plugin to check"
         // and the master check is skipped — the same handling as before this method existed.
-        var resolved = ResolveSource(Mod(mergeIn: false, new[] { Base }));
+        ModKey? resolved = ResolveSource(Mod(mergeIn: false, new[] { Base }));
 
         resolved.HasValue.Should().BeTrue();
         resolved!.Value.IsNull.Should().BeTrue();
@@ -127,7 +125,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void Master_InLoadOrder_IsSatisfied()
     {
-        var mod = Mod(mergeIn: false, new[] { Base });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base });
 
         IsSatisfied(Vanilla, mod, loadOrder: new[] { Vanilla }).Ok.Should().BeTrue();
     }
@@ -135,7 +133,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void Master_ImplicitlyActive_IsSatisfied()
     {
-        var mod = Mod(mergeIn: false, new[] { Base });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base });
 
         IsSatisfied(Vanilla, mod, implicits: new[] { Vanilla }).Ok.Should().BeTrue();
     }
@@ -145,7 +143,7 @@ public class ValidatorMasterCheckTests
     {
         // The resource plugin is absent from the load order, but its records are copied into the
         // output, so nothing is left referencing it.
-        var mod = Mod(mergeIn: false, new[] { Base, Resource }, resourceOnly: new[] { Resource });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Resource }, resourceOnly: new[] { Resource });
 
         IsSatisfied(Resource, mod).Ok.Should().BeTrue();
     }
@@ -155,10 +153,10 @@ public class ValidatorMasterCheckTests
     {
         // This is the hole: previously accepted purely for being a sibling plugin, then the save
         // failed at the end of the run with an opaque Mutagen error.
-        var mod = Mod(mergeIn: false, new[] { Base, Resource }, resourceOnly: new[] { Resource },
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Resource }, resourceOnly: new[] { Resource },
             overrides: new Dictionary<ModKey, bool> { [Resource] = false });
 
-        var (ok, detail) = IsSatisfied(Resource, mod);
+        (bool ok, string? detail) = IsSatisfied(Resource, mod);
 
         ok.Should().BeFalse();
         detail.Should().Contain("Merge In").And.Contain(Resource.FileName.String);
@@ -169,7 +167,7 @@ public class ValidatorMasterCheckTests
     {
         // A sibling NPC plugin with merge off is the same hazard: not in the load order, records
         // not copied.
-        var mod = Mod(mergeIn: false, new[] { Base, Patch });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Patch });
 
         IsSatisfied(Patch, mod).Ok.Should().BeFalse();
     }
@@ -177,7 +175,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void Master_ThatIsAMergingNpcSibling_IsSatisfied()
     {
-        var mod = Mod(mergeIn: true, new[] { Base, Patch });
+        ModSetting mod = Mod(mergeIn: true, new[] { Base, Patch });
 
         IsSatisfied(Patch, mod).Ok.Should().BeTrue();
     }
@@ -185,9 +183,9 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void Master_UnknownEntirely_IsRejected()
     {
-        var mod = Mod(mergeIn: true, new[] { Base });
+        ModSetting mod = Mod(mergeIn: true, new[] { Base });
 
-        var (ok, detail) = IsSatisfied(Resource, mod);
+        (bool ok, string? detail) = IsSatisfied(Resource, mod);
 
         ok.Should().BeFalse();
         detail.Should().BeEmpty("an unrelated missing master needs no per-plugin merge advice");
@@ -196,7 +194,7 @@ public class ValidatorMasterCheckTests
     [Fact]
     public void Master_InheritedMergeFromOwningModEntry_DecidesTheVerdict()
     {
-        var mod = Mod(mergeIn: false, new[] { Base, Resource }, resourceOnly: new[] { Resource });
+        ModSetting mod = Mod(mergeIn: false, new[] { Base, Resource }, resourceOnly: new[] { Resource });
 
         var mergingOwner = new ModSetting
         {
@@ -224,7 +222,7 @@ public class ValidatorMasterCheckTests
     public void MotivatingCase_NowScreensClean()
     {
         // Lawless: NPC plugins in the load order, resource plugin not, owning entry merges it.
-        var lawless = Mod(mergeIn: false, new[] { Base, Patch, Resource }, resourceOnly: new[] { Resource });
+        ModSetting lawless = Mod(mergeIn: false, new[] { Base, Patch, Resource }, resourceOnly: new[] { Resource });
         var jaKhajay = new ModSetting
         {
             DisplayName = "Project ja-Kha'jay- Khajiit Diversity Overhaul",
@@ -232,8 +230,8 @@ public class ValidatorMasterCheckTests
             CorrespondingModKeys = new List<ModKey> { Resource },
             NpcFormKeys = new HashSet<FormKey> { FormKey.Factory("0008C4:ProjectJaKhaJay.esp") },
         };
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { lawless, jaKhajay });
-        var loadOrder = new[] { Vanilla, Base, Patch };
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { lawless, jaKhajay });
+        ModKey[] loadOrder = new[] { Vanilla, Base, Patch };
 
         ResolveSource(lawless, Base, Patch).Should().Be(Patch);
         IsSatisfied(Vanilla, lawless, loadOrder, index: index).Ok.Should().BeTrue();

@@ -1,22 +1,15 @@
-﻿using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Windows;
 using System.Windows.Media;
-using DynamicData;
-using Microsoft.Build.Tasks.Deployment.ManifestUtilities;
-using Microsoft.WindowsAPICodePack.Shell.PropertySystem;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Splat;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -31,21 +24,21 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
     public NpcDisplayData? NpcData { get; set; } // Keep the original record (null if from mugshot only)
     public FormKey NpcFormKey { get; }
 
-    private static string _defaultDisplayName = "Unnamed NPC";
+    private static readonly string _defaultDisplayName = "Unnamed NPC";
     [Reactive] public string DisplayName { get; set; } = _defaultDisplayName;
-    private static string _defaultNpcName = "No Name Assigned";
+    private static readonly string _defaultNpcName = "No Name Assigned";
     [Reactive] public string NpcName { get; set; } = _defaultNpcName;
     // False when NpcName is the placeholder — such NPCs never form a same-name group.
     public bool HasInGameName { get; private set; }
-    private static string _defaultEditorID = "No Editor ID";
+    private static readonly string _defaultEditorID = "No Editor ID";
     [Reactive] public string NpcEditorId { get; set; } = _defaultEditorID;
-    private static string _defaultFormKeyString = "No FormKey";
+    private static readonly string _defaultFormKeyString = "No FormKey";
     public string NpcFormKeyString { get; } = _defaultFormKeyString;
     [Reactive] public string FormIdString { get; set; }
-    private bool _pluginFound = false;
+    private readonly bool _pluginFound = false;
     public bool IsInLoadOrder { get; set; }
-    [Reactive] public bool IsUnique { get; set; } 
-    
+    [Reactive] public bool IsUnique { get; set; }
+
     // Template cache — populated once during initialization
     public bool BaseRecordHasTemplate { get; set; }
     public bool WinningOverrideHasTemplate { get; set; }
@@ -109,8 +102,12 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
         get => _renderOverrideGlobal;
         set
         {
-            if (value == _renderOverrideGlobal) return;
-            var before = _settings.GetEffectiveAttireFlags(NpcFormKey);
+            if (value == _renderOverrideGlobal)
+            {
+                return;
+            }
+
+            (bool IncludeDefaultOutfit, bool IncludeHeadgear) before = _settings.GetEffectiveAttireFlags(NpcFormKey);
             _renderOverrideGlobal = value;
             // Seed the per-NPC include flags from the current global defaults when
             // enabling, so the menu starts in sync with what's being applied; the
@@ -136,8 +133,12 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
         get => _renderOverrideGlobal ? _renderIncludeDefaultOutfit : _settings.InternalMugshot.IncludeDefaultOutfit;
         set
         {
-            if (value == RenderIncludeDefaultOutfit) return;
-            var before = _settings.GetEffectiveAttireFlags(NpcFormKey);
+            if (value == RenderIncludeDefaultOutfit)
+            {
+                return;
+            }
+
+            (bool IncludeDefaultOutfit, bool IncludeHeadgear) before = _settings.GetEffectiveAttireFlags(NpcFormKey);
             _renderIncludeDefaultOutfit = value;
             PersistRenderOverride();
             this.RaisePropertyChanged();
@@ -152,8 +153,12 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
         get => _renderOverrideGlobal ? _renderIncludeHeadgear : _settings.InternalMugshot.IncludeHeadgear;
         set
         {
-            if (value == RenderIncludeHeadgear) return;
-            var before = _settings.GetEffectiveAttireFlags(NpcFormKey);
+            if (value == RenderIncludeHeadgear)
+            {
+                return;
+            }
+
+            (bool IncludeDefaultOutfit, bool IncludeHeadgear) before = _settings.GetEffectiveAttireFlags(NpcFormKey);
             _renderIncludeHeadgear = value;
             PersistRenderOverride();
             this.RaisePropertyChanged();
@@ -187,7 +192,9 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
     private void RerenderAutogenIfAttireChanged((bool, bool) before)
     {
         if (_settings.GetEffectiveAttireFlags(NpcFormKey) != before)
+        {
             _parentMenu.RegenerateAutogenMugshotsIfDisplayed(NpcFormKey);
+        }
     }
 
     private void PersistRenderOverride()
@@ -220,7 +227,11 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
 
     private static void CopyToClipboard(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
         try
         {
             Clipboard.SetText(text);
@@ -251,7 +262,7 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
             // Seed the per-NPC Render override toggles from persisted settings.
             // Assign backing fields directly so this doesn't write back through
             // PersistRenderOverride during construction.
-            if (_settings.NpcRenderOverrides.TryGetValue(npcFormKey, out var renderOverride) && renderOverride != null)
+            if (_settings.NpcRenderOverrides.TryGetValue(npcFormKey, out NpcRenderOverride? renderOverride) && renderOverride != null)
             {
                 _renderOverrideGlobal = renderOverride.OverrideGlobalAttire;
                 _renderIncludeDefaultOutfit = renderOverride.IncludeDefaultOutfit;
@@ -294,11 +305,11 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
 
     public void UpdateDisplayName()
     {
-        var language = _settings.LocalizationLanguage;
+        Language? language = _settings.LocalizationLanguage;
         // Determine base name from localization settings
         bool hasName = false;
         if (language.HasValue && NpcData?.Name != null &&
-            NpcData.Name.TryLookup(language.Value, out var localizedName))
+            NpcData.Name.TryLookup(language.Value, out string? localizedName))
         {
             NpcName = localizedName;
             if (_settings.FixGarbledText)
@@ -324,7 +335,7 @@ public class NpcsMenuSelectionViewModel : ReactiveObject
 
         // Build the display string from parts based on settings
         var parts = new List<string>();
-        var separator = $" {_settings.NpcListSeparator} ";
+        string separator = $" {_settings.NpcListSeparator} ";
 
         if (_settings.ShowNpcNameInList)
         {
@@ -377,24 +388,36 @@ public static class NpcListExtensions
     /// </param>
     public static void SortByFormId(this List<NpcsMenuSelectionViewModel> npcs)
     {
-        if (npcs is null) throw new ArgumentNullException(nameof(npcs));
+        if (npcs is null)
+        {
+            throw new ArgumentNullException(nameof(npcs));
+        }
 
         npcs.Sort((a, b) =>
         {
             // --- Presence test ------------------------------------------------------
-            var aFormId = a.FormIdString;
-            var bFormId = b.FormIdString;
+            string aFormId = a.FormIdString;
+            string bFormId = b.FormIdString;
 
             bool aInLoadOrder = aFormId.Length != 0;
             bool bInLoadOrder = bFormId.Length != 0;
 
             // Partition: load-order entries first
-            if (aInLoadOrder && !bInLoadOrder) return -1;
-            if (!aInLoadOrder && bInLoadOrder) return 1;
+            if (aInLoadOrder && !bInLoadOrder)
+            {
+                return -1;
+            }
+
+            if (!aInLoadOrder && bInLoadOrder)
+            {
+                return 1;
+            }
 
             // --- Both in load order → sort by FormID ------------------------------
             if (aInLoadOrder) // (true for both, since the first two returns are gone)
+            {
                 return string.Compare(aFormId, bFormId, StringComparison.Ordinal);
+            }
 
             // --- Both NOT in load order -------------------------------------------
             int modCmp = string.Compare(
@@ -402,7 +425,10 @@ public static class NpcListExtensions
                 b.NpcFormKey.ModKey.FileName,
                 StringComparison.OrdinalIgnoreCase);
 
-            if (modCmp != 0) return modCmp;
+            if (modCmp != 0)
+            {
+                return modCmp;
+            }
 
             return string.Compare(
                 a.NpcFormKey.IDString(),

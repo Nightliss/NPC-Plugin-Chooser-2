@@ -29,8 +29,8 @@ public class RaceDefaultsDriftTests
     [Fact]
     public void RaceDefaultHeadParts_NoHeadData_IsEmpty()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var race = MutagenFixtures.NewRace(mod, "BareRace");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Race race = MutagenFixtures.NewRace(mod, "BareRace");
 
         Patcher.RaceDefaultHeadParts(race, female: false).Should().BeEmpty();
         Patcher.RaceDefaultHeadParts(race, female: true).Should().BeEmpty();
@@ -39,16 +39,16 @@ public class RaceDefaultsDriftTests
     [Fact]
     public void RaceDefaultHeadParts_PicksTheRequestedSex()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var maleHead = MutagenFixtures.Fk("000801:Test.esp");
-        var femaleHead = MutagenFixtures.Fk("000802:Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        FormKey maleHead = MutagenFixtures.Fk("000801:Test.esp");
+        FormKey femaleHead = MutagenFixtures.Fk("000802:Test.esp");
 
         var maleData = new HeadData();
         maleData.HeadParts.Add(Ref(maleHead));
         var femaleData = new HeadData();
         femaleData.HeadParts.Add(Ref(femaleHead));
 
-        var race = MutagenFixtures.NewRace(mod, "SexedRace");
+        Race race = MutagenFixtures.NewRace(mod, "SexedRace");
         race.HeadData = new GenderedItem<HeadData?>(maleData, femaleData);
 
         Patcher.RaceDefaultHeadParts(race, female: false).Should().BeEquivalentTo(new[] { maleHead });
@@ -58,18 +58,18 @@ public class RaceDefaultsDriftTests
     [Fact]
     public void RaceDefaultHeadParts_SkipsNullLinks_AndCollapsesDuplicates()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var head = MutagenFixtures.Fk("000801:Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        FormKey head = MutagenFixtures.Fk("000801:Test.esp");
 
         var data = new HeadData();
         data.HeadParts.Add(Ref(head));
         data.HeadParts.Add(Ref(head));               // duplicate entry (vanilla races have them)
         data.HeadParts.Add(new HeadPartReference()); // null Head link
 
-        var race = MutagenFixtures.NewRace(mod, "DupRace");
+        Race race = MutagenFixtures.NewRace(mod, "DupRace");
         race.HeadData = new GenderedItem<HeadData?>(data, null);
 
-        var parts = Patcher.RaceDefaultHeadParts(race, female: false);
+        HashSet<FormKey> parts = Patcher.RaceDefaultHeadParts(race, female: false);
 
         parts.Should().BeEquivalentTo(new[] { head });
     }
@@ -96,7 +96,7 @@ public class RaceDefaultsDriftTests
         // Two mods of the same family (an overhaul plus its patch) authored against the SAME
         // race version must not push the advice to IncludeAsNew — the branch keys on version
         // content, not mod count.
-        var shared = Parts("000011:RaceMod.esm", "000004:RaceMod.esm");
+        HashSet<FormKey> shared = Parts("000011:RaceMod.esm", "000004:RaceMod.esm");
         var usage = new Dictionary<string, HashSet<FormKey>>
         {
             ["RS-Style Overhaul"] = shared,
@@ -112,8 +112,8 @@ public class RaceDefaultsDriftTests
         // The measured scenario: some children on a race-editing overhaul, others on mods
         // authored against the unedited race. A shared Include override would break the latter,
         // so the drifting mod must be steered to IncludeAsNew.
-        var edited = Parts("000011:RaceMod.esm", "000004:RaceMod.esm");
-        var vanilla = Parts("051401:Skyrim.esm", "0511CA:Skyrim.esm");
+        HashSet<FormKey> edited = Parts("000011:RaceMod.esm", "000004:RaceMod.esm");
+        HashSet<FormKey> vanilla = Parts("051401:Skyrim.esm", "0511CA:Skyrim.esm");
         var usage = new Dictionary<string, HashSet<FormKey>>
         {
             ["RS-Style Overhaul"] = edited,
@@ -143,10 +143,10 @@ public class RaceDefaultsDriftTests
         // The trigger compares the two contexts with SetEquals: same members in a different
         // list order is NOT drift (races reordered by a patch must not fire probes), while a
         // swapped member is.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var a = MutagenFixtures.Fk("000801:Test.esp");
-        var b = MutagenFixtures.Fk("000802:Test.esp");
-        var c = MutagenFixtures.Fk("000803:Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        FormKey a = MutagenFixtures.Fk("000801:Test.esp");
+        FormKey b = MutagenFixtures.Fk("000802:Test.esp");
+        FormKey c = MutagenFixtures.Fk("000803:Test.esp");
 
         var forward = new HeadData();
         forward.HeadParts.Add(Ref(a));
@@ -158,16 +158,16 @@ public class RaceDefaultsDriftTests
         swapped.HeadParts.Add(Ref(a));
         swapped.HeadParts.Add(Ref(c));
 
-        var race1 = MutagenFixtures.NewRace(mod, "R1");
+        Race race1 = MutagenFixtures.NewRace(mod, "R1");
         race1.HeadData = new GenderedItem<HeadData?>(forward, null);
-        var race2 = MutagenFixtures.NewRace(mod, "R2");
+        Race race2 = MutagenFixtures.NewRace(mod, "R2");
         race2.HeadData = new GenderedItem<HeadData?>(reversed, null);
-        var race3 = MutagenFixtures.NewRace(mod, "R3");
+        Race race3 = MutagenFixtures.NewRace(mod, "R3");
         race3.HeadData = new GenderedItem<HeadData?>(swapped, null);
 
-        var s1 = Patcher.RaceDefaultHeadParts(race1, female: false);
-        var s2 = Patcher.RaceDefaultHeadParts(race2, female: false);
-        var s3 = Patcher.RaceDefaultHeadParts(race3, female: false);
+        HashSet<FormKey> s1 = Patcher.RaceDefaultHeadParts(race1, female: false);
+        HashSet<FormKey> s2 = Patcher.RaceDefaultHeadParts(race2, female: false);
+        HashSet<FormKey> s3 = Patcher.RaceDefaultHeadParts(race3, female: false);
 
         s1.SetEquals(s2).Should().BeTrue();
         s1.SetEquals(s3).Should().BeFalse();

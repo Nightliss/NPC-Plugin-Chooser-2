@@ -37,9 +37,9 @@ public class ModSettingViewModelPureTests
         IReadOnlyDictionary<string, HashSet<FormKey>> editorIdMap,
         out HashSet<FormKey> result)
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
-        var args = new object?[] { token, editorIdMap, null };
-        var ok = Reflect.Invoke<bool>(vm, "TryParseSkyPatcherNpc", args);
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
+        object?[] args = new object?[] { token, editorIdMap, null };
+        bool ok = Reflect.Invoke<bool>(vm, "TryParseSkyPatcherNpc", args);
         result = (HashSet<FormKey>)args[2]!;
         return ok;
     }
@@ -51,7 +51,7 @@ public class ModSettingViewModelPureTests
     /// CorrespondingFolderPaths collection that FaceGenExists reads.</summary>
     private static ModSettingViewModel FaceGenVm(params string[] folderPaths)
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
         // Fody's [Reactive] weaver retains the compiler-generated backing field; setting it
         // directly bypasses RaiseAndSetIfChanged (which an uninitialized object can't run).
         Reflect.SetField(vm, "<CorrespondingFolderPaths>k__BackingField",
@@ -63,9 +63,9 @@ public class ModSettingViewModelPureTests
     /// FormKey (forward-slash, lowercase, with the Meshes/Textures type-folder prefix).</summary>
     private static (string mesh, string tex) FaceGenRelPaths(FormKey fk)
     {
-        var (meshSub, texSub) = Auxilliary.GetFaceGenSubPathStrings(fk);
-        var mesh = System.IO.Path.Combine("Meshes", meshSub).Replace('\\', '/').ToLowerInvariant();
-        var tex = System.IO.Path.Combine("Textures", texSub).Replace('\\', '/').ToLowerInvariant();
+        (string? meshSub, string? texSub) = Auxilliary.GetFaceGenSubPathStrings(fk);
+        string mesh = System.IO.Path.Combine("Meshes", meshSub).Replace('\\', '/').ToLowerInvariant();
+        string tex = System.IO.Path.Combine("Textures", texSub).Replace('\\', '/').ToLowerInvariant();
         return (mesh, tex);
     }
 
@@ -85,7 +85,7 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void TryParse_ModPipeHex_ParsesToFormKey()
     {
-        var ok = TryParse("Skyrim.esm|132AB", EmptyMap(), out var keys);
+        bool ok = TryParse("Skyrim.esm|132AB", EmptyMap(), out HashSet<FormKey>? keys);
 
         ok.Should().BeTrue();
         keys.Should().ContainSingle()
@@ -95,14 +95,14 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void TryParse_HexIsCaseInsensitive()
     {
-        TryParse("Dawnguard.esm|abcd", EmptyMap(), out var keys).Should().BeTrue();
+        TryParse("Dawnguard.esm|abcd", EmptyMap(), out HashSet<FormKey>? keys).Should().BeTrue();
         keys.Single().Should().Be(new FormKey(ModKey.FromFileName("Dawnguard.esm"), 0xABCD));
     }
 
     [Fact]
     public void TryParse_ZeroId_IsValid()
     {
-        TryParse("Update.esm|0", EmptyMap(), out var keys).Should().BeTrue();
+        TryParse("Update.esm|0", EmptyMap(), out HashSet<FormKey>? keys).Should().BeTrue();
         keys.Single().ID.Should().Be(0u);
     }
 
@@ -110,7 +110,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_BadHex_ReturnsFalseAndEmptySet()
     {
         // "ZZZZ" is not a hex number -> uint.TryParse fails -> overall false.
-        TryParse("Skyrim.esm|ZZZZ", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("Skyrim.esm|ZZZZ", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -118,7 +118,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_DecimalLookingButValidHex_IsParsedAsHex()
     {
         // "10" is parsed with NumberStyles.HexNumber -> 0x10 == 16, NOT decimal 10.
-        TryParse("Skyrim.esm|10", EmptyMap(), out var keys).Should().BeTrue();
+        TryParse("Skyrim.esm|10", EmptyMap(), out HashSet<FormKey>? keys).Should().BeTrue();
         keys.Single().ID.Should().Be(0x10u);
     }
 
@@ -126,7 +126,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_HexWithLeadingHashOrPrefix_ReturnsFalse()
     {
         // "0x132AB" includes the '0x' prefix which HexNumber style rejects.
-        TryParse("Skyrim.esm|0x132AB", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("Skyrim.esm|0x132AB", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -134,7 +134,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_ModNameWithoutPluginExtension_ReturnsFalse()
     {
         // "NotAPlugin" has no .esp/.esm/.esl extension -> ModKey.TryFromFileName fails.
-        TryParse("NotAPlugin|132AB", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("NotAPlugin|132AB", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -142,7 +142,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_OverflowingHexId_ReturnsFalse()
     {
         // 9 hex digits overflow a uint -> uint.TryParse fails.
-        TryParse("Skyrim.esm|1FFFFFFFF", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("Skyrim.esm|1FFFFFFFF", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -153,14 +153,14 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void TryParse_EditorId_HitInMap_ReturnsMappedSet()
     {
-        var fk1 = MutagenFixtures.Fk("000800:Source.esp");
-        var fk2 = MutagenFixtures.Fk("000801:Other.esp");
+        FormKey fk1 = MutagenFixtures.Fk("000800:Source.esp");
+        FormKey fk2 = MutagenFixtures.Fk("000801:Other.esp");
         var map = new Dictionary<string, HashSet<FormKey>>
         {
             ["MyNpcEditorID"] = new() { fk1, fk2 }
         };
 
-        TryParse("MyNpcEditorID", map, out var keys).Should().BeTrue();
+        TryParse("MyNpcEditorID", map, out HashSet<FormKey>? keys).Should().BeTrue();
         keys.Should().BeEquivalentTo(new[] { fk1, fk2 });
     }
 
@@ -173,19 +173,19 @@ public class ModSettingViewModelPureTests
         };
 
         // The TryGetValue miss sets the out param to null; the method returns false.
-        TryParse("UnknownEditorID", map, out var keys).Should().BeFalse();
+        TryParse("UnknownEditorID", map, out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeNull("a map miss leaves the out HashSet as the TryGetValue null result");
     }
 
     [Fact]
     public void TryParse_EditorId_IsCaseSensitiveAgainstMap()
     {
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
         var map = new Dictionary<string, HashSet<FormKey>> { ["CaseMatters"] = new() { fk } };
 
         // Default dictionary equality is ordinal/case-sensitive -> wrong case is a miss.
         TryParse("casematters", map, out _).Should().BeFalse();
-        TryParse("CaseMatters", map, out var keys).Should().BeTrue();
+        TryParse("CaseMatters", map, out HashSet<FormKey>? keys).Should().BeTrue();
         keys.Single().Should().Be(fk);
     }
 
@@ -199,7 +199,7 @@ public class ModSettingViewModelPureTests
     [InlineData(null)]
     public void TryParse_BlankInput_ReturnsFalseWithEmptySet(string? token)
     {
-        var ok = TryParse(token!, EmptyMap(), out var keys);
+        bool ok = TryParse(token!, EmptyMap(), out HashSet<FormKey>? keys);
         ok.Should().BeFalse();
         keys.Should().BeEmpty("the method seeds an empty set before the blank short-circuit");
     }
@@ -208,7 +208,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_MoreThanTwoParts_ReturnsFalse()
     {
         // Three '|'-delimited parts match neither the 2-part nor the 1-part branch.
-        TryParse("Skyrim.esm|132AB|extra", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("Skyrim.esm|132AB|extra", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -216,7 +216,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_TrailingPipe_IsTwoPartsWithBlankHex_ReturnsFalse()
     {
         // "Skyrim.esm|" splits to ["Skyrim.esm", ""] -> 2 parts, but "" is not valid hex.
-        TryParse("Skyrim.esm|", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("Skyrim.esm|", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -224,7 +224,7 @@ public class ModSettingViewModelPureTests
     public void TryParse_LeadingPipe_BlankModName_ReturnsFalse()
     {
         // "|132AB" splits to ["", "132AB"] -> blank mod name fails ModKey.TryFromFileName.
-        TryParse("|132AB", EmptyMap(), out var keys).Should().BeFalse();
+        TryParse("|132AB", EmptyMap(), out HashSet<FormKey>? keys).Should().BeFalse();
         keys.Should().BeEmpty();
     }
 
@@ -236,10 +236,10 @@ public class ModSettingViewModelPureTests
     public void FaceGenExists_LooseMeshHit_ReturnsTrue()
     {
         using var dir = new TempDir(nameof(FaceGenExists_LooseMeshHit_ReturnsTrue));
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (mesh, _) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string? mesh, string _) = FaceGenRelPaths(fk);
 
-        var vm = FaceGenVm(dir.Path);
+        ModSettingViewModel vm = FaceGenVm(dir.Path);
         var loose = new Dictionary<string, HashSet<string>>
         {
             [dir.Path] = new() { mesh }
@@ -252,10 +252,10 @@ public class ModSettingViewModelPureTests
     public void FaceGenExists_LooseTintHit_ReturnsTrue()
     {
         using var dir = new TempDir(nameof(FaceGenExists_LooseTintHit_ReturnsTrue));
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (_, tex) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string _, string? tex) = FaceGenRelPaths(fk);
 
-        var vm = FaceGenVm(dir.Path);
+        ModSettingViewModel vm = FaceGenVm(dir.Path);
         var loose = new Dictionary<string, HashSet<string>>
         {
             [dir.Path] = new() { tex }
@@ -269,10 +269,10 @@ public class ModSettingViewModelPureTests
     public void FaceGenExists_LooseLookupIsCaseInsensitive()
     {
         using var dir = new TempDir(nameof(FaceGenExists_LooseLookupIsCaseInsensitive));
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (mesh, _) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string? mesh, string _) = FaceGenRelPaths(fk);
 
-        var vm = FaceGenVm(dir.Path);
+        ModSettingViewModel vm = FaceGenVm(dir.Path);
         var loose = new Dictionary<string, HashSet<string>>
         {
             [dir.Path] = new() { mesh.ToUpperInvariant() }
@@ -286,11 +286,11 @@ public class ModSettingViewModelPureTests
     public void FaceGenExists_LooseCacheKeyedToDifferentFolder_IsMiss()
     {
         using var dir = new TempDir(nameof(FaceGenExists_LooseCacheKeyedToDifferentFolder_IsMiss));
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (mesh, tex) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string? mesh, string? tex) = FaceGenRelPaths(fk);
 
         // The VM's folder is dir.Path, but the cache is keyed under a DIFFERENT folder.
-        var vm = FaceGenVm(dir.Path);
+        ModSettingViewModel vm = FaceGenVm(dir.Path);
         var loose = new Dictionary<string, HashSet<string>>
         {
             ["C:/some/other/folder"] = new() { mesh, tex }
@@ -302,11 +302,11 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void FaceGenExists_NoCorrespondingFolders_SkipsLooseBranch()
     {
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (mesh, tex) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string? mesh, string? tex) = FaceGenRelPaths(fk);
 
         // VM has no folders, so the loose cache is never consulted even though it has the file.
-        var vm = FaceGenVm();
+        ModSettingViewModel vm = FaceGenVm();
         var loose = new Dictionary<string, HashSet<string>>
         {
             ["irrelevant"] = new() { mesh, tex }
@@ -322,11 +322,11 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void FaceGenExists_BsaMeshHit_ReturnsTrue()
     {
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (mesh, _) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string? mesh, string _) = FaceGenRelPaths(fk);
 
         // Empty loose cache; BSA cache holds the mesh path -> hit (BSA branch is folder-agnostic).
-        var vm = FaceGenVm();
+        ModSettingViewModel vm = FaceGenVm();
         vm.FaceGenExists(fk, new Dictionary<string, HashSet<string>>(),
             new HashSet<string> { mesh }).Should().BeTrue();
     }
@@ -334,10 +334,10 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void FaceGenExists_BsaTintHit_ReturnsTrue()
     {
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (_, tex) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string _, string? tex) = FaceGenRelPaths(fk);
 
-        var vm = FaceGenVm();
+        ModSettingViewModel vm = FaceGenVm();
         vm.FaceGenExists(fk, new Dictionary<string, HashSet<string>>(),
             new HashSet<string> { tex }).Should().BeTrue();
     }
@@ -345,12 +345,12 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void FaceGenExists_BsaCacheIsCaseSensitive_HashSetDefaultComparer()
     {
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var (mesh, _) = FaceGenRelPaths(fk);
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        (string? mesh, string _) = FaceGenRelPaths(fk);
 
         // The BSA branch uses HashSet.Contains with the set's own (here default/ordinal)
         // comparer; an upper-cased entry will NOT match the lowercase query path.
-        var vm = FaceGenVm();
+        ModSettingViewModel vm = FaceGenVm();
         vm.FaceGenExists(fk, new Dictionary<string, HashSet<string>>(),
             new HashSet<string> { mesh.ToUpperInvariant() }).Should().BeFalse();
     }
@@ -358,8 +358,8 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void FaceGenExists_NeitherCacheHasIt_ReturnsFalse()
     {
-        var fk = MutagenFixtures.Fk("000800:Source.esp");
-        var vm = FaceGenVm("anyFolder");
+        FormKey fk = MutagenFixtures.Fk("000800:Source.esp");
+        ModSettingViewModel vm = FaceGenVm("anyFolder");
 
         vm.FaceGenExists(fk,
             new Dictionary<string, HashSet<string>> { ["anyFolder"] = new() { "unrelated/path.nif" } },
@@ -372,12 +372,12 @@ public class ModSettingViewModelPureTests
         // Lock the exact normalized key shape so a future change to FaceGenExists' path
         // construction is caught here, independent of GetFaceGenSubPathStrings.
         var fk = FormKey.Factory("01A696:Skyrim.esm");
-        var (mesh, tex) = FaceGenRelPaths(fk);
+        (string? mesh, string? tex) = FaceGenRelPaths(fk);
 
         mesh.Should().Be("meshes/actors/character/facegendata/facegeom/skyrim.esm/0001a696.nif");
         tex.Should().Be("textures/actors/character/facegendata/facetint/skyrim.esm/0001a696.dds");
 
-        var vm = FaceGenVm();
+        ModSettingViewModel vm = FaceGenVm();
         vm.FaceGenExists(fk, new Dictionary<string, HashSet<string>>(),
             new HashSet<string> { mesh }).Should().BeTrue();
     }
@@ -385,11 +385,11 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void FaceGenExists_DistinctFormKeysDoNotCollide()
     {
-        var present = MutagenFixtures.Fk("000800:Source.esp");
-        var absent = MutagenFixtures.Fk("000801:Source.esp");
-        var (presentMesh, _) = FaceGenRelPaths(present);
+        FormKey present = MutagenFixtures.Fk("000800:Source.esp");
+        FormKey absent = MutagenFixtures.Fk("000801:Source.esp");
+        (string? presentMesh, string _) = FaceGenRelPaths(present);
 
-        var vm = FaceGenVm();
+        ModSettingViewModel vm = FaceGenVm();
         var bsa = new HashSet<string> { presentMesh };
 
         vm.FaceGenExists(present, new Dictionary<string, HashSet<string>>(), bsa).Should().BeTrue();
@@ -404,8 +404,8 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void SafeFolderNames_ReturnsLeafFolderNames()
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
-        var names = SafeFolderNames(vm, new[]
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
+        HashSet<string> names = SafeFolderNames(vm, new[]
         {
             @"C:\Mods\Apachii Hair",
             @"D:\Games\Skyrim\SG Brows"
@@ -417,16 +417,16 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void SafeFolderNames_TrimsTrailingSeparators()
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
-        var names = SafeFolderNames(vm, new[] { @"C:\Mods\KS Hair\" });
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
+        HashSet<string> names = SafeFolderNames(vm, new[] { @"C:\Mods\KS Hair\" });
         names.Should().ContainSingle().Which.Should().Be("KS Hair");
     }
 
     [Fact]
     public void SafeFolderNames_IgnoresBlankEntriesAndIsCaseInsensitiveSet()
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
-        var names = SafeFolderNames(vm, new[]
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
+        HashSet<string> names = SafeFolderNames(vm, new[]
         {
             @"C:\Mods\Hair",
             "   ",
@@ -440,7 +440,7 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void SafeFolderNames_NullInput_ReturnsEmptySet()
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
         SafeFolderNames(vm, null).Should().BeEmpty();
     }
 
@@ -480,7 +480,7 @@ public class ModSettingViewModelPureTests
     /// <summary>Builds a ModSettingViewModel without its heavy ctor, seeding only DisplayName.</summary>
     private static ModSettingViewModel NamedVm(string displayName)
     {
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
         Reflect.SetField(vm, "<DisplayName>k__BackingField", displayName);
         return vm;
     }
@@ -496,7 +496,7 @@ public class ModSettingViewModelPureTests
     {
         // Paths arrive from folder enumeration, dialogs and persisted settings, which agree on
         // neither casing nor trailing separators.
-        var vm = NamedVm("Bijin AIO");
+        ModSettingViewModel vm = NamedVm("Bijin AIO");
         vm.IsPrimaryFolderPath(@"C:\Mods\BIJIN AIO\").Should().BeTrue();
         vm.IsPrimaryFolderPath(@"C:\Mods\bijin aio/").Should().BeTrue();
     }
@@ -517,7 +517,7 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void IsPrimaryFolderPath_BlankPath_IsFalse()
     {
-        var vm = NamedVm("Bijin AIO");
+        ModSettingViewModel vm = NamedVm("Bijin AIO");
         vm.IsPrimaryFolderPath(null).Should().BeFalse();
         vm.IsPrimaryFolderPath("   ").Should().BeFalse();
     }
@@ -530,7 +530,7 @@ public class ModSettingViewModelPureTests
     /// list that RemoveFolderPath mutates.</summary>
     private static ModSettingViewModel NamedVm(string displayName, params string[] folderPaths)
     {
-        var vm = NamedVm(displayName);
+        ModSettingViewModel vm = NamedVm(displayName);
         Reflect.SetField(vm, "<CorrespondingFolderPaths>k__BackingField",
             new ObservableCollection<string>(folderPaths));
         return vm;
@@ -543,7 +543,7 @@ public class ModSettingViewModelPureTests
         // and the next mods-folder scan rebuilds it from the very same folder. The guard also
         // returns before the command/parent-VM fields an uninitialized VM doesn't have, which is
         // what makes this reachable here at all.
-        var vm = NamedVm("Bijin AIO", @"C:\Mods\Bijin AIO", @"C:\Mods\Bijin Textures");
+        ModSettingViewModel vm = NamedVm("Bijin AIO", @"C:\Mods\Bijin AIO", @"C:\Mods\Bijin Textures");
 
         Reflect.InvokeVoid(vm, "RemoveFolderPath", @"C:\Mods\Bijin AIO");
 
@@ -553,7 +553,7 @@ public class ModSettingViewModelPureTests
     [Fact]
     public void RemoveFolderPath_PrimaryFolder_IsRefused_RegardlessOfCasingOrTrailingSeparator()
     {
-        var vm = NamedVm("Bijin AIO", @"C:\Mods\Bijin AIO");
+        ModSettingViewModel vm = NamedVm("Bijin AIO", @"C:\Mods\Bijin AIO");
 
         Reflect.InvokeVoid(vm, "RemoveFolderPath", @"C:\Mods\BIJIN AIO\");
 
@@ -568,7 +568,7 @@ public class ModSettingViewModelPureTests
 
     private static ModSettingViewModel ReplacerVm(string folder, Dictionary<FormKey, string>? names = null)
     {
-        var vm = FaceGenVm(folder);
+        ModSettingViewModel vm = FaceGenVm(folder);
         Reflect.SetField(vm, "<DisplayName>k__BackingField", "Replacer Pack");
         Reflect.SetField(vm, "<NpcFormKeysToDisplayName>k__BackingField", names ?? new Dictionary<FormKey, string>());
         return vm;
@@ -593,9 +593,9 @@ public class ModSettingViewModelPureTests
 
         var envMap = new Dictionary<string, HashSet<FormKey>> { ["Mjoll"] = new() { mjoll } };
         var modMap = new Dictionary<string, HashSet<FormKey>> { ["Pack_Mjoll"] = new() { donorB } };
-        var vm = ReplacerVm(tmp.Path, new Dictionary<FormKey, string> { [donorA] = "Lydia (Pack)" });
+        ModSettingViewModel vm = ReplacerVm(tmp.Path, new Dictionary<FormKey, string> { [donorA] = "Lydia (Pack)" });
 
-        var guests = await vm.GetReplacerImportsAsync(envMap, modMap);
+        List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> guests = await vm.GetReplacerImportsAsync(envMap, modMap);
 
         guests.Should().BeEquivalentTo(new[]
         {
@@ -612,7 +612,7 @@ public class ModSettingViewModelPureTests
             new[] { "filterByNpcs=Skyrim.esm|13BBF:copyVisualStyle=Pack.esp|800" });
         WriteRecastPatch(tmp, "[[npcs]]\ntarget = \"0x000A2C8E~Skyrim.esm\"\nface = \"0x801~Pack.esp\"\n");
 
-        var guests = await ReplacerVm(tmp.Path).GetReplacerImportsAsync(EmptyMap(), EmptyMap());
+        List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> guests = await ReplacerVm(tmp.Path).GetReplacerImportsAsync(EmptyMap(), EmptyMap());
 
         guests.Select(g => (g.TargetNpc, g.SourceNpc)).Should().BeEquivalentTo(new[]
         {
@@ -630,7 +630,7 @@ public class ModSettingViewModelPureTests
             "[[npcs]]\ntarget = \"OnDiskOnly\"\nface = \"0x802~Pack.esp\"\n");
         var modMap = new Dictionary<string, HashSet<FormKey>> { ["OnDiskOnly"] = new() { FormKey.Factory("000D63:Foundation.esm") } };
 
-        var keys = await ReplacerVm(tmp.Path).GetReplacerTargetModKeysAsync(EmptyMap(), modMap);
+        HashSet<ModKey> keys = await ReplacerVm(tmp.Path).GetReplacerTargetModKeysAsync(EmptyMap(), modMap);
 
         keys.Should().BeEquivalentTo(new[] { ModKey.FromFileName("3DNPC.esp"), ModKey.FromFileName("Foundation.esm") });
     }

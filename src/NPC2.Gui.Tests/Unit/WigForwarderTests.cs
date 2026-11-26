@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Mutagen.Bethesda;
@@ -8,9 +6,9 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -86,7 +84,7 @@ public class WigForwarderTests
 
         f.WigArma = f.DonorMod.ArmorAddons.AddNew();
         f.WigArma.BodyTemplate = new BodyTemplate
-            { FirstPersonFlags = BipedObjectFlag.Hair | BipedObjectFlag.LongHair };
+        { FirstPersonFlags = BipedObjectFlag.Hair | BipedObjectFlag.LongHair };
         f.WigArmor = f.DonorMod.Armors.AddNew();
         f.WigArmor.Name = "Auri Red Wig";
         f.WigArmor.EditorID = "AuriWig";
@@ -125,11 +123,18 @@ public class WigForwarderTests
         }
 
         f.DonorNpc = MutagenFixtures.NewNpc(f.DonorMod, editorId: "Auri");
-        if (donorHasWnam) f.DonorNpc.WornArmor.SetTo(f.SkinArmor);
+        if (donorHasWnam)
+        {
+            f.DonorNpc.WornArmor.SetTo(f.SkinArmor);
+        }
+
         f.DonorNpc.DefaultOutfit.SetTo(f.DonorOutfit);
         f.DonorNpc.HeadParts.Add(f.HairHeadPart.ToLink());
         f.DonorNpc.HeadParts.Add(f.EyesHeadPart.ToLink());
-        if (f.AntlerHeadPart != null) f.DonorNpc.HeadParts.Add(f.AntlerHeadPart.ToLink());
+        if (f.AntlerHeadPart != null)
+        {
+            f.DonorNpc.HeadParts.Add(f.AntlerHeadPart.ToLink());
+        }
 
         // Environment: uninitialized (no game install) with only the output
         // mod attached. LinkCache stays null.
@@ -165,8 +170,16 @@ public class WigForwarderTests
         // The scan folds an antler ARMO's own addons into the ARMA set; a
         // WornArmor-baked antler adds its own.
         f.ModSetting.DetectedAntlerArmatures.Add(f.AntlerArma.FormKey);
-        if (f.WnamAntlerArma != null) f.ModSetting.DetectedAntlerArmatures.Add(f.WnamAntlerArma.FormKey);
-        if (f.AntlerHeadPart != null) f.ModSetting.DetectedAntlerHeadParts.Add(f.AntlerHeadPart.FormKey);
+        if (f.WnamAntlerArma != null)
+        {
+            f.ModSetting.DetectedAntlerArmatures.Add(f.WnamAntlerArma.FormKey);
+        }
+
+        if (f.AntlerHeadPart != null)
+        {
+            f.ModSetting.DetectedAntlerHeadParts.Add(f.AntlerHeadPart.FormKey);
+        }
+
         return f;
     }
 
@@ -177,9 +190,9 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_BothClasses_DuplicatesWnam_TransfersArmatures_AndSeedsMapping()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
 
-        var result = Apply(f);
+        WigForwarder.Result? result = Apply(f);
 
         result.Should().NotBeNull();
         result!.SkinDuplicateKey.Should().NotBeNull();
@@ -188,7 +201,7 @@ public class WigForwarderTests
         // Exactly one Armor in the output: the +Wig duplicate. The ORIGINAL
         // WNAM must not be merged as its own record.
         f.OutputMod.Armors.Should().HaveCount(1);
-        var dup = f.OutputMod.Armors.First();
+        Armor dup = f.OutputMod.Armors.First();
         dup.FormKey.Should().Be(result.SkinDuplicateKey!.Value);
         dup.EditorID.Should().Be("AuriSkin",
             "the duplicate IS the merged WNAM; OutputValidator equates skins by EditorID");
@@ -211,11 +224,11 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_WithoutMergeIn_KeepsDonorArmatureLinks()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
 
         Apply(f, mergeIn: false);
 
-        var dup = f.OutputMod.Armors.First();
+        Armor dup = f.OutputMod.Armors.First();
         dup.Armature.Select(a => a.FormKey).Should().BeEquivalentTo(new[]
         {
             f.SkinArma.FormKey, f.WigArma.FormKey, f.AntlerArma.FormKey,
@@ -226,11 +239,11 @@ public class WigForwarderTests
     [Fact]
     public void WigOnlyToSkin_DoesNotTransferTheAntler()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
 
         Apply(f, mergeIn: false);
 
-        var dup = f.OutputMod.Armors.Single();
+        Armor dup = f.OutputMod.Armors.Single();
         dup.Armature.Select(a => a.FormKey).Should().BeEquivalentTo(new[]
         {
             f.SkinArma.FormKey, f.WigArma.FormKey,
@@ -241,9 +254,9 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_NoDonorWnam_FallsBackToOutfitForwarding()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin, donorHasWnam: false);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin, donorHasWnam: false);
 
-        var result = Apply(f, mergeIn: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false);
 
         result.Should().NotBeNull();
         result!.SkinDuplicateKey.Should().BeNull();
@@ -251,7 +264,7 @@ public class WigForwarderTests
 
         // No resolvable effective outfit here (null LinkCache) -> a minimal
         // wig/antler-only outfit is authored so both still reach the NPC.
-        var outfit = f.OutputMod.Outfits.First();
+        Outfit outfit = f.OutputMod.Outfits.First();
         outfit.FormKey.Should().Be(result.OutfitDuplicateKey!.Value);
         outfit.Items!.Select(i => i.FormKey).Should().BeEquivalentTo(new[]
         {
@@ -262,9 +275,9 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToOutfit_BothClasses_AddsToOutfit_AndLeavesSkinAlone()
     {
-        var f = Make(WigHandlingMode.ForwardToOutfit, AntlerHandlingMode.ForwardToOutfit);
+        Fixture f = Make(WigHandlingMode.ForwardToOutfit, AntlerHandlingMode.ForwardToOutfit);
 
-        var result = Apply(f, mergeIn: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false);
 
         result!.SkinDuplicateKey.Should().BeNull();
         result.OutfitDuplicateKey.Should().NotBeNull();
@@ -276,24 +289,24 @@ public class WigForwarderTests
     [Fact]
     public void WigToSkin_AntlerToOutfit_ProducesBothDuplicates()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToOutfit);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToOutfit);
 
-        var result = Apply(f, mergeIn: false)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false)!;
 
         result.SkinDuplicateKey.Should().NotBeNull("the wig forwards to the skin");
         result.OutfitDuplicateKey.Should().NotBeNull("the antler forwards to an outfit");
 
         // Skin dup carries the wig ARMA but not the antler ARMA.
-        var skinDup = f.OutputMod.Armors.Single();
+        Armor skinDup = f.OutputMod.Armors.Single();
         skinDup.Armature.Select(a => a.FormKey).Should().Contain(f.WigArma.FormKey);
         skinDup.Armature.Select(a => a.FormKey).Should().NotContain(f.AntlerArma.FormKey);
 
         // Authored outfit (null LinkCache) carries the antler only.
-        var outfit = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey!.Value);
+        Outfit outfit = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey!.Value);
         outfit.Items!.Select(i => i.FormKey).Should().Contain(f.AntlerArmor.FormKey);
         outfit.Items!.Select(i => i.FormKey).Should().NotContain(f.WigArmor.FormKey);
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         result.ApplyLinksTo(patchNpc);
         patchNpc.WornArmor.FormKey.Should().Be(result.SkinDuplicateKey!.Value);
         patchNpc.DefaultOutfit.FormKey.Should().Be(result.OutfitDuplicateKey!.Value);
@@ -302,7 +315,7 @@ public class WigForwarderTests
     [Fact]
     public void BothModesNone_DoesNothing()
     {
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.None);
         Apply(f).Should().BeNull();
         f.OutputMod.Armors.Should().BeEmpty();
         f.OutputMod.Outfits.Should().BeEmpty();
@@ -311,7 +324,7 @@ public class WigForwarderTests
     [Fact]
     public void NoDetectedPieceInDonorOutfit_DoesNothing()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
         f.ModSetting.DetectedWigArmors.Clear();
         f.ModSetting.DetectedAntlerArmors.Clear();
         f.ModSetting.DetectedAntlerArmatures.Clear();
@@ -324,10 +337,10 @@ public class WigForwarderTests
     [Fact]
     public void RepeatApply_ReusesTheSameDuplicate()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
 
-        var first = Apply(f);
-        var second = Apply(f);
+        WigForwarder.Result? first = Apply(f);
+        WigForwarder.Result? second = Apply(f);
 
         second!.SkinDuplicateKey.Should().Be(first!.SkinDuplicateKey);
         f.OutputMod.Armors.Should().HaveCount(1,
@@ -337,9 +350,9 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_CollectsHairHeadPartsAndShapeNames()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
 
-        var result = Apply(f)!;
+        WigForwarder.Result result = Apply(f)!;
 
         result.DonorHairHeadPartKeys.Should().BeEquivalentTo(new[] { f.HairHeadPart.FormKey },
             "only the Hair-type head part is superseded by the wig — eyes must stay");
@@ -360,11 +373,11 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_ModelessBaldHair_IsNeitherRemovedNorStripped()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
         f.HairHeadPart.Model = null;
         f.HairHeadPart.ExtraParts.Clear();
 
-        var result = Apply(f)!;
+        WigForwarder.Result result = Apply(f)!;
 
         result.DonorHairHeadPartKeys.Should().BeEmpty(
             "a placeholder that renders nothing cannot clash with the forwarded wig");
@@ -379,12 +392,12 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_RealHairBesideAPlaceholder_RemovesOnlyTheRealHair()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
-        var bald = MutagenFixtures.NewHeadPart(
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        HeadPart bald = MutagenFixtures.NewHeadPart(
             f.DonorMod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
         f.DonorNpc.HeadParts.Add(bald.ToLink());
 
-        var result = Apply(f)!;
+        WigForwarder.Result result = Apply(f)!;
 
         result.DonorHairHeadPartKeys.Should().BeEquivalentTo(new[] { f.HairHeadPart.FormKey });
         result.FaceGenShapeNamesToStrip.Should().BeEquivalentTo(new[] { "FoxGloveHairMesh", "FoxGloveHairline" });
@@ -397,13 +410,13 @@ public class WigForwarderTests
     [Fact]
     public void FinalizeNpcRecord_RetainedPlaceholder_SkipsTheBaldBackFill()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
-        var bald = MutagenFixtures.NewHeadPart(
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        HeadPart bald = MutagenFixtures.NewHeadPart(
             f.DonorMod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
         f.DonorNpc.HeadParts.Add(bald.ToLink());
-        var result = Apply(f)!;
+        WigForwarder.Result result = Apply(f)!;
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         patchNpc.HeadParts.Add(f.HairHeadPart.ToLink());
         patchNpc.HeadParts.Add(bald.ToLink());
         patchNpc.HeadParts.Add(f.EyesHeadPart.ToLink());
@@ -420,27 +433,27 @@ public class WigForwarderTests
     [Fact]
     public void FinalizeNpcRecord_ReplacesHairHeadParts_WithSharedBaldRecord()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
-        var result = Apply(f)!;
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        WigForwarder.Result result = Apply(f)!;
 
         // Simulate CopyAppearanceData's merge outcome: the hair head part got
         // remapped to an output duplicate, eyes kept their donor key.
-        var mergedHair = f.OutputMod.HeadParts.AddNew();
+        HeadPart mergedHair = f.OutputMod.HeadParts.AddNew();
         mergedHair.EditorID = "FoxGloveHairMesh";
         f.RecordHandler.SeedDuplicateMapping(f.HairHeadPart.FormKey, mergedHair.FormKey);
 
         // A non-playable race, i.e. one vanilla's HeadPartsAllRacesMinusBeast omits.
-        var dremoraRace = f.OutputMod.Races.AddNew();
+        Race dremoraRace = f.OutputMod.Races.AddNew();
         dremoraRace.EditorID = "DremoraRace";
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         patchNpc.Race.SetTo(dremoraRace);
         patchNpc.HeadParts.Add(mergedHair.ToLink());
         patchNpc.HeadParts.Add(f.EyesHeadPart.ToLink());
 
         f.Forwarder.FinalizeNpcRecord(result, patchNpc, "TestNpc", (_, _, _) => { });
 
-        var bald = f.OutputMod.HeadParts.Single(h => h.EditorID == WigForwarder.BaldHairEditorId);
+        HeadPart bald = f.OutputMod.HeadParts.Single(h => h.EditorID == WigForwarder.BaldHairEditorId);
         bald.Type.Should().Be(HeadPart.TypeEnum.Hair);
         bald.Model.Should().BeNull("the bald hair must render nothing — the wig supplies the visuals");
         bald.Flags.Should().Be(HeadPart.Flag.Male | HeadPart.Flag.Female,
@@ -450,7 +463,7 @@ public class WigForwarderTests
         // vanilla HeadPartsAllRacesMinusBeast and this one used to copy that, but the list holds
         // only the ten playable races and their vampire variants — so the record whose whole job is
         // to guarantee the NPC HAS a usable Hair part was invalid for every non-playable race.
-        var validRaces = f.OutputMod.FormLists.Single(l =>
+        FormList validRaces = f.OutputMod.FormLists.Single(l =>
             l.EditorID == Auxilliary.MintedHeadPartValidRacesEditorId);
         bald.ValidRaces.FormKey.Should().Be(validRaces.FormKey);
         validRaces.Items.Select(i => i.FormKey).Should().Contain(dremoraRace.FormKey);
@@ -463,16 +476,16 @@ public class WigForwarderTests
     [Fact]
     public void AntlerOnlyForwarding_KeepsTheHairHeadPart()
     {
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.ForwardToSkin);
 
-        var result = Apply(f)!;
+        WigForwarder.Result result = Apply(f)!;
 
         result.SkinDuplicateKey.Should().NotBeNull("antlers still forward to the skin");
         result.DonorHairHeadPartKeys.Should().BeEmpty(
             "no hair-slot piece was transferred, so the NPC's real hair must survive (Option B specimen)");
         result.FaceGenShapeNamesToStrip.Should().BeEmpty();
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         patchNpc.HeadParts.Add(f.HairHeadPart.ToLink());
         f.Forwarder.FinalizeNpcRecord(result, patchNpc, "TestNpc", (_, _, _) => { });
         patchNpc.HeadParts.Select(h => h.FormKey).Should().Contain(f.HairHeadPart.FormKey);
@@ -484,16 +497,16 @@ public class WigForwarderTests
     [Fact]
     public void WigForwardToSkin_AntlerRemove_WithIncludeOutfit_TheMotivatingCase()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.Remove);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.Remove);
 
-        var result = Apply(f, mergeIn: false, includeOutfit: true)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false, includeOutfit: true)!;
 
         result.SkinDuplicateKey.Should().NotBeNull();
         result.OutfitDuplicateKey.Should().NotBeNull();
 
         // WNAM duplicate carries the wig ARMA but NOT the antler ARMA, and its
         // slot mask gained Hair/LongHair but NOT Circlet.
-        var skinDup = f.OutputMod.Armors.Single();
+        Armor skinDup = f.OutputMod.Armors.Single();
         skinDup.Armature.Select(a => a.FormKey).Should().Contain(f.WigArma.FormKey);
         skinDup.Armature.Select(a => a.FormKey).Should().NotContain(f.AntlerArma.FormKey);
         skinDup.BodyTemplate!.FirstPersonFlags.Should().Be(
@@ -501,7 +514,7 @@ public class WigForwarderTests
 
         // Forwarded outfit contains the dress only — wig (to skin) and antler
         // (Remove) both stripped.
-        var outfit = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey!.Value);
+        Outfit outfit = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey!.Value);
         outfit.Items!.Select(i => i.FormKey).Should().BeEquivalentTo(new[] { f.DressArmor.FormKey });
 
         // Hair still supplied by the forwarded wig -> hair head part removed.
@@ -513,13 +526,13 @@ public class WigForwarderTests
     [Fact]
     public void AntlerRemove_StripsBakedAntlerFromWornArmorDuplicate()
     {
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove, wnamBakedAntler: true);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove, wnamBakedAntler: true);
 
-        var result = Apply(f, mergeIn: false)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false)!;
 
         result.SkinDuplicateKey.Should().NotBeNull(
             "a WornArmor duplicate is built even with nothing forwarded to skin, so the baked antler can be stripped");
-        var skinDup = f.OutputMod.Armors.Single();
+        Armor skinDup = f.OutputMod.Armors.Single();
         skinDup.Armature.Select(a => a.FormKey).Should().BeEquivalentTo(new[] { f.SkinArma.FormKey },
             "the baked antler ArmorAddon is removed; the real skin ARMA stays");
         skinDup.Armature.Select(a => a.FormKey).Should().NotContain(f.WnamAntlerArma!.FormKey);
@@ -528,14 +541,14 @@ public class WigForwarderTests
     [Fact]
     public void AntlerForwardToSkin_LeavesBakedWornArmorAntlerInPlace()
     {
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.ForwardToSkin, wnamBakedAntler: true);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.ForwardToSkin, wnamBakedAntler: true);
 
-        var result = Apply(f, mergeIn: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false);
 
         // The outfit antler forwards to the skin dup; the baked WornArmor antler
         // is already in the skin, so it is not stripped.
         result!.SkinDuplicateKey.Should().NotBeNull();
-        var skinDup = f.OutputMod.Armors.Single();
+        Armor skinDup = f.OutputMod.Armors.Single();
         skinDup.Armature.Select(a => a.FormKey).Should().Contain(f.WnamAntlerArma!.FormKey,
             "ForwardToSkin does not strip a WornArmor-baked antler");
     }
@@ -545,16 +558,16 @@ public class WigForwarderTests
     [Fact]
     public void AntlerRemove_CollectsAntlerHeadPart_ForRecordAndFaceGenRemoval()
     {
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove, faceGenAntlerHeadPart: true);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove, faceGenAntlerHeadPart: true);
 
-        var result = Apply(f, mergeIn: false)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false)!;
 
         result.DonorAntlerHeadPartKeys.Should().BeEquivalentTo(new[] { f.AntlerHeadPart!.FormKey });
         result.FaceGenShapeNamesToStrip.Should().Contain("AuriAntlerHeadPart");
         // No hair replacement for an antler removal.
         result.DonorHairHeadPartKeys.Should().BeEmpty();
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         patchNpc.HeadParts.Add(f.HairHeadPart.ToLink());
         patchNpc.HeadParts.Add(f.AntlerHeadPart!.ToLink());
         f.Forwarder.FinalizeNpcRecord(result, patchNpc, "TestNpc", (_, _, _) => { });
@@ -575,17 +588,17 @@ public class WigForwarderTests
     {
         // Designating the head part's OWN EditorID = "remove the whole head part":
         // record dropped + its own shape AND every ExtraPart shape stripped.
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove);
         f.Settings.AddManualAntlerHeadPart("FoxGloveHairMesh", f.ModSetting.DisplayName, f.DonorNpc.FormKey);
 
-        var result = Apply(f, mergeIn: false)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false)!;
 
         result.DonorAntlerHeadPartKeys.Should().BeEquivalentTo(new[] { f.HairHeadPart.FormKey });
         result.FaceGenShapeNamesToStrip.Should().Contain(new[] { "FoxGloveHairMesh", "FoxGloveHairline" },
             "removing the whole head part strips its own shape and every ExtraPart shape");
         result.AntlerHeadPartRepoints.Should().BeEmpty();
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         patchNpc.HeadParts.Add(f.HairHeadPart.ToLink());
         patchNpc.HeadParts.Add(f.EyesHeadPart.ToLink());
         f.Forwarder.FinalizeNpcRecord(result, patchNpc, "TestNpc", (_, _, _) => { });
@@ -600,11 +613,11 @@ public class WigForwarderTests
         // The antler is the hair head part's ExtraPart ("FoxGloveHairline"). Under
         // AllNpcs scope, the parent head part is duplicated (minus the ExtraPart) and
         // every reference redirected via SeedDuplicateMapping — the hair stays.
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove);
         f.Settings.ManualAntlerBlockScope = AntlerBlockScope.AllNpcs;
         f.Settings.AddManualAntlerHeadPart("FoxGloveHairline", f.ModSetting.DisplayName, f.DonorNpc.FormKey);
 
-        var result = Apply(f, mergeIn: false)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false)!;
 
         result.DonorAntlerHeadPartKeys.Should().BeEmpty("the hair head part stays; only its ExtraPart is stripped");
         result.FaceGenShapeNamesToStrip.Should().Contain("FoxGloveHairline");
@@ -612,14 +625,14 @@ public class WigForwarderTests
         result.AntlerHeadPartRepoints.Should().BeEmpty("shared scope redirects via SeedDuplicateMapping, not a per-NPC repoint");
 
         // A stripped-hair duplicate (same EditorID, minus the antler ExtraPart) exists,
-        var dup = f.OutputMod.HeadParts.Single(h =>
+        HeadPart dup = f.OutputMod.HeadParts.Single(h =>
             string.Equals(h.EditorID, "FoxGloveHairMesh", System.StringComparison.OrdinalIgnoreCase));
         dup.FormKey.Should().NotBe(f.HairHeadPart.FormKey);
         dup.ExtraParts.Select(p => p.FormKey).Should().NotContain(f.HairlinePart.FormKey);
         dup.ExtraParts.Should().BeEmpty("the only ExtraPart was the stripped antler");
 
         // and every reference to the original hair head part redirects to it.
-        f.RecordHandler.TryGetDuplicateMapping(f.HairHeadPart.FormKey, out var mapped).Should().BeTrue();
+        f.RecordHandler.TryGetDuplicateMapping(f.HairHeadPart.FormKey, out FormKey mapped).Should().BeTrue();
         mapped.Should().Be(dup.FormKey);
     }
 
@@ -628,23 +641,23 @@ public class WigForwarderTests
     {
         // Under SpecificNpc scope the parent head part is duplicated per-NPC and only
         // THIS NPC is repointed — no global remap, so other NPCs keep their antlers.
-        var f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove);
+        Fixture f = Make(WigHandlingMode.None, AntlerHandlingMode.Remove);
         f.Settings.ManualAntlerBlockScope = AntlerBlockScope.SpecificNpc;
         f.Settings.AddManualAntlerHeadPart("FoxGloveHairline", f.ModSetting.DisplayName, f.DonorNpc.FormKey);
 
-        var result = Apply(f, mergeIn: false)!;
+        WigForwarder.Result result = Apply(f, mergeIn: false)!;
 
         result.AntlerHeadPartRepoints.Should().ContainKey(f.HairHeadPart.FormKey);
-        var dupKey = result.AntlerHeadPartRepoints[f.HairHeadPart.FormKey];
+        FormKey dupKey = result.AntlerHeadPartRepoints[f.HairHeadPart.FormKey];
         f.RecordHandler.TryGetDuplicateMapping(f.HairHeadPart.FormKey, out _).Should().BeFalse(
             "SpecificNpc must not globally redirect the head part — other NPCs keep their antlers");
 
-        var dup = f.OutputMod.HeadParts.Single(h => h.FormKey == dupKey);
+        HeadPart dup = f.OutputMod.HeadParts.Single(h => h.FormKey == dupKey);
         dup.EditorID.Should().Be("FoxGloveHairMesh");
         dup.ExtraParts.Select(p => p.FormKey).Should().NotContain(f.HairlinePart.FormKey);
 
         // FinalizeNpcRecord repoints THIS NPC's hair head part to the duplicate.
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         patchNpc.HeadParts.Add(f.HairHeadPart.ToLink());
         patchNpc.HeadParts.Add(f.EyesHeadPart.ToLink());
         f.Forwarder.FinalizeNpcRecord(result, patchNpc, "TestNpc", (_, _, _) => { });
@@ -658,25 +671,25 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_WithIncludeOutfit_StripsBothClassesFromForwardedOutfit()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
 
-        var result = Apply(f, mergeIn: false, includeOutfit: true);
+        WigForwarder.Result? result = Apply(f, mergeIn: false, includeOutfit: true);
 
         result!.SkinDuplicateKey.Should().NotBeNull();
         result.OutfitDuplicateKey.Should().NotBeNull(
             "the forwarded outfit must not carry pieces the skin now provides — a slot clash in game");
 
-        var dup = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey!.Value);
+        Outfit dup = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey!.Value);
         dup.EditorID.Should().Be("AuriOutfit");
         dup.Items!.Select(i => i.FormKey).Should().BeEquivalentTo(new[] { f.DressArmor.FormKey },
             "wig and antler items are removed; the rest of the outfit is preserved");
 
-        var patchNpc = f.OutputMod.Npcs.AddNew();
+        Npc patchNpc = f.OutputMod.Npcs.AddNew();
         result.ApplyLinksTo(patchNpc);
         patchNpc.WornArmor.FormKey.Should().Be(result.SkinDuplicateKey!.Value);
         patchNpc.DefaultOutfit.FormKey.Should().Be(result.OutfitDuplicateKey!.Value);
 
-        var second = Apply(f, mergeIn: false, includeOutfit: true);
+        WigForwarder.Result? second = Apply(f, mergeIn: false, includeOutfit: true);
         second!.OutfitDuplicateKey.Should().Be(result.OutfitDuplicateKey);
         f.OutputMod.Outfits.Should().HaveCount(1);
     }
@@ -684,9 +697,9 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToSkin_WithoutIncludeOutfit_LeavesTheOutfitAlone()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.ForwardToSkin);
 
-        var result = Apply(f, mergeIn: false, includeOutfit: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false, includeOutfit: false);
 
         result!.SkinDuplicateKey.Should().NotBeNull();
         result.OutfitDuplicateKey.Should().BeNull(
@@ -697,10 +710,10 @@ public class WigForwarderTests
     [Fact]
     public void DuplicateReuse_StillCollectsHairRemovalForTheLaterNpc()
     {
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
 
-        var first = Apply(f);
-        var second = Apply(f);
+        WigForwarder.Result? first = Apply(f);
+        WigForwarder.Result? second = Apply(f);
 
         second!.SkinDuplicateKey.Should().Be(first!.SkinDuplicateKey);
         second.DonorHairHeadPartKeys.Should().BeEquivalentTo(new[] { f.HairHeadPart.FormKey },
@@ -714,7 +727,7 @@ public class WigForwarderTests
     /// (the High Poly NPC Overhaul WNAM pattern) and detects it.</summary>
     private static ArmorAddon AddWnamWigArma(Fixture f, string editorId = "0SkinWigAddon")
     {
-        var arma = f.DonorMod.ArmorAddons.AddNew();
+        ArmorAddon arma = f.DonorMod.ArmorAddons.AddNew();
         arma.EditorID = editorId;
         arma.BodyTemplate = new BodyTemplate { FirstPersonFlags = BipedObjectFlag.Hair };
         f.SkinArmor.Armature.Add(arma.ToLink());
@@ -731,14 +744,14 @@ public class WigForwarderTests
     [Fact]
     public void ConvertedWnamWigStrips_RemoveTheArmaFromTheSkinDuplicate()
     {
-        var f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None);
-        var wigArma = AddWnamWigArma(f);
+        Fixture f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None);
+        ArmorAddon wigArma = AddWnamWigArma(f);
 
-        var result = ApplyWithStrips(f, new[] { wigArma.FormKey });
+        WigForwarder.Result? result = ApplyWithStrips(f, new[] { wigArma.FormKey });
 
         result.Should().NotBeNull("the converter's strip set alone must trigger the skin duplicate");
         result!.SkinDuplicateKey.Should().NotBeNull();
-        var dup = f.OutputMod.Armors.Single(a => a.FormKey == result.SkinDuplicateKey);
+        Armor dup = f.OutputMod.Armors.Single(a => a.FormKey == result.SkinDuplicateKey);
         dup.Armature.Select(a => a.FormKey).Should().NotContain(wigArma.FormKey,
             "the converted skin wig would double-render against the baked shapes");
         dup.Armature.Select(a => a.FormKey).Should().Contain(f.SkinArma.FormKey,
@@ -749,14 +762,14 @@ public class WigForwarderTests
     [Fact]
     public void ConvertedWigStrips_ComposeWithAntlerRemove_OnOneSharedDuplicate()
     {
-        var f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.Remove, wnamBakedAntler: true);
-        var wigArma = AddWnamWigArma(f);
+        Fixture f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.Remove, wnamBakedAntler: true);
+        ArmorAddon wigArma = AddWnamWigArma(f);
 
-        var result = ApplyWithStrips(f, new[] { wigArma.FormKey });
+        WigForwarder.Result? result = ApplyWithStrips(f, new[] { wigArma.FormKey });
 
         result!.SkinDuplicateKey.Should().NotBeNull();
         f.OutputMod.Armors.Should().HaveCount(1, "both removals share the ONE WNAM duplicate");
-        var dup = f.OutputMod.Armors.First();
+        Armor dup = f.OutputMod.Armors.First();
         dup.Armature.Select(a => a.FormKey).Should().NotContain(wigArma.FormKey);
         dup.Armature.Select(a => a.FormKey).Should().NotContain(f.WnamAntlerArma!.FormKey);
         dup.Armature.Select(a => a.FormKey).Should().Contain(f.SkinArma.FormKey);
@@ -765,11 +778,11 @@ public class WigForwarderTests
     [Fact]
     public void ConvertedWigStrips_DistinctSets_ProduceDistinctCacheEntries()
     {
-        var f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None);
-        var wigArma = AddWnamWigArma(f);
+        Fixture f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None);
+        ArmorAddon wigArma = AddWnamWigArma(f);
 
-        var stripped = ApplyWithStrips(f, new[] { wigArma.FormKey });
-        var unstripped = ApplyWithStrips(f, null, includeOutfit: true);
+        WigForwarder.Result? stripped = ApplyWithStrips(f, new[] { wigArma.FormKey });
+        WigForwarder.Result? unstripped = ApplyWithStrips(f, null, includeOutfit: true);
 
         stripped!.SkinDuplicateKey.Should().NotBeNull();
         (unstripped?.SkinDuplicateKey).Should().NotBe(stripped.SkinDuplicateKey,
@@ -779,10 +792,10 @@ public class WigForwarderTests
     [Fact]
     public void ConvertedWigStrips_StaleKey_DoesNothing()
     {
-        var f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None);
-        var unrelated = MutagenFixtures.Fk("0FFFFF:Other.esp");
+        Fixture f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None);
+        FormKey unrelated = MutagenFixtures.Fk("0FFFFF:Other.esp");
 
-        var result = ApplyWithStrips(f, new[] { unrelated });
+        WigForwarder.Result? result = ApplyWithStrips(f, new[] { unrelated });
 
         result.Should().BeNull("a key not present in the WNAM's armature is ignored (intersection guard)");
         f.OutputMod.Armors.Should().BeEmpty();
@@ -791,9 +804,9 @@ public class WigForwarderTests
     [Fact]
     public void ConvertedWigStrips_NoWnamDonor_DoesNothing()
     {
-        var f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None, donorHasWnam: false);
+        Fixture f = Make(WigHandlingMode.ConvertToHeadParts, AntlerHandlingMode.None, donorHasWnam: false);
 
-        var result = ApplyWithStrips(f, new[] { MutagenFixtures.Fk("000B10:FoxGloveAuri.esp") });
+        WigForwarder.Result? result = ApplyWithStrips(f, new[] { MutagenFixtures.Fk("000B10:FoxGloveAuri.esp") });
 
         result.Should().BeNull();
         f.OutputMod.Armors.Should().BeEmpty();
@@ -802,16 +815,16 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToOutfit_WnamWig_MintsWigArmor_AddsToOutfit_StripsFromSkin()
     {
-        var f = Make(WigHandlingMode.ForwardToOutfit, AntlerHandlingMode.None);
-        var wigArma = AddWnamWigArma(f);
+        Fixture f = Make(WigHandlingMode.ForwardToOutfit, AntlerHandlingMode.None);
+        ArmorAddon wigArma = AddWnamWigArma(f);
 
-        var result = Apply(f, mergeIn: false, includeOutfit: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false, includeOutfit: false);
 
         result.Should().NotBeNull();
 
         // The minted wearable wig ARMO: Armature = the skin's wig ARMA, BOD2
         // slots copied from it, non-playable clothing.
-        var minted = f.OutputMod.Armors.Single(a => a.EditorID == "NPC2WigArmor_0SkinWigAddon");
+        Armor minted = f.OutputMod.Armors.Single(a => a.EditorID == "NPC2WigArmor_0SkinWigAddon");
         minted.Armature.Select(a => a.FormKey).Should().BeEquivalentTo(new[] { wigArma.FormKey });
         minted.BodyTemplate.Should().NotBeNull();
         minted.BodyTemplate!.FirstPersonFlags.Should().Be(BipedObjectFlag.Hair);
@@ -821,12 +834,12 @@ public class WigForwarderTests
         // It rides the forwarded outfit (authored wig-only outfit here — the
         // fixture env has no effective outfit) alongside the outfit wig ARMO.
         result!.OutfitDuplicateKey.Should().NotBeNull();
-        var outfit = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey);
+        Outfit outfit = f.OutputMod.Outfits.Single(o => o.FormKey == result.OutfitDuplicateKey);
         outfit.Items!.Select(i => i.FormKey).Should().Contain(minted.FormKey);
 
         // And the ARMA comes OFF the skin duplicate.
         result.SkinDuplicateKey.Should().NotBeNull("the relocated ARMA must be stripped from the WNAM");
-        var skinDup = f.OutputMod.Armors.Single(a => a.FormKey == result.SkinDuplicateKey);
+        Armor skinDup = f.OutputMod.Armors.Single(a => a.FormKey == result.SkinDuplicateKey);
         skinDup.Armature.Select(a => a.FormKey).Should().NotContain(wigArma.FormKey);
         skinDup.Armature.Select(a => a.FormKey).Should().Contain(f.SkinArma.FormKey);
     }
@@ -834,7 +847,7 @@ public class WigForwarderTests
     [Fact]
     public void ForwardToOutfit_WnamWig_MintReusedAcrossNpcsSharingTheSkin()
     {
-        var f = Make(WigHandlingMode.ForwardToOutfit, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToOutfit, AntlerHandlingMode.None);
         AddWnamWigArma(f);
 
         Apply(f, mergeIn: false);
@@ -851,13 +864,13 @@ public class WigForwarderTests
         // wearable ARMO. (Hair removal DOES happen here, but via the outfit wig's own transfer —
         // ForwardToSkin_SkinCarriedWigOnly_RemovesTheClashingHair covers the case where the skin
         // wig is the only one.)
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
-        var wigArma = AddWnamWigArma(f);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        ArmorAddon wigArma = AddWnamWigArma(f);
 
-        var result = Apply(f, mergeIn: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false);
 
         result!.SkinDuplicateKey.Should().NotBeNull("the OUTFIT wig still forwards to the skin");
-        var dup = f.OutputMod.Armors.Single(a => a.FormKey == result.SkinDuplicateKey);
+        Armor dup = f.OutputMod.Armors.Single(a => a.FormKey == result.SkinDuplicateKey);
         dup.Armature.Select(a => a.FormKey).Should().Contain(wigArma.FormKey,
             "the skin-carried wig ARMA stays exactly where it is");
         f.OutputMod.Armors.Should().NotContain(a => a.EditorID!.StartsWith("NPC2WigArmor_"));
@@ -872,11 +885,11 @@ public class WigForwarderTests
         // transfersHairSlot never fires. The CLASH it guards against is still real: a skin-carried
         // hair-slot wig does not suppress head-part hair the way an equipped one does, so both
         // meshes render. The removal has to key off the wig set the skin ALREADY carries.
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
         f.ModSetting.DetectedWigArmors.Clear();
-        var wigArma = AddWnamWigArma(f);
+        ArmorAddon wigArma = AddWnamWigArma(f);
 
-        var result = Apply(f, mergeIn: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false);
 
         result.Should().NotBeNull("hair removal alone is enough work to report");
         result!.SkinDuplicateKey.Should().BeNull("nothing was transferred, so no duplicate is needed");
@@ -885,7 +898,7 @@ public class WigForwarderTests
 
         // And the record edit lands: removal plus the modeless bald back-fill, without touching
         // WornArmor (ApplyLinksTo leaves it alone when there is no duplicate).
-        var patchNpc = f.OutputMod.Npcs.GetOrAddAsOverride(f.DonorNpc);
+        Npc patchNpc = f.OutputMod.Npcs.GetOrAddAsOverride(f.DonorNpc);
         f.Forwarder.FinalizeNpcRecord(result, patchNpc, "TestNpc", (_, _, _) => { });
 
         var eids = patchNpc.HeadParts
@@ -906,16 +919,16 @@ public class WigForwarderTests
         // The slot gate. A skin-carried piece flagged as a wig but occupying a NON-hair slot does
         // not replace the NPC's hair, so removing the head part would simply bald them. Mirrors
         // BuildSkinDuplicate's transfersHairSlot test, which is why both use BipedObjectFlag.Hair.
-        var f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
+        Fixture f = Make(WigHandlingMode.ForwardToSkin, AntlerHandlingMode.None);
         f.ModSetting.DetectedWigArmors.Clear();
 
-        var circletArma = f.DonorMod.ArmorAddons.AddNew();
+        ArmorAddon circletArma = f.DonorMod.ArmorAddons.AddNew();
         circletArma.EditorID = "0SkinCircletAddon";
         circletArma.BodyTemplate = new BodyTemplate { FirstPersonFlags = BipedObjectFlag.Circlet };
         f.SkinArmor.Armature.Add(circletArma.ToLink());
         f.ModSetting.DetectedWigArmatures.Add(circletArma.FormKey);
 
-        var result = Apply(f, mergeIn: false);
+        WigForwarder.Result? result = Apply(f, mergeIn: false);
 
         (result?.DonorHairHeadPartKeys ?? new HashSet<FormKey>()).Should().BeEmpty(
             "a circlet-slot piece supplies no hair, so removing the NPC's would leave them bald");

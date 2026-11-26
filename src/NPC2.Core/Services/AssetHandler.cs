@@ -1,11 +1,10 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.IO;
-using System.Security.Policy;
+using System.Text.RegularExpressions;
 using Mutagen.Bethesda;
-using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Assets;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
@@ -22,27 +21,27 @@ public class AssetHandler : OptionalUIModule
     private readonly Lazy<IRunLog> _runVM;
     private readonly SurrogateNpcRegistry _surrogates;
     private readonly Settings _settings;
-    
-    private bool _copyExtraTexturesInNifs = true;
-    private bool _getMissingExtraAssetsFromAvailableWinners = true;
-    private bool _suppressAllMissingFileWarnings = false;
-    private bool _suppressKnownMissingFileWarnings = true;
-    
-    private Dictionary<string, Dictionary<string, HashSet<string>>> _modContentPaths = new();
+
+    private readonly bool _copyExtraTexturesInNifs = true;
+    private readonly bool _getMissingExtraAssetsFromAvailableWinners = true;
+    private readonly bool _suppressAllMissingFileWarnings = false;
+    private readonly bool _suppressKnownMissingFileWarnings = true;
+
+    private readonly Dictionary<string, Dictionary<string, HashSet<string>>> _modContentPaths = new();
     public const string GameDataKey = "GameData";
-    
+
     // This dictionary will store destination paths and their corresponding error messages
     // for copy operations that fail because the file is in use.
     private readonly ConcurrentDictionary<string, string> _potentialCopyFailures = new(StringComparer.OrdinalIgnoreCase);
 
-    
+
     private HashSet<string> _pathsToIgnore = new();
 
-    private Dictionary<string, HashSet<string>>
+    private readonly Dictionary<string, HashSet<string>>
         _warningsToSuppress = new(); // Key: Plugin Name (lowercase), Value: Set of paths
 
     private HashSet<string> _warningsToSuppress_Global = new();
-    
+
     // This dictionary tracks all requested asset operations to ensure each asset is processed only once.
     // The key is the asset's relative path, and the value is the task that handles its processing.
     private readonly ConcurrentDictionary<string, Task> _processedAssetTasks = new(StringComparer.OrdinalIgnoreCase);
@@ -176,7 +175,7 @@ public class AssetHandler : OptionalUIModule
         FaceGenLadderDiag.Reset();   // opt-in per-run FaceGen ladder report (no-op unless enabled)
         LoadAuxiliaryFiles();
     }
-    
+
     /// <summary>
     /// Iterates through any copy failures that were cached due to "file in use" errors.
     /// Logs an error only if the destination file does not exist after all operations are complete.
@@ -185,7 +184,7 @@ public class AssetHandler : OptionalUIModule
     {
         AppendLog("Verifying final asset integrity...", false, true);
         int loggedErrors = 0;
-        foreach (var failure in _potentialCopyFailures)
+        foreach (KeyValuePair<string, string> failure in _potentialCopyFailures)
         {
             // Check if the file STILL doesn't exist. If so, it's a real failure.
             if (!File.Exists(failure.Key))
@@ -204,7 +203,7 @@ public class AssetHandler : OptionalUIModule
             AppendLog("Verification complete. All assets copied successfully.", false, true);
         }
     }
-    
+
     /// <summary>
     /// Checks if a given folder path for a specific mod display name has been successfully cached.
     /// This relies on the cache built by PopulateExistingFilePathsAsync, avoiding redundant disk I/O.
@@ -214,7 +213,7 @@ public class AssetHandler : OptionalUIModule
     /// <returns>True if the folder path exists as a key in the cache for the given mod.</returns>
     public bool IsModFolderPathCached(string modDisplayName, string folderPath)
     {
-        return _modContentPaths.TryGetValue(modDisplayName, out var modFolders) && modFolders.ContainsKey(folderPath);
+        return _modContentPaths.TryGetValue(modDisplayName, out Dictionary<string, HashSet<string>>? modFolders) && modFolders.ContainsKey(folderPath);
     }
 
     public async Task PopulateExistingFilePathsAsync(IEnumerable<ModSetting> mods)
@@ -233,12 +232,12 @@ public class AssetHandler : OptionalUIModule
         // and lets the UI update with any log messages that were sent before this call.
         await Task.Run(() =>
         {
-            foreach (var mod in modSnapshot)
+            foreach ((string DisplayName, List<string> Folders) mod in modSnapshot)
             {
                 var subDict = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
                 _modContentPaths.Add(mod.DisplayName, subDict);
 
-                foreach (var dataFolder in mod.Folders)
+                foreach (string? dataFolder in mod.Folders)
                 {
                     if (Directory.Exists(dataFolder))
                     {
@@ -270,24 +269,24 @@ public class AssetHandler : OptionalUIModule
         });
     }
 
-    
+
     public bool FileExists(string path, string modName, string dataFolder)
     {
         // This check is now O(1) instead of O(N)
-        if (_modContentPaths.TryGetValue(modName, out var modFolders) &&
-            modFolders.TryGetValue(dataFolder, out var files) &&
+        if (_modContentPaths.TryGetValue(modName, out Dictionary<string, HashSet<string>>? modFolders) &&
+            modFolders.TryGetValue(dataFolder, out HashSet<string>? files) &&
             files.Contains(path))
         {
             return true;
         }
         return false;
     }
-    
+
     public bool FileExists(string path, string modName)
     {
-        if (_modContentPaths.TryGetValue(modName, out var modFolders))
+        if (_modContentPaths.TryGetValue(modName, out Dictionary<string, HashSet<string>>? modFolders))
         {
-            foreach (var entry in modFolders)
+            foreach (KeyValuePair<string, HashSet<string>> entry in modFolders)
             {
                 // This check is now O(1) instead of O(N)
                 if (entry.Value.Contains(path))
@@ -298,12 +297,12 @@ public class AssetHandler : OptionalUIModule
         }
         return false;
     }
-    
+
     public bool FileExists(string path)
     {
-        foreach (var modEntry in _modContentPaths.Values)
+        foreach (Dictionary<string, HashSet<string>> modEntry in _modContentPaths.Values)
         {
-            foreach (var folderEntry in modEntry.Values)
+            foreach (HashSet<string> folderEntry in modEntry.Values)
             {
                 // This check is now O(1) instead of O(N)
                 if (folderEntry.Contains(path))
@@ -315,10 +314,10 @@ public class AssetHandler : OptionalUIModule
 
         return false;
     }
-    
+
     public bool AssetExists(string relativePath, ModSetting modSetting)
     {
-        var (sourceType, _, _) = FindAssetSource(relativePath, modSetting);
+        (AssetSourceType sourceType, string _, string _) = FindAssetSource(relativePath, modSetting);
         return sourceType != AssetSourceType.NotFound;
     }
 
@@ -331,7 +330,7 @@ public class AssetHandler : OptionalUIModule
     /// <summary>How (or whether) a mod supplies an asset, as the ladder's public presence enum.</summary>
     public FaceGenAssetPresence GetAssetPresence(string relativePath, ModSetting modSetting)
     {
-        var (sourceType, _, _) = FindAssetSource(relativePath, modSetting);
+        (AssetSourceType sourceType, string _, string _) = FindAssetSource(relativePath, modSetting);
         return sourceType switch
         {
             AssetSourceType.LooseFile => FaceGenAssetPresence.LooseFile,
@@ -354,13 +353,23 @@ public class AssetHandler : OptionalUIModule
             .Where(ms => ms.CorrespondingModKeys.Contains(originKey))
             .ToList();
 
-        if (candidates.Count == 0) return null;
-        if (candidates.Count == 1) return candidates[0];
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        if (candidates.Count == 1)
+        {
+            return candidates[0];
+        }
 
         if (!string.IsNullOrEmpty(assetRelPathHint))
         {
-            var holder = candidates.FirstOrDefault(ms => AssetExists(assetRelPathHint, ms));
-            if (holder != null) return holder;
+            ModSetting? holder = candidates.FirstOrDefault(ms => AssetExists(assetRelPathHint, ms));
+            if (holder != null)
+            {
+                return holder;
+            }
         }
 
         return candidates.FirstOrDefault(ms => ms.IsAutoGenerated) ?? candidates[0];
@@ -386,7 +395,11 @@ public class AssetHandler : OptionalUIModule
             string dataPath = Path.Combine(_environmentStateProvider.DataFolderPath, rel);
             if (File.Exists(dataPath))
             {
-                if (IsOurOwnPriorOutput(rel, dataPath)) return false;
+                if (IsOurOwnPriorOutput(rel, dataPath))
+                {
+                    return false;
+                }
+
                 ownerModName = DescribeLooseProvider(rel);
                 return true;
             }
@@ -396,9 +409,9 @@ public class AssetHandler : OptionalUIModule
             // An unreadable Data path just falls through to the archive check.
         }
 
-        foreach (var modKey in _environmentStateProvider.LoadOrderModKeys)
+        foreach (ModKey modKey in _environmentStateProvider.LoadOrderModKeys)
         {
-            if (_bsaHandler.FileExists(rel, modKey, out var bsaPath) && bsaPath != null)
+            if (_bsaHandler.FileExists(rel, modKey, out string? bsaPath) && bsaPath != null)
             {
                 ownerModName = Path.GetFileName(bsaPath);
                 return true;
@@ -418,7 +431,7 @@ public class AssetHandler : OptionalUIModule
     /// </summary>
     public async Task<string?> MaterializeAssetAsync(string relativePath, ModSetting modSetting, string tempDir)
     {
-        var (sourceType, sourcePath, bsaPath) = FindAssetSource(relativePath, modSetting);
+        (AssetSourceType sourceType, string? sourcePath, string? bsaPath) = FindAssetSource(relativePath, modSetting);
 
         switch (sourceType)
         {
@@ -431,7 +444,7 @@ public class AssetHandler : OptionalUIModule
                     Directory.CreateDirectory(tempDir);
                     string dest = Path.Combine(tempDir,
                         Guid.NewGuid().ToString("N") + Path.GetExtension(relativePath));
-                    var (ok, _) = await _bsaHandler.ExtractFileAsync(bsaPath, relativePath, dest);
+                    (bool ok, string _) = await _bsaHandler.ExtractFileAsync(bsaPath, relativePath, dest);
                     return ok ? dest : null;
                 }
                 catch
@@ -475,16 +488,16 @@ public class AssetHandler : OptionalUIModule
             // An unreadable Data path just falls through to the archive check.
         }
 
-        foreach (var modKey in _environmentStateProvider.LoadOrderModKeys)
+        foreach (ModKey modKey in _environmentStateProvider.LoadOrderModKeys)
         {
-            if (_bsaHandler.FileExists(rel, modKey, out var bsaPath) && bsaPath != null)
+            if (_bsaHandler.FileExists(rel, modKey, out string? bsaPath) && bsaPath != null)
             {
                 try
                 {
                     Directory.CreateDirectory(tempDir);
                     string dest = Path.Combine(tempDir,
                         Guid.NewGuid().ToString("N") + Path.GetExtension(rel));
-                    var (ok, _) = await _bsaHandler.ExtractFileAsync(bsaPath, rel, dest);
+                    (bool ok, string _) = await _bsaHandler.ExtractFileAsync(bsaPath, rel, dest);
                     return ok ? dest : null;
                 }
                 catch
@@ -517,17 +530,26 @@ public class AssetHandler : OptionalUIModule
     /// currently winning, i.e. the winner is this app's own previous output.</summary>
     private bool IsOurOwnPriorOutput(string relativePath, string winningPath)
     {
-        var outputFolder = _environmentStateProvider.OutputModFolderPath;
-        if (string.IsNullOrWhiteSpace(outputFolder)) return false;
+        string? outputFolder = _environmentStateProvider.OutputModFolderPath;
+        if (string.IsNullOrWhiteSpace(outputFolder))
+        {
+            return false;
+        }
 
         try
         {
             string ourCopy = Path.Combine(outputFolder, relativePath);
-            if (!File.Exists(ourCopy)) return false;
+            if (!File.Exists(ourCopy))
+            {
+                return false;
+            }
 
             var a = new FileInfo(ourCopy);
             var b = new FileInfo(winningPath);
-            if (a.Length != b.Length) return false;
+            if (a.Length != b.Length)
+            {
+                return false;
+            }
 
             return File.ReadAllBytes(ourCopy).AsSpan().SequenceEqual(File.ReadAllBytes(winningPath));
         }
@@ -547,9 +569,21 @@ public class AssetHandler : OptionalUIModule
     /// </summary>
     private void RegisterRuntimeDependencyCandidate(string relativePath, ModSetting modSetting, AssetRequestContext ctx)
     {
-        if (string.IsNullOrWhiteSpace(relativePath)) return;
-        if (Path.IsPathRooted(relativePath)) return;
-        if (ctx.Reason != null && ctx.Reason.StartsWith("FaceGen", StringComparison.OrdinalIgnoreCase)) return;
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            return;
+        }
+
+        if (Path.IsPathRooted(relativePath))
+        {
+            return;
+        }
+
+        if (ctx.Reason != null && ctx.Reason.StartsWith("FaceGen", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
         _runtimeDependencyCandidates.TryAdd(relativePath, (ctx, modSetting.DisplayName));
     }
 
@@ -560,8 +594,16 @@ public class AssetHandler : OptionalUIModule
     /// </summary>
     private void RegisterPendingDependencyNifScan(string destAbsolutePath, ModSetting modSetting, AssetRequestContext ctx)
     {
-        if (string.IsNullOrWhiteSpace(destAbsolutePath)) return;
-        if (!destAbsolutePath.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) return;
+        if (string.IsNullOrWhiteSpace(destAbsolutePath))
+        {
+            return;
+        }
+
+        if (!destAbsolutePath.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
         _pendingDependencyNifScans.TryAdd(destAbsolutePath, (ctx, modSetting.DisplayName));
     }
 
@@ -570,13 +612,21 @@ public class AssetHandler : OptionalUIModule
     /// the environment does not change mid-patch.</summary>
     private IReadOnlyList<ModKey> GetEnabledLoadOrderKeysAscending()
     {
-        var cached = _enabledLoadOrderKeysCache;
-        if (cached != null) return cached;
-        var loadOrder = _environmentStateProvider.LoadOrder;
-        var keys = loadOrder == null
+        IReadOnlyList<ModKey>? cached = _enabledLoadOrderKeysCache;
+        if (cached != null)
+        {
+            return cached;
+        }
+
+        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _environmentStateProvider.LoadOrder;
+        IReadOnlyList<ModKey> keys = loadOrder == null
             ? (IReadOnlyList<ModKey>)Array.Empty<ModKey>()
             : loadOrder.ListedOrder.Where(l => l.Enabled).Select(l => l.ModKey).ToList();
-        if (keys.Count > 0) _enabledLoadOrderKeysCache = keys;
+        if (keys.Count > 0)
+        {
+            _enabledLoadOrderKeysCache = keys;
+        }
+
         return keys;
     }
 
@@ -592,12 +642,24 @@ public class AssetHandler : OptionalUIModule
     /// </summary>
     private void EnsureLoadOrderArchivesIndexedForRun()
     {
-        if (_loadOrderArchivesIndexedForRun) return;
+        if (_loadOrderArchivesIndexedForRun)
+        {
+            return;
+        }
+
         lock (_dependencyStateLock)
         {
-            if (_loadOrderArchivesIndexedForRun) return;
-            var enabledKeys = GetEnabledLoadOrderKeysAscending();
-            if (enabledKeys.Count == 0) return; // environment unresolved — let a later call retry
+            if (_loadOrderArchivesIndexedForRun)
+            {
+                return;
+            }
+
+            IReadOnlyList<ModKey> enabledKeys = GetEnabledLoadOrderKeysAscending();
+            if (enabledKeys.Count == 0)
+            {
+                return; // environment unresolved — let a later call retry
+            }
+
             var toIndex = enabledKeys
                 .Where(k => !_environmentStateProvider.BaseGamePlugins.Contains(k))
                 .Where(k => !_environmentStateProvider.CreationClubPlugins.Contains(k))
@@ -650,22 +712,29 @@ public class AssetHandler : OptionalUIModule
     public async Task<RuntimeDependencyReport> ResolveRuntimeDependenciesAsync(string outputBasePath)
     {
         // Drain pending NIF scans first so their embedded references enter the pool.
-        foreach (var key in _pendingDependencyNifScans.Keys.ToList())
+        foreach (string? key in _pendingDependencyNifScans.Keys.ToList())
         {
-            if (!_pendingDependencyNifScans.TryRemove(key, out var pending)) continue;
+            if (!_pendingDependencyNifScans.TryRemove(key, out (AssetRequestContext Ctx, string ModName) pending))
+            {
+                continue;
+            }
+
             RegisterEmbeddedNifReferenceCandidates(key, pending.ModName, pending.Ctx);
         }
 
-        if (_runtimeDependencyCandidates.IsEmpty) return _runtimeDependencies;
+        if (_runtimeDependencyCandidates.IsEmpty)
+        {
+            return _runtimeDependencies;
+        }
 
         EnsureLoadOrderArchivesIndexedForRun();
-        var enabledKeys = GetEnabledLoadOrderKeysAscending();
+        IReadOnlyList<ModKey> enabledKeys = GetEnabledLoadOrderKeysAscending();
         string dataFolder = _environmentStateProvider.DataFolderPath;
-        var baseGamePlugins = _environmentStateProvider.BaseGamePlugins;
-        var outputKey = _environmentStateProvider.OutputMod.ModKey;
+        HashSet<ModKey> baseGamePlugins = _environmentStateProvider.BaseGamePlugins;
+        ModKey outputKey = _environmentStateProvider.OutputMod.ModKey;
 
         string? scanTempDir = null;
-        var report = _runtimeDependencies;
+        RuntimeDependencyReport report = _runtimeDependencies;
         var processed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var queue = new Queue<string>(_runtimeDependencyCandidates.Keys);
 
@@ -673,17 +742,30 @@ public class AssetHandler : OptionalUIModule
         {
             while (queue.Count > 0)
             {
-                var rel = queue.Dequeue();
-                if (!processed.Add(rel)) continue;
-                if (!_runtimeDependencyCandidates.TryGetValue(rel, out var candidate)) continue;
+                string rel = queue.Dequeue();
+                if (!processed.Add(rel))
+                {
+                    continue;
+                }
+
+                if (!_runtimeDependencyCandidates.TryGetValue(rel, out (AssetRequestContext Ctx, string ModName) candidate))
+                {
+                    continue;
+                }
 
                 // Some mod DID deliver this exact path into the output after the miss that
                 // registered it (two mods sharing a path) — no dependency.
                 string destAbs = Path.Combine(outputBasePath, rel);
-                if (_claimedDestinations.ContainsKey(destAbs)) continue;
+                if (_claimedDestinations.ContainsKey(destAbs))
+                {
+                    continue;
+                }
 
                 // Already classified by an earlier batch.
-                if (report.LooseFiles.Contains(rel) || report.Unresolved.Contains(rel)) continue;
+                if (report.LooseFiles.Contains(rel) || report.Unresolved.Contains(rel))
+                {
+                    continue;
+                }
 
                 string? scanSourcePath = null;
 
@@ -707,7 +789,7 @@ public class AssetHandler : OptionalUIModule
                 }
                 else
                 {
-                    var winner = _bsaHandler.LocateWinningEnabledArchive(rel, enabledKeys);
+                    (ModKey ModKey, string BsaPath)? winner = _bsaHandler.LocateWinningEnabledArchive(rel, enabledKeys);
                     if (winner == null)
                     {
                         report.Unresolved.Add(rel);
@@ -724,7 +806,7 @@ public class AssetHandler : OptionalUIModule
                     if (!baseGamePlugins.Contains(winner.Value.ModKey) &&
                         !winner.Value.ModKey.Equals(outputKey))
                     {
-                        if (!report.ArchiveMasters.TryGetValue(winner.Value.ModKey, out var info))
+                        if (!report.ArchiveMasters.TryGetValue(winner.Value.ModKey, out ArchiveDependencyInfo? info))
                         {
                             info = new ArchiveDependencyInfo();
                             report.ArchiveMasters[winner.Value.ModKey] = info;
@@ -742,8 +824,11 @@ public class AssetHandler : OptionalUIModule
                             Directory.CreateDirectory(scanTempDir);
                             string dest = Path.Combine(scanTempDir,
                                 Guid.NewGuid().ToString("N") + ".nif");
-                            var (ok, _) = await _bsaHandler.ExtractFileAsync(winner.Value.BsaPath, rel, dest);
-                            if (ok) scanSourcePath = dest;
+                            (bool ok, string _) = await _bsaHandler.ExtractFileAsync(winner.Value.BsaPath, rel, dest);
+                            if (ok)
+                            {
+                                scanSourcePath = dest;
+                            }
                         }
                         catch
                         {
@@ -757,9 +842,12 @@ public class AssetHandler : OptionalUIModule
                 if (scanSourcePath != null && rel.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
                 {
                     RegisterEmbeddedNifReferenceCandidates(scanSourcePath, candidate.ModName, candidate.Ctx);
-                    foreach (var key in _runtimeDependencyCandidates.Keys)
+                    foreach (string key in _runtimeDependencyCandidates.Keys)
                     {
-                        if (!processed.Contains(key)) queue.Enqueue(key);
+                        if (!processed.Contains(key))
+                        {
+                            queue.Enqueue(key);
+                        }
                     }
                 }
             }
@@ -785,21 +873,24 @@ public class AssetHandler : OptionalUIModule
     {
         try
         {
-            if (!File.Exists(nifDiskPath)) return;
-
-            var texCtx = ctx.WithReason("NifTexture", Path.GetFileName(nifDiskPath));
-            foreach (var tex in NifHandler.GetExtraTexturesFromNif(nifDiskPath))
+            if (!File.Exists(nifDiskPath))
             {
-                if (Auxilliary.TryRegularizePath(tex, out var rel) && !string.IsNullOrWhiteSpace(rel))
+                return;
+            }
+
+            AssetRequestContext texCtx = ctx.WithReason("NifTexture", Path.GetFileName(nifDiskPath));
+            foreach (string tex in NifHandler.GetExtraTexturesFromNif(nifDiskPath))
+            {
+                if (Auxilliary.TryRegularizePath(tex, out string? rel) && !string.IsNullOrWhiteSpace(rel))
                 {
                     _runtimeDependencyCandidates.TryAdd(rel, (texCtx, modName));
                 }
             }
 
-            var xmlCtx = ctx.WithReason("SmpXml", Path.GetFileName(nifDiskPath));
-            foreach (var raw in NifHandler.GetPhysicsXmlPathsFromNif(nifDiskPath))
+            AssetRequestContext xmlCtx = ctx.WithReason("SmpXml", Path.GetFileName(nifDiskPath));
+            foreach (string raw in NifHandler.GetPhysicsXmlPathsFromNif(nifDiskPath))
             {
-                if (TryNormalizePhysicsXmlPath(raw, nifDiskPath, out var xmlRel) &&
+                if (TryNormalizePhysicsXmlPath(raw, nifDiskPath, out string? xmlRel) &&
                     !string.IsNullOrWhiteSpace(xmlRel))
                 {
                     _runtimeDependencyCandidates.TryAdd(xmlRel, (xmlCtx, modName));
@@ -818,12 +909,15 @@ public class AssetHandler : OptionalUIModule
     /// Only the folder name is needed, so this stops at the first match.</summary>
     private string? DescribeLooseProvider(string relativePath)
     {
-        var modsFolder = _settings.ModsFolder;
-        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder)) return null;
+        string modsFolder = _settings.ModsFolder;
+        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder))
+        {
+            return null;
+        }
 
         try
         {
-            foreach (var dir in Directory.EnumerateDirectories(modsFolder))
+            foreach (string dir in Directory.EnumerateDirectories(modsFolder))
             {
                 if (File.Exists(Path.Combine(dir, relativePath)))
                 {
@@ -838,13 +932,13 @@ public class AssetHandler : OptionalUIModule
 
         return null;
     }
-    
-    static string RegularizeOrSelf(string path)
+
+    private static string RegularizeOrSelf(string path)
     {
-        Auxilliary.TryRegularizePath(path, out var rel);
+        Auxilliary.TryRegularizePath(path, out string? rel);
         return rel;
     }
-    
+
     /// <summary>
     /// Returns a task that will complete when all scheduled asset operations have finished.
     /// </summary>
@@ -907,7 +1001,7 @@ public class AssetHandler : OptionalUIModule
                 if (!modSetting.OverwriteBaseGameAssets &&
                     !string.Equals(ctx.Reason, "FaceGen", StringComparison.OrdinalIgnoreCase))
                 {
-                    var vanillaAssetPaths = await _bsaHandler.GetVanillaAssetPathsAsync();
+                    IReadOnlySet<string> vanillaAssetPaths = await _bsaHandler.GetVanillaAssetPathsAsync();
                     if (ShouldSkipAsBaseGameOverwrite(destRel, ctx.Reason,
                             modSetting.OverwriteBaseGameAssets, vanillaAssetPaths))
                     {
@@ -917,7 +1011,7 @@ public class AssetHandler : OptionalUIModule
                     }
                 }
 
-                var (sourceType, sourcePath, bsaPath) =
+                (AssetSourceType sourceType, string? sourcePath, string? bsaPath) =
                     explicitSourceAbsolutePath != null && File.Exists(explicitSourceAbsolutePath)
                         ? (AssetSourceType.LooseFile, explicitSourceAbsolutePath, string.Empty)
                         : FindAssetSource(relativePath, modSetting);
@@ -1039,7 +1133,7 @@ public class AssetHandler : OptionalUIModule
                         case AssetSourceType.BsaFile:
                             // For BSAs, we must extract first, then analyze the extracted file.
                             // The original sequential logic is still best here.
-                            var (extractOk, extractError) = await _bsaHandler.ExtractFileAsync(bsaPath, relativePath, destPath);
+                            (bool extractOk, string? extractError) = await _bsaHandler.ExtractFileAsync(bsaPath, relativePath, destPath);
                             if (extractOk)
                             {
                                 if (isolationModTag != null && modSetting.CopyAssets)
@@ -1094,7 +1188,7 @@ public class AssetHandler : OptionalUIModule
             }
         }));
     }
-    
+
     /// <summary>
     /// The authoritative base-game-overwrite skip decision (see RequestAssetCopyAsync): true when
     /// the destination path would overwrite a base game / Creation Club asset path, the source
@@ -1106,9 +1200,21 @@ public class AssetHandler : OptionalUIModule
     public static bool ShouldSkipAsBaseGameOverwrite(string destRelPath, string reason,
         bool overwriteBaseGameAssets, IReadOnlySet<string> vanillaAssetPaths)
     {
-        if (overwriteBaseGameAssets) return false;
-        if (string.Equals(reason, "FaceGen", StringComparison.OrdinalIgnoreCase)) return false;
-        if (Auxilliary.IsFaceGenPath(destRelPath)) return false;
+        if (overwriteBaseGameAssets)
+        {
+            return false;
+        }
+
+        if (string.Equals(reason, "FaceGen", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (Auxilliary.IsFaceGenPath(destRelPath))
+        {
+            return false;
+        }
+
         return vanillaAssetPaths.Contains(destRelPath.Replace('/', '\\'));
     }
 
@@ -1173,18 +1279,18 @@ public class AssetHandler : OptionalUIModule
             !copiedNifPath.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(sourceFaceTintSubPath, destinationFaceTintSubPath,
                 StringComparison.OrdinalIgnoreCase) ||
-            !Auxilliary.TryRegularizePath(sourceFaceTintSubPath, out var regularizedSource) ||
+            !Auxilliary.TryRegularizePath(sourceFaceTintSubPath, out string? regularizedSource) ||
             string.IsNullOrWhiteSpace(regularizedSource))
         {
             return 0;
         }
 
         var remap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (_, texturePaths, _) in NifHandler.GetTexturesByShape(copiedNifPath))
+        foreach ((string _, IReadOnlyList<string>? texturePaths, bool _) in NifHandler.GetTexturesByShape(copiedNifPath))
         {
-            foreach (var storedPath in texturePaths)
+            foreach (string storedPath in texturePaths)
             {
-                if (Auxilliary.TryRegularizePath(storedPath, out var regularizedStored) &&
+                if (Auxilliary.TryRegularizePath(storedPath, out string? regularizedStored) &&
                     string.Equals(regularizedStored, regularizedSource, StringComparison.OrdinalIgnoreCase))
                 {
                     remap[storedPath] = destinationFaceTintSubPath;
@@ -1205,7 +1311,10 @@ public class AssetHandler : OptionalUIModule
     private void RewriteAndRecordFaceTint(string copiedNifDestPath, string destRelativePath,
         string sourceFaceTintSubPath, string? destinationFaceTintSubPath)
     {
-        if (string.IsNullOrWhiteSpace(destinationFaceTintSubPath)) return;
+        if (string.IsNullOrWhiteSpace(destinationFaceTintSubPath))
+        {
+            return;
+        }
 
         int rewritten = RewriteCopiedFaceTintPath(copiedNifDestPath, sourceFaceTintSubPath,
             destinationFaceTintSubPath, msg => AppendLog("      " + msg, true, true));
@@ -1234,9 +1343,13 @@ public class AssetHandler : OptionalUIModule
     /// DisplayName so every NPC in a batch lands in the same folder.</summary>
     public static string IsolationTagFor(ModSetting modSetting)
     {
-        var invalid = Path.GetInvalidFileNameChars();
-        var tag = new string(modSetting.DisplayName.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
-        if (tag.Length > 40) tag = tag.Substring(0, 40).TrimEnd();
+        char[] invalid = Path.GetInvalidFileNameChars();
+        string tag = new string(modSetting.DisplayName.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+        if (tag.Length > 40)
+        {
+            tag = tag.Substring(0, 40).TrimEnd();
+        }
+
         return tag.Length == 0 ? "Mod" : tag;
     }
 
@@ -1245,7 +1358,7 @@ public class AssetHandler : OptionalUIModule
     /// same insertion.</summary>
     public static string InsertIsolationPrefix(string dataRelativePath, string modTag)
     {
-        var sep = dataRelativePath.IndexOf(Path.DirectorySeparatorChar);
+        int sep = dataRelativePath.IndexOf(Path.DirectorySeparatorChar);
         if (sep <= 0)
         {
             return Path.Combine(IsolationRootFolderName, modTag, dataRelativePath);
@@ -1278,15 +1391,19 @@ public class AssetHandler : OptionalUIModule
         ModSetting modSetting, string outputBasePath, FormKey targetNpcFormKey,
         INpcGetter appearanceNpcRecord, string npcIdentifier)
     {
-        var modTag = IsolationTagFor(modSetting);
-        var (_, faceTintSubPath) = Auxilliary.GetFaceGenSubPathStrings(appearanceNpcRecord.FormKey, true);
+        string modTag = IsolationTagFor(modSetting);
+        (string _, string? faceTintSubPath) = Auxilliary.GetFaceGenSubPathStrings(appearanceNpcRecord.FormKey, true);
 
-        foreach (var record in duplicatedRecords)
+        foreach (IMajorRecord record in duplicatedRecords)
         {
-            foreach (var link in record.EnumerateListedAssetLinks())
+            foreach (IAssetLink link in record.EnumerateListedAssetLinks())
             {
-                if (link.IsNull) continue;
-                if (!Auxilliary.TryRegularizePath(link.DataRelativePath.Path, out var rel) ||
+                if (link.IsNull)
+                {
+                    continue;
+                }
+
+                if (!Auxilliary.TryRegularizePath(link.DataRelativePath.Path, out string? rel) ||
                     string.IsNullOrWhiteSpace(rel))
                 {
                     continue;
@@ -1297,7 +1414,7 @@ public class AssetHandler : OptionalUIModule
                     continue; // Not the mod's file: the shared path resolves from the load order.
                 }
 
-                var isolatedRel = InsertIsolationPrefix(rel, modTag);
+                string isolatedRel = InsertIsolationPrefix(rel, modTag);
                 var ctx = new AssetRequestContext(npcIdentifier, targetNpcFormKey,
                     appearanceNpcRecord.FormKey, appearanceNpcRecord.EditorID, "IsolatedRef",
                     $"{record.Registration.Name} '{record.EditorID}' ({record.FormKey})");
@@ -1310,9 +1427,14 @@ public class AssetHandler : OptionalUIModule
                 // AddCorrespondingNumericalNifPaths).
                 string? siblingRel = null;
                 if (rel.EndsWith("_0.nif", StringComparison.OrdinalIgnoreCase))
+                {
                     siblingRel = rel.Substring(0, rel.Length - 6) + "_1.nif";
+                }
                 else if (rel.EndsWith("_1.nif", StringComparison.OrdinalIgnoreCase))
+                {
                     siblingRel = rel.Substring(0, rel.Length - 6) + "_0.nif";
+                }
+
                 if (siblingRel != null &&
                     FindAssetSource(siblingRel, modSetting).Item1 != AssetSourceType.NotFound)
                 {
@@ -1345,28 +1467,35 @@ public class AssetHandler : OptionalUIModule
     private async Task PostProcessIsolatedCopy(string copiedDestPath, string isolationModTag,
         ModSetting modSetting, string outputBasePath, string faceTintSubPath, AssetRequestContext ctx)
     {
-        if (!copiedDestPath.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) return;
+        if (!copiedDestPath.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         ScheduleSmpPhysicsXmls(copiedDestPath, modSetting, outputBasePath, faceTintSubPath, ctx);
 
         try
         {
-            var texCtx = ctx.WithReason("IsolatedNifTexture", Path.GetFileName(copiedDestPath));
+            AssetRequestContext texCtx = ctx.WithReason("IsolatedNifTexture", Path.GetFileName(copiedDestPath));
             // Slot-level harvest (not the block walk) so the remap keys match exactly what the
             // slot-level rewriter will read back.
             var remap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (_, texturePaths, _) in NifHandler.GetTexturesByShape(copiedDestPath))
+            foreach ((string _, IReadOnlyList<string>? texturePaths, bool _) in NifHandler.GetTexturesByShape(copiedDestPath))
             {
-                foreach (var tex in texturePaths)
+                foreach (string tex in texturePaths)
                 {
-                    if (remap.ContainsKey(tex)) continue;
+                    if (remap.ContainsKey(tex))
+                    {
+                        continue;
+                    }
+
                     if (!string.IsNullOrEmpty(faceTintSubPath) &&
                         (faceTintSubPath.Contains(tex, StringComparison.OrdinalIgnoreCase) ||
                          tex.Contains(faceTintSubPath, StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }
-                    if (!Auxilliary.TryRegularizePath(tex, out var rel) || string.IsNullOrWhiteSpace(rel))
+                    if (!Auxilliary.TryRegularizePath(tex, out string? rel) || string.IsNullOrWhiteSpace(rel))
                     {
                         continue;
                     }
@@ -1378,7 +1507,7 @@ public class AssetHandler : OptionalUIModule
                         continue;
                     }
 
-                    var isolatedRel = InsertIsolationPrefix(rel, isolationModTag);
+                    string isolatedRel = InsertIsolationPrefix(rel, isolationModTag);
                     remap[tex] = isolatedRel;
                     _ = RequestAssetCopyAsync(rel, modSetting, outputBasePath, faceTintSubPath, texCtx,
                         overrideDestinationRelativePath: isolatedRel);
@@ -1406,7 +1535,10 @@ public class AssetHandler : OptionalUIModule
     private async Task PostProcessNifTextures(string nifPathToAnalyze, ModSetting modSetting, string outputBasePath, string faceTintSubPath, AssetRequestContext ctx)
     {
         // The check now correctly uses the passed-in path.
-        if (!nifPathToAnalyze.EndsWith(".nif", StringComparison.OrdinalIgnoreCase)) return;
+        if (!nifPathToAnalyze.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         // Also follow any SMP/HDT physics XML this NIF points at (independent of textures).
         ScheduleSmpPhysicsXmls(nifPathToAnalyze, modSetting, outputBasePath, faceTintSubPath, ctx);
@@ -1414,26 +1546,29 @@ public class AssetHandler : OptionalUIModule
         try
         {
             // The analysis now happens on the source NIF file.
-            var texturesInNif = NifHandler.GetExtraTexturesFromNif(nifPathToAnalyze);
+            HashSet<string> texturesInNif = NifHandler.GetExtraTexturesFromNif(nifPathToAnalyze);
             var regularizedPaths = new HashSet<string>();
-            foreach (var t in texturesInNif)
+            foreach (string t in texturesInNif)
             {
                 if (faceTintSubPath.Contains(t, StringComparison.OrdinalIgnoreCase) || t.Contains(faceTintSubPath, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
-                Auxilliary.TryRegularizePath(t, out var regularizedPath);
+                Auxilliary.TryRegularizePath(t, out string? regularizedPath);
                 regularizedPaths.Add(regularizedPath);
             }
 
-            if (!regularizedPaths.Any()) return;
+            if (!regularizedPaths.Any())
+            {
+                return;
+            }
 
             // This debug message remains useful.
             Debug.WriteLine($"      NIF Analysis: Found {regularizedPaths.Count} additional textures in {Path.GetFileName(nifPathToAnalyze)}.");
 
             var textureTasks = new List<Task>();
-            var texCtx = ctx.WithReason("NifTexture", Path.GetFileName(nifPathToAnalyze));
-            foreach (var texRelPath in regularizedPaths)
+            AssetRequestContext texCtx = ctx.WithReason("NifTexture", Path.GetFileName(nifPathToAnalyze));
+            foreach (string texRelPath in regularizedPaths)
             {
                 textureTasks.Add(RequestAssetCopyAsync(texRelPath, modSetting, outputBasePath, faceTintSubPath, texCtx));
             }
@@ -1484,7 +1619,10 @@ public class AssetHandler : OptionalUIModule
         // leaving it pointing at a donor mesh whose textures were never installed; warning on that
         // claims an NPC will render untextured while their face renders correctly. See
         // AssetRequestContext.HeadPartOnly. ArmorAddon meshes ARE drawn, so they stay reportable.
-        if (ctx.HeadPartOnly) return;
+        if (ctx.HeadPartOnly)
+        {
+            return;
+        }
 
         IReadOnlyList<(string ShapeName, IReadOnlyList<string> TexturePaths, bool DrawnInGame)> byShape;
         try
@@ -1495,22 +1633,28 @@ public class AssetHandler : OptionalUIModule
         {
             return; // A diagnostic must never fail a patch run; the copy already succeeded.
         }
-        if (byShape.Count == 0) return;
+        if (byShape.Count == 0)
+        {
+            return;
+        }
 
         IReadOnlySet<string>? vanillaAssetPaths = null;
         string dataFolder = _environmentStateProvider.DataFolderPath;
 
-        foreach (var (shapeName, texturePaths, drawnInGame) in byShape)
+        foreach ((string? shapeName, IReadOnlyList<string>? texturePaths, bool drawnInGame) in byShape)
         {
             // A shape the engine cannot draw cannot render untextured. Wig-based appearance mods
             // leave the hair baked into the FaceGen head at material alpha 0 and dress the NPC in a
             // wig instead, so the dead geometry keeps naming textures the user never installed —
             // reporting it says "will render untextured" about hair that is already invisible, while
             // the wig's own mesh (drawn, and scanned separately) is where a real miss shows up.
-            if (!drawnInGame) continue;
+            if (!drawnInGame)
+            {
+                continue;
+            }
 
             var candidates = new List<string>();
-            foreach (var tex in texturePaths)
+            foreach (string tex in texturePaths)
             {
                 // The face tint is supplied by the FaceGen ladder, not by this scan; a head shape
                 // whose only texture is its tint is not textureless.
@@ -1520,18 +1664,21 @@ public class AssetHandler : OptionalUIModule
                 {
                     continue;
                 }
-                if (Auxilliary.TryRegularizePath(tex, out var rel) && !string.IsNullOrWhiteSpace(rel))
+                if (Auxilliary.TryRegularizePath(tex, out string? rel) && !string.IsNullOrWhiteSpace(rel))
                 {
                     candidates.Add(rel);
                 }
             }
 
-            if (candidates.Count == 0) continue; // No textures to be missing.
+            if (candidates.Count == 0)
+            {
+                continue; // No textures to be missing.
+            }
 
             vanillaAssetPaths ??= await _bsaHandler.GetVanillaAssetPathsAsync();
 
             bool anyResolved = false;
-            foreach (var rel in candidates)
+            foreach (string rel in candidates)
             {
                 if (FindAssetSource(rel, modSetting).Item1 != AssetSourceType.NotFound ||
                     vanillaAssetPaths.Contains(rel) ||
@@ -1546,10 +1693,16 @@ public class AssetHandler : OptionalUIModule
                     break;
                 }
             }
-            if (anyResolved) continue;
+            if (anyResolved)
+            {
+                continue;
+            }
 
             string dedupeKey = $"{modSetting.DisplayName}|{nifPathToAnalyze}|{shapeName}";
-            if (!_reportedTextureless.TryAdd(dedupeKey, 0)) continue;
+            if (!_reportedTextureless.TryAdd(dedupeKey, 0))
+            {
+                continue;
+            }
 
             string who = string.IsNullOrWhiteSpace(ctx.NpcIdentifier) ? "an NPC" : ctx.NpcIdentifier;
             string shape = string.IsNullOrWhiteSpace(shapeName) ? "(unnamed shape)" : shapeName;
@@ -1561,7 +1714,7 @@ public class AssetHandler : OptionalUIModule
             string referencer = $"{Path.GetFileName(nifPathToAnalyze)} '{shape}'";
             string technical = $"mod='{modSetting.DisplayName}' nif={nifPathToAnalyze}\n" +
                                $"shape '{shape}' unresolved slots: {string.Join(", ", candidates)}";
-            foreach (var rel in candidates)
+            foreach (string rel in candidates)
             {
                 NpcWarningReporter.Record(NpcWarningKind.TexturelessShapes, who,
                     detail: $"{rel}|{referencer}",
@@ -1601,11 +1754,14 @@ public class AssetHandler : OptionalUIModule
     {
         try
         {
-            var xmlRefs = NifHandler.GetPhysicsXmlPathsFromNif(nifPathToAnalyze);
-            var xmlCtx = ctx.WithReason("SmpXml", Path.GetFileName(nifPathToAnalyze));
-            foreach (var raw in xmlRefs)
+            HashSet<string> xmlRefs = NifHandler.GetPhysicsXmlPathsFromNif(nifPathToAnalyze);
+            AssetRequestContext xmlCtx = ctx.WithReason("SmpXml", Path.GetFileName(nifPathToAnalyze));
+            foreach (string raw in xmlRefs)
             {
-                if (!TryNormalizePhysicsXmlPath(raw, nifPathToAnalyze, out var xmlRelPath)) continue;
+                if (!TryNormalizePhysicsXmlPath(raw, nifPathToAnalyze, out string? xmlRelPath))
+                {
+                    continue;
+                }
 
                 // Only this mod's own files - a missing XML usually means the mesh relies on the global
                 // SKSE/Plugins/hdtSkinnedMeshConfigs/defaultBBPs.xml name-map, which is not part of the mod folder.
@@ -1638,22 +1794,37 @@ public class AssetHandler : OptionalUIModule
     {
         try
         {
-            if (!File.Exists(xmlPathToAnalyze)) return;
+            if (!File.Exists(xmlPathToAnalyze))
+            {
+                return;
+            }
+
             string content = File.ReadAllText(xmlPathToAnalyze);
 
             // Match quoted/element values that look like real relative paths (contain a separator) ending in .xml.
-            var matches = System.Text.RegularExpressions.Regex.Matches(
+            MatchCollection matches = System.Text.RegularExpressions.Regex.Matches(
                 content,
                 "[\"'>]\\s*([^\"'<>|*?\\r\\n]+[\\\\/][^\"'<>|*?\\r\\n]+\\.xml)\\s*[\"'<]",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
-            var includeCtx = ctx.WithReason("SmpXml", Path.GetFileName(xmlPathToAnalyze));
+            AssetRequestContext includeCtx = ctx.WithReason("SmpXml", Path.GetFileName(xmlPathToAnalyze));
             foreach (System.Text.RegularExpressions.Match m in matches)
             {
-                var token = m.Groups[1].Value;
-                if (token.Contains("://")) continue; // skip URLs / schema references
-                if (!TryNormalizePhysicsXmlPath(token, xmlPathToAnalyze, out var relPath)) continue;
-                if (FindAssetSource(relPath, modSetting).Item1 == AssetSourceType.NotFound) continue;
+                string token = m.Groups[1].Value;
+                if (token.Contains("://"))
+                {
+                    continue; // skip URLs / schema references
+                }
+
+                if (!TryNormalizePhysicsXmlPath(token, xmlPathToAnalyze, out string? relPath))
+                {
+                    continue;
+                }
+
+                if (FindAssetSource(relPath, modSetting).Item1 == AssetSourceType.NotFound)
+                {
+                    continue;
+                }
 
                 Debug.WriteLine($"      SMP Physics: scheduling included '{relPath}' (from {Path.GetFileName(xmlPathToAnalyze)}).");
                 _ = RequestAssetCopyAsync(relPath, modSetting, outputBasePath, faceTintSubPath, includeCtx);
@@ -1675,25 +1846,37 @@ public class AssetHandler : OptionalUIModule
     internal static bool TryNormalizePhysicsXmlPath(string rawValue, string analyzedFilePath, out string xmlRelPath)
     {
         xmlRelPath = string.Empty;
-        if (string.IsNullOrWhiteSpace(rawValue)) return false;
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return false;
+        }
 
-        var cleaned = rawValue.Replace('/', '\\').Trim().Trim('"').TrimStart('\\');
-        var segs = cleaned.Split('\\', StringSplitOptions.RemoveEmptyEntries).ToList();
+        string cleaned = rawValue.Replace('/', '\\').Trim().Trim('"').TrimStart('\\');
+        List<string> segs = cleaned.Split('\\', StringSplitOptions.RemoveEmptyEntries).ToList();
 
         // Strip a leading "...\data\" prefix if the path was stored with one.
         int dataIdx = segs.FindIndex(s => s.Equals("data", StringComparison.OrdinalIgnoreCase));
         if (dataIdx >= 0 && dataIdx + 1 < segs.Count)
+        {
             segs = segs.Skip(dataIdx + 1).ToList();
+        }
 
-        if (segs.Count == 0) return false;
+        if (segs.Count == 0)
+        {
+            return false;
+        }
 
         if (segs.Count == 1)
         {
             // Bare filename: resolve relative to the analyzed file's Data-relative directory (anchored on "meshes").
-            var anchorSegs = analyzedFilePath.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
+            string[] anchorSegs = analyzedFilePath.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
             int meshesIdx = Array.FindIndex(anchorSegs, s => s.Equals("meshes", StringComparison.OrdinalIgnoreCase));
-            if (meshesIdx < 0 || meshesIdx >= anchorSegs.Length - 1) return false;
-            var dirSegs = anchorSegs.Skip(meshesIdx).Take(anchorSegs.Length - meshesIdx - 1);
+            if (meshesIdx < 0 || meshesIdx >= anchorSegs.Length - 1)
+            {
+                return false;
+            }
+
+            IEnumerable<string> dirSegs = anchorSegs.Skip(meshesIdx).Take(anchorSegs.Length - meshesIdx - 1);
             xmlRelPath = string.Join("\\", dirSegs) + "\\" + segs[0];
             return true;
         }
@@ -1711,14 +1894,14 @@ public class AssetHandler : OptionalUIModule
         // Iterate in reverse order so the last path "wins" if the same relative path is present in multiple mod folders
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            var dirPath = modSetting.CorrespondingFolderPaths[i];
-            var candidatePath = Path.Combine(dirPath, relativePath);
+            string dirPath = modSetting.CorrespondingFolderPaths[i];
+            string candidatePath = Path.Combine(dirPath, relativePath);
             if (FileExists(candidatePath, modSetting.DisplayName, dirPath))
             {
                 return (AssetSourceType.LooseFile, candidatePath, string.Empty);
             }
         }
-        
+
         // 2. Check BSAs associated with the mod. Folder-scoped first: the BSA
         // index is keyed by plugin FILENAME (ModKey), and two NPC2 mods can
         // ship the same plugin name in different folders with different BSA
@@ -1726,12 +1909,12 @@ public class AssetHandler : OptionalUIModule
         // archive matched first, extracting another mod's bytes into this
         // mod's output. Iterate folders in reverse to match the loose-file
         // last-path-wins convention above.
-        foreach (var modKey in modSetting.CorrespondingModKeys)
+        foreach (ModKey modKey in modSetting.CorrespondingModKeys)
         {
             for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
             {
                 if (_bsaHandler.FileExistsInArchiveAtFolder(relativePath, modKey,
-                        modSetting.CorrespondingFolderPaths[i], out var scopedBsaPath) &&
+                        modSetting.CorrespondingFolderPaths[i], out string? scopedBsaPath) &&
                     scopedBsaPath != null)
                 {
                     return (AssetSourceType.BsaFile, relativePath, scopedBsaPath);
@@ -1744,9 +1927,9 @@ public class AssetHandler : OptionalUIModule
         // the game Data folder — and some mods reference assets from BSAs
         // outside their own folders. A scoped miss falling through to the
         // broadcast preserves the previous behavior for those cases.
-        foreach (var modKey in modSetting.CorrespondingModKeys)
+        foreach (ModKey modKey in modSetting.CorrespondingModKeys)
         {
-            if (_bsaHandler.FileExists(relativePath, modKey, out var bsaPath) && bsaPath != null)
+            if (_bsaHandler.FileExists(relativePath, modKey, out string? bsaPath) && bsaPath != null)
             {
                 return (AssetSourceType.BsaFile, relativePath, bsaPath);
             }
@@ -1754,7 +1937,7 @@ public class AssetHandler : OptionalUIModule
 
         return (AssetSourceType.NotFound, string.Empty, string.Empty);
     }
-    
+
     private enum AssetSourceType { NotFound, LooseFile, BsaFile }
 
     /// <summary>
@@ -1774,7 +1957,7 @@ public class AssetHandler : OptionalUIModule
         string npcIdentifier,
         FaceGenLadderDecision faceGenDecision)
     {
-        using var _ = ContextualPerformanceTracer.Trace("AssertHandler.ScheduleCopyNpcAssets");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("AssertHandler.ScheduleCopyNpcAssets");
         RunLog(
             $"    Copying assets for {appearanceNpcRecord.EditorID ?? appearanceNpcRecord.FormKey.ToString()} from sources related to '{appearanceModSetting.DisplayName}'..."); // Verbose only
 
@@ -1794,15 +1977,15 @@ public class AssetHandler : OptionalUIModule
         }
 
         // --- Identify Required Assets ---
-        HashSet<string> meshToCopyRelativePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        HashSet<string> textureToCopyRelativePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var baseModKey = appearanceNpcRecord.FormKey.ModKey;
+        var meshToCopyRelativePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var textureToCopyRelativePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ModKey baseModKey = appearanceNpcRecord.FormKey.ModKey;
 
         // 1. FaceGen Assets — sourced per the ladder's verdict (see FaceGenLadder). The SOURCE is
         // always the subject's path (the end of the donor's Traits chain), because a templated
         // donor has no face of its own; the DESTINATION depends on what the output record will
         // look like to the engine, resolved just below.
-        var (subjectMeshRelPath, subjectTexRelPath) =
+        (string? subjectMeshRelPath, string? subjectTexRelPath) =
             Auxilliary.GetFaceGenSubPathStrings(faceGenDecision.Inputs.SubjectFormKey, true);
 
         // faceTintSubPath is threaded into NIF post-processing, which expects the tint that pairs
@@ -1830,7 +2013,7 @@ public class AssetHandler : OptionalUIModule
             : isFaceSwap ? targetNpcFormKey
             : appearanceNpcRecord.FormKey;
 
-        var (destMeshRelPath, destTexRelPath) =
+        (string? destMeshRelPath, string? destTexRelPath) =
             Auxilliary.GetFaceGenSubPathStrings(destinationFormKey, true);
 
         // Provenance context for the opt-in AssetProvenance report (no-op unless enabled): every
@@ -1838,7 +2021,7 @@ public class AssetHandler : OptionalUIModule
         // reason. faceGenRelPaths lets the final loop tell the NPC's own FaceGen apart from assets
         // pulled in by the appearance plugin's records.
         var faceGenCtx = new AssetRequestContext(npcIdentifier, targetNpcFormKey, appearanceNpcRecord.FormKey, appearanceNpcRecord.EditorID, "FaceGen");
-        var pluginRefCtx = faceGenCtx.WithReason("PluginRef");
+        AssetRequestContext pluginRefCtx = faceGenCtx.WithReason("PluginRef");
         var faceGenRelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { subjectMeshRelPath, subjectTexRelPath };
 
         if (!string.IsNullOrWhiteSpace(faceGenDecision.LogLine))
@@ -1905,7 +2088,7 @@ public class AssetHandler : OptionalUIModule
 
         AppendLog($"      Identified {allAssetPaths.Count} unique assets to process for {appearanceNpcRecord.EditorID ?? appearanceNpcRecord.FormKey.ToString()}.");
 
-        foreach (var relPath in allAssetPaths)
+        foreach (string? relPath in allAssetPaths)
         {
             Auxilliary.TryRegularizePath(relPath, out string regularizedPath);
             // FaceGen assets have no referencing record; PluginRef assets carry the record(s) that
@@ -1915,7 +2098,11 @@ public class AssetHandler : OptionalUIModule
             AssetRequestContext reqCtx = isFaceGenPath
                 ? faceGenCtx
                 : pluginRefCtx.WithReferencer(LookupReferencer(assetProv, relPath));
-            if (headPartOnlyMeshPaths.Contains(relPath)) reqCtx = reqCtx.AsHeadPartOnly();
+            if (headPartOnlyMeshPaths.Contains(relPath))
+            {
+                reqCtx = reqCtx.AsHeadPartOnly();
+            }
+
             if (appearanceModSetting.CopyAssets || isFaceGenPath)
             {
                 // FaceGen stays on the copy pipeline regardless of Copy Assets (the same rule
@@ -1951,39 +2138,39 @@ public class AssetHandler : OptionalUIModule
                 break;
 
             case FaceGenSourceChoice.Origin:
-            {
-                var origin = FindOriginModSetting(GetSubjectModKey(sourceRelPath), sourceRelPath);
-                if (origin == null)
                 {
-                    RunLog($"      WARNING: could not locate the mod that originally added {npcIdentifier}, " +
-                           $"so its face file could not be copied.", false, true);
+                    ModSetting? origin = FindOriginModSetting(GetSubjectModKey(sourceRelPath), sourceRelPath);
+                    if (origin == null)
+                    {
+                        RunLog($"      WARNING: could not locate the mod that originally added {npcIdentifier}, " +
+                               $"so its face file could not be copied.", false, true);
+                        break;
+                    }
+
+                    RequestAssetCopyAsync(sourceRelPath, origin, outputBasePath,
+                        faceTintSubPath, ctx.WithReason("FaceGenFromOrigin"), overrideDestinationRelativePath: destRelPath,
+                        destinationFaceTintSubPath: destinationFaceTintSubPath);
                     break;
                 }
-
-                RequestAssetCopyAsync(sourceRelPath, origin, outputBasePath,
-                    faceTintSubPath, ctx.WithReason("FaceGenFromOrigin"), overrideDestinationRelativePath: destRelPath,
-                    destinationFaceTintSubPath: destinationFaceTintSubPath);
-                break;
-            }
 
             case FaceGenSourceChoice.Winner:
-            {
-                string absolute = Path.Combine(_environmentStateProvider.DataFolderPath,
-                    sourceRelPath.Replace('/', '\\').TrimStart('\\'));
-                if (!File.Exists(absolute))
                 {
-                    RunLog($"      WARNING: the face file already installed for {npcIdentifier} could not be " +
-                           $"read back, so nothing was copied.", false, true);
+                    string absolute = Path.Combine(_environmentStateProvider.DataFolderPath,
+                        sourceRelPath.Replace('/', '\\').TrimStart('\\'));
+                    if (!File.Exists(absolute))
+                    {
+                        RunLog($"      WARNING: the face file already installed for {npcIdentifier} could not be " +
+                               $"read back, so nothing was copied.", false, true);
+                        break;
+                    }
+
+                    RequestAssetCopyAsync(sourceRelPath, appearanceModSetting, outputBasePath,
+                        faceTintSubPath, ctx.WithReason("FaceGenFromWinner"),
+                        overrideDestinationRelativePath: destRelPath,
+                        explicitSourceAbsolutePath: absolute,
+                        destinationFaceTintSubPath: destinationFaceTintSubPath);
                     break;
                 }
-
-                RequestAssetCopyAsync(sourceRelPath, appearanceModSetting, outputBasePath,
-                    faceTintSubPath, ctx.WithReason("FaceGenFromWinner"),
-                    overrideDestinationRelativePath: destRelPath,
-                    explicitSourceAbsolutePath: absolute,
-                    destinationFaceTintSubPath: destinationFaceTintSubPath);
-                break;
-            }
 
             case FaceGenSourceChoice.WinnerInPlace:
             case FaceGenSourceChoice.None:
@@ -1997,7 +2184,7 @@ public class AssetHandler : OptionalUIModule
     /// <see cref="Auxilliary.GetFaceGenSubPathStrings"/>).</summary>
     private static ModKey GetSubjectModKey(string faceGenRelPath)
     {
-        var segments = faceGenRelPath.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        string[] segments = faceGenRelPath.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
         return segments.Length >= 2 ? ModKey.FromFileName(segments[^2]) : ModKey.Null;
     }
 
@@ -2007,7 +2194,7 @@ public class AssetHandler : OptionalUIModule
     public async Task ScheduleCopyAssetLinkFiles(List<IAssetLinkGetter> assetLinks, ModSetting appearanceModSetting, string outputBasePath, string faceTexRelativePath,
         INpcGetter appearanceNpcRecord, FormKey targetNpcFormKey, string npcIdentifier)
     {
-        using var _ = ContextualPerformanceTracer.Trace("AssetHandler.ScheduleCopyAssetLinkFiles");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("AssetHandler.ScheduleCopyAssetLinkFiles");
 
         var assetRelPaths =
             assetLinks
@@ -2020,7 +2207,7 @@ public class AssetHandler : OptionalUIModule
 
         var ctx = new AssetRequestContext(npcIdentifier, targetNpcFormKey, appearanceNpcRecord.FormKey, appearanceNpcRecord.EditorID, "AssetLink");
         AddCorrespondingNumericalNifPaths(assetRelPaths, new HashSet<string>()); // safe to pass non-nif files because the function filters for .nif paths anyway
-        foreach (var relPath in assetRelPaths)
+        foreach (string? relPath in assetRelPaths)
         {
             if (relPath != null)
             {
@@ -2037,7 +2224,7 @@ public class AssetHandler : OptionalUIModule
             }
         }
     }
-    
+
     /// <summary>
     /// Schedules the file-side outputs of one wig→HeadPart conversion (see
     /// <see cref="HeadPartWigConverter"/>):
@@ -2078,7 +2265,7 @@ public class AssetHandler : OptionalUIModule
         string destRel = convertResult.PhysicsXmlNewDataRelPath;
         string sourcePath = convertResult.PhysicsXmlSourcePath;
         var renames = new Dictionary<string, string>(convertResult.ShapeRenames, StringComparer.OrdinalIgnoreCase);
-        var xmlCtx = ctx.WithReason("WigConvert", Path.GetFileName(sourcePath));
+        AssetRequestContext xmlCtx = ctx.WithReason("WigConvert", Path.GetFileName(sourcePath));
 
         // Reference recorded per NPC (before the dedup) so the provenance report
         // lists every NPC the wig serves; the transform itself runs once.
@@ -2173,10 +2360,15 @@ public class AssetHandler : OptionalUIModule
         var visitedHeadParts = new HashSet<FormKey>();
 
         if (npc.HeadParts != null)
-            foreach (var hpLink in npc.HeadParts)
+        {
+            foreach (IFormLinkGetter<IHeadPartGetter> hpLink in npc.HeadParts)
+            {
                 GetHeadPartAssetPaths(hpLink, correspondingModKeys, fallBackModFolderNames, texturePaths, meshPaths, visitedHeadParts, prov, headPartOnlyMeshPaths);
+            }
+        }
+
         if (!npc.WornArmor.IsNull && _recordHandler.TryGetRecordFromMods(npc.WornArmor, correspondingModKeys, fallBackModFolderNames,
-                RecordLookupFallBack.Winner, out var wornArmorGetterGeneric) && wornArmorGetterGeneric != null)
+                RecordLookupFallBack.Winner, out IMajorRecordGetter? wornArmorGetterGeneric) && wornArmorGetterGeneric != null)
         {
             var wornArmorGetter = wornArmorGetterGeneric as IArmorGetter;
             if (wornArmorGetter != null && wornArmorGetter.Armature != null)
@@ -2184,14 +2376,19 @@ public class AssetHandler : OptionalUIModule
                 // Collected separately rather than diffed out of meshPaths: a path both records name
                 // is already in the set, so the ARMA walk's Add is a no-op and a before/after
                 // snapshot could not see it.
-                var armaMeshPaths = headPartOnlyMeshPaths != null
+                HashSet<string>? armaMeshPaths = headPartOnlyMeshPaths != null
                     ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                     : null;
 
-                foreach (var aaLink in wornArmorGetter.Armature)
+                foreach (IFormLinkGetter<IArmorAddonGetter> aaLink in wornArmorGetter.Armature)
+                {
                     GetARMAAssetPaths(aaLink, correspondingModKeys, fallBackModFolderNames, texturePaths, meshPaths, prov, armaMeshPaths);
+                }
 
-                if (armaMeshPaths != null) headPartOnlyMeshPaths!.ExceptWith(armaMeshPaths);
+                if (armaMeshPaths != null)
+                {
+                    headPartOnlyMeshPaths!.ExceptWith(armaMeshPaths);
+                }
             }
         }
     }
@@ -2199,9 +2396,16 @@ public class AssetHandler : OptionalUIModule
     private void GetHeadPartAssetPaths(IFormLinkGetter<IHeadPartGetter> hpLink, IEnumerable<ModKey> correspondingModKeys, HashSet<string> fallBackModFolderNames, HashSet<string> texturePaths,
         HashSet<string> meshPaths, HashSet<FormKey> visitedHeadParts, Dictionary<string, HashSet<string>>? prov, HashSet<string>? headPartMeshPaths = null)
     {
-        if (hpLink.IsNull || !_recordHandler.TryGetRecordFromMods(hpLink, correspondingModKeys, fallBackModFolderNames, RecordLookupFallBack.Winner, out var hpGetterGeneric)) return;
+        if (hpLink.IsNull || !_recordHandler.TryGetRecordFromMods(hpLink, correspondingModKeys, fallBackModFolderNames, RecordLookupFallBack.Winner, out IMajorRecordGetter? hpGetterGeneric))
+        {
+            return;
+        }
+
         var hpGetter = hpGetterGeneric as IHeadPartGetter;
-        if (hpGetter is null) return;
+        if (hpGetter is null)
+        {
+            return;
+        }
 
         //  PREVENT CIRCULAR REFERENCES
         // If we can't add the FormKey, it means we've already processed this HeadPart.
@@ -2212,35 +2416,67 @@ public class AssetHandler : OptionalUIModule
 
         AddPathWithProv(meshPaths, hpGetter.Model?.File, prov, hpGetter, headPartMeshPaths);
         if (hpGetter.Parts != null)
-            foreach (var part in hpGetter.Parts)
+        {
+            foreach (IPartGetter part in hpGetter.Parts)
+            {
                 AddPathWithProv(meshPaths, part?.FileName, prov, hpGetter, headPartMeshPaths);
-        if (!hpGetter.TextureSet.IsNull) GetTextureSetPaths(hpGetter.TextureSet, correspondingModKeys, fallBackModFolderNames, texturePaths, prov);
+            }
+        }
+
+        if (!hpGetter.TextureSet.IsNull)
+        {
+            GetTextureSetPaths(hpGetter.TextureSet, correspondingModKeys, fallBackModFolderNames, texturePaths, prov);
+        }
+
         if (hpGetter.ExtraParts != null)
-            foreach (var extraPartLink in hpGetter.ExtraParts)
+        {
+            foreach (IFormLinkGetter<IHeadPartGetter> extraPartLink in hpGetter.ExtraParts)
+            {
                 GetHeadPartAssetPaths(extraPartLink, correspondingModKeys, fallBackModFolderNames, texturePaths, meshPaths, visitedHeadParts, prov, headPartMeshPaths);
+            }
+        }
     }
 
     private void GetARMAAssetPaths(IFormLinkGetter<IArmorAddonGetter> aaLink, IEnumerable<ModKey> correspondingModKeys, HashSet<string> fallBackModFolderNames, HashSet<string> texturePaths,
         HashSet<string> meshPaths, Dictionary<string, HashSet<string>>? prov, HashSet<string>? armaMeshPaths = null)
     {
-        if (aaLink.IsNull || !_recordHandler.TryGetRecordFromMods(aaLink, correspondingModKeys, fallBackModFolderNames, RecordLookupFallBack.Winner, out var aaGetterGeneric)) return;
+        if (aaLink.IsNull || !_recordHandler.TryGetRecordFromMods(aaLink, correspondingModKeys, fallBackModFolderNames, RecordLookupFallBack.Winner, out IMajorRecordGetter? aaGetterGeneric))
+        {
+            return;
+        }
+
         var aaGetter = aaGetterGeneric as IArmorAddonGetter;
-        if (aaGetter is null) return;
+        if (aaGetter is null)
+        {
+            return;
+        }
 
         AddPathWithProv(meshPaths, aaGetter.WorldModel?.Male?.File, prov, aaGetter, armaMeshPaths);
         AddPathWithProv(meshPaths, aaGetter.WorldModel?.Female?.File, prov, aaGetter, armaMeshPaths);
         if (!aaGetter.SkinTexture?.Male.IsNull ?? false)
+        {
             GetTextureSetPaths(aaGetter.SkinTexture.Male, correspondingModKeys, fallBackModFolderNames, texturePaths, prov);
+        }
+
         if (!aaGetter.SkinTexture?.Female.IsNull ?? false)
+        {
             GetTextureSetPaths(aaGetter.SkinTexture.Female, correspondingModKeys, fallBackModFolderNames, texturePaths, prov);
+        }
     }
 
-    private void GetTextureSetPaths(IFormLinkGetter<ITextureSetGetter> txstLink, IEnumerable<ModKey> correspondingModKeys, HashSet<string> fallBackModFolderNames,  HashSet<string> texturePaths, Dictionary<string, HashSet<string>>? prov)
+    private void GetTextureSetPaths(IFormLinkGetter<ITextureSetGetter> txstLink, IEnumerable<ModKey> correspondingModKeys, HashSet<string> fallBackModFolderNames, HashSet<string> texturePaths, Dictionary<string, HashSet<string>>? prov)
     {
         if (txstLink.IsNull ||
-            !_recordHandler.TryGetRecordFromMods(txstLink, correspondingModKeys, fallBackModFolderNames, RecordLookupFallBack.Winner, out var txstGetterGeneric)) return;
+            !_recordHandler.TryGetRecordFromMods(txstLink, correspondingModKeys, fallBackModFolderNames, RecordLookupFallBack.Winner, out IMajorRecordGetter? txstGetterGeneric))
+        {
+            return;
+        }
+
         var txstGetter = txstGetterGeneric as ITextureSetGetter;
-        if (txstGetter is null) return;
+        if (txstGetter is null)
+        {
+            return;
+        }
 
         AddPathWithProv(texturePaths, txstGetter.Diffuse?.GivenPath, prov, txstGetter);
         AddPathWithProv(texturePaths, txstGetter.NormalOrGloss?.GivenPath, prov, txstGetter);
@@ -2260,11 +2496,19 @@ public class AssetHandler : OptionalUIModule
     private static void AddPathWithProv(HashSet<string> pathSet, string? relPath, Dictionary<string, HashSet<string>>? prov, IMajorRecordGetter owner,
         HashSet<string>? alsoAddTo = null)
     {
-        if (string.IsNullOrEmpty(relPath)) return;
+        if (string.IsNullOrEmpty(relPath))
+        {
+            return;
+        }
+
         pathSet.Add(relPath);
         alsoAddTo?.Add(relPath);
-        if (prov == null) return;
-        if (!prov.TryGetValue(relPath, out var owners))
+        if (prov == null)
+        {
+            return;
+        }
+
+        if (!prov.TryGetValue(relPath, out HashSet<string>? owners))
         {
             owners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             prov[relPath] = owners;
@@ -2293,21 +2537,36 @@ public class AssetHandler : OptionalUIModule
     // back to its sibling's records. Returns empty when the diag is off or nothing is recorded.
     private static string LookupReferencer(Dictionary<string, HashSet<string>>? prov, string relPath)
     {
-        if (prov == null) return string.Empty;
-        if (prov.TryGetValue(relPath, out var owners) && owners.Count > 0)
+        if (prov == null)
+        {
+            return string.Empty;
+        }
+
+        if (prov.TryGetValue(relPath, out HashSet<string>? owners) && owners.Count > 0)
+        {
             return string.Join(" | ", owners.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        }
 
         string? sibling = null;
-        if (relPath.EndsWith("_0.nif", StringComparison.OrdinalIgnoreCase)) sibling = relPath.Substring(0, relPath.Length - 6) + "_1.nif";
-        else if (relPath.EndsWith("_1.nif", StringComparison.OrdinalIgnoreCase)) sibling = relPath.Substring(0, relPath.Length - 6) + "_0.nif";
-        if (sibling != null && prov.TryGetValue(sibling, out var sibOwners) && sibOwners.Count > 0)
+        if (relPath.EndsWith("_0.nif", StringComparison.OrdinalIgnoreCase))
+        {
+            sibling = relPath.Substring(0, relPath.Length - 6) + "_1.nif";
+        }
+        else if (relPath.EndsWith("_1.nif", StringComparison.OrdinalIgnoreCase))
+        {
+            sibling = relPath.Substring(0, relPath.Length - 6) + "_0.nif";
+        }
+
+        if (sibling != null && prov.TryGetValue(sibling, out HashSet<string>? sibOwners) && sibOwners.Count > 0)
+        {
             return string.Join(" | ", sibOwners.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        }
 
         return string.Empty;
     }
 
     // --- Asset Copying/Extraction Helpers ---
-    
+
     /// <summary>
     /// Returns the direct sub-directories of <paramref name="rootDir"/> that contain
     /// <paramref name="relativeFilePath"/> (e.g.  "Textures\Foo.png").
@@ -2317,8 +2576,15 @@ public class AssetHandler : OptionalUIModule
         string rootDir,
         string relativeFilePath)
     {
-        if (rootDir is null) throw new ArgumentNullException(nameof(rootDir));
-        if (relativeFilePath is null) throw new ArgumentNullException(nameof(relativeFilePath));
+        if (rootDir is null)
+        {
+            throw new ArgumentNullException(nameof(rootDir));
+        }
+
+        if (relativeFilePath is null)
+        {
+            throw new ArgumentNullException(nameof(relativeFilePath));
+        }
 
         return Directory // 1️⃣  list immediate sub-folders
             .EnumerateDirectories(rootDir, "*", SearchOption.TopDirectoryOnly)
@@ -2341,9 +2607,9 @@ public class AssetHandler : OptionalUIModule
         string outputBase = Path.Combine(outputBaseDirPath, assetType);
         Directory.CreateDirectory(outputBase);
 
-        var warningsToSuppressSet = _warningsToSuppress_Global;
+        HashSet<string> warningsToSuppressSet = _warningsToSuppress_Global;
         string pluginKeyLower = sourcePluginName.ToLowerInvariant();
-        if (_warningsToSuppress.TryGetValue(pluginKeyLower, out var specificWarnings))
+        if (_warningsToSuppress.TryGetValue(pluginKeyLower, out HashSet<string>? specificWarnings))
         {
             warningsToSuppressSet = specificWarnings;
         }
@@ -2353,11 +2619,14 @@ public class AssetHandler : OptionalUIModule
         foreach (string relativePath in assetRelativePathList)
         {
             result[relativePath] = false;
-            if (IsIgnored(relativePath, _pathsToIgnore)) continue;
+            if (IsIgnored(relativePath, _pathsToIgnore))
+            {
+                continue;
+            }
 
             string? foundSourcePath = null;
             // Check Source Directories
-            foreach (var sourcePathBase in sourceDataDirPaths)
+            foreach (string sourcePathBase in sourceDataDirPaths)
             {
                 string potentialPath = Path.Combine(sourcePathBase, assetType, relativePath);
                 if (File.Exists(potentialPath))
@@ -2391,7 +2660,11 @@ public class AssetHandler : OptionalUIModule
                 if (!suppressWarning)
                 {
                     string errorMsg = $"Asset '{relativePath}' not found in any source directories";
-                    if (_getMissingExtraAssetsFromAvailableWinners && !isFaceGen) errorMsg += " or game data folder";
+                    if (_getMissingExtraAssetsFromAvailableWinners && !isFaceGen)
+                    {
+                        errorMsg += " or game data folder";
+                    }
+
                     errorMsg += $" (needed by {sourcePluginName}).";
                     RunLog($"      WARNING: {errorMsg}"); // Verbose only (Warning)
                 }
@@ -2482,7 +2755,7 @@ public class AssetHandler : OptionalUIModule
         {
             try
             {
-                var tempList =
+                List<string>? tempList =
                     JSONhandler<List<string>>.LoadJSONFile(ignorePathFile, out bool loadSuccess, out string loadEx);
                 if (loadSuccess && tempList != null)
                 {
@@ -2517,11 +2790,11 @@ public class AssetHandler : OptionalUIModule
         {
             try
             {
-                var tempList = JSONhandler<List<SuppressedWarnings>>.LoadJSONFile(suppressWarningsFile,
+                List<SuppressedWarnings>? tempList = JSONhandler<List<SuppressedWarnings>>.LoadJSONFile(suppressWarningsFile,
                     out bool loadSuccess, out string loadEx);
                 if (loadSuccess && tempList != null)
                 {
-                    foreach (var sw in tempList)
+                    foreach (SuppressedWarnings sw in tempList)
                     {
                         var cleanedPaths = new HashSet<string>(sw.Paths.Select(p => p.Replace(@"\\", @"\")),
                             StringComparer.OrdinalIgnoreCase);

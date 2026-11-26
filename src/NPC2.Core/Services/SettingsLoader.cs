@@ -47,7 +47,7 @@ public static class SettingsLoader
                     : string.Empty;
 
                 string backupPath = settingsPath + ".bak";
-                var backup = File.Exists(backupPath)
+                Settings? backup = File.Exists(backupPath)
                     ? JSONhandler<Settings>.LoadJSONFile(backupPath, out bool backupOk, out _)
                     : null;
                 if (backup != null)
@@ -103,9 +103,15 @@ public static class SettingsLoader
         loadedSettings.MugshotSourcePriority ??= new List<MugshotSourceType>();
         foreach (MugshotSourceType src in Enum.GetValues(typeof(MugshotSourceType)))
         {
-            if (src == MugshotSourceType.None) continue;
+            if (src == MugshotSourceType.None)
+            {
+                continue;
+            }
+
             if (!loadedSettings.MugshotSourcePriority.Contains(src))
+            {
                 loadedSettings.MugshotSourcePriority.Add(src);
+            }
         }
 
         // Schema-version migrations. SchemaVersion's C# initializer is -1

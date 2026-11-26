@@ -1,8 +1,5 @@
-using System.Collections.Generic;
-using System.Linq;
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
+using SkyRender.Character;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -35,7 +32,7 @@ public class AlternateTextureMatchingTests
         ISet<AlternateTextureSpec>? consumed = null,
         ICollection<AlternateTextureSpec>? viaIndex = null)
     {
-        var pool = AlternateTextureMatching.DanglingNameEntries(specs, shapeNames);
+        List<AlternateTextureSpec> pool = AlternateTextureMatching.DanglingNameEntries(specs, shapeNames);
         return AlternateTextureMatching.MatchForShape(
             specs, pool, shapeName, shapeOrdinal, consumed, viaIndex);
     }
@@ -44,12 +41,12 @@ public class AlternateTextureMatchingTests
     public void NameMatch_Applies_AndIgnoresIndex()
     {
         // Index deliberately points at a different ordinal — name wins.
-        var spec = Spec("Skirt.001:001", 5, (0, "textures\\white_d.dds"));
-        var specs = new[] { spec };
+        AlternateTextureSpec spec = Spec("Skirt.001:001", 5, (0, "textures\\white_d.dds"));
+        AlternateTextureSpec[] specs = new[] { spec };
         var consumed = new HashSet<AlternateTextureSpec>();
         var viaIndex = new List<AlternateTextureSpec>();
 
-        var result = Match(specs, new[] { "Skirt.001:001" }, "Skirt.001:001", 0, consumed, viaIndex);
+        Dictionary<int, string>? result = Match(specs, new[] { "Skirt.001:001" }, "Skirt.001:001", 0, consumed, viaIndex);
 
         result.Should().NotBeNull();
         result![0].Should().Be("textures\\white_d.dds");
@@ -60,9 +57,9 @@ public class AlternateTextureMatchingTests
     [Fact]
     public void NameMatch_IsCaseInsensitive()
     {
-        var specs = new[] { Spec("SKIRT.001:001", 0, (0, "textures\\white_d.dds")) };
+        AlternateTextureSpec[] specs = new[] { Spec("SKIRT.001:001", 0, (0, "textures\\white_d.dds")) };
 
-        var result = Match(specs, new[] { "Skirt.001:001" }, "Skirt.001:001", 0);
+        Dictionary<int, string>? result = Match(specs, new[] { "Skirt.001:001" }, "Skirt.001:001", 0);
 
         result.Should().NotBeNull();
     }
@@ -72,15 +69,15 @@ public class AlternateTextureMatchingTests
     {
         // The field case: record authored against shape "Skirt.001:001" at
         // index 0; BodySlide output renamed it "SKiRt1.001" but kept order.
-        var spec = Spec("Skirt.001:001", 0, (0, "textures\\skirtw_d.dds"), (1, "textures\\skirtw_n.dds"));
-        var specs = new[] { spec };
-        var shapeNames = new[] { "SKiRt1.001", "Virtual.Body.1", "VirtualGround" };
+        AlternateTextureSpec spec = Spec("Skirt.001:001", 0, (0, "textures\\skirtw_d.dds"), (1, "textures\\skirtw_n.dds"));
+        AlternateTextureSpec[] specs = new[] { spec };
+        string[] shapeNames = new[] { "SKiRt1.001", "Virtual.Body.1", "VirtualGround" };
         var consumed = new HashSet<AlternateTextureSpec>();
         var viaIndex = new List<AlternateTextureSpec>();
 
-        var skirt = Match(specs, shapeNames, "SKiRt1.001", 0, consumed, viaIndex);
-        var body = Match(specs, shapeNames, "Virtual.Body.1", 1, consumed);
-        var ground = Match(specs, shapeNames, "VirtualGround", 2, consumed);
+        Dictionary<int, string>? skirt = Match(specs, shapeNames, "SKiRt1.001", 0, consumed, viaIndex);
+        Dictionary<int, string>? body = Match(specs, shapeNames, "Virtual.Body.1", 1, consumed);
+        Dictionary<int, string>? ground = Match(specs, shapeNames, "VirtualGround", 2, consumed);
 
         skirt.Should().NotBeNull();
         skirt![0].Should().Be("textures\\skirtw_d.dds");
@@ -97,12 +94,12 @@ public class AlternateTextureMatchingTests
         // Block-resorted file: the entry's index (0) no longer lines up with
         // its named shape "B" (now ordinal 2). The name still binds to B; the
         // stale index must NOT drag the texture onto shape "A" at ordinal 0.
-        var spec = Spec("B", 0, (0, "textures\\b_d.dds"));
-        var specs = new[] { spec };
-        var shapeNames = new[] { "A", "B" };
+        AlternateTextureSpec spec = Spec("B", 0, (0, "textures\\b_d.dds"));
+        AlternateTextureSpec[] specs = new[] { spec };
+        string[] shapeNames = new[] { "A", "B" };
 
-        var a = Match(specs, shapeNames, "A", 0);
-        var b = Match(specs, shapeNames, "B", 2);
+        Dictionary<int, string>? a = Match(specs, shapeNames, "A", 0);
+        Dictionary<int, string>? b = Match(specs, shapeNames, "B", 2);
 
         a.Should().BeNull();
         b.Should().NotBeNull();
@@ -114,9 +111,9 @@ public class AlternateTextureMatchingTests
     {
         // Neither the name nor the index binds to any shape — the caller reads
         // this back from `consumed` to log the dangling entry.
-        var spec = Spec("Ghost", 9, (0, "textures\\ghost_d.dds"));
-        var specs = new[] { spec };
-        var shapeNames = new[] { "A", "B" };
+        AlternateTextureSpec spec = Spec("Ghost", 9, (0, "textures\\ghost_d.dds"));
+        AlternateTextureSpec[] specs = new[] { spec };
+        string[] shapeNames = new[] { "A", "B" };
         var consumed = new HashSet<AlternateTextureSpec>();
 
         Match(specs, shapeNames, "A", 0, consumed).Should().BeNull();
@@ -127,12 +124,12 @@ public class AlternateTextureMatchingTests
     [Fact]
     public void LaterEntryWinsPerSlot_OnTheSameShape()
     {
-        var first = Spec("Coat", 0, (0, "textures\\blue_d.dds"), (1, "textures\\coat_n.dds"));
-        var second = Spec("Coat", 0, (0, "textures\\red_d.dds"));
-        var specs = new[] { first, second };
+        AlternateTextureSpec first = Spec("Coat", 0, (0, "textures\\blue_d.dds"), (1, "textures\\coat_n.dds"));
+        AlternateTextureSpec second = Spec("Coat", 0, (0, "textures\\red_d.dds"));
+        AlternateTextureSpec[] specs = new[] { first, second };
         var consumed = new HashSet<AlternateTextureSpec>();
 
-        var result = Match(specs, new[] { "Coat" }, "Coat", 0, consumed);
+        Dictionary<int, string>? result = Match(specs, new[] { "Coat" }, "Coat", 0, consumed);
 
         result.Should().NotBeNull();
         result![0].Should().Be("textures\\red_d.dds", "the later duplicate entry wins per slot");
@@ -143,8 +140,8 @@ public class AlternateTextureMatchingTests
     [Fact]
     public void UnnamedEntry_MatchesByIndexOnly()
     {
-        var specs = new[] { Spec("", 1, (0, "textures\\x_d.dds")) };
-        var shapeNames = new[] { "A", "B" };
+        AlternateTextureSpec[] specs = new[] { Spec("", 1, (0, "textures\\x_d.dds")) };
+        string[] shapeNames = new[] { "A", "B" };
 
         Match(specs, shapeNames, "A", 0).Should().BeNull();
         Match(specs, shapeNames, "B", 1).Should().NotBeNull();
@@ -155,7 +152,7 @@ public class AlternateTextureMatchingTests
     {
         // ShapeOrdinal -1 = shape built outside the indexed path; index -1 =
         // record didn't carry one. Neither side may index-match.
-        var specs = new[] { Spec("Ghost", -1, (0, "textures\\x_d.dds")) };
+        AlternateTextureSpec[] specs = new[] { Spec("Ghost", -1, (0, "textures\\x_d.dds")) };
 
         Match(specs, new[] { "A" }, "A", -1).Should().BeNull();
         Match(specs, new[] { "A" }, "A", 0).Should().BeNull();
@@ -192,8 +189,8 @@ public class AlternateTextureMatchingTests
         string shapeName, int shapeOrdinal,
         ICollection<AlternateTextureSpec>? skippedByAmbiguity = null)
     {
-        var pool = AlternateTextureMatching.DanglingNameEntries(specs, built.Select(b => b.Name));
-        var byName = AlternateTextureMatching.BuildShapeOrdinalsByName(built);
+        List<AlternateTextureSpec> pool = AlternateTextureMatching.DanglingNameEntries(specs, built.Select(b => b.Name));
+        Dictionary<string, List<int>>? byName = AlternateTextureMatching.BuildShapeOrdinalsByName(built);
         return AlternateTextureMatching.MatchForShape(
             specs, pool, shapeName, shapeOrdinal, null, null, byName, skippedByAmbiguity);
     }
@@ -212,7 +209,7 @@ public class AlternateTextureMatchingTests
     [Fact]
     public void BuildShapeOrdinalsByName_KeepsOnlyTheDuplicatedNames()
     {
-        var byName = AlternateTextureMatching.BuildShapeOrdinalsByName(
+        Dictionary<string, List<int>>? byName = AlternateTextureMatching.BuildShapeOrdinalsByName(
             new[] { ("A", 0), ("B", 1), ("A", 2), ("C", 3) });
 
         byName.Should().NotBeNull();
@@ -226,7 +223,7 @@ public class AlternateTextureMatchingTests
         // The built list is not the NIF's shape list: the biped-slot filter drops shapes and a
         // shape can fail to build, so position 0 here is NIF ordinal 1. The map has to carry the
         // NIF ordinals, because that is the space the record's 3D Index lives in.
-        var byName = AlternateTextureMatching.BuildShapeOrdinalsByName(
+        Dictionary<string, List<int>>? byName = AlternateTextureMatching.BuildShapeOrdinalsByName(
             new[] { ("Skirt", 1), ("Skirt", 2) });
 
         byName!["Skirt"].Should().Equal(new[] { 1, 2 },
@@ -238,8 +235,8 @@ public class AlternateTextureMatchingTests
     {
         // Two shapes called "Skirt"; the entry's index names the second. Only that one changes —
         // before this, both did, and one of them was wrong.
-        var specs = new[] { Spec("Skirt", 2, (0, "textures\\variant_d.dds")) };
-        var shapeNames = new[] { "Body", "Skirt", "Skirt" };
+        AlternateTextureSpec[] specs = new[] { Spec("Skirt", 2, (0, "textures\\variant_d.dds")) };
+        string[] shapeNames = new[] { "Body", "Skirt", "Skirt" };
 
         MatchWithDuplicates(specs, shapeNames, "Skirt", 1).Should().BeNull();
         MatchWithDuplicates(specs, shapeNames, "Skirt", 2).Should().NotBeNull();
@@ -250,8 +247,8 @@ public class AlternateTextureMatchingTests
     {
         // A shape quietly losing a TXST it used to get is indistinguishable from a regression in a
         // log, so the decline is recorded rather than silent.
-        var specs = new[] { Spec("Skirt", 2, (0, "textures\\variant_d.dds")) };
-        var shapeNames = new[] { "Body", "Skirt", "Skirt" };
+        AlternateTextureSpec[] specs = new[] { Spec("Skirt", 2, (0, "textures\\variant_d.dds")) };
+        string[] shapeNames = new[] { "Body", "Skirt", "Skirt" };
         var skipped = new List<AlternateTextureSpec>();
 
         MatchWithDuplicates(specs, shapeNames, "Skirt", 1, skipped).Should().BeNull();
@@ -264,8 +261,8 @@ public class AlternateTextureMatchingTests
         // Block-re-sort desync: the entry names "Skirt" but its index points at the body. The index
         // is the untrustworthy field here, so neither namesake stands down — matching the behaviour
         // that shipped before this rule existed.
-        var specs = new[] { Spec("Skirt", 0, (0, "textures\\variant_d.dds")) };
-        var shapeNames = new[] { "Body", "Skirt", "Skirt" };
+        AlternateTextureSpec[] specs = new[] { Spec("Skirt", 0, (0, "textures\\variant_d.dds")) };
+        string[] shapeNames = new[] { "Body", "Skirt", "Skirt" };
 
         MatchWithDuplicates(specs, shapeNames, "Skirt", 1).Should().NotBeNull();
         MatchWithDuplicates(specs, shapeNames, "Skirt", 2).Should().NotBeNull();
@@ -276,8 +273,8 @@ public class AlternateTextureMatchingTests
     {
         // Nothing to disambiguate with. Dropping the entry would lose a texture the engine does
         // apply to one of them.
-        var specs = new[] { Spec("Skirt", -1, (0, "textures\\variant_d.dds")) };
-        var shapeNames = new[] { "Body", "Skirt", "Skirt" };
+        AlternateTextureSpec[] specs = new[] { Spec("Skirt", -1, (0, "textures\\variant_d.dds")) };
+        string[] shapeNames = new[] { "Body", "Skirt", "Skirt" };
 
         MatchWithDuplicates(specs, shapeNames, "Skirt", 1).Should().NotBeNull();
         MatchWithDuplicates(specs, shapeNames, "Skirt", 2).Should().NotBeNull();
@@ -288,8 +285,8 @@ public class AlternateTextureMatchingTests
     {
         // The map carries only the duplicated names, so a unique shape in the same mesh matches by
         // name exactly as before even though its index disagrees.
-        var specs = new[] { Spec("Body", 99, (0, "textures\\body_d.dds")) };
-        var shapeNames = new[] { "Body", "Skirt", "Skirt" };
+        AlternateTextureSpec[] specs = new[] { Spec("Body", 99, (0, "textures\\body_d.dds")) };
+        string[] shapeNames = new[] { "Body", "Skirt", "Skirt" };
 
         MatchWithDuplicates(specs, shapeNames, "Body", 0).Should().NotBeNull();
     }
@@ -299,8 +296,8 @@ public class AlternateTextureMatchingTests
     {
         // The two rules compose: this entry names nothing in the mesh, so it is still eligible for
         // the plain index fallback, and duplicate names elsewhere must not block it.
-        var specs = new[] { Spec("OldName", 1, (0, "textures\\variant_d.dds")) };
-        var shapeNames = new[] { "Body", "Skirt", "Skirt" };
+        AlternateTextureSpec[] specs = new[] { Spec("OldName", 1, (0, "textures\\variant_d.dds")) };
+        string[] shapeNames = new[] { "Body", "Skirt", "Skirt" };
 
         MatchWithDuplicates(specs, shapeNames, "Skirt", 1).Should().NotBeNull();
     }
@@ -321,8 +318,8 @@ public class AlternateTextureMatchingTests
         // is a block-re-sort desync — it names no surviving namesake, so by the fail-open rule
         // BOTH namesakes keep it. Counting positions made the map {0,1}, the desynced index 0
         // aliased a namesake that is not there, and the entry bound to NOTHING.
-        var specs = new[] { Spec("Skirt", 0, (0, "textures\\variant_d.dds")) };
-        var built = new[] { ("Skirt", 1), ("Skirt", 2) };
+        AlternateTextureSpec[] specs = new[] { Spec("Skirt", 0, (0, "textures\\variant_d.dds")) };
+        (string, int)[] built = new[] { ("Skirt", 1), ("Skirt", 2) };
 
         MatchWithBuiltShapes(specs, built, "Skirt", 1).Should().NotBeNull();
         MatchWithBuiltShapes(specs, built, "Skirt", 2).Should().NotBeNull();
@@ -334,8 +331,8 @@ public class AlternateTextureMatchingTests
         // Same mesh, and now the index really does name the second namesake (NIF ordinal 2). The
         // tie-break must still fire: counting positions made the map {0,1}, which contains no 2,
         // so neither shape stood down and the entry over-applied to both.
-        var specs = new[] { Spec("Skirt", 2, (0, "textures\\variant_d.dds")) };
-        var built = new[] { ("Skirt", 1), ("Skirt", 2) };
+        AlternateTextureSpec[] specs = new[] { Spec("Skirt", 2, (0, "textures\\variant_d.dds")) };
+        (string, int)[] built = new[] { ("Skirt", 1), ("Skirt", 2) };
         var skipped = new List<AlternateTextureSpec>();
 
         MatchWithBuiltShapes(specs, built, "Skirt", 1, skipped).Should().BeNull();

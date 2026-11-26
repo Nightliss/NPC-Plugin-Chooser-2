@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading;
 using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
@@ -52,7 +48,10 @@ public static class StartupLogger
     {
         lock (_lock)
         {
-            if (_isEnabled) return;
+            if (_isEnabled)
+            {
+                return;
+            }
 
             try
             {
@@ -81,7 +80,10 @@ public static class StartupLogger
     /// </summary>
     public static void Log(string message, string category = "INFO")
     {
-        if (!_isEnabled) return;
+        if (!_isEnabled)
+        {
+            return;
+        }
 
         lock (_lock)
         {
@@ -106,7 +108,10 @@ public static class StartupLogger
     /// </summary>
     public static void LogPhase(string title)
     {
-        if (!_isEnabled) return;
+        if (!_isEnabled)
+        {
+            return;
+        }
 
         lock (_lock)
         {
@@ -124,7 +129,10 @@ public static class StartupLogger
     /// </summary>
     public static void DeferCompletion()
     {
-        if (!_isEnabled) return;
+        if (!_isEnabled)
+        {
+            return;
+        }
 
         lock (_lock)
         {
@@ -147,7 +155,10 @@ public static class StartupLogger
     /// </summary>
     public static void Complete()
     {
-        if (!_isEnabled) return;
+        if (!_isEnabled)
+        {
+            return;
+        }
 
         lock (_lock)
         {

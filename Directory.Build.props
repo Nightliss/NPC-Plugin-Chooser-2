@@ -7,6 +7,15 @@
         <Platforms>x64</Platforms>
         <Platform Condition="'$(Platform)' == ''">x64</Platform>
         <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+        <AnalysisLevel>latest-recommended</AnalysisLevel>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <!-- IDE0005 reports on build only with a documentation file; CS1591 drops the missing-doc warnings that turns on. -->
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('NPC2.Gui'))">
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
     </PropertyGroup>
 
     <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">

@@ -1,10 +1,11 @@
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Core.Models;
+using NPC2.Core.Services.OutfitDistribution;
 
 namespace NPC2.Core.Services;
 
@@ -116,8 +117,15 @@ public class WigForwarder
         /// original, and whose outfit branch may null/replace DefaultOutfit).</summary>
         public void ApplyLinksTo(Npc patchNpc)
         {
-            if (SkinDuplicateKey is { } skin) patchNpc.WornArmor.SetTo(skin);
-            if (OutfitDuplicateKey is { } outfit) patchNpc.DefaultOutfit.SetTo(outfit);
+            if (SkinDuplicateKey is { } skin)
+            {
+                patchNpc.WornArmor.SetTo(skin);
+            }
+
+            if (OutfitDuplicateKey is { } outfit)
+            {
+                patchNpc.DefaultOutfit.SetTo(outfit);
+            }
         }
     }
 
@@ -145,14 +153,17 @@ public class WigForwarder
     {
         lock (_lock)
         {
-            var outputMod = _environmentStateProvider.OutputMod;
-            var validRacesKey = Auxilliary.GetOrCreateMintedHeadPartValidRaces(outputMod, raceKey);
+            ISkyrimMod outputMod = _environmentStateProvider.OutputMod;
+            FormKey validRacesKey = Auxilliary.GetOrCreateMintedHeadPartValidRaces(outputMod, raceKey);
 
-            var existing = outputMod.HeadParts.FirstOrDefault(h =>
+            HeadPart? existing = outputMod.HeadParts.FirstOrDefault(h =>
                 string.Equals(h.EditorID, BaldHairEditorId, StringComparison.OrdinalIgnoreCase));
-            if (existing != null) return existing.FormKey;
+            if (existing != null)
+            {
+                return existing.FormKey;
+            }
 
-            var bald = outputMod.HeadParts.AddNew();
+            HeadPart bald = outputMod.HeadParts.AddNew();
             bald.EditorID = BaldHairEditorId;
             bald.Type = HeadPart.TypeEnum.Hair;
             bald.Flags = HeadPart.Flag.Male | HeadPart.Flag.Female;
@@ -182,7 +193,7 @@ public class WigForwarder
         // — an antler isn't a required head-part type, so nothing back-fills.
         if (result.DonorAntlerHeadPartKeys.Count > 0)
         {
-            var antlerRemoveKeys = ExpandWithDuplicateMappings(result.DonorAntlerHeadPartKeys);
+            HashSet<FormKey> antlerRemoveKeys = ExpandWithDuplicateMappings(result.DonorAntlerHeadPartKeys);
             int removedAntler = patchNpc.HeadParts.RemoveAll(l => l != null && antlerRemoveKeys.Contains(l.FormKey));
             if (removedAntler > 0)
             {
@@ -197,7 +208,7 @@ public class WigForwarder
         // race-chargen hair (and dark-faces), so removal alone is not enough.
         if (result.DonorHairHeadPartKeys.Count > 0)
         {
-            var hairRemoveKeys = ExpandWithDuplicateMappings(result.DonorHairHeadPartKeys);
+            HashSet<FormKey> hairRemoveKeys = ExpandWithDuplicateMappings(result.DonorHairHeadPartKeys);
             int removed = patchNpc.HeadParts.RemoveAll(l => l != null && hairRemoveKeys.Contains(l.FormKey));
             if (removed > 0 && result.RetainedModelessHair)
             {
@@ -211,7 +222,7 @@ public class WigForwarder
             }
             else if (removed > 0)
             {
-                var baldKey = GetOrCreateBaldHairHeadPart(patchNpc.Race.IsNull ? null : patchNpc.Race.FormKey);
+                FormKey baldKey = GetOrCreateBaldHairHeadPart(patchNpc.Race.IsNull ? null : patchNpc.Race.FormKey);
                 if (patchNpc.HeadParts.All(l => l.FormKey != baldKey))
                 {
                     patchNpc.HeadParts.Add(baldKey.ToLink<IHeadPartGetter>());
@@ -229,9 +240,9 @@ public class WigForwarder
         // the record's ExtraParts match the stripped baked NIF for THIS NPC without
         // cross-contaminating other NPCs that keep their antlers. Shared scopes are
         // handled by the seeded merge remap instead (nothing to do here).
-        foreach (var (donorParentKey, dupKey) in result.AntlerHeadPartRepoints)
+        foreach ((FormKey donorParentKey, FormKey dupKey) in result.AntlerHeadPartRepoints)
         {
-            var candidates = ExpandWithDuplicateMappings(new HashSet<FormKey> { donorParentKey });
+            HashSet<FormKey> candidates = ExpandWithDuplicateMappings(new HashSet<FormKey> { donorParentKey });
             int repointed = patchNpc.HeadParts.RemoveAll(l => l != null && candidates.Contains(l.FormKey));
             if (repointed > 0 && patchNpc.HeadParts.All(l => l.FormKey != dupKey))
             {
@@ -248,9 +259,12 @@ public class WigForwarder
     private HashSet<FormKey> ExpandWithDuplicateMappings(HashSet<FormKey> donorKeys)
     {
         var set = new HashSet<FormKey>(donorKeys);
-        foreach (var donorKey in donorKeys)
+        foreach (FormKey donorKey in donorKeys)
         {
-            if (_recordHandler.TryGetDuplicateMapping(donorKey, out var mapped)) set.Add(mapped);
+            if (_recordHandler.TryGetDuplicateMapping(donorKey, out FormKey mapped))
+            {
+                set.Add(mapped);
+            }
         }
         return set;
     }
@@ -281,9 +295,12 @@ public class WigForwarder
     {
         lock (_lock)
         {
-            if (_mintedWigArmors.TryGetValue(arma.FormKey, out var cached)) return cached;
+            if (_mintedWigArmors.TryGetValue(arma.FormKey, out FormKey cached))
+            {
+                return cached;
+            }
 
-            var armo = _environmentStateProvider.OutputMod.Armors.AddNew();
+            Armor armo = _environmentStateProvider.OutputMod.Armors.AddNew();
             armo.EditorID = "NPC2WigArmor_" +
                             (HeadPartWigConverter.SanitizeForEditorId(arma.EditorID) ??
                              arma.FormKey.ID.ToString("X8"));
@@ -328,11 +345,14 @@ public class WigForwarder
         bool mergeInDependencyRecords, Result result, string npcIdentifier,
         Action<string, bool, bool> appendLog)
     {
-        if (!mergeInDependencyRecords) return arma.FormKey.ToLink<IArmorAddonGetter>();
+        if (!mergeInDependencyRecords)
+        {
+            return arma.FormKey.ToLink<IArmorAddonGetter>();
+        }
 
         var link = new FormLink<IArmorAddonGetter>();
         List<string> exceptions = new();
-        var merged = _recordHandler.DuplicateInOrAddFormLink(link, arma.ToLink(),
+        List<MajorRecord> merged = _recordHandler.DuplicateInOrAddFormLink(link, arma.ToLink(),
             _environmentStateProvider.OutputMod, appearanceModSetting.CorrespondingModKeys,
             donorContextModKey, appearanceModSetting.HandleInjectedRecords, modFolderPaths,
             ref exceptions);
@@ -415,30 +435,41 @@ public class WigForwarder
         IReadOnlyCollection<FormKey>? wnamConvertedWigStrips = null,
         INpcGetter? flattenTerminusNpc = null)
     {
-        var wigMode = wigModeOverride ?? _settings.GetEffectiveWigMode(appearanceModSetting);
-        var antlerMode = _settings.GetEffectiveAntlerMode(appearanceModSetting);
-        if (wigMode == WigHandlingMode.None && antlerMode == AntlerHandlingMode.None) return null;
+        WigHandlingMode wigMode = wigModeOverride ?? _settings.GetEffectiveWigMode(appearanceModSetting);
+        AntlerHandlingMode antlerMode = _settings.GetEffectiveAntlerMode(appearanceModSetting);
+        if (wigMode == WigHandlingMode.None && antlerMode == AntlerHandlingMode.None)
+        {
+            return null;
+        }
 
-        var modKeys = appearanceModSetting.CorrespondingModKeys;
+        List<ModKey> modKeys = appearanceModSetting.CorrespondingModKeys;
 
         // The record whose Traits-governed appearance the OUTPUT will carry (see the doc above).
-        var appearanceNpc = flattenTerminusNpc ?? donorNpc;
+        INpcGetter appearanceNpc = flattenTerminusNpc ?? donorNpc;
 
         // Applicable outfit pieces = the donor outfit's direct items the scan
         // classified, partitioned by class (wigs nested in leveled lists are not
         // forwarded — the detection is outfit-item based by design).
-        var donorOutfitGetter = ResolveFromModsOrWinner<IOutfitGetter>(donorNpc.DefaultOutfit, modKeys, modFolderPaths);
+        IOutfitGetter? donorOutfitGetter = ResolveFromModsOrWinner<IOutfitGetter>(donorNpc.DefaultOutfit, modKeys, modFolderPaths);
         var wigItems = new List<(FormKey Key, bool IsAntler)>();
         var antlerItems = new List<(FormKey Key, bool IsAntler)>();
         if (donorOutfitGetter?.Items != null)
         {
-            foreach (var item in donorOutfitGetter.Items)
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfitGetter.Items)
             {
-                if (item == null || item.IsNull) continue;
+                if (item == null || item.IsNull)
+                {
+                    continue;
+                }
+
                 if (appearanceModSetting.DetectedAntlerArmors.Contains(item.FormKey))
+                {
                     antlerItems.Add((item.FormKey, true));
+                }
                 else if (appearanceModSetting.DetectedWigArmors.Contains(item.FormKey))
+                {
                     wigItems.Add((item.FormKey, false));
+                }
             }
         }
 
@@ -447,8 +478,8 @@ public class WigForwarder
         // fallback (→ ForwardToOutfit) also covers an unresolvable link.
         // Traits-governed, so this is the terminus's skin under a flatten — the same one
         // CopyInheritedAppearance writes, which the duplicate then replaces.
-        var wnamKey = appearanceNpc.WornArmor.IsNull ? FormKey.Null : appearanceNpc.WornArmor.FormKey;
-        var wnamGetter = appearanceNpc.WornArmor.IsNull
+        FormKey wnamKey = appearanceNpc.WornArmor.IsNull ? FormKey.Null : appearanceNpc.WornArmor.FormKey;
+        IArmorGetter? wnamGetter = appearanceNpc.WornArmor.IsNull
             ? null
             : ResolveFromModsOrWinner<IArmorGetter>(appearanceNpc.WornArmor, modKeys, modFolderPaths);
         bool hasWnam = wnamGetter != null;
@@ -466,29 +497,58 @@ public class WigForwarder
         bool antlerRemove = antlerMode == AntlerHandlingMode.Remove;
 
         if (wigMode == WigHandlingMode.ForwardToSkin && !hasWnam && wigItems.Count > 0)
+        {
             appendLog($"      Wig handling: {npcIdentifier} has no WNAM in the appearance plugin — the wig falls back to ForwardToOutfit.",
                 false, false);
+        }
+
         if (antlerMode == AntlerHandlingMode.ForwardToSkin && !hasWnam && antlerItems.Count > 0)
+        {
             appendLog($"      Antler handling: {npcIdentifier} has no WNAM in the appearance plugin — the antler falls back to ForwardToOutfit.",
                 false, false);
+        }
 
         // Pieces routed to the skin (union), added to the worn outfit, and pieces
         // that must NOT remain in a forwarded worn outfit (moved to skin, or
         // antler-removed).
         var skinPieces = new List<(FormKey Key, bool IsAntler)>();
-        if (wigToSkin) skinPieces.AddRange(wigItems);
-        if (antlerToSkin) skinPieces.AddRange(antlerItems);
+        if (wigToSkin)
+        {
+            skinPieces.AddRange(wigItems);
+        }
+
+        if (antlerToSkin)
+        {
+            skinPieces.AddRange(antlerItems);
+        }
 
         var outfitAddPieces = new List<(FormKey Key, bool IsAntler)>();
-        if (wigToOutfit) outfitAddPieces.AddRange(wigItems);
-        if (antlerToOutfit) outfitAddPieces.AddRange(antlerItems);
+        if (wigToOutfit)
+        {
+            outfitAddPieces.AddRange(wigItems);
+        }
+
+        if (antlerToOutfit)
+        {
+            outfitAddPieces.AddRange(antlerItems);
+        }
 
         var outfitStripPieces = new List<(FormKey Key, bool IsAntler)>();
-        if (wigToSkin) outfitStripPieces.AddRange(wigItems);
+        if (wigToSkin)
+        {
+            outfitStripPieces.AddRange(wigItems);
+        }
         // ConvertToHeadParts: the wig becomes head parts (HeadPartWigConverter),
         // so it must NOT also be worn — strip it from any forwarded outfit.
-        if (wigMode == WigHandlingMode.ConvertToHeadParts) outfitStripPieces.AddRange(wigItems);
-        if (antlerToSkin || antlerRemove) outfitStripPieces.AddRange(antlerItems);
+        if (wigMode == WigHandlingMode.ConvertToHeadParts)
+        {
+            outfitStripPieces.AddRange(wigItems);
+        }
+
+        if (antlerToSkin || antlerRemove)
+        {
+            outfitStripPieces.AddRange(antlerItems);
+        }
 
         // Source 2: ArmorAddons baked directly into the WornArmor that must come
         // OFF the WNAM duplicate — antler Remove strips the detected antler
@@ -501,7 +561,7 @@ public class WigForwarder
         var wnamRemovals = new HashSet<FormKey>();
         if (antlerRemove && wnamGetter?.Armature != null)
         {
-            foreach (var armaLink in wnamGetter.Armature)
+            foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in wnamGetter.Armature)
             {
                 if (armaLink != null && !armaLink.IsNull &&
                     appearanceModSetting.DetectedAntlerArmatures.Contains(armaLink.FormKey))
@@ -513,7 +573,7 @@ public class WigForwarder
 
         if (wnamConvertedWigStrips is { Count: > 0 } && wnamGetter?.Armature != null)
         {
-            foreach (var armaLink in wnamGetter.Armature)
+            foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in wnamGetter.Armature)
             {
                 if (armaLink != null && !armaLink.IsNull && wnamConvertedWigStrips.Contains(armaLink.FormKey))
                 {
@@ -530,7 +590,7 @@ public class WigForwarder
         // the WNAM duplicate.
         if (wigMode == WigHandlingMode.ForwardToOutfit && wnamGetter?.Armature != null)
         {
-            foreach (var arma in CollectWnamWigArmas(wnamGetter, donorNpc, appearanceModSetting,
+            foreach (IArmorAddonGetter arma in CollectWnamWigArmas(wnamGetter, donorNpc, appearanceModSetting,
                          modFolderPaths, hairSlotOnly: false))
             {
                 FormKey mintedArmoKey = GetOrMintWigArmorForArma(arma, appearanceModSetting,
@@ -662,7 +722,7 @@ public class WigForwarder
                          "|rm:" + BuildKeySetId(wnamRemovals);
         lock (_lock)
         {
-            if (_skinDuplicates.TryGetValue((wnamKey, skinKey), out var existing))
+            if (_skinDuplicates.TryGetValue((wnamKey, skinKey), out FormKey existing))
             {
                 // Re-seed (a different set may have overwritten the mapping) and
                 // re-collect hair removal (per-NPC — each NPC's own head parts).
@@ -692,7 +752,7 @@ public class WigForwarder
         result.MergedRecords.Add(dup);
 
         int appended = AppendForwardableArmatures(dup.Armature, skinPieces, appearanceModSetting,
-            modFolderPaths, out var appendedSlots);
+            modFolderPaths, out BipedObjectFlag appendedSlots);
 
         // The engine only dresses the biped slots the ARMO's own BOD2 declares —
         // ArmorAddons on slots outside the parent armor's mask are ignored at
@@ -738,7 +798,7 @@ public class WigForwarder
         if (mergeInDependencyRecords)
         {
             List<string> exceptions = new();
-            var merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
+            List<MajorRecord> merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
                 _environmentStateProvider.OutputMod, dup, appearanceModSetting.CorrespondingModKeys,
                 donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                 modFolderPaths, ref exceptions);
@@ -780,7 +840,7 @@ public class WigForwarder
         // The outfit the NPC will actually wear in game absent forwarding:
         // plugin-level effective outfit (patch-mode aware) + SkyPatcher/SPID
         // runtime layers — the same simulation the renderer depicts.
-        var display = _outfitDisplayResolver.ResolveForDisplay(
+        OutfitDisplayResult display = _outfitDisplayResolver.ResolveForDisplay(
             targetNpcFormKey, donorNpc.FormKey, appearanceModSetting, includeDefaultOutfitRenderFlag: true);
 
         // Recorded before any early return so the Patcher sees it on the duplicate-
@@ -790,7 +850,7 @@ public class WigForwarder
         IOutfitGetter? effectiveOutfit = null;
         if (display.OutfitFormKey is { } effectiveKey)
         {
-            var link = effectiveKey.ToLink<IOutfitGetter>();
+            FormLink<IOutfitGetter> link = effectiveKey.ToLink<IOutfitGetter>();
             effectiveOutfit = display.UseModScopedResolution
                 ? ResolveFromModsOrWinner<IOutfitGetter>(link, appearanceModSetting.CorrespondingModKeys, modFolderPaths)
                 : ResolveWinner<IOutfitGetter>(effectiveKey);
@@ -815,7 +875,7 @@ public class WigForwarder
         FormKey sourceKey = display.OutfitFormKey ?? FormKey.Null;
         lock (_lock)
         {
-            if (_outfitDuplicates.TryGetValue((sourceKey, setId), out var existing))
+            if (_outfitDuplicates.TryGetValue((sourceKey, setId), out FormKey existing))
             {
                 result.OutfitDuplicateKey = existing;
                 return;
@@ -848,9 +908,9 @@ public class WigForwarder
             RecordProvenanceDiag.RecordGenerated(dupOutfit.FormKey, dupOutfit.EditorID, "Outfit");
         }
 
-        var items = dupOutfit.Items ??= new ExtendedList<IFormLinkGetter<IOutfitTargetGetter>>();
+        ExtendedList<IFormLinkGetter<IOutfitTargetGetter>> items = dupOutfit.Items ??= new ExtendedList<IFormLinkGetter<IOutfitTargetGetter>>();
         var existingItems = items.Where(i => i != null && !i.IsNull).Select(i => i.FormKey).ToHashSet();
-        foreach (var (addKey, _) in addPieces)
+        foreach ((FormKey addKey, bool _) in addPieces)
         {
             if (existingItems.Add(addKey))
             {
@@ -873,7 +933,7 @@ public class WigForwarder
         if (mergeInDependencyRecords)
         {
             List<string> exceptions = new();
-            var merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
+            List<MajorRecord> merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
                 _environmentStateProvider.OutputMod, dupOutfit, appearanceModSetting.CorrespondingModKeys,
                 donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                 modFolderPaths, ref exceptions);
@@ -899,8 +959,16 @@ public class WigForwarder
         if (display.Contest.Any)
         {
             var who = new List<string>();
-            if (display.Contest.SkyPatcher) who.Add($"SkyPatcher ({display.Contest.SkyPatcherDetail})");
-            if (display.Contest.Spid) who.Add($"SPID ({display.Contest.SpidDetail})");
+            if (display.Contest.SkyPatcher)
+            {
+                who.Add($"SkyPatcher ({display.Contest.SkyPatcherDetail})");
+            }
+
+            if (display.Contest.Spid)
+            {
+                who.Add($"SPID ({display.Contest.SpidDetail})");
+            }
+
             appendLog($"      Note: {npcIdentifier}'s outfit is also distributed at runtime by " +
                       string.Join(" and ", who) + " — the forwarded outfit must be republished there to stick.",
                 false, false);
@@ -935,7 +1003,7 @@ public class WigForwarder
         string wigSetId = "strip:" + ModePairTag(wigMode, antlerMode) + ":" + BuildWigSetId(stripPieces);
         lock (_lock)
         {
-            if (_outfitDuplicates.TryGetValue((donorOutfit.FormKey, wigSetId), out var existing))
+            if (_outfitDuplicates.TryGetValue((donorOutfit.FormKey, wigSetId), out FormKey existing))
             {
                 result.OutfitDuplicateKey = existing;
                 return;
@@ -965,7 +1033,7 @@ public class WigForwarder
         if (mergeInDependencyRecords)
         {
             List<string> exceptions = new();
-            var merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
+            List<MajorRecord> merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
                 _environmentStateProvider.OutputMod, dup, appearanceModSetting.CorrespondingModKeys,
                 donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                 modFolderPaths, ref exceptions);
@@ -1027,17 +1095,24 @@ public class WigForwarder
     private void CollectHairRemoval(INpcGetter appearanceNpc, ModSetting appearanceModSetting,
         HashSet<string> modFolderPaths, Result result)
     {
-        foreach (var hpLink in appearanceNpc.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in appearanceNpc.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = ResolveFromModsOrWinner<IHeadPartGetter>(hpLink,
+            if (hpLink == null || hpLink.IsNull)
+            {
+                continue;
+            }
+
+            IHeadPartGetter? hpRec = ResolveFromModsOrWinner<IHeadPartGetter>(hpLink,
                 appearanceModSetting.CorrespondingModKeys, modFolderPaths);
-            if (hpRec?.Type != HeadPart.TypeEnum.Hair) continue;
+            if (hpRec?.Type != HeadPart.TypeEnum.Hair)
+            {
+                continue;
+            }
 
             // Geometry may live on the part itself OR on an ExtraPart (a modeless parent
             // owning a modeled hairline still renders), so ask for the shape names first and
             // let an empty answer stand for "renders nothing".
-            var shapeNames = CollectBakedShapeNames(hpRec, appearanceModSetting, modFolderPaths);
+            List<string> shapeNames = CollectBakedShapeNames(hpRec, appearanceModSetting, modFolderPaths);
             if (shapeNames.Count == 0)
             {
                 result.RetainedModelessHair = true;
@@ -1072,12 +1147,19 @@ public class WigForwarder
         ModKey donorContextModKey, HashSet<string> modFolderPaths, bool mergeInDependencyRecords,
         Result result, Action<string, bool, bool> appendLog)
     {
-        foreach (var hpLink in appearanceNpc.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in appearanceNpc.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = ResolveFromModsOrWinner<IHeadPartGetter>(hpLink,
+            if (hpLink == null || hpLink.IsNull)
+            {
+                continue;
+            }
+
+            IHeadPartGetter? hpRec = ResolveFromModsOrWinner<IHeadPartGetter>(hpLink,
                 appearanceModSetting.CorrespondingModKeys, modFolderPaths);
-            if (hpRec == null) continue;
+            if (hpRec == null)
+            {
+                continue;
+            }
 
             // Whole head part is an antler (keyword-detected, or the user designated
             // its own EditorID = "remove the whole head part"): drop it from the NPC
@@ -1103,10 +1185,18 @@ public class WigForwarder
             // coupled: a modeless ExtraPart has no shape to strip, so editing the record
             // for it would move the record/NIF pair OUT of agreement rather than into it.
             var antlerExtraKeys = new List<FormKey>();
-            foreach (var extraRec in ResolveExtraParts(hpRec, appearanceModSetting, modFolderPaths))
+            foreach (IHeadPartGetter extraRec in ResolveExtraParts(hpRec, appearanceModSetting, modFolderPaths))
             {
-                if (string.IsNullOrEmpty(extraRec.EditorID)) continue;
-                if (!FaceGenConsistencyAnalyzer.BearsBakedGeometry(extraRec)) continue;
+                if (string.IsNullOrEmpty(extraRec.EditorID))
+                {
+                    continue;
+                }
+
+                if (!FaceGenConsistencyAnalyzer.BearsBakedGeometry(extraRec))
+                {
+                    continue;
+                }
+
                 if (_settings.IsManualAntlerHeadPart(extraRec.EditorID, appearanceModSetting.DisplayName, donorNpc.FormKey))
                 {
                     result.FaceGenShapeNamesToStrip.Add(extraRec.EditorID);
@@ -1127,13 +1217,24 @@ public class WigForwarder
     private IEnumerable<IHeadPartGetter> ResolveExtraParts(IHeadPartGetter hpRec,
         ModSetting appearanceModSetting, HashSet<string> modFolderPaths)
     {
-        if (hpRec.ExtraParts == null) yield break;
-        foreach (var extraLink in hpRec.ExtraParts)
+        if (hpRec.ExtraParts == null)
         {
-            if (extraLink == null || extraLink.IsNull) continue;
-            var extraRec = ResolveFromModsOrWinner<IHeadPartGetter>(extraLink,
+            yield break;
+        }
+
+        foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hpRec.ExtraParts)
+        {
+            if (extraLink == null || extraLink.IsNull)
+            {
+                continue;
+            }
+
+            IHeadPartGetter? extraRec = ResolveFromModsOrWinner<IHeadPartGetter>(extraLink,
                 appearanceModSetting.CorrespondingModKeys, modFolderPaths);
-            if (extraRec != null) yield return extraRec;
+            if (extraRec != null)
+            {
+                yield return extraRec;
+            }
         }
     }
 
@@ -1163,7 +1264,10 @@ public class WigForwarder
         FormKey dupKey = FormKey.Null;
         lock (_lock)
         {
-            if (_antlerHeadPartDuplicates.TryGetValue(cacheKey, out var existing)) dupKey = existing;
+            if (_antlerHeadPartDuplicates.TryGetValue(cacheKey, out FormKey existing))
+            {
+                dupKey = existing;
+            }
         }
 
         if (dupKey.IsNull)
@@ -1190,7 +1294,7 @@ public class WigForwarder
             if (mergeInDependencyRecords)
             {
                 List<string> exceptions = new();
-                var merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
+                List<MajorRecord> merged = _recordHandler.DuplicateFromOnlyReferencedGetters(
                     _environmentStateProvider.OutputMod, dup, appearanceModSetting.CorrespondingModKeys,
                     donorContextModKey, onlySubRecords: true, appearanceModSetting.HandleInjectedRecords,
                     modFolderPaths, ref exceptions);
@@ -1239,7 +1343,7 @@ public class WigForwarder
             names.Add(hpRec.EditorID);
         }
 
-        foreach (var extraRec in ResolveExtraParts(hpRec, appearanceModSetting, modFolderPaths))
+        foreach (IHeadPartGetter extraRec in ResolveExtraParts(hpRec, appearanceModSetting, modFolderPaths))
         {
             if (!string.IsNullOrEmpty(extraRec.EditorID) &&
                 FaceGenConsistencyAnalyzer.BearsBakedGeometry(extraRec))
@@ -1267,23 +1371,26 @@ public class WigForwarder
         var present = armature.Where(a => a != null && !a.IsNull).Select(a => a.FormKey).ToHashSet();
         int appended = 0;
         appendedSlots = 0;
-        foreach (var (wigKey, isAntler) in applicableWigs)
+        foreach ((FormKey wigKey, bool isAntler) in applicableWigs)
         {
-            var armo = ResolveFromModsOrWinner<IArmorGetter>(wigKey.ToLink<IArmorGetter>(),
+            IArmorGetter? armo = ResolveFromModsOrWinner<IArmorGetter>(wigKey.ToLink<IArmorGetter>(),
                 appearanceModSetting.CorrespondingModKeys, modFolderPaths);
-            if (armo == null) continue;
+            if (armo == null)
+            {
+                continue;
+            }
 
             IArmorAddonGetter? ResolveArma(FormKey fk) =>
                 ResolveFromModsOrWinner<IArmorAddonGetter>(fk.ToLink<IArmorAddonGetter>(),
                     appearanceModSetting.CorrespondingModKeys, modFolderPaths);
 
-            foreach (var armaLink in WigDetector.GetForwardableArmatures(armo, isAntler, ResolveArma))
+            foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in WigDetector.GetForwardableArmatures(armo, isAntler, ResolveArma))
             {
                 if (present.Add(armaLink.FormKey))
                 {
                     armature.Add(armaLink.FormKey.ToLink<IArmorAddonGetter>());
                     appended++;
-                    var arma = ResolveArma(armaLink.FormKey);
+                    IArmorAddonGetter? arma = ResolveArma(armaLink.FormKey);
                     if (arma?.BodyTemplate != null)
                     {
                         appendedSlots |= arma.BodyTemplate.FirstPersonFlags;
@@ -1316,9 +1423,13 @@ public class WigForwarder
         HashSet<string> modFolderPaths)
         where TGetter : class, IMajorRecordGetter
     {
-        if (link.IsNull) return null;
+        if (link.IsNull)
+        {
+            return null;
+        }
+
         if (_recordHandler.TryGetRecordFromMods(link, modKeys, modFolderPaths,
-                RecordHandler.RecordLookupFallBack.None, out var record) && record is TGetter typed)
+                RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? record) && record is TGetter typed)
         {
             return typed;
         }
@@ -1329,8 +1440,12 @@ public class WigForwarder
     private TGetter? ResolveWinner<TGetter>(FormKey formKey)
         where TGetter : class, IMajorRecordGetter
     {
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null || formKey.IsNull) return null;
-        return linkCache.TryResolve<TGetter>(formKey, out var winner) ? winner : null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null || formKey.IsNull)
+        {
+            return null;
+        }
+
+        return linkCache.TryResolve<TGetter>(formKey, out TGetter? winner) ? winner : null;
     }
 }

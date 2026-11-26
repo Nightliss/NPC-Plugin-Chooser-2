@@ -1,25 +1,25 @@
-﻿using System.Windows.Media;
+using System.Windows.Media;
 
 namespace NPC2.Gui.ViewModels;
 
 public interface IHasMugshotImage
 {
-    public ImageSource? MugshotSource { get; set; }
+    ImageSource? MugshotSource { get; set; }
     // Displayed size, affected by ImagePacker and zoom
-    public double ImageWidth { get; set; }
-    public double ImageHeight { get; set; }
+    double ImageWidth { get; set; }
+    double ImageHeight { get; set; }
 
     // Original dimensions of the bitmap in pixels
-    public int OriginalPixelWidth { get; set; }
-    public int OriginalPixelHeight { get; set; }
+    int OriginalPixelWidth { get; set; }
+    int OriginalPixelHeight { get; set; }
 
     // Original dimensions of the image in Device Independent Pixels (DIPs)
     // These are calculated considering the image's DPI.
-    public double OriginalDipWidth { get; set; }
-    public double OriginalDipHeight { get; set; }
-    public double OriginalDipDiagonal { get; set; } // Calculated from OriginalDipWidth and OriginalDipHeight
+    double OriginalDipWidth { get; set; }
+    double OriginalDipHeight { get; set; }
+    double OriginalDipDiagonal { get; set; } // Calculated from OriginalDipWidth and OriginalDipHeight
 
-    public bool HasMugshot { get; }
-    public bool IsVisible { get; } // This should be controlled by NpcSelectionBarViewModel/ModsViewModel
-    public string ImagePath { get; set; }
+    bool HasMugshot { get; }
+    bool IsVisible { get; } // This should be controlled by NpcSelectionBarViewModel/ModsViewModel
+    string ImagePath { get; set; }
 }

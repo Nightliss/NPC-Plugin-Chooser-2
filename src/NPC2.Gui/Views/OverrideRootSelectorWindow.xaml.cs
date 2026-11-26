@@ -1,27 +1,28 @@
-using NPC2.Gui.ViewModels;
-using ReactiveUI;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
-using System;
+using NPC2.Gui.ViewModels;
+using ReactiveUI;
 
-namespace NPC2.Gui.Views
+namespace NPC2.Gui.Views;
+
+/// <summary>
+/// Interaction logic for OverrideRootSelectorWindow.xaml
+/// </summary>
+public partial class OverrideRootSelectorWindow : ReactiveWindow<OverrideRootSelectorViewModel>
 {
-    /// <summary>
-    /// Interaction logic for OverrideRootSelectorWindow.xaml
-    /// </summary>
-    public partial class OverrideRootSelectorWindow : ReactiveWindow<OverrideRootSelectorViewModel>
+    public OverrideRootSelectorWindow()
     {
-        public OverrideRootSelectorWindow()
+        InitializeComponent();
+
+        this.WhenActivated((CompositeDisposable d) =>
         {
-            InitializeComponent();
-
-            this.WhenActivated((CompositeDisposable d) =>
+            if (ViewModel == null)
             {
-                if (this.ViewModel == null) return;
+                return;
+            }
 
-                ViewModel.RequestClose += this.Close;
-                Disposable.Create(() => this.ViewModel.RequestClose -= this.Close).DisposeWith(d);
-            });
-        }
+            ViewModel.RequestClose += Close;
+            Disposable.Create(() => ViewModel.RequestClose -= Close).DisposeWith(d);
+        });
     }
 }

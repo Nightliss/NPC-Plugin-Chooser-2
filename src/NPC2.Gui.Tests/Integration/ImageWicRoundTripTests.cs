@@ -24,8 +24,9 @@ public class ImageWicRoundTripTests
     /// <summary>Opaque Bgra32 bitmap split into vertical thirds: red | green | blue.</summary>
     private static BitmapSource Thirds(int width, int height)
     {
-        var px = new byte[width * height * 4];
+        byte[] px = new byte[width * height * 4];
         for (int y = 0; y < height; y++)
+        {
             for (int x = 0; x < width; x++)
             {
                 int i = (y * width + x) * 4;
@@ -35,6 +36,8 @@ public class ImageWicRoundTripTests
                 px[i + 2] = (byte)(third == 0 ? 255 : 0); // R
                 px[i + 3] = 255;
             }
+        }
+
         var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, px, width * 4);
         bmp.Freeze();
         return bmp;
@@ -51,7 +54,7 @@ public class ImageWicRoundTripTests
     private static (byte B, byte G, byte R, byte A) PixelAt(BitmapSource s, int x, int y)
     {
         var c = new FormatConvertedBitmap(s, PixelFormats.Bgra32, null, 0);
-        var px = new byte[4];
+        byte[] px = new byte[4];
         c.CopyPixels(new System.Windows.Int32Rect(x, y, 1, 1), px, 4, 0);
         return (px[0], px[1], px[2], px[3]);
     }
@@ -59,7 +62,7 @@ public class ImageWicRoundTripTests
     [Fact]
     public Task EncodedImages_HeaderDimensionsAndExtension() => _sta.RunOnStaAsync(() =>
     {
-        var src = Thirds(123, 45);
+        BitmapSource src = Thirds(123, 45);
         var cases = new (string Ext, BitmapEncoder Encoder)[]
         {
             ("png", new PngBitmapEncoder()),
@@ -67,9 +70,9 @@ public class ImageWicRoundTripTests
             ("bmp", new BmpBitmapEncoder()),   // not hand-parsed: exercises the WIC fallback
             ("tiff", new TiffBitmapEncoder()),
         };
-        foreach (var (ext, encoder) in cases)
+        foreach ((string? ext, BitmapEncoder? encoder) in cases)
         {
-            var data = Encode(encoder, src);
+            byte[] data = Encode(encoder, src);
             ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue(ext);
             (w, h).Should().Be((123, 45), ext);
             ImageHeaderReader.DetectExtension(data).Should().Be(ext);
@@ -80,13 +83,13 @@ public class ImageWicRoundTripTests
     public Task CenterCropResize_KeepsTheCenteredRegionAtTheExactTargetSize() => _sta.RunOnStaAsync(() =>
     {
         // 900x300 -> 300x300 keeps the middle 300 columns (all green); 300x900 -> 300x300 keeps all three thirds.
-        var wide = ImagePacker.CenterCropResize(Thirds(900, 300), 300, 300);
+        BitmapSource wide = ImagePacker.CenterCropResize(Thirds(900, 300), 300, 300);
         wide.IsFrozen.Should().BeTrue();
         (wide.PixelWidth, wide.PixelHeight).Should().Be((300, 300));
         PixelAt(wide, 5, 150).Should().Be((0, 255, 0, 255));
         PixelAt(wide, 294, 150).Should().Be((0, 255, 0, 255));
 
-        var square = ImagePacker.CenterCropResize(Thirds(600, 600), 150, 150);
+        BitmapSource square = ImagePacker.CenterCropResize(Thirds(600, 600), 150, 150);
         (square.PixelWidth, square.PixelHeight).Should().Be((150, 150));
         PixelAt(square, 10, 75).R.Should().Be(255);   // red third survives on the left
         PixelAt(square, 75, 75).G.Should().Be(255);   // green in the middle
@@ -98,7 +101,7 @@ public class ImageWicRoundTripTests
     {
         // 90x40 -> crop the centered 40x40 (x 25..64: thirds split at 30 and 60), so the
         // output center maps to source x=45, well inside the green third.
-        var up = ImagePacker.CenterCropResize(Thirds(90, 40), 795, 795);
+        BitmapSource up = ImagePacker.CenterCropResize(Thirds(90, 40), 795, 795);
         (up.PixelWidth, up.PixelHeight).Should().Be((795, 795));
         PixelAt(up, 397, 397).Should().Be((0, 255, 0, 255));
     });
@@ -121,17 +124,19 @@ public class ImageWicRoundTripTests
     private static Tile TileOf(BitmapSource s) => new()
     {
         MugshotSource = s,
-        OriginalPixelWidth = s.PixelWidth, OriginalPixelHeight = s.PixelHeight,
-        OriginalDipWidth = s.PixelWidth, OriginalDipHeight = s.PixelHeight,
+        OriginalPixelWidth = s.PixelWidth,
+        OriginalPixelHeight = s.PixelHeight,
+        OriginalDipWidth = s.PixelWidth,
+        OriginalDipHeight = s.PixelHeight,
     };
 
     [Fact]
     public Task Packer_NormalizesOffSizeTilesToTheModeSize() => _sta.RunOnStaAsync(() =>
     {
-        var a = TileOf(Thirds(100, 100));
-        var b = TileOf(Thirds(100, 100));
-        var odd = TileOf(Thirds(300, 150));
-        var untouched = a.MugshotSource;
+        Tile a = TileOf(Thirds(100, 100));
+        Tile b = TileOf(Thirds(100, 100));
+        Tile odd = TileOf(Thirds(300, 150));
+        ImageSource? untouched = a.MugshotSource;
 
         new ImagePacker().FitOriginalImagesToContainer(
             new ObservableCollection<IHasMugshotImage> { a, b, odd }, 1000, 1000, 5, normalizeAndCropImages: true);
@@ -148,17 +153,20 @@ public class ImageWicRoundTripTests
     [Fact]
     public Task Packer_LoadsFromFileWhenTileHasNoBitmap() => _sta.RunOnStaAsync(() =>
     {
-        var dir = Directory.CreateTempSubdirectory("npc2-imgtest-");
+        DirectoryInfo dir = Directory.CreateTempSubdirectory("npc2-imgtest-");
         try
         {
-            var path = Path.Combine(dir.FullName, "odd.png");
+            string path = Path.Combine(dir.FullName, "odd.png");
             File.WriteAllBytes(path, Encode(new PngBitmapEncoder(), Thirds(200, 100)));
-            var a = TileOf(Thirds(50, 50));
-            var b = TileOf(Thirds(50, 50));
+            Tile a = TileOf(Thirds(50, 50));
+            Tile b = TileOf(Thirds(50, 50));
             var fromFile = new Tile
             {
-                ImagePath = path, OriginalPixelWidth = 200, OriginalPixelHeight = 100,
-                OriginalDipWidth = 200, OriginalDipHeight = 100,
+                ImagePath = path,
+                OriginalPixelWidth = 200,
+                OriginalPixelHeight = 100,
+                OriginalDipWidth = 200,
+                OriginalDipHeight = 100,
             };
 
             new ImagePacker().FitOriginalImagesToContainer(

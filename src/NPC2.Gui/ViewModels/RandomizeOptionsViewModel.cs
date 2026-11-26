@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -127,17 +124,26 @@ public class RandomizeOptionsViewModel : ReactiveObject, IDisposable
 
         SelectAllCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var m in _allMods) m.IsSelected = true;
+            foreach (SelectableModSettingViewModel m in _allMods)
+            {
+                m.IsSelected = true;
+            }
         }).DisposeWith(_disposables);
 
         SelectVisibleCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var m in FilteredMods) m.IsSelected = true;
+            foreach (SelectableModSettingViewModel m in FilteredMods)
+            {
+                m.IsSelected = true;
+            }
         }).DisposeWith(_disposables);
 
         SelectNoneCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var m in _allMods) m.IsSelected = false;
+            foreach (SelectableModSettingViewModel m in _allMods)
+            {
+                m.IsSelected = false;
+            }
         }).DisposeWith(_disposables);
 
         // Delegates to the parent VM (which owns selection state); the dialog stays open.
@@ -171,7 +177,7 @@ public class RandomizeOptionsViewModel : ReactiveObject, IDisposable
         }
 
         FilteredMods.Clear();
-        foreach (var m in results)
+        foreach (SelectableModSettingViewModel m in results)
         {
             FilteredMods.Add(m);
         }

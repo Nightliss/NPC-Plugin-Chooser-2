@@ -31,7 +31,7 @@ public static class BsaFixtureWriter
         Options? options = null)
     {
         options ??= new Options();
-        var encoding = Encoding.Latin1; // single-byte, identical to Windows-1252 for the names tests use
+        Encoding encoding = Encoding.Latin1; // single-byte, identical to Windows-1252 for the names tests use
         int folderRecordLength = options.Version == 105 ? 24 : 16;
         uint archiveFlags = (options.FolderNames ? 1u : 0) | (options.FileNames ? 2u : 0);
         int folderCount = folders.Count;
@@ -47,7 +47,7 @@ public static class BsaFixtureWriter
         long namesStart = blocksStart + blocksLength;
         long dataStart = namesStart + (options.FileNames ? totalFileNameLength : 0);
 
-        using var stream = File.Create(path);
+        using FileStream stream = File.Create(path);
         using var w = new BinaryWriter(stream);
         w.Write(Encoding.ASCII.GetBytes("BSA\0"));
         w.Write(options.Version);
@@ -87,7 +87,7 @@ public static class BsaFixtureWriter
                 w.Write(folderNameBytes[i]);
                 w.Write((byte)0);
             }
-            foreach (var file in folders[i].Files)
+            foreach ((string Name, byte[] Data) file in folders[i].Files)
             {
                 w.Write(0UL);
                 w.Write((uint)file.Data.Length);
@@ -98,14 +98,14 @@ public static class BsaFixtureWriter
 
         if (options.FileNames)
         {
-            foreach (var name in fileNameBytes)
+            foreach (byte[]? name in fileNameBytes)
             {
                 w.Write(name);
                 w.Write((byte)0);
             }
         }
 
-        foreach (var file in folders.SelectMany(f => f.Files))
+        foreach ((string Name, byte[] Data) file in folders.SelectMany(f => f.Files))
         {
             w.Write(file.Data);
         }

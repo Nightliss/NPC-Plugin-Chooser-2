@@ -1,25 +1,23 @@
-﻿using System;
 using System.Globalization;
 using System.Windows.Data;
 
-namespace NPC2.Gui.Views
+namespace NPC2.Gui.Views;
+
+public class PercentageConverter : IValueConverter
 {
-    public class PercentageConverter : IValueConverter
+    public double Percentage { get; set; } = 1.0; // Default to 100%
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        public double Percentage { get; set; } = 1.0; // Default to 100%
-
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        if (value is double parentWidth)
         {
-            if (value is double parentWidth)
-            {
-                return parentWidth * Percentage;
-            }
-            return double.PositiveInfinity; // Or some other fallback
+            return parentWidth * Percentage;
         }
+        return double.PositiveInfinity; // Or some other fallback
+    }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            throw new NotImplementedException();
-        }
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotImplementedException();
     }
 }

@@ -1,14 +1,12 @@
-﻿using NPC2.Core.Services;
-using NPC2.Core.Models;
-using NPC2.Gui.Views; // Not strictly needed if using ViewModelViewHost
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
-using System;
 using System.Collections.Specialized;
-using System.Reactive.Linq;
 using System.IO;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq;
+using NPC2.Core.Models;
+using NPC2.Core.Services;
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -25,7 +23,7 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
 
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly Settings _settings;
-    
+
     private readonly CompositeDisposable _disposables = new();
 
     // Per-tab flags marking that the mugshot-source priority changed since
@@ -129,7 +127,11 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
             .Where(isSelected => isSelected && AreOtherTabsEnabled)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _npcsViewModel) CurrentViewModel = _npcsViewModel;
+                if (CurrentViewModel != _npcsViewModel)
+                {
+                    CurrentViewModel = _npcsViewModel;
+                }
+
                 if (_npcsNeedsMugshotPriorityRefresh)
                 {
                     _npcsNeedsMugshotPriorityRefresh = false;
@@ -141,7 +143,11 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
             .Where(isSelected => isSelected && AreOtherTabsEnabled)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _modsViewModel) CurrentViewModel = _modsViewModel;
+                if (CurrentViewModel != _modsViewModel)
+                {
+                    CurrentViewModel = _modsViewModel;
+                }
+
                 if (_modsNeedsMugshotPriorityRefresh)
                 {
                     _modsNeedsMugshotPriorityRefresh = false;
@@ -153,7 +159,10 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
             .Where(isSelected => isSelected && AreOtherTabsEnabled)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _modIssuesViewModel) CurrentViewModel = _modIssuesViewModel;
+                if (CurrentViewModel != _modIssuesViewModel)
+                {
+                    CurrentViewModel = _modIssuesViewModel;
+                }
                 // First visit loads the cached scan results from disk (no scan).
                 _modIssuesViewModel.EnsureLoaded();
             }).DisposeWith(_disposables);
@@ -162,7 +171,11 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
             .Where(isSelected => isSelected && AreOtherTabsEnabled)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _summaryViewModel) CurrentViewModel = _summaryViewModel;
+                if (CurrentViewModel != _summaryViewModel)
+                {
+                    CurrentViewModel = _summaryViewModel;
+                }
+
                 if (_summaryNeedsMugshotPriorityRefresh)
                 {
                     _summaryNeedsMugshotPriorityRefresh = false;
@@ -174,21 +187,30 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
             .Where(isSelected => isSelected)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _settingsViewModel) CurrentViewModel = _settingsViewModel;
+                if (CurrentViewModel != _settingsViewModel)
+                {
+                    CurrentViewModel = _settingsViewModel;
+                }
             }).DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.IsRunTabSelected)
             .Where(isSelected => isSelected && AreOtherTabsEnabled)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _runViewModel) CurrentViewModel = _runViewModel;
+                if (CurrentViewModel != _runViewModel)
+                {
+                    CurrentViewModel = _runViewModel;
+                }
             }).DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.IsValidateTabSelected)
             .Where(isSelected => isSelected && AreOtherTabsEnabled)
             .Subscribe(_ =>
             {
-                if (CurrentViewModel != _validateViewModel) CurrentViewModel = _validateViewModel;
+                if (CurrentViewModel != _validateViewModel)
+                {
+                    CurrentViewModel = _validateViewModel;
+                }
             }).DisposeWith(_disposables);
     }
 
@@ -237,7 +259,7 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
             IsValidateTabSelected = false;
         }
     }
-    
+
     public void Dispose()
     {
         _disposables.Dispose();

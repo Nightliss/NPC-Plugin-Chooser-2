@@ -1,17 +1,18 @@
+using System.Collections.ObjectModel;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
-using SkyRender;
-using SkyRender.Character;
-using SkyRender.Offscreen;
-using SkyRender.Character.Offscreen;
 using Microsoft.Extensions.DependencyInjection;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.CharacterViewerHost.Adapters;
 using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Services.CharacterViewerHost.Adapters;
 using NPC2.Gui.Services.CharacterViewerHost.Adapters;
-using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
+using SkyRender;
+using SkyRender.Character;
+using SkyRender.Character.Offscreen;
+using SkyRender.Offscreen;
 
 namespace NPC2.Gui.Tests.Integration.Memory;
 
@@ -207,17 +208,19 @@ public sealed class FrontendVmHarness : IDisposable
     public async Task<System.Collections.ObjectModel.ObservableCollection<NpcsMenuMugshotViewModel>?> SelectAndWaitAsync(
         NpcsMenuSelectionViewModel npc, int timeoutMs = 8000)
     {
-        var bar = NpcSelectionBar;
-        var previous = bar.CurrentNpcAppearanceMods;
+        NpcSelectionBarViewModel bar = NpcSelectionBar;
+        ObservableCollection<NpcsMenuMugshotViewModel>? previous = bar.CurrentNpcAppearanceMods;
         bar.SelectedNpc = npc;
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < timeoutMs)
         {
             await Task.Delay(15);
-            var current = bar.CurrentNpcAppearanceMods;
+            ObservableCollection<NpcsMenuMugshotViewModel>? current = bar.CurrentNpcAppearanceMods;
             if (current != null && !ReferenceEquals(current, previous))
+            {
                 return current;
+            }
         }
         return bar.CurrentNpcAppearanceMods;
     }

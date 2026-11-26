@@ -1,9 +1,6 @@
-using System;
-using System.Collections.Generic;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
@@ -38,8 +35,12 @@ public class ModelessHairHeadPartTests
     private static Func<IFormLinkGetter<IHeadPartGetter>, IHeadPartGetter?> Resolver(SkyrimMod mod)
     {
         var byKey = new Dictionary<FormKey, IHeadPartGetter>();
-        foreach (var hp in mod.HeadParts) byKey[hp.FormKey] = hp;
-        return link => byKey.TryGetValue(link.FormKey, out var rec) ? rec : null;
+        foreach (HeadPart hp in mod.HeadParts)
+        {
+            byKey[hp.FormKey] = hp;
+        }
+
+        return link => byKey.TryGetValue(link.FormKey, out IHeadPartGetter? rec) ? rec : null;
     }
 
     // ── BearsBakedGeometry ──────────────────────────────────────────────────────
@@ -47,9 +48,9 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void HpnoBaldPlaceholder_BearsNoGeometry()
     {
-        var mod = MutagenFixtures.NewMod("HPNO.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("HPNO.esp");
         // The real record, field for field.
-        var bald = mod.HeadParts.AddNew();
+        HeadPart bald = mod.HeadParts.AddNew();
         bald.EditorID = "HighPoly_HairBald";
         bald.Type = HeadPart.TypeEnum.Hair;
         bald.Flags = HeadPart.Flag.Male | HeadPart.Flag.Female;
@@ -62,8 +63,8 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void ModeledHair_BearsGeometry()
     {
-        var mod = MutagenFixtures.NewMod("Mod.esp");
-        var hair = MutagenFixtures.NewHeadPart(mod, "RealHair", HeadPart.TypeEnum.Hair);
+        SkyrimMod mod = MutagenFixtures.NewMod("Mod.esp");
+        HeadPart hair = MutagenFixtures.NewHeadPart(mod, "RealHair", HeadPart.TypeEnum.Hair);
 
         FaceGenConsistencyAnalyzer.BearsBakedGeometry(hair).Should().BeTrue();
     }
@@ -71,8 +72,8 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void ChargenPartsWithoutModel_StillBearGeometry()
     {
-        var mod = MutagenFixtures.NewMod("Mod.esp");
-        var hp = MutagenFixtures.NewHeadPart(mod, "MorphOnly", HeadPart.TypeEnum.Face, modeless: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Mod.esp");
+        HeadPart hp = MutagenFixtures.NewHeadPart(mod, "MorphOnly", HeadPart.TypeEnum.Face, modeless: true);
         hp.Parts.Add(new Part { FileName = @"actors\character\facegendata\morph.tri" });
 
         FaceGenConsistencyAnalyzer.BearsBakedGeometry(hp).Should().BeTrue(
@@ -90,9 +91,9 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void DonorWithOnlyTheBaldPlaceholder_HasNoModeledHair()
     {
-        var mod = MutagenFixtures.NewMod("HPNO.esp");
-        var bald = MutagenFixtures.NewHeadPart(mod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
-        var npc = MutagenFixtures.NewNpc(mod, "Abelone");
+        SkyrimMod mod = MutagenFixtures.NewMod("HPNO.esp");
+        HeadPart bald = MutagenFixtures.NewHeadPart(mod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Abelone");
         npc.HeadParts.Add(bald.ToLink());
 
         OutputValidator.DonorHasModeledHair(npc, Resolver(mod)).Should().BeFalse(
@@ -103,9 +104,9 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void DonorWithRealHair_HasModeledHair()
     {
-        var mod = MutagenFixtures.NewMod("Mod.esp");
-        var hair = MutagenFixtures.NewHeadPart(mod, "HairMaleNord10", HeadPart.TypeEnum.Hair);
-        var npc = MutagenFixtures.NewNpc(mod, "Npc");
+        SkyrimMod mod = MutagenFixtures.NewMod("Mod.esp");
+        HeadPart hair = MutagenFixtures.NewHeadPart(mod, "HairMaleNord10", HeadPart.TypeEnum.Hair);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Npc");
         npc.HeadParts.Add(hair.ToLink());
 
         OutputValidator.DonorHasModeledHair(npc, Resolver(mod)).Should().BeTrue();
@@ -116,10 +117,10 @@ public class ModelessHairHeadPartTests
     {
         // The 13-NPC minority in the measuring run (MaleDremoraHair01, HairMaleNord10, ...
         // alongside HighPoly_HairBald). The real hair IS removed, so the excuse must apply.
-        var mod = MutagenFixtures.NewMod("HPNO.esp");
-        var real = MutagenFixtures.NewHeadPart(mod, "MaleDremoraHair01", HeadPart.TypeEnum.Hair);
-        var bald = MutagenFixtures.NewHeadPart(mod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
-        var npc = MutagenFixtures.NewNpc(mod, "Npc");
+        SkyrimMod mod = MutagenFixtures.NewMod("HPNO.esp");
+        HeadPart real = MutagenFixtures.NewHeadPart(mod, "MaleDremoraHair01", HeadPart.TypeEnum.Hair);
+        HeadPart bald = MutagenFixtures.NewHeadPart(mod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Npc");
         npc.HeadParts.Add(real.ToLink());
         npc.HeadParts.Add(bald.ToLink());
 
@@ -131,11 +132,11 @@ public class ModelessHairHeadPartTests
     {
         // A modeless parent is not automatically a placeholder: its hairline ExtraPart is baked
         // and would clash with the wig, so this NPC's hair does get removed.
-        var mod = MutagenFixtures.NewMod("Mod.esp");
-        var hairline = MutagenFixtures.NewHeadPart(mod, "HairLine01", HeadPart.TypeEnum.Misc);
-        var parent = MutagenFixtures.NewHeadPart(mod, "HairParent", HeadPart.TypeEnum.Hair, modeless: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Mod.esp");
+        HeadPart hairline = MutagenFixtures.NewHeadPart(mod, "HairLine01", HeadPart.TypeEnum.Misc);
+        HeadPart parent = MutagenFixtures.NewHeadPart(mod, "HairParent", HeadPart.TypeEnum.Hair, modeless: true);
         parent.ExtraParts.Add(hairline.ToLink());
-        var npc = MutagenFixtures.NewNpc(mod, "Npc");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Npc");
         npc.HeadParts.Add(parent.ToLink());
 
         OutputValidator.DonorHasModeledHair(npc, Resolver(mod)).Should().BeTrue();
@@ -144,10 +145,10 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void ModeledPartsOfOtherTypes_DoNotCount()
     {
-        var mod = MutagenFixtures.NewMod("Mod.esp");
-        var eyes = MutagenFixtures.NewHeadPart(mod, "Eyes01", HeadPart.TypeEnum.Eyes);
-        var bald = MutagenFixtures.NewHeadPart(mod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
-        var npc = MutagenFixtures.NewNpc(mod, "Npc");
+        SkyrimMod mod = MutagenFixtures.NewMod("Mod.esp");
+        HeadPart eyes = MutagenFixtures.NewHeadPart(mod, "Eyes01", HeadPart.TypeEnum.Eyes);
+        HeadPart bald = MutagenFixtures.NewHeadPart(mod, "HighPoly_HairBald", HeadPart.TypeEnum.Hair, modeless: true);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Npc");
         npc.HeadParts.Add(eyes.ToLink());
         npc.HeadParts.Add(bald.ToLink());
 
@@ -158,8 +159,8 @@ public class ModelessHairHeadPartTests
     [Fact]
     public void UnresolvableHeadPart_DoesNotCount()
     {
-        var mod = MutagenFixtures.NewMod("Mod.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Npc");
+        SkyrimMod mod = MutagenFixtures.NewMod("Mod.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Npc");
         npc.HeadParts.Add(FormKey.Factory("001234:Missing.esp").ToLink<IHeadPartGetter>());
 
         OutputValidator.DonorHasModeledHair(npc, Resolver(mod)).Should().BeFalse(

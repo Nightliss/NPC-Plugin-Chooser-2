@@ -1,10 +1,10 @@
+using FluentAssertions;
+using Newtonsoft.Json;
+using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost.Adapters;
+using NPC2.Gui.ViewModels;
 using SkyRender;
 using SkyRender.Character;
-using FluentAssertions;
-using NPC2.Gui.Services.CharacterViewerHost.Adapters;
-using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
-using Newtonsoft.Json;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -46,7 +46,7 @@ public class RenderCacheSettingsTests
     public void SettingCacheMode_WritesThroughToModel()
     {
         var s = new Settings();
-        var adapter = MakeAdapter(s);
+        NpcChooserSettingsAdapter adapter = MakeAdapter(s);
         adapter.CacheMode = RenderCacheMode.Disabled;
         s.InternalMugshot.CacheMode.Should().Be(RenderCacheMode.Disabled);
     }
@@ -61,8 +61,8 @@ public class RenderCacheSettingsTests
             CacheFixedBudgetGB = 3.5,
         };
 
-        var json = JsonConvert.SerializeObject(block);
-        var back = JsonConvert.DeserializeObject<InternalMugshotSettings>(json)!;
+        string json = JsonConvert.SerializeObject(block);
+        InternalMugshotSettings back = JsonConvert.DeserializeObject<InternalMugshotSettings>(json)!;
 
         back.CacheMode.Should().Be(RenderCacheMode.FixedRam);
         back.CacheFixedBudgetGB.Should().Be(3.5);
@@ -72,8 +72,8 @@ public class RenderCacheSettingsTests
     public void MissingCacheFields_DeserializeToDefaults()
     {
         // An older Settings.json (written before these fields existed) has no CacheMode / CacheFixedBudgetGB.
-        var legacyJson = "{ \"InternalMugshot\": { \"OutputWidth\": 750 } }";
-        var back = JsonConvert.DeserializeObject<Settings>(legacyJson)!;
+        string legacyJson = "{ \"InternalMugshot\": { \"OutputWidth\": 750 } }";
+        Settings back = JsonConvert.DeserializeObject<Settings>(legacyJson)!;
         back.InternalMugshot.CacheMode.Should().Be(RenderCacheMode.PercentFreeRam);
         back.InternalMugshot.CacheFixedBudgetGB.Should().Be(4.0);
     }

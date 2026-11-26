@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
@@ -61,7 +58,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
     {
         RecordProvenanceDiag.RecordMergedAsNew(SrcArmor, "SkinArmor", "Armor", OutArmor, null);
 
-        var csv = FlushAndRead();
+        string csv = FlushAndRead();
 
         csv.Split('\n')[0].TrimEnd('\r').Should()
             .Be("OutputFormKey,SourceFormKey,EditorID,Type,Kind,ProvenanceHistory");
@@ -72,7 +69,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
     {
         RecordProvenanceDiag.RecordMergedAsNew(SrcArmor, "Skin,Armor", "Armor", OutArmor, null);
 
-        var csv = FlushAndRead();
+        string csv = FlushAndRead();
 
         csv.Should().Contain("\"Skin,Armor\"", "a field with a comma must be quoted per RFC 4180");
     }
@@ -92,7 +89,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
         };
         RecordProvenanceDiag.RecordMergedAsNew(SrcArma, "SkinArma", "ArmorAddon", OutArma, parents);
 
-        var row = SingleRowFor(OutArma);
+        string row = SingleRowFor(OutArma);
 
         Cells(row)[SrcFk].Should().Be(SrcArma.ToString());
         Cells(row)[Edid].Should().Be("SkinArma");
@@ -121,7 +118,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
         };
         RecordProvenanceDiag.RecordBridgeParent(SrcArma, "SkinArma", "ArmorAddon", OutArma, parents);
 
-        var row = SingleRowFor(OutArma);
+        string row = SingleRowFor(OutArma);
 
         Cells(row)[Kind].Should().Be("BridgeParent");
         Cells(row)[SrcFk].Should().Be(SrcArma.ToString());
@@ -158,7 +155,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
         RecordProvenanceDiag.SetCurrentNpc(Npc, null);
         RecordProvenanceDiag.RecordMergedAsNew(SrcArmor, null, "Armor", OutArmor, null);
 
-        var row = SingleRowFor(OutArmor);
+        string row = SingleRowFor(OutArmor);
 
         Cells(row)[Edid].Should().BeEmpty();
         Cells(row)[History].Should().Be($"{Npc} (NULL) -> {SrcArmor} (NULL)");
@@ -202,7 +199,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
         RecordProvenanceDiag.RecordOverrideDiscoveryChain(OverrideRec, "ChildClothes", parents);
         RecordProvenanceDiag.RecordOverrideWritten(OverrideRec, "ChildClothes", "Outfit", deltaPatched: false);
 
-        var row = SingleRowFor(OverrideRec);
+        string row = SingleRowFor(OverrideRec);
 
         Cells(row)[SrcFk].Should().Be(OverrideRec.ToString(), "an override keeps its FormKey");
         Cells(row)[RecType].Should().Be("Outfit");
@@ -236,7 +233,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
         RecordProvenanceDiag.RecordBulkOverrideImport(OverrideRec, "ChildClothes", "Outfit", OutArmor,
             ModKey.FromNameAndExtension("CoolNpcs.esp"));
 
-        var row = SingleRowFor(OutArmor);
+        string row = SingleRowFor(OutArmor);
 
         Cells(row)[RecType].Should().Be("Outfit");
         Cells(row)[Kind].Should().Be("BulkOverrideImport");
@@ -254,7 +251,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
     {
         RecordProvenanceDiag.RecordGenerated(OutArmor, "MyKeyword", "Keyword");
 
-        var row = SingleRowFor(OutArmor);
+        string row = SingleRowFor(OutArmor);
 
         Cells(row)[SrcFk].Should().BeEmpty();
         Cells(row)[RecType].Should().Be("Keyword");
@@ -293,7 +290,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
         RecordProvenanceDiag.RecordMergedAsNew(SrcArmor, "SkinArmor", "Armor", OutArmor, null);
         SetEnabled(false);
 
-        var act = () => RecordProvenanceDiag.Flush();
+        Action act = () => RecordProvenanceDiag.Flush();
 
         act.Should().NotThrow();
         File.Exists(CsvPath).Should().BeFalse("a disabled Flush must not write the report");
@@ -330,12 +327,24 @@ public sealed class RecordProvenanceDiagTests : IDisposable
             if (inQuotes)
             {
                 if (c == '"' && i + 1 < row.Length && row[i + 1] == '"') { current.Append('"'); i++; }
-                else if (c == '"') inQuotes = false;
-                else current.Append(c);
+                else if (c == '"')
+                {
+                    inQuotes = false;
+                }
+                else
+                {
+                    current.Append(c);
+                }
             }
-            else if (c == '"') inQuotes = true;
+            else if (c == '"')
+            {
+                inQuotes = true;
+            }
             else if (c == ',') { cells.Add(current.ToString()); current.Clear(); }
-            else current.Append(c);
+            else
+            {
+                current.Append(c);
+            }
         }
         cells.Add(current.ToString());
         return cells.ToArray();
@@ -345,7 +354,7 @@ public sealed class RecordProvenanceDiagTests : IDisposable
 
     private static void DeleteCsv()
     {
-        try { if (File.Exists(CsvPath)) File.Delete(CsvPath); } catch { /* best effort */ }
+        try { if (File.Exists(CsvPath)) { File.Delete(CsvPath); } } catch { /* best effort */ }
     }
 
     /// <summary>Toggles the diag on/off via its public settings hook — the same one the Settings

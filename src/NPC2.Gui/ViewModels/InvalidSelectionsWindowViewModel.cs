@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -70,7 +67,7 @@ public sealed class InvalidSelectionsWindowViewModel : ReactiveObject, IDisposab
     {
         FilteredRows.Clear();
         IEnumerable<Validator.InvalidSelection> query = _entries;
-        var s = FilterText?.Trim();
+        string? s = FilterText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
             query = query.Where(e =>
@@ -80,7 +77,10 @@ public sealed class InvalidSelectionsWindowViewModel : ReactiveObject, IDisposab
                 e.NpcFormKey.Contains(s, StringComparison.OrdinalIgnoreCase) ||
                 e.Detail.Contains(s, StringComparison.OrdinalIgnoreCase));
         }
-        foreach (var e in query) FilteredRows.Add(e);
+        foreach (Validator.InvalidSelection e in query)
+        {
+            FilteredRows.Add(e);
+        }
     }
 
     /// <summary>The indented report — the same text the old message box showed, so anything a
@@ -95,7 +95,7 @@ public sealed class InvalidSelectionsWindowViewModel : ReactiveObject, IDisposab
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join("\t", SheetHeaders));
-        foreach (var e in _entries)
+        foreach (Validator.InvalidSelection e in _entries)
         {
             sb.AppendLine(string.Join("\t",
                 new[] { e.Reason, e.ModName, e.NpcDescription, e.NpcFormKey, e.Detail }.Select(CleanTsv)));

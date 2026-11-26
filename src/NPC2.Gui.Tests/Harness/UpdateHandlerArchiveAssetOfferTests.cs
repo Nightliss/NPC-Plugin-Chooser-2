@@ -1,7 +1,7 @@
 using System.IO;
 using FluentAssertions;
-using NPC2.Gui.Services;
 using NPC2.Core.Models;
+using NPC2.Gui.Services;
 using Xunit;
 using Outcome = NPC2.Gui.Services.UpdateHandler.ArchiveAssetOfferOutcome;
 
@@ -51,10 +51,10 @@ public class UpdateHandlerArchiveAssetOfferTests : IDisposable
         AddFile(_cache, @"1a2b3c4d\meshes\head.nif", 3 * 1024 * 1024);
         AddFile(_cache, @"1a2b3c4d\textures\skin.dds", 1024 * 1024);
         AddFile(_legacyCache, @"old\textures\eye.dds", 512);
-        var settings = InternalRendererUser();
+        Settings settings = InternalRendererUser();
         string? shown = null;
 
-        var outcome = await Offer(settings, m => { shown = m; return true; });
+        Outcome outcome = await Offer(settings, m => { shown = m; return true; });
 
         outcome.Should().Be(Outcome.Accepted);
         Directory.Exists(_cache).Should().BeFalse();
@@ -67,9 +67,9 @@ public class UpdateHandlerArchiveAssetOfferTests : IDisposable
     public async Task Declining_KeepsFilesAndSwitchesBackToExtraction()
     {
         AddFile(_cache, @"1a2b3c4d\meshes\head.nif", 100);
-        var settings = InternalRendererUser();
+        Settings settings = InternalRendererUser();
 
-        var outcome = await Offer(settings, _ => false);
+        Outcome outcome = await Offer(settings, _ => false);
 
         outcome.Should().Be(Outcome.Declined);
         File.Exists(Path.Combine(_cache, @"1a2b3c4d\meshes\head.nif")).Should().BeTrue();
@@ -84,9 +84,9 @@ public class UpdateHandlerArchiveAssetOfferTests : IDisposable
     public async Task EmptyOrMissingCaches_SwitchSilently()
     {
         Directory.CreateDirectory(Path.Combine(_cache, "1a2b3c4d", "meshes")); // folders, no files
-        var settings = InternalRendererUser();
+        Settings settings = InternalRendererUser();
 
-        var outcome = await Offer(settings, _ => throw new InvalidOperationException("should not ask"));
+        Outcome outcome = await Offer(settings, _ => throw new InvalidOperationException("should not ask"));
 
         outcome.Should().Be(Outcome.NothingToDelete);
         settings.InternalMugshot.ServeArchiveAssetsFromMemory.Should().BeTrue();
@@ -103,7 +103,7 @@ public class UpdateHandlerArchiveAssetOfferTests : IDisposable
         var settings = new Settings { UsePortraitCreatorFallback = generateMugshots, SelectedRenderer = renderer };
         bool asked = false;
 
-        var outcome = await Offer(settings, _ => asked = true);
+        Outcome outcome = await Offer(settings, _ => asked = true);
 
         asked.Should().BeTrue();
         outcome.Should().Be(Outcome.Accepted);

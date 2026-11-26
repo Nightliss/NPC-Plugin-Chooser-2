@@ -1,4 +1,4 @@
-﻿Refined Volkihars.esp
+Refined Volkihars.esp
 Refined Auri.esp
 BjornRefined.esp
 KaidanRefined.esp

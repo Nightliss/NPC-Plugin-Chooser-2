@@ -1,13 +1,10 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -26,18 +23,34 @@ public class WigDetectorTests
 {
     private static ArmorAddon NewArma(SkyrimMod mod, BipedObjectFlag slots, string? editorId = null)
     {
-        var arma = mod.ArmorAddons.AddNew();
+        ArmorAddon arma = mod.ArmorAddons.AddNew();
         arma.BodyTemplate = new BodyTemplate { FirstPersonFlags = slots };
-        if (editorId != null) arma.EditorID = editorId;
+        if (editorId != null)
+        {
+            arma.EditorID = editorId;
+        }
+
         return arma;
     }
 
     private static Armor NewArmor(SkyrimMod mod, string? name, string? editorId, params ArmorAddon[] armas)
     {
-        var armor = mod.Armors.AddNew();
-        if (name != null) armor.Name = name;
-        if (editorId != null) armor.EditorID = editorId;
-        foreach (var arma in armas) armor.Armature.Add(arma.ToLink());
+        Armor armor = mod.Armors.AddNew();
+        if (name != null)
+        {
+            armor.Name = name;
+        }
+
+        if (editorId != null)
+        {
+            armor.EditorID = editorId;
+        }
+
+        foreach (ArmorAddon arma in armas)
+        {
+            armor.Armature.Add(arma.ToLink());
+        }
+
         return armor;
     }
 
@@ -48,10 +61,10 @@ public class WigDetectorTests
     [Fact]
     public void WigName_WithHairSlotArma_IsDetected()
     {
-        var mod = MutagenFixtures.NewMod("FoxGloveAuri.esp");
-        var armor = NewArmor(mod, "Auri Red Wig", "AuriWig", NewArma(mod, BipedObjectFlag.Hair));
+        SkyrimMod mod = MutagenFixtures.NewMod("FoxGloveAuri.esp");
+        Armor armor = NewArmor(mod, "Auri Red Wig", "AuriWig", NewArma(mod, BipedObjectFlag.Hair));
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.Wigs.Should().BeEquivalentTo(new[] { armor.FormKey });
         r.AntlerArmors.Should().BeEmpty();
@@ -60,8 +73,8 @@ public class WigDetectorTests
     [Fact]
     public void HairName_WithLongHairSlotArma_IsDetected()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var armor = NewArmor(mod, "FoxGlove Hair", null, NewArma(mod, BipedObjectFlag.LongHair));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Armor armor = NewArmor(mod, "FoxGlove Hair", null, NewArma(mod, BipedObjectFlag.LongHair));
 
         Scan(mod).Wigs.Should().BeEquivalentTo(new[] { armor.FormKey });
     }
@@ -70,10 +83,10 @@ public class WigDetectorTests
     public void WigSubstring_WithoutHairSlot_IsRejected()
     {
         // "Wight" contains "wig"; the slot guard must reject the body-slot armor.
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         NewArmor(mod, "Draugr Wight Armor", "DraugrWightArmor", NewArma(mod, BipedObjectFlag.Body));
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.Wigs.Should().BeEmpty();
         r.AntlerArmors.Should().BeEmpty();
@@ -83,7 +96,7 @@ public class WigDetectorTests
     public void HairSubstring_OnCircletSlotOnly_IsRejected()
     {
         // "Hairband" jewelry on the circlet slot must not classify as a wig.
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         NewArmor(mod, "Golden Hairband", null, NewArma(mod, BipedObjectFlag.Circlet));
 
         Scan(mod).Wigs.Should().BeEmpty();
@@ -94,7 +107,7 @@ public class WigDetectorTests
     {
         // The wig keyword match is Name-only by spec; an EditorID hit alone
         // (with no display name) does not classify.
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         NewArmor(mod, null, "RedWig", NewArma(mod, BipedObjectFlag.Hair));
 
         Scan(mod).Wigs.Should().BeEmpty();
@@ -103,11 +116,11 @@ public class WigDetectorTests
     [Fact]
     public void Antler_ByEditorId_NoSlotGuard()
     {
-        var mod = MutagenFixtures.NewMod("FoxGloveAuri.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Circlet);
-        var armor = NewArmor(mod, "Forest Crown", "AuriAntlers", arma);
+        SkyrimMod mod = MutagenFixtures.NewMod("FoxGloveAuri.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Circlet);
+        Armor armor = NewArmor(mod, "Forest Crown", "AuriAntlers", arma);
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.AntlerArmors.Should().BeEquivalentTo(new[] { armor.FormKey });
         r.Wigs.Should().BeEmpty();
@@ -119,8 +132,8 @@ public class WigDetectorTests
     [Fact]
     public void Antler_ByName_EvenWithNoArmatures()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var armor = NewArmor(mod, "Elk Antlers", null);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Armor armor = NewArmor(mod, "Elk Antlers", null);
 
         Scan(mod).AntlerArmors.Should().BeEquivalentTo(new[] { armor.FormKey });
     }
@@ -129,10 +142,10 @@ public class WigDetectorTests
     public void AntlerAndWigKeywords_ClassifiesAsAntler()
     {
         // Antler wins: all its ARMAs get forwarded, not just hair-slot ones.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var armor = NewArmor(mod, "Antler Hair Piece", null, NewArma(mod, BipedObjectFlag.Hair));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Armor armor = NewArmor(mod, "Antler Hair Piece", null, NewArma(mod, BipedObjectFlag.Hair));
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.AntlerArmors.Should().BeEquivalentTo(new[] { armor.FormKey });
         r.Wigs.Should().BeEmpty();
@@ -143,10 +156,10 @@ public class WigDetectorTests
     {
         // Source 2: an antler ArmorAddon baked directly into a WornArmor. The ARMA
         // names itself even though no antler ARMO exists.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Circlet, editorId: "CustomAntlerAddon");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Circlet, editorId: "CustomAntlerAddon");
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.AntlerArmatures.Should().Contain(arma.FormKey);
         r.AntlerArmors.Should().BeEmpty();
@@ -157,15 +170,15 @@ public class WigDetectorTests
     public void AntlerHeadPart_ByNameOrEditorId_IsDetected()
     {
         // Source 3: an antler head part baked into the FaceGen.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var byName = mod.HeadParts.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        HeadPart byName = mod.HeadParts.AddNew();
         byName.Name = "Great Antlers";
-        var byEid = mod.HeadParts.AddNew();
+        HeadPart byEid = mod.HeadParts.AddNew();
         byEid.EditorID = "CotG_AntlerCrown";
-        var unrelated = mod.HeadParts.AddNew();
+        HeadPart unrelated = mod.HeadParts.AddNew();
         unrelated.EditorID = "PlainScalp";
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.AntlerHeadParts.Should().BeEquivalentTo(new[] { byName.FormKey, byEid.FormKey });
     }
@@ -173,11 +186,11 @@ public class WigDetectorTests
     [Fact]
     public void ArmaInheritedFromMaster_ResolvesThroughFallback()
     {
-        var master = MutagenFixtures.NewMod("Master.esp");
-        var masterArma = NewArma(master, BipedObjectFlag.Hair);
+        SkyrimMod master = MutagenFixtures.NewMod("Master.esp");
+        ArmorAddon masterArma = NewArma(master, BipedObjectFlag.Hair);
 
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var armor = mod.Armors.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Armor armor = mod.Armors.AddNew();
         armor.Name = "Borrowed Wig";
         armor.Armature.Add(masterArma.ToLink());
 
@@ -197,21 +210,25 @@ public class WigDetectorTests
 
     private static Npc NewNpcWithWnam(SkyrimMod mod, Armor wnam, Race? race = null)
     {
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Wearer_" + Guid.NewGuid().ToString("N")[..8]);
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Wearer_" + Guid.NewGuid().ToString("N")[..8]);
         npc.WornArmor.SetTo(wnam);
-        if (race != null) npc.Race.SetTo(race);
+        if (race != null)
+        {
+            npc.Race.SetTo(race);
+        }
+
         return npc;
     }
 
     [Fact]
     public void WnamHairSlotArma_AutoDetects_WithoutAnyKeyword()
     {
-        var mod = MutagenFixtures.NewMod("HPNO.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "0SkinArma205"); // no wig/hair keyword
-        var skin = NewArmor(mod, null, "0Skin205", arma);
+        SkyrimMod mod = MutagenFixtures.NewMod("HPNO.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "0SkinArma205"); // no wig/hair keyword
+        Armor skin = NewArmor(mod, null, "0Skin205", arma);
         NewNpcWithWnam(mod, skin);
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.WigArmatures.Should().BeEquivalentTo(new[] { arma.FormKey });
         r.Wigs.Should().BeEmpty("the WNAM source is ARMA-level, not an outfit wig ARMO");
@@ -220,9 +237,9 @@ public class WigDetectorTests
     [Fact]
     public void WnamLongHairSlotArma_AutoDetects()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var arma = NewArma(mod, BipedObjectFlag.LongHair, editorId: "0SkinArmaLong");
-        var skin = NewArmor(mod, null, "0SkinLong", arma);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.LongHair, editorId: "0SkinArmaLong");
+        Armor skin = NewArmor(mod, null, "0SkinLong", arma);
         NewNpcWithWnam(mod, skin);
 
         Scan(mod).WigArmatures.Should().BeEquivalentTo(new[] { arma.FormKey });
@@ -233,10 +250,10 @@ public class WigDetectorTests
     {
         // Beast-race manes / custom-race anatomy: a WNAM that IS the NPC's race
         // default skin is the race's body, never a wig.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "ManeArma");
-        var skin = NewArmor(mod, null, "RaceSkin", arma);
-        var race = mod.Races.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "ManeArma");
+        Armor skin = NewArmor(mod, null, "RaceSkin", arma);
+        Race race = mod.Races.AddNew();
         race.EditorID = "CustomBeastRace";
         race.Skin.SetTo(skin);
         NewNpcWithWnam(mod, skin, race);
@@ -251,15 +268,15 @@ public class WigDetectorTests
         // is unset (template-inherited), so the WNAM==race.Skin check can't
         // fire — but the ARMA itself declares its race, whose default skin
         // carries it. That relationship is authoritative anatomy evidence.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Hair | BipedObjectFlag.Body, editorId: "NakedTorsoWerewolfBeast");
-        var skin = NewArmor(mod, null, "SkinNakedWerewolfBeast", arma);
-        var beastRace = mod.Races.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Hair | BipedObjectFlag.Body, editorId: "NakedTorsoWerewolfBeast");
+        Armor skin = NewArmor(mod, null, "SkinNakedWerewolfBeast", arma);
+        Race beastRace = mod.Races.AddNew();
         beastRace.EditorID = "WerewolfBeastRace";
         beastRace.Skin.SetTo(skin);
         arma.Race.SetTo(beastRace);
 
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "FarkasWolf");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "FarkasWolf");
         npc.WornArmor.SetTo(skin); // Race deliberately unset (template-inherited)
 
         Scan(mod).WigArmatures.Should().BeEmpty();
@@ -270,7 +287,7 @@ public class WigDetectorTests
     {
         // No NPC WNAM reaches it and it carries no wig/hair keyword — the
         // NPC-scoping is what keeps arbitrary hair-slot ARMAs out.
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         NewArma(mod, BipedObjectFlag.Hair, editorId: "0Sky205Addon");
 
         Scan(mod).WigArmatures.Should().BeEmpty();
@@ -281,14 +298,14 @@ public class WigDetectorTests
     {
         // Pass 2: keyword + slot, no NPC required (the wearing NPC may live in
         // a plugin outside this mod).
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var byEid = NewArma(mod, BipedObjectFlag.Hair, editorId: "KS_HairAddon_Ponytail");
-        var byPath = NewArma(mod, BipedObjectFlag.LongHair, editorId: "0Sky310Addon");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon byEid = NewArma(mod, BipedObjectFlag.Hair, editorId: "KS_HairAddon_Ponytail");
+        ArmorAddon byPath = NewArma(mod, BipedObjectFlag.LongHair, editorId: "0Sky310Addon");
         byPath.WorldModel = new GenderedItem<Model?>(
             new Model { File = @"actors\character\FoxGlove\Wig\22a_1.nif" }, null);
         NewArma(mod, BipedObjectFlag.Hair, editorId: "0Sky311Addon"); // keyword-less control
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.WigArmatures.Should().BeEquivalentTo(new[] { byEid.FormKey, byPath.FormKey });
     }
@@ -297,7 +314,7 @@ public class WigDetectorTests
     public void KeywordWithoutHairSlot_IsNotDetected()
     {
         // The slot requirement stays mandatory in the keyword pass too.
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         NewArma(mod, BipedObjectFlag.Body, editorId: "BodyHairAddon");
 
         Scan(mod).WigArmatures.Should().BeEmpty();
@@ -308,12 +325,12 @@ public class WigDetectorTests
     {
         // An ARMA the antler flow owns must not double-classify, even when an
         // NPC's WNAM carries it on a hair slot.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "AntlerHairAddon");
-        var skin = NewArmor(mod, null, "Skin", arma);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "AntlerHairAddon");
+        Armor skin = NewArmor(mod, null, "Skin", arma);
         NewNpcWithWnam(mod, skin);
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.AntlerArmatures.Should().Contain(arma.FormKey);
         r.WigArmatures.Should().BeEmpty();
@@ -322,12 +339,12 @@ public class WigDetectorTests
     [Fact]
     public void MasterInheritedWnamAndArma_ResolveThroughFallbacks()
     {
-        var master = MutagenFixtures.NewMod("Master.esp");
-        var masterArma = NewArma(master, BipedObjectFlag.Hair, editorId: "0MasterSkinArma");
-        var masterSkin = NewArmor(master, null, "0MasterSkin", masterArma);
+        SkyrimMod master = MutagenFixtures.NewMod("Master.esp");
+        ArmorAddon masterArma = NewArma(master, BipedObjectFlag.Hair, editorId: "0MasterSkinArma");
+        Armor masterSkin = NewArmor(master, null, "0MasterSkin", masterArma);
 
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Wearer");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Wearer");
         npc.WornArmor.SetTo(masterSkin);
 
         // Without the armor fallback the WNAM link is unresolvable → no detection.
@@ -342,10 +359,10 @@ public class WigDetectorTests
     [Fact]
     public void GetForwardableArmatures_WigTakesHairSlotsOnly_AntlerTakesAll()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var hairArma = NewArma(mod, BipedObjectFlag.Hair | BipedObjectFlag.LongHair);
-        var bodyArma = NewArma(mod, BipedObjectFlag.Body);
-        var armor = NewArmor(mod, "Combo Wig", null, hairArma, bodyArma);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon hairArma = NewArma(mod, BipedObjectFlag.Hair | BipedObjectFlag.LongHair);
+        ArmorAddon bodyArma = NewArma(mod, BipedObjectFlag.Body);
+        Armor armor = NewArmor(mod, "Combo Wig", null, hairArma, bodyArma);
 
         IArmorAddonGetter? Resolve(FormKey fk) =>
             mod.ArmorAddons.FirstOrDefault(a => a.FormKey == fk);
@@ -367,9 +384,9 @@ public class WigDetectorTests
 
     private static Outfit NewOutfit(SkyrimMod mod, params Armor[] items)
     {
-        var outfit = mod.Outfits.AddNew();
+        Outfit outfit = mod.Outfits.AddNew();
         outfit.Items = new();
-        foreach (var item in items)
+        foreach (Armor item in items)
         {
             outfit.Items.Add(new FormLink<IOutfitTargetGetter>(item.FormKey));
         }
@@ -379,17 +396,17 @@ public class WigDetectorTests
     [Fact]
     public void NpcWigSources_OutfitWig_IsAssociatedToWearer()
     {
-        var mod = MutagenFixtures.NewMod("FoxGloveAuri.esp");
-        var wig = NewArmor(mod, "Auri Red Wig", "FoxGloveWigArmo", NewArma(mod, BipedObjectFlag.Hair));
-        var dress = NewArmor(mod, "Forest Dress", "ForestDress", NewArma(mod, BipedObjectFlag.Body));
-        var outfit = NewOutfit(mod, wig, dress);
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Auri");
+        SkyrimMod mod = MutagenFixtures.NewMod("FoxGloveAuri.esp");
+        Armor wig = NewArmor(mod, "Auri Red Wig", "FoxGloveWigArmo", NewArma(mod, BipedObjectFlag.Hair));
+        Armor dress = NewArmor(mod, "Forest Dress", "ForestDress", NewArma(mod, BipedObjectFlag.Body));
+        Outfit outfit = NewOutfit(mod, wig, dress);
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Auri");
         npc.DefaultOutfit.SetTo(outfit);
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.NpcWigSources.Should().ContainKey(npc.FormKey);
-        var entries = r.NpcWigSources[npc.FormKey];
+        List<NpcWigSource> entries = r.NpcWigSources[npc.FormKey];
         entries.Should().ContainSingle();
         entries[0].Kind.Should().Be(NpcWigSourceKind.Outfit);
         entries[0].RecordFormKey.Should().Be(wig.FormKey);
@@ -401,16 +418,16 @@ public class WigDetectorTests
     {
         // The HPNO pattern: bald FaceGen + skin-carried hair ARMA. The map
         // stores the association; effectiveness is decided at read time.
-        var mod = MutagenFixtures.NewMod("HPNO.esp");
-        var hairArma = NewArma(mod, BipedObjectFlag.Hair, editorId: "0SkinArma205");
-        var bodyArma = NewArma(mod, BipedObjectFlag.Body, editorId: "0SkinArmaBody");
-        var skin = NewArmor(mod, null, "0Skin205", hairArma, bodyArma);
-        var npc = NewNpcWithWnam(mod, skin);
+        SkyrimMod mod = MutagenFixtures.NewMod("HPNO.esp");
+        ArmorAddon hairArma = NewArma(mod, BipedObjectFlag.Hair, editorId: "0SkinArma205");
+        ArmorAddon bodyArma = NewArma(mod, BipedObjectFlag.Body, editorId: "0SkinArmaBody");
+        Armor skin = NewArmor(mod, null, "0Skin205", hairArma, bodyArma);
+        Npc npc = NewNpcWithWnam(mod, skin);
 
-        var r = Scan(mod);
+        WigDetector.WigScanResult r = Scan(mod);
 
         r.NpcWigSources.Should().ContainKey(npc.FormKey);
-        var entries = r.NpcWigSources[npc.FormKey];
+        List<NpcWigSource> entries = r.NpcWigSources[npc.FormKey];
         entries.Should().ContainSingle("only the hair-slot ARMA is a wig candidate");
         entries[0].Kind.Should().Be(NpcWigSourceKind.WornArmor);
         entries[0].RecordFormKey.Should().Be(hairArma.FormKey);
@@ -422,10 +439,10 @@ public class WigDetectorTests
     {
         // Race anatomy is not a wig: an NPC whose WNAM IS its race's default
         // skin stores no WornArmor candidates (same guard as detection).
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "ManeArma");
-        var skin = NewArmor(mod, null, "RaceSkin", arma);
-        var race = mod.Races.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon arma = NewArma(mod, BipedObjectFlag.Hair, editorId: "ManeArma");
+        Armor skin = NewArmor(mod, null, "RaceSkin", arma);
+        Race race = mod.Races.AddNew();
         race.EditorID = "CustomBeastRace";
         race.Skin.SetTo(skin);
         NewNpcWithWnam(mod, skin, race);
@@ -437,9 +454,9 @@ public class WigDetectorTests
     public void NpcWigSources_NpcWithoutWigRecords_HasNoEntry()
     {
         // Sparse map: a plain NPC (no WNAM, wigless outfit) stores nothing.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var dress = NewArmor(mod, "Forest Dress", null, NewArma(mod, BipedObjectFlag.Body));
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Plain");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Armor dress = NewArmor(mod, "Forest Dress", null, NewArma(mod, BipedObjectFlag.Body));
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Plain");
         npc.DefaultOutfit.SetTo(NewOutfit(mod, dress));
 
         Scan(mod).NpcWigSources.Should().BeEmpty();
@@ -450,14 +467,14 @@ public class WigDetectorTests
     {
         // Later plugin wins: an override that swaps the outfit for a wigless
         // one clears the earlier association.
-        var mod1 = MutagenFixtures.NewMod("Base.esp");
-        var wig = NewArmor(mod1, "Red Wig", "WigArmo", NewArma(mod1, BipedObjectFlag.Hair));
-        var npc = MutagenFixtures.NewNpc(mod1, editorId: "Wearer");
+        SkyrimMod mod1 = MutagenFixtures.NewMod("Base.esp");
+        Armor wig = NewArmor(mod1, "Red Wig", "WigArmo", NewArma(mod1, BipedObjectFlag.Hair));
+        Npc npc = MutagenFixtures.NewNpc(mod1, editorId: "Wearer");
         npc.DefaultOutfit.SetTo(NewOutfit(mod1, wig));
 
-        var mod2 = MutagenFixtures.NewMod("Patch.esp");
-        var dress = NewArmor(mod2, "Forest Dress", null, NewArma(mod2, BipedObjectFlag.Body));
-        var npcOverride = mod2.Npcs.GetOrAddAsOverride(npc);
+        SkyrimMod mod2 = MutagenFixtures.NewMod("Patch.esp");
+        Armor dress = NewArmor(mod2, "Forest Dress", null, NewArma(mod2, BipedObjectFlag.Body));
+        Npc npcOverride = mod2.Npcs.GetOrAddAsOverride(npc);
         npcOverride.DefaultOutfit.SetTo(NewOutfit(mod2, dress));
 
         WigDetector.Scan(new[] { mod1 }).NpcWigSources.Should().ContainKey(npc.FormKey);

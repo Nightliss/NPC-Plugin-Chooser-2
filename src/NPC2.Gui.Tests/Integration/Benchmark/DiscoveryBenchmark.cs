@@ -5,8 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.Memory;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
@@ -64,19 +64,19 @@ public class DiscoveryBenchmark
             return;
         }
 
-        var variant = Env("NPC2_BENCH_VARIANT", "optimized");
-        var scenario = Env("NPC2_BENCH_SCENARIO", "cold");
-        var outDir = Env("NPC2_BENCH_OUT", Path.Combine(AppContext.BaseDirectory, "BenchmarkResults"));
-        var runLabel = Env("NPC2_BENCH_RUN", DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff"));
-        var instance = Env("NPC2_BENCH_INSTANCE", @"S:\Skyrim NPC Selection");
-        var profile = Env("NPC2_BENCH_PROFILE", "NPC Test");
+        string variant = Env("NPC2_BENCH_VARIANT", "optimized");
+        string scenario = Env("NPC2_BENCH_SCENARIO", "cold");
+        string outDir = Env("NPC2_BENCH_OUT", Path.Combine(AppContext.BaseDirectory, "BenchmarkResults"));
+        string runLabel = Env("NPC2_BENCH_RUN", DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff"));
+        string instance = Env("NPC2_BENCH_INSTANCE", @"S:\Skyrim NPC Selection");
+        string profile = Env("NPC2_BENCH_PROFILE", "NPC Test");
         Directory.CreateDirectory(outDir);
         Assert.True(variant is "legacy" or "optimized", $"Unknown NPC2_BENCH_VARIANT '{variant}'");
         Assert.True(scenario is "cold" or "warm" or "refresh-all" or "refresh-mod",
             $"Unknown NPC2_BENCH_SCENARIO '{scenario}'");
 
-        var settings = SettingsViewModel.LoadSettings();
-        var modsFolder = Env("NPC2_BENCH_MODS_FOLDER", settings.ModsFolder);
+        Settings settings = SettingsViewModel.LoadSettings();
+        string modsFolder = Env("NPC2_BENCH_MODS_FOLDER", settings.ModsFolder);
         settings.ModsFolder = modsFolder;
         Assert.True(Directory.Exists(modsFolder), $"Mods folder '{modsFolder}' does not exist");
         if (Environment.GetEnvironmentVariable("NPC2_BENCH_MODS_FOLDER") == null)
@@ -87,10 +87,13 @@ public class DiscoveryBenchmark
         ApplyBenchmarkToggles(settings);
         // refresh-mod runs against the disposable fixture subset, so it must not inherit entries that point
         // into the real instance; it starts from empty discovery caches like the cold scenario.
-        if (scenario is "cold" or "refresh-mod") ClearDiscoveryCaches(settings);
+        if (scenario is "cold" or "refresh-mod")
+        {
+            ClearDiscoveryCaches(settings);
+        }
 
         var envWatch = Stopwatch.StartNew();
-        Assert.True(Mo2ProfileEnvironment.TryBuild(instance, profile, settings.OutputPluginName, out var mo2, out var failure),
+        Assert.True(Mo2ProfileEnvironment.TryBuild(instance, profile, settings.OutputPluginName, out Mo2ProfileEnvironment? mo2, out string? failure),
             failure);
         envWatch.Stop();
 
@@ -137,7 +140,7 @@ public class DiscoveryBenchmark
 
             if (scenario is "cold" or "warm")
             {
-                var m = await MeasureAsync(() => harness.DriveStartupPopulationAsync());
+                JObject m = await MeasureAsync(() => harness.DriveStartupPopulationAsync());
                 result["measured"] = m;
             }
             else
@@ -157,8 +160,8 @@ public class DiscoveryBenchmark
                 }
                 else
                 {
-                    var name = Env("NPC2_BENCH_REFRESH_MOD", "");
-                    var target = harness.ModsVm.AllModSettings.FirstOrDefault(v =>
+                    string name = Env("NPC2_BENCH_REFRESH_MOD", "");
+                    ModSettingViewModel? target = harness.ModsVm.AllModSettings.FirstOrDefault(v =>
                         v.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase));
                     Assert.True(target != null, $"refresh-mod target '{name}' not found after population");
                     // Captured before the refresh: the mutation was applied above, so a refresh that misses it
@@ -187,7 +190,7 @@ public class DiscoveryBenchmark
             // Everything below is outside the measured region.
             if (Env("NPC2_BENCH_MANIFEST", "0") == "1")
             {
-                var manifestPath = Path.Combine(outDir, $"manifest-{scenario}-{variant}-{runLabel}.json");
+                string manifestPath = Path.Combine(outDir, $"manifest-{scenario}-{variant}-{runLabel}.json");
                 await DiscoveryManifest.WriteAsync(manifestPath, harness, settings, dialogs);
                 result["manifest"] = manifestPath;
             }
@@ -199,7 +202,7 @@ public class DiscoveryBenchmark
             Assert.True(ok, ex);
         }
 
-        var resultPath = Path.Combine(outDir, $"result-{scenario}-{variant}-{runLabel}.json");
+        string resultPath = Path.Combine(outDir, $"result-{scenario}-{variant}-{runLabel}.json");
         await File.WriteAllTextAsync(resultPath, result.ToString(Formatting.Indented));
         _out.WriteLine(result.ToString(Formatting.Indented));
     }
@@ -217,10 +220,10 @@ public class DiscoveryBenchmark
         GC.WaitForPendingFinalizers();
         var proc = Process.GetCurrentProcess();
         proc.Refresh();
-        var cpu0 = proc.TotalProcessorTime;
-        var ws0 = proc.WorkingSet64;
-        var alloc0 = GC.GetTotalAllocatedBytes(precise: true);
-        var gc0 = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) };
+        TimeSpan cpu0 = proc.TotalProcessorTime;
+        long ws0 = proc.WorkingSet64;
+        long alloc0 = GC.GetTotalAllocatedBytes(precise: true);
+        int[] gc0 = new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2) };
         DiscoveryMetrics.Reset();
         DiscoveryMetrics.Enabled = true;
 
@@ -229,16 +232,16 @@ public class DiscoveryBenchmark
         sw.Stop();
 
         DiscoveryMetrics.Enabled = false;
-        var alloc1 = GC.GetTotalAllocatedBytes(precise: true);
+        long alloc1 = GC.GetTotalAllocatedBytes(precise: true);
         proc.Refresh();
-        var cpu1 = proc.TotalProcessorTime;
+        TimeSpan cpu1 = proc.TotalProcessorTime;
         var phases = new JObject();
-        foreach (var (name, (ms, entries)) in DiscoveryMetrics.SnapshotPhases())
+        foreach ((string? name, (double ms, long entries)) in DiscoveryMetrics.SnapshotPhases())
         {
             phases[name] = new JObject { ["ms"] = ms, ["entries"] = entries };
         }
         var work = new JObject();
-        foreach (var (name, (ms, entries)) in DiscoveryMetrics.SnapshotWork())
+        foreach ((string? name, (double ms, long entries)) in DiscoveryMetrics.SnapshotWork())
         {
             work[name] = new JObject { ["summedWorkerMs"] = ms, ["entries"] = entries };
         }
@@ -303,10 +306,13 @@ public class DiscoveryBenchmark
         settings.ModSettings.Clear();
         settings.CachedNonAppearanceMods.Clear();
         settings.CachedMissingMasterMods.Clear();
-        foreach (var file in new[] { Auxilliary.RaceValidityCacheFileName, ModIssuesCache.CacheFileName })
+        foreach (string? file in new[] { Auxilliary.RaceValidityCacheFileName, ModIssuesCache.CacheFileName })
         {
-            var path = Path.Combine(AppContext.BaseDirectory, file);
-            if (File.Exists(path)) File.Delete(path);
+            string path = Path.Combine(AppContext.BaseDirectory, file);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 
@@ -333,19 +339,34 @@ public class DiscoveryBenchmark
 
         private static void OnLoaded(object sender, RoutedEventArgs e)
         {
-            if (sender is not Window window) return;
-            var texts = FindTexts(window).Where(t => !string.IsNullOrWhiteSpace(t));
+            if (sender is not Window window)
+            {
+                return;
+            }
+
+            IEnumerable<string> texts = FindTexts(window).Where(t => !string.IsNullOrWhiteSpace(t));
             _sink?.Add(window.Title + ": " + string.Join(" | ", texts));
-            window.Dispatcher.BeginInvoke(() => { if (window.IsVisible) window.Close(); });
+            window.Dispatcher.BeginInvoke(() => { if (window.IsVisible) { window.Close(); } });
         }
 
         private static IEnumerable<string> FindTexts(DependencyObject node)
         {
-            foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            foreach (DependencyObject child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
             {
-                if (child is TextBlock tb) yield return tb.Text;
-                if (child is TextBox tx) yield return tx.Text;
-                foreach (var t in FindTexts(child)) yield return t;
+                if (child is TextBlock tb)
+                {
+                    yield return tb.Text;
+                }
+
+                if (child is TextBox tx)
+                {
+                    yield return tx.Text;
+                }
+
+                foreach (string t in FindTexts(child))
+                {
+                    yield return t;
+                }
             }
         }
 

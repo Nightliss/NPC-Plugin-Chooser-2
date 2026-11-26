@@ -1,8 +1,7 @@
-using System.Collections.Generic;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -35,7 +34,7 @@ public class ForcedAutoGenRegenerationTests
 {
     private static NpcSelectionBarViewModel MakeBar()
     {
-        var bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
+        NpcSelectionBarViewModel bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
         Reflect.SetField(bar, "_forcedAutoGenLock", new object());
         Reflect.SetField(bar, "_forcedAutoGenTilesServed", new HashSet<NpcsMenuMugshotViewModel>());
         Reflect.SetField(bar, "_forcedAutoGenPending", false);
@@ -55,14 +54,14 @@ public class ForcedAutoGenRegenerationTests
     [Fact]
     public void NotPending_UntilArmed()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         bar.IsForcedAutoGenRegenerationPending(MakeTile()).Should().BeFalse();
     }
 
     [Fact]
     public void Armed_IsPendingForEveryTile()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         Arm(bar);
 
         // The whole rebuilt row must force, not just the first tile consulted.
@@ -73,9 +72,9 @@ public class ForcedAutoGenRegenerationTests
     [Fact]
     public void Probing_DoesNotConsume()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         Arm(bar);
-        var tile = MakeTile();
+        NpcsMenuMugshotViewModel tile = MakeTile();
 
         // LoadInitialImageAsync probes before TryAutoGenerationSourceAsync does;
         // if the probe consumed, the render itself would never see the force.
@@ -86,10 +85,10 @@ public class ForcedAutoGenRegenerationTests
     [Fact]
     public void ServedTile_StopsForcing_ButOtherTilesStillDo()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         Arm(bar);
-        var rendered = MakeTile();
-        var other = MakeTile();
+        NpcsMenuMugshotViewModel rendered = MakeTile();
+        NpcsMenuMugshotViewModel other = MakeTile();
 
         bar.MarkForcedAutoGenRegenerationServed(rendered);
 
@@ -100,9 +99,9 @@ public class ForcedAutoGenRegenerationTests
     [Fact]
     public void UnservedTile_StillForces_AfterACancelledRender()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         Arm(bar);
-        var tile = MakeTile();
+        NpcsMenuMugshotViewModel tile = MakeTile();
 
         // A cancelled render reports Generated=false, so the caller never marks
         // it served — the re-kick must still force.
@@ -113,9 +112,9 @@ public class ForcedAutoGenRegenerationTests
     [Fact]
     public void Clearing_DropsPendingAndServeHistory()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         Arm(bar);
-        var tile = MakeTile();
+        NpcsMenuMugshotViewModel tile = MakeTile();
         bar.MarkForcedAutoGenRegenerationServed(tile);
 
         Reflect.InvokeVoid(bar, "ClearForcedAutoGenRegeneration");
@@ -131,10 +130,10 @@ public class ForcedAutoGenRegenerationTests
     [Fact]
     public void ServeHistory_IsPerTileIdentity_NotValueEquality()
     {
-        var bar = MakeBar();
+        NpcSelectionBarViewModel bar = MakeBar();
         Arm(bar);
-        var a = MakeTile();
-        var b = MakeTile();
+        NpcsMenuMugshotViewModel a = MakeTile();
+        NpcsMenuMugshotViewModel b = MakeTile();
 
         bar.MarkForcedAutoGenRegenerationServed(a);
         bar.MarkForcedAutoGenRegenerationServed(a); // idempotent
@@ -187,14 +186,14 @@ public class ForcedRegenerationScopeTests
     [Fact]
     public void MissingMeshes_Force()
     {
-        var json = Json(missingMeshes: new[] { @"meshes\actors\character\Chaconne\femalebody_1.nif" });
+        string json = Json(missingMeshes: new[] { @"meshes\actors\character\Chaconne\femalebody_1.nif" });
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeTrue();
     }
 
     [Fact]
     public void MissingTextures_Force()
     {
-        var json = Json(missingTextures: new[] { @"textures\actors\character\Chaconne\femalebody_d.dds" });
+        string json = Json(missingTextures: new[] { @"textures\actors\character\Chaconne\femalebody_d.dds" });
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeTrue();
     }
 
@@ -202,7 +201,7 @@ public class ForcedRegenerationScopeTests
     public void MissingOutfitAssets_Force()
     {
         // Same user action fixes these — the folder that was never added.
-        var json = Json(missingOutfitAssets: new[] { "Outfit texture not found: textures\\armor\\steel\\gauntlets_d.dds" });
+        string json = Json(missingOutfitAssets: new[] { "Outfit texture not found: textures\\armor\\steel\\gauntlets_d.dds" });
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeTrue();
     }
 
@@ -210,7 +209,7 @@ public class ForcedRegenerationScopeTests
     public void PhysicsNotices_DoNotForce()
     {
         // The render is correct; nothing the user installs changes it.
-        var json = Json(physicsNotices: new[] { "SMP config not found: physics\\wig.xml" });
+        string json = Json(physicsNotices: new[] { "SMP config not found: physics\\wig.xml" });
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeFalse();
     }
 
@@ -218,7 +217,7 @@ public class ForcedRegenerationScopeTests
     public void FaceGenMismatch_DoesNotForce()
     {
         // A records-vs-FaceGen disagreement, not an absent file.
-        var json = Json(faceGenMismatch: "FaceGen head parts differ from the NPC record");
+        string json = Json(faceGenMismatch: "FaceGen head parts differ from the NPC record");
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeFalse();
     }
 

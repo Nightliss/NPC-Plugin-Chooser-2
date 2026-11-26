@@ -36,7 +36,11 @@ public static class ImageHeaderReader
     public static bool TryGetDimensions(byte[] data, out int width, out int height)
     {
         width = height = 0;
-        if (data == null || data.Length == 0) return false;
+        if (data == null || data.Length == 0)
+        {
+            return false;
+        }
+
         using var ms = new MemoryStream(data, writable: false);
         return TryGetDimensions(ms, out width, out height);
     }
@@ -51,14 +55,17 @@ public static class ImageHeaderReader
         long start = stream.Position;
         try
         {
-            if (TryParsePngOrJpeg(stream, out width, out height)) return true;
+            if (TryParsePngOrJpeg(stream, out width, out height))
+            {
+                return true;
+            }
 
             // Not PNG/JPEG (or a malformed header): let WIC try. DelayCreation keeps it to the header.
             stream.Position = start;
             var decoder = BitmapDecoder.Create(stream,
                 BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile,
                 BitmapCacheOption.None);
-            var frame = decoder.Frames[0];
+            BitmapFrame frame = decoder.Frames[0];
             width = frame.PixelWidth;
             height = frame.PixelHeight;
             return width > 0 && height > 0;
@@ -76,15 +83,27 @@ public static class ImageHeaderReader
     /// </summary>
     public static string? DetectExtension(byte[] data)
     {
-        if (data == null || data.Length == 0) return null;
-        if (IsPng(data)) return "png";
-        if (data.Length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF) return "jpg";
+        if (data == null || data.Length == 0)
+        {
+            return null;
+        }
+
+        if (IsPng(data))
+        {
+            return "png";
+        }
+
+        if (data.Length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF)
+        {
+            return "jpg";
+        }
+
         try
         {
             using var ms = new MemoryStream(data, writable: false);
             var decoder = BitmapDecoder.Create(ms, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
             // FileExtensions is a comma-separated list such as ".tiff,.tif".
-            var first = decoder.CodecInfo?.FileExtensions?.Split(',')[0].Trim().TrimStart('.').ToLowerInvariant();
+            string? first = decoder.CodecInfo?.FileExtensions?.Split(',')[0].Trim().TrimStart('.').ToLowerInvariant();
             return string.IsNullOrEmpty(first) ? null : first;
         }
         catch (Exception)
@@ -100,13 +119,20 @@ public static class ImageHeaderReader
         width = height = 0;
         Span<byte> head = stackalloc byte[24];
         int got = ReadUpTo(s, head);
-        if (got < 4) return false;
+        if (got < 4)
+        {
+            return false;
+        }
 
         if (got >= 24 && IsPng(head) &&
             head[12] == (byte)'I' && head[13] == (byte)'H' && head[14] == (byte)'D' && head[15] == (byte)'R')
         {
             long w = ReadBE32(head, 16), h = ReadBE32(head, 20);
-            if (w is <= 0 or > int.MaxValue || h is <= 0 or > int.MaxValue) return false;
+            if (w is <= 0 or > int.MaxValue || h is <= 0 or > int.MaxValue)
+            {
+                return false;
+            }
+
             width = (int)w;
             height = (int)h;
             return true;
@@ -128,29 +154,59 @@ public static class ImageHeaderReader
         while (true)
         {
             int b = s.ReadByte();
-            if (b != 0xFF) return false;
+            if (b != 0xFF)
+            {
+                return false;
+            }
+
             int marker;
             do { marker = s.ReadByte(); } while (marker == 0xFF); // fill bytes
-            if (marker < 0) return false;
-            if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue; // no length field
-            if (marker == 0xD9 || marker == 0xDA) return false; // EOI / start of scan before any frame header
+            if (marker < 0)
+            {
+                return false;
+            }
 
-            if (ReadUpTo(s, buf[..2]) < 2) return false;
+            if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7))
+            {
+                continue; // no length field
+            }
+
+            if (marker == 0xD9 || marker == 0xDA)
+            {
+                return false; // EOI / start of scan before any frame header
+            }
+
+            if (ReadUpTo(s, buf[..2]) < 2)
+            {
+                return false;
+            }
+
             int length = (buf[0] << 8) | buf[1];
-            if (length < 2) return false;
+            if (length < 2)
+            {
+                return false;
+            }
 
             bool isFrame = marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
             if (isFrame)
             {
                 // precision(1) height(2) width(2)
-                if (ReadUpTo(s, buf[..5]) < 5) return false;
+                if (ReadUpTo(s, buf[..5]) < 5)
+                {
+                    return false;
+                }
+
                 height = (buf[1] << 8) | buf[2];
                 width = (buf[3] << 8) | buf[4];
                 return width > 0 && height > 0;
             }
 
             long next = s.Position + length - 2;
-            if (next > s.Length) return false;
+            if (next > s.Length)
+            {
+                return false;
+            }
+
             s.Position = next;
         }
     }
@@ -161,7 +217,11 @@ public static class ImageHeaderReader
         while (total < dest.Length)
         {
             int n = s.Read(dest[total..]);
-            if (n == 0) break;
+            if (n == 0)
+            {
+                break;
+            }
+
             total += n;
         }
         return total;

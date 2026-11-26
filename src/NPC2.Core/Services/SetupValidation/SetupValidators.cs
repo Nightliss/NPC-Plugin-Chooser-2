@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using Mutagen.Bethesda.Skyrim;
 
 namespace NPC2.Core.Services.SetupValidation;
@@ -23,7 +22,10 @@ public static class SetupValidators
         var findings = new List<SetupFinding>();
 
         string? insideWarning = InstallLocationCheck.GetWarning(exeDirectory, dataFolder, modsFolder);
-        if (insideWarning != null) findings.Add(SetupFinding.Warning(insideWarning));
+        if (insideWarning != null)
+        {
+            findings.Add(SetupFinding.Warning(insideWarning));
+        }
 
         if (IsUnderSpecialFolder(exeDirectory, Environment.SpecialFolder.ProgramFiles) ||
             IsUnderSpecialFolder(exeDirectory, Environment.SpecialFolder.ProgramFilesX86))
@@ -56,7 +58,11 @@ public static class SetupValidators
                 "MO2's executables list, and launch it from there."));
         }
 
-        if (findings.Count == 0) findings.Add(SetupFinding.Info("The install location looks good."));
+        if (findings.Count == 0)
+        {
+            findings.Add(SetupFinding.Info("The install location looks good."));
+        }
+
         return findings;
     }
 
@@ -142,7 +148,7 @@ public static class SetupValidators
                 try { children = dir.EnumerateDirectories().ToList(); }
                 catch { continue; }
 
-                foreach (var child in children)
+                foreach (DirectoryInfo child in children)
                 {
                     string data = Path.Combine(child.FullName, "Data");
                     if (File.Exists(Path.Combine(data, "Skyrim.esm")) &&
@@ -251,8 +257,16 @@ public static class SetupValidators
 
         bool isMo2 = IsMo2ModsFolder(modsFolder);
         bool isVortex = IsVortexStagingFolder(modsFolder);
-        if (isMo2) findings.Add(SetupFinding.Info("Recognized as a Mod Organizer 2 mods folder."));
-        if (isVortex) findings.Add(SetupFinding.Info("Recognized as a Vortex staging folder."));
+        if (isMo2)
+        {
+            findings.Add(SetupFinding.Info("Recognized as a Mod Organizer 2 mods folder."));
+        }
+
+        if (isVortex)
+        {
+            findings.Add(SetupFinding.Info("Recognized as a Vortex staging folder."));
+        }
+
         if (manager == SetupModManager.Vortex && isMo2)
         {
             findings.Add(SetupFinding.Info("You chose Vortex, but this is an MO2 mods folder. That's fine if your appearance mods live in a separate MO2 instance."));
@@ -295,12 +309,20 @@ public static class SetupValidators
     /// <summary>The modlist.txt of each profile of the MO2 instance that owns <paramref name="modsFolder"/>.</summary>
     public static List<string> FindMo2ProfileModlists(string? modsFolder)
     {
-        if (string.IsNullOrWhiteSpace(modsFolder)) return new();
+        if (string.IsNullOrWhiteSpace(modsFolder))
+        {
+            return new();
+        }
+
         try
         {
             string? instance = Path.GetDirectoryName(modsFolder.TrimEnd('\\', '/'));
             string profiles = instance == null ? string.Empty : Path.Combine(instance, "profiles");
-            if (!Directory.Exists(profiles)) return new();
+            if (!Directory.Exists(profiles))
+            {
+                return new();
+            }
+
             return Directory.EnumerateDirectories(profiles)
                 .Select(p => Path.Combine(p, "modlist.txt"))
                 .Where(File.Exists)
@@ -398,19 +420,32 @@ public static class SetupValidators
         }
         if (topFolders.Count == 0)
         {
-            if (archives.Count == 0) findings.Add(SetupFinding.Error("This folder is empty."));
+            if (archives.Count == 0)
+            {
+                findings.Add(SetupFinding.Error("This folder is empty."));
+            }
+
             return findings;
         }
 
         var good = new List<string>();
         var nested = new List<string>();
         var empty = new List<string>();
-        foreach (var folder in topFolders)
+        foreach (string folder in topFolders)
         {
-            var children = SafeDirectories(folder);
-            if (children.Any(IsPluginNamed)) good.Add(folder);
-            else if (children.Any(c => SafeDirectories(c).Any(IsPluginNamed))) nested.Add(folder);
-            else empty.Add(folder);
+            List<string> children = SafeDirectories(folder);
+            if (children.Any(IsPluginNamed))
+            {
+                good.Add(folder);
+            }
+            else if (children.Any(c => SafeDirectories(c).Any(IsPluginNamed)))
+            {
+                nested.Add(folder);
+            }
+            else
+            {
+                empty.Add(folder);
+            }
         }
 
         if (nested.Count > 0)
@@ -426,7 +461,7 @@ public static class SetupValidators
                 $"{empty.Count} folder(s) contain no plugin-named subfolders and will be ignored (for example {Path.GetFileName(empty[0])})."));
         }
 
-        var vanilla = good.Concat(nested).Select(Path.GetFileName)
+        string? vanilla = good.Concat(nested).Select(Path.GetFileName)
             .FirstOrDefault(n => n != null && n.StartsWith("Vanilla", StringComparison.OrdinalIgnoreCase));
         if (vanilla != null)
         {
@@ -491,8 +526,16 @@ public static class SetupValidators
     /// <summary>Same rule as the patcher: a bare name is created inside the mods folder.</summary>
     public static string? ResolveOutputDirectory(string? outputDirectory, string? modsFolder)
     {
-        if (string.IsNullOrWhiteSpace(outputDirectory)) return null;
-        if (Path.IsPathRooted(outputDirectory)) return outputDirectory;
+        if (string.IsNullOrWhiteSpace(outputDirectory))
+        {
+            return null;
+        }
+
+        if (Path.IsPathRooted(outputDirectory))
+        {
+            return outputDirectory;
+        }
+
         return string.IsNullOrWhiteSpace(modsFolder) ? null : Path.Combine(modsFolder, outputDirectory);
     }
 
@@ -624,7 +667,11 @@ public static class SetupValidators
     {
         try
         {
-            if (!Directory.Exists(directory)) return false;
+            if (!Directory.Exists(directory))
+            {
+                return false;
+            }
+
             string probe = Path.Combine(directory, $".npc2-write-test-{Guid.NewGuid():N}.tmp");
             File.WriteAllText(probe, string.Empty);
             File.Delete(probe);
@@ -641,7 +688,11 @@ public static class SetupValidators
         try
         {
             var dir = new DirectoryInfo(path);
-            while (dir != null && !dir.Exists) dir = dir.Parent;
+            while (dir != null && !dir.Exists)
+            {
+                dir = dir.Parent;
+            }
+
             return dir?.FullName;
         }
         catch

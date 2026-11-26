@@ -30,7 +30,7 @@ public class AuxilliaryFileHelpersTests
     public void GetCheapFileEqualityIdentifiers_Missing_ThrowsFileNotFound()
     {
         using var tmp = new TempDir();
-        var missing = Path.Combine(tmp.Path, "nope", "absent.bin");
+        string missing = Path.Combine(tmp.Path, "nope", "absent.bin");
         Action act = () => Auxilliary.GetCheapFileEqualityIdentifiers(missing);
         act.Should().Throw<FileNotFoundException>();
     }
@@ -39,9 +39,9 @@ public class AuxilliaryFileHelpersTests
     public void GetCheapFileEqualityIdentifiers_ReturnsLengthAndUppercaseHexHash()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("a.txt", "hello world");
+        string path = tmp.WriteText("a.txt", "hello world");
 
-        var (length, hash) = Auxilliary.GetCheapFileEqualityIdentifiers(path);
+        (int length, string? hash) = Auxilliary.GetCheapFileEqualityIdentifiers(path);
 
         length.Should().Be((int)new FileInfo(path).Length);
         length.Should().Be(11); // "hello world" is 11 ASCII bytes
@@ -54,11 +54,11 @@ public class AuxilliaryFileHelpersTests
     public void GetCheapFileEqualityIdentifiers_IdenticalContent_SameHash()
     {
         using var tmp = new TempDir();
-        var p1 = tmp.WriteText("one.txt", "the quick brown fox");
-        var p2 = tmp.WriteText("two.txt", "the quick brown fox");
+        string p1 = tmp.WriteText("one.txt", "the quick brown fox");
+        string p2 = tmp.WriteText("two.txt", "the quick brown fox");
 
-        var first = Auxilliary.GetCheapFileEqualityIdentifiers(p1);
-        var second = Auxilliary.GetCheapFileEqualityIdentifiers(p2);
+        (int Length, string CheapHash) first = Auxilliary.GetCheapFileEqualityIdentifiers(p1);
+        (int Length, string CheapHash) second = Auxilliary.GetCheapFileEqualityIdentifiers(p2);
 
         second.Length.Should().Be(first.Length);
         second.CheapHash.Should().Be(first.CheapHash);
@@ -68,11 +68,11 @@ public class AuxilliaryFileHelpersTests
     public void GetCheapFileEqualityIdentifiers_DifferentContent_DifferentHash()
     {
         using var tmp = new TempDir();
-        var p1 = tmp.WriteText("one.txt", "alpha");
-        var p2 = tmp.WriteText("two.txt", "bravo"); // same length, different bytes
+        string p1 = tmp.WriteText("one.txt", "alpha");
+        string p2 = tmp.WriteText("two.txt", "bravo"); // same length, different bytes
 
-        var first = Auxilliary.GetCheapFileEqualityIdentifiers(p1);
-        var second = Auxilliary.GetCheapFileEqualityIdentifiers(p2);
+        (int Length, string CheapHash) first = Auxilliary.GetCheapFileEqualityIdentifiers(p1);
+        (int Length, string CheapHash) second = Auxilliary.GetCheapFileEqualityIdentifiers(p2);
 
         first.Length.Should().Be(second.Length); // both 5 bytes
         second.CheapHash.Should().NotBe(first.CheapHash);
@@ -82,9 +82,9 @@ public class AuxilliaryFileHelpersTests
     public void GetCheapFileEqualityIdentifiers_EmptyFile_HasZeroLength()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("empty.bin", "");
+        string path = tmp.WriteText("empty.bin", "");
 
-        var (length, hash) = Auxilliary.GetCheapFileEqualityIdentifiers(path);
+        (int length, string? hash) = Auxilliary.GetCheapFileEqualityIdentifiers(path);
 
         length.Should().Be(0);
         hash.Should().HaveLength(32); // xxHash128 of empty input is still a 16-byte digest
@@ -103,7 +103,7 @@ public class AuxilliaryFileHelpersTests
     public void FastFilesAreIdentical_NullTargetHash_ThrowsArgumentNull()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("x.txt", "abc");
+        string path = tmp.WriteText("x.txt", "abc");
         Action act = () => Auxilliary.FastFilesAreIdentical(path, 3, null!);
         act.Should().Throw<ArgumentNullException>();
     }
@@ -112,7 +112,7 @@ public class AuxilliaryFileHelpersTests
     public void FastFilesAreIdentical_MissingCandidate_ReturnsFalseNotThrow()
     {
         using var tmp = new TempDir();
-        var missing = Path.Combine(tmp.Path, "ghost.bin");
+        string missing = Path.Combine(tmp.Path, "ghost.bin");
         // Missing candidate is a benign "not identical", not an exception.
         Auxilliary.FastFilesAreIdentical(missing, 5, "DEADBEEF").Should().BeFalse();
     }
@@ -121,10 +121,10 @@ public class AuxilliaryFileHelpersTests
     public void FastFilesAreIdentical_IdenticalFile_ReturnsTrue()
     {
         using var tmp = new TempDir();
-        var target = tmp.WriteText("target.txt", "identical payload");
-        var candidate = tmp.WriteText("candidate.txt", "identical payload");
+        string target = tmp.WriteText("target.txt", "identical payload");
+        string candidate = tmp.WriteText("candidate.txt", "identical payload");
 
-        var (len, hash) = Auxilliary.GetCheapFileEqualityIdentifiers(target);
+        (int len, string? hash) = Auxilliary.GetCheapFileEqualityIdentifiers(target);
         Auxilliary.FastFilesAreIdentical(candidate, len, hash).Should().BeTrue();
     }
 
@@ -132,7 +132,7 @@ public class AuxilliaryFileHelpersTests
     public void FastFilesAreIdentical_LengthMismatch_ReturnsFalseWithoutHashing()
     {
         using var tmp = new TempDir();
-        var candidate = tmp.WriteText("candidate.txt", "short");
+        string candidate = tmp.WriteText("candidate.txt", "short");
 
         // Declare a different target length; the early size check must reject it.
         // The supplied hash is irrelevant because the length gate fires first.
@@ -144,10 +144,10 @@ public class AuxilliaryFileHelpersTests
     public void FastFilesAreIdentical_SameLengthDifferentContent_ReturnsFalse()
     {
         using var tmp = new TempDir();
-        var target = tmp.WriteText("target.txt", "alpha");
-        var candidate = tmp.WriteText("candidate.txt", "bravo"); // same 5-byte length
+        string target = tmp.WriteText("target.txt", "alpha");
+        string candidate = tmp.WriteText("candidate.txt", "bravo"); // same 5-byte length
 
-        var (len, hash) = Auxilliary.GetCheapFileEqualityIdentifiers(target);
+        (int len, string? hash) = Auxilliary.GetCheapFileEqualityIdentifiers(target);
         Auxilliary.FastFilesAreIdentical(candidate, len, hash).Should().BeFalse();
     }
 
@@ -155,13 +155,13 @@ public class AuxilliaryFileHelpersTests
     public void FastFilesAreIdentical_HashComparisonIsCaseInsensitive()
     {
         using var tmp = new TempDir();
-        var target = tmp.WriteText("target.txt", "case insensitive hash");
-        var candidate = tmp.WriteText("candidate.txt", "case insensitive hash");
+        string target = tmp.WriteText("target.txt", "case insensitive hash");
+        string candidate = tmp.WriteText("candidate.txt", "case insensitive hash");
 
-        var (len, hash) = Auxilliary.GetCheapFileEqualityIdentifiers(target);
+        (int len, string? hash) = Auxilliary.GetCheapFileEqualityIdentifiers(target);
         // The production hash is uppercase hex; pass a lowercased copy to prove the
         // comparison uses OrdinalIgnoreCase.
-        var lowerHash = hash.ToLowerInvariant();
+        string lowerHash = hash.ToLowerInvariant();
         lowerHash.Should().NotBe(hash, "the digest must contain at least one hex letter for this to be meaningful");
 
         Auxilliary.FastFilesAreIdentical(candidate, len, lowerHash).Should().BeTrue();
@@ -173,10 +173,10 @@ public class AuxilliaryFileHelpersTests
     public void ParseMetaIni_MapsSkyrimSeGameNameToNexusDomain()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("meta.ini",
+        string path = tmp.WriteText("meta.ini",
             "[General]\r\ngameName=SkyrimSE\r\nmodid=12345\r\n");
 
-        var (gameName, modId) = Auxilliary.ParseMetaIni(path);
+        (string? gameName, string? modId) = Auxilliary.ParseMetaIni(path);
 
         gameName.Should().Be("skyrimspecialedition");
         modId.Should().Be("12345");
@@ -189,7 +189,7 @@ public class AuxilliaryFileHelpersTests
     public void ParseMetaIni_SkyrimSeMappingIsCaseInsensitiveOnValue(string value)
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("meta.ini", $"gameName={value}\n");
+        string path = tmp.WriteText("meta.ini", $"gameName={value}\n");
 
         Auxilliary.ParseMetaIni(path).gameName.Should().Be("skyrimspecialedition");
     }
@@ -198,9 +198,9 @@ public class AuxilliaryFileHelpersTests
     public void ParseMetaIni_NonSkyrimSeGameNamePassesThroughTrimmed()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("meta.ini", "gameName=  Fallout4  \nmodid=  77  \n");
+        string path = tmp.WriteText("meta.ini", "gameName=  Fallout4  \nmodid=  77  \n");
 
-        var (gameName, modId) = Auxilliary.ParseMetaIni(path);
+        (string? gameName, string? modId) = Auxilliary.ParseMetaIni(path);
 
         gameName.Should().Be("Fallout4"); // trimmed, not remapped
         modId.Should().Be("77");          // trimmed
@@ -210,9 +210,9 @@ public class AuxilliaryFileHelpersTests
     public void ParseMetaIni_KeysAreCaseInsensitive()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("meta.ini", "GameName=Oblivion\r\nModID=42\r\n");
+        string path = tmp.WriteText("meta.ini", "GameName=Oblivion\r\nModID=42\r\n");
 
-        var (gameName, modId) = Auxilliary.ParseMetaIni(path);
+        (string? gameName, string? modId) = Auxilliary.ParseMetaIni(path);
 
         gameName.Should().Be("Oblivion");
         modId.Should().Be("42");
@@ -223,9 +223,9 @@ public class AuxilliaryFileHelpersTests
     {
         using var tmp = new TempDir();
         // No gameName / modid lines at all.
-        var path = tmp.WriteText("meta.ini", "[General]\r\nversion=1.0\r\ninstalled=true\r\n");
+        string path = tmp.WriteText("meta.ini", "[General]\r\nversion=1.0\r\ninstalled=true\r\n");
 
-        var (gameName, modId) = Auxilliary.ParseMetaIni(path);
+        (string? gameName, string? modId) = Auxilliary.ParseMetaIni(path);
 
         gameName.Should().BeNull();
         modId.Should().BeNull();
@@ -235,9 +235,9 @@ public class AuxilliaryFileHelpersTests
     public void ParseMetaIni_MissingFile_ReturnsNullsNotThrow()
     {
         using var tmp = new TempDir();
-        var missing = Path.Combine(tmp.Path, "does-not-exist.ini");
+        string missing = Path.Combine(tmp.Path, "does-not-exist.ini");
 
-        var (gameName, modId) = Auxilliary.ParseMetaIni(missing);
+        (string? gameName, string? modId) = Auxilliary.ParseMetaIni(missing);
 
         gameName.Should().BeNull();
         modId.Should().BeNull();
@@ -248,10 +248,10 @@ public class AuxilliaryFileHelpersTests
     {
         using var tmp = new TempDir();
         // The loop breaks once both values are set, so the later overriding lines are ignored.
-        var path = tmp.WriteText("meta.ini",
+        string path = tmp.WriteText("meta.ini",
             "gameName=SkyrimSE\nmodid=100\ngameName=Fallout4\nmodid=999\n");
 
-        var (gameName, modId) = Auxilliary.ParseMetaIni(path);
+        (string? gameName, string? modId) = Auxilliary.ParseMetaIni(path);
 
         gameName.Should().Be("skyrimspecialedition");
         modId.Should().Be("100");
@@ -263,7 +263,7 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_NoneExist_ReturnsNull()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
+        string basePath = Path.Combine(tmp.Path, "portrait");
         Auxilliary.FindExistingCachedImage(basePath).Should().BeNull();
     }
 
@@ -271,8 +271,8 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_SingleMatch_ReturnsFullPathWithExtension()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
-        var png = tmp.WriteText("portrait.png", "fake-png");
+        string basePath = Path.Combine(tmp.Path, "portrait");
+        string png = tmp.WriteText("portrait.png", "fake-png");
 
         Auxilliary.FindExistingCachedImage(basePath).Should().Be(png);
     }
@@ -281,8 +281,8 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_WebpWinsOverPng()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
-        var webp = tmp.WriteText("portrait.webp", "fake-webp");
+        string basePath = Path.Combine(tmp.Path, "portrait");
+        string webp = tmp.WriteText("portrait.webp", "fake-webp");
         tmp.WriteText("portrait.png", "fake-png");
 
         // .webp has the highest priority in the extension list.
@@ -293,8 +293,8 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_PngWinsOverJpg()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
-        var png = tmp.WriteText("portrait.png", "fake-png");
+        string basePath = Path.Combine(tmp.Path, "portrait");
+        string png = tmp.WriteText("portrait.png", "fake-png");
         tmp.WriteText("portrait.jpg", "fake-jpg");
 
         Auxilliary.FindExistingCachedImage(basePath).Should().Be(png);
@@ -304,8 +304,8 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_JpgWinsOverJpeg()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
-        var jpg = tmp.WriteText("portrait.jpg", "fake-jpg");
+        string basePath = Path.Combine(tmp.Path, "portrait");
+        string jpg = tmp.WriteText("portrait.jpg", "fake-jpg");
         tmp.WriteText("portrait.jpeg", "fake-jpeg");
 
         Auxilliary.FindExistingCachedImage(basePath).Should().Be(jpg);
@@ -315,8 +315,8 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_JpegOnly_IsFoundLast()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
-        var jpeg = tmp.WriteText("portrait.jpeg", "fake-jpeg");
+        string basePath = Path.Combine(tmp.Path, "portrait");
+        string jpeg = tmp.WriteText("portrait.jpeg", "fake-jpeg");
 
         Auxilliary.FindExistingCachedImage(basePath).Should().Be(jpeg);
     }
@@ -325,8 +325,8 @@ public class AuxilliaryFileHelpersTests
     public void FindExistingCachedImage_FullPriorityOrderWebpFirst()
     {
         using var tmp = new TempDir();
-        var basePath = Path.Combine(tmp.Path, "portrait");
-        var webp = tmp.WriteText("portrait.webp", "w");
+        string basePath = Path.Combine(tmp.Path, "portrait");
+        string webp = tmp.WriteText("portrait.webp", "w");
         tmp.WriteText("portrait.png", "p");
         tmp.WriteText("portrait.jpg", "j");
         tmp.WriteText("portrait.jpeg", "e");
@@ -341,11 +341,11 @@ public class AuxilliaryFileHelpersTests
     public void CreateDirectoryIfNeeded_DirectoryType_CreatesDirAndReturnsDirectoryInfo()
     {
         using var tmp = new TempDir();
-        var target = Path.Combine(tmp.Path, "nested", "deeper");
+        string target = Path.Combine(tmp.Path, "nested", "deeper");
 
         Directory.Exists(target).Should().BeFalse();
 
-        var result = Auxilliary.CreateDirectoryIfNeeded(target, Auxilliary.PathType.Directory);
+        dynamic result = Auxilliary.CreateDirectoryIfNeeded(target, Auxilliary.PathType.Directory);
 
         Directory.Exists(target).Should().BeTrue();
         ((object)result).Should().BeOfType<DirectoryInfo>();
@@ -356,12 +356,12 @@ public class AuxilliaryFileHelpersTests
     public void CreateDirectoryIfNeeded_FileType_CreatesParentDirOnlyAndReturnsFileInfo()
     {
         using var tmp = new TempDir();
-        var filePath = Path.Combine(tmp.Path, "made", "up", "image.dds");
-        var parentDir = Path.GetDirectoryName(filePath)!;
+        string filePath = Path.Combine(tmp.Path, "made", "up", "image.dds");
+        string parentDir = Path.GetDirectoryName(filePath)!;
 
         Directory.Exists(parentDir).Should().BeFalse();
 
-        var result = Auxilliary.CreateDirectoryIfNeeded(filePath, Auxilliary.PathType.File);
+        dynamic result = Auxilliary.CreateDirectoryIfNeeded(filePath, Auxilliary.PathType.File);
 
         // The parent directory is created; the file itself is NOT.
         Directory.Exists(parentDir).Should().BeTrue();
@@ -374,7 +374,7 @@ public class AuxilliaryFileHelpersTests
     public void CreateDirectoryIfNeeded_Directory_IsIdempotent()
     {
         using var tmp = new TempDir();
-        var target = Path.Combine(tmp.Path, "repeat");
+        string target = Path.Combine(tmp.Path, "repeat");
 
         Auxilliary.CreateDirectoryIfNeeded(target, Auxilliary.PathType.Directory);
         // A second call on an existing directory is a no-op and must not throw.
@@ -388,8 +388,8 @@ public class AuxilliaryFileHelpersTests
     public void CreateDirectoryIfNeeded_File_ExistingParent_IsIdempotent()
     {
         using var tmp = new TempDir();
-        var parent = tmp.Dir("already-there");
-        var filePath = Path.Combine(parent, "file.nif");
+        string parent = tmp.Dir("already-there");
+        string filePath = Path.Combine(parent, "file.nif");
 
         Action act = () => Auxilliary.CreateDirectoryIfNeeded(filePath, Auxilliary.PathType.File);
 

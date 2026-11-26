@@ -1,14 +1,11 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -34,18 +31,35 @@ public class NpcRootFieldCatalogTests
     /// (or a collection of them) that transitively contains one. Bounded and cycle-guarded.</summary>
     private static bool CanBearLinks(Type type, HashSet<Type> visited, int depth = 0)
     {
-        if (depth > 6 || !visited.Add(type)) return false;
-        if (typeof(IFormLinkGetter).IsAssignableFrom(type)) return true;
+        if (depth > 6 || !visited.Add(type))
+        {
+            return false;
+        }
+
+        if (typeof(IFormLinkGetter).IsAssignableFrom(type))
+        {
+            return true;
+        }
 
         if (type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type))
         {
-            var element = type.IsGenericType ? type.GetGenericArguments().FirstOrDefault() : null;
-            if (element != null && CanBearLinks(element, visited, depth + 1)) return true;
+            Type? element = type.IsGenericType ? type.GetGenericArguments().FirstOrDefault() : null;
+            if (element != null && CanBearLinks(element, visited, depth + 1))
+            {
+                return true;
+            }
         }
 
         // Only Mutagen's own record/sub-record types are worth descending into.
-        if (type.Namespace?.StartsWith("Mutagen.Bethesda", StringComparison.Ordinal) != true) return false;
-        if (type.IsPrimitive || type.IsEnum) return false;
+        if (type.Namespace?.StartsWith("Mutagen.Bethesda", StringComparison.Ordinal) != true)
+        {
+            return false;
+        }
+
+        if (type.IsPrimitive || type.IsEnum)
+        {
+            return false;
+        }
 
         return type.GetProperties().Any(p => CanBearLinks(p.PropertyType, visited, depth + 1));
     }
@@ -187,10 +201,10 @@ public class NpcRootFieldCatalogTests
     public void GetRootLinks_ReturnsOnlyCheckedFields()
     {
         var mod = new SkyrimMod(ModKey.FromFileName("Test.esp"), SkyrimRelease.SkyrimSE);
-        var npc = mod.Npcs.AddNew();
-        var race = mod.Races.AddNew();
-        var outfit = mod.Outfits.AddNew();
-        var package = mod.Packages.AddNew();
+        Npc npc = mod.Npcs.AddNew();
+        Race race = mod.Races.AddNew();
+        Outfit outfit = mod.Outfits.AddNew();
+        Package package = mod.Packages.AddNew();
         npc.Race.SetTo(race);
         npc.DefaultOutfit.SetTo(outfit);
         npc.Packages.Add(package);
@@ -209,7 +223,7 @@ public class NpcRootFieldCatalogTests
     public void GetRootLinks_SkipsUnsetFields()
     {
         var mod = new SkyrimMod(ModKey.FromFileName("Test.esp"), SkyrimRelease.SkyrimSE);
-        var npc = mod.Npcs.AddNew();
+        Npc npc = mod.Npcs.AddNew();
 
         NpcRootFieldCatalog.GetRootLinks(npc, NpcRootFieldCatalog.AllFields)
             .Should().BeEmpty("a blank NPC has no links to root at");

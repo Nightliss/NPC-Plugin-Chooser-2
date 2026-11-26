@@ -47,7 +47,7 @@ public class SettingsViewModelPureTests
     [InlineData("\t\n")]
     public void IsValidJson_NullOrWhitespace_IsFalse(string? input)
     {
-        var vm = Bare();
+        SettingsViewModel vm = Bare();
         Reflect.Invoke<bool>(vm, "IsValidJson", input).Should().BeFalse();
     }
 
@@ -57,7 +57,7 @@ public class SettingsViewModelPureTests
     [InlineData("{ \"name\": \"hero\" }")]
     public void IsValidJson_ValidObject_IsTrue(string input)
     {
-        var vm = Bare();
+        SettingsViewModel vm = Bare();
         Reflect.Invoke<bool>(vm, "IsValidJson", input).Should().BeTrue();
     }
 
@@ -67,7 +67,7 @@ public class SettingsViewModelPureTests
     [InlineData("[{\"x\":1},{\"x\":2}]")]
     public void IsValidJson_ValidArray_IsTrue(string input)
     {
-        var vm = Bare();
+        SettingsViewModel vm = Bare();
         Reflect.Invoke<bool>(vm, "IsValidJson", input).Should().BeTrue();
     }
 
@@ -77,7 +77,7 @@ public class SettingsViewModelPureTests
     [InlineData("just some words")]     // garbage / bareword
     public void IsValidJson_MalformedOrGarbage_IsFalse(string input)
     {
-        var vm = Bare();
+        SettingsViewModel vm = Bare();
         // The production catch swallows JsonReaderException; these inputs surface as
         // reader errors, so a clean false (not a thrown exception) is the contract.
         Reflect.Invoke<bool>(vm, "IsValidJson", input).Should().BeFalse();
@@ -91,8 +91,8 @@ public class SettingsViewModelPureTests
         // surfaces a JsonWriterException, which escapes the guard. A validation helper
         // arguably should return false for ALL malformed JSON (catch JsonException).
         // Documented here rather than hidden; flip to .Should().BeFalse() if the catch is widened.
-        var vm = Bare();
-        var act = () => Reflect.Invoke<bool>(vm, "IsValidJson", "[1,2,");
+        SettingsViewModel vm = Bare();
+        Func<bool> act = () => Reflect.Invoke<bool>(vm, "IsValidJson", "[1,2,");
         act.Should().Throw<Exception>("only JsonReaderException is currently guarded");
     }
 
@@ -153,7 +153,7 @@ public class SettingsViewModelPureTests
 
     private static SettingsViewModel WithModel(Settings model)
     {
-        var vm = Bare();
+        SettingsViewModel vm = Bare();
         Reflect.SetField(vm, "_model", model);
         return vm;
     }
@@ -170,31 +170,31 @@ public class SettingsViewModelPureTests
     [InlineData("   ")]
     public void ResolveOutputModFolderForEnv_BlankOutputDir_ReturnsNull(string outDir)
     {
-        var vm = WithModel(new Settings { OutputDirectory = outDir, ModsFolder = @"C:\Mods" });
+        SettingsViewModel vm = WithModel(new Settings { OutputDirectory = outDir, ModsFolder = @"C:\Mods" });
         Reflect.Invoke<string>(vm, "ResolveOutputModFolderForEnv").Should().BeNull();
     }
 
     [Fact]
     public void ResolveOutputModFolderForEnv_RootedPath_ReturnedVerbatim()
     {
-        var rooted = @"D:\Skyrim\Output";
-        var vm = WithModel(new Settings { OutputDirectory = rooted, ModsFolder = @"C:\Mods" });
+        string rooted = @"D:\Skyrim\Output";
+        SettingsViewModel vm = WithModel(new Settings { OutputDirectory = rooted, ModsFolder = @"C:\Mods" });
         Reflect.Invoke<string>(vm, "ResolveOutputModFolderForEnv").Should().Be(rooted);
     }
 
     [Fact]
     public void ResolveOutputModFolderForEnv_RelativePath_CombinedWithModsFolder()
     {
-        var vm = WithModel(new Settings { OutputDirectory = "NPC Output", ModsFolder = @"C:\Mods" });
-        var expected = System.IO.Path.Combine(@"C:\Mods", "NPC Output");
+        SettingsViewModel vm = WithModel(new Settings { OutputDirectory = "NPC Output", ModsFolder = @"C:\Mods" });
+        string expected = System.IO.Path.Combine(@"C:\Mods", "NPC Output");
         Reflect.Invoke<string>(vm, "ResolveOutputModFolderForEnv").Should().Be(expected);
     }
 
     [Fact]
     public void ResolveOutputModFolderForEnv_RelativePath_EmptyModsFolder_CombinesWithEmpty()
     {
-        var vm = WithModel(new Settings { OutputDirectory = "Out", ModsFolder = string.Empty });
-        var expected = System.IO.Path.Combine(string.Empty, "Out");
+        SettingsViewModel vm = WithModel(new Settings { OutputDirectory = "Out", ModsFolder = string.Empty });
+        string expected = System.IO.Path.Combine(string.Empty, "Out");
         Reflect.Invoke<string>(vm, "ResolveOutputModFolderForEnv").Should().Be(expected);
     }
 
@@ -227,10 +227,10 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             // CachedNonAppearanceMods backing field left null -> guarded early return.
             // FilteredNonAppearanceMods must therefore not even be touched.
-            var act = () => Reflect.InvokeVoid(vm, "ApplyNonAppearanceFilter");
+            Action act = () => Reflect.InvokeVoid(vm, "ApplyNonAppearanceFilter");
             act.Should().NotThrow();
         });
     }
@@ -241,9 +241,9 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
-            var a = Entry(@"C:\Mods\Alpha");
-            var b = Entry(@"C:\Mods\Beta");
+            SettingsViewModel vm = Bare();
+            CachedNonAppearanceModEntry a = Entry(@"C:\Mods\Alpha");
+            CachedNonAppearanceModEntry b = Entry(@"C:\Mods\Beta");
             SeedNonAppearance(vm, new[] { a, b }, "   ");
 
             Reflect.InvokeVoid(vm, "ApplyNonAppearanceFilter");
@@ -258,9 +258,9 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
-            var apachii = Entry(@"C:\Mods\Apachii Hair");
-            var ks = Entry(@"C:\Mods\KS Hairdos");
+            SettingsViewModel vm = Bare();
+            CachedNonAppearanceModEntry apachii = Entry(@"C:\Mods\Apachii Hair");
+            CachedNonAppearanceModEntry ks = Entry(@"C:\Mods\KS Hairdos");
             SeedNonAppearance(vm, new[] { apachii, ks }, "apachii");
 
             Reflect.InvokeVoid(vm, "ApplyNonAppearanceFilter");
@@ -276,7 +276,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             SeedNonAppearance(vm, new[] { Entry(@"C:\Mods\Alpha") }, "zzz-no-such-mod");
             // Pre-stuff a stale row to prove the helper clears before re-filtering.
             vm.FilteredNonAppearanceMods.Add(Entry(@"C:\Mods\Stale"));
@@ -306,7 +306,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             SeedIgnored(vm, new[] { @"C:\Mods\One", @"C:\Mods\Two" }, string.Empty);
 
             Reflect.InvokeVoid(vm, "ApplyIgnoredModFilter");
@@ -321,7 +321,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             SeedIgnored(vm, new[] { @"C:\Mods\KeepThis", @"C:\Mods\DropThat" }, "keep");
 
             Reflect.InvokeVoid(vm, "ApplyIgnoredModFilter");
@@ -336,7 +336,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             SeedIgnored(vm, new[] { @"C:\Mods\One" }, "nomatch");
             vm.FilteredIgnoredMods.Add("stale");
 
@@ -361,7 +361,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             // CachedNonAppearanceMods left null -> "?? false" path.
             Reflect.InvokeVoid(vm, "UpdateHasMissingMasterMods");
             vm.HasMissingMasterMods.Should().BeFalse();
@@ -374,7 +374,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             Reflect.SetField(vm, "<CachedNonAppearanceMods>k__BackingField",
                 new ObservableCollection<CachedNonAppearanceModEntry>
                 {
@@ -394,7 +394,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             Reflect.SetField(vm, "<CachedNonAppearanceMods>k__BackingField",
                 new ObservableCollection<CachedNonAppearanceModEntry>
                 {
@@ -418,11 +418,11 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
 
             // All reactive backing fields default (null strings / default enums / false bools);
             // the report must still emit one labelled line per setting without throwing.
-            var report = vm.GetStatusReport();
+            string report = vm.GetStatusReport();
 
             report.Should().Contain("Mods Folder:");
             report.Should().Contain("Mugshots Folder:");
@@ -441,7 +441,7 @@ public class SettingsViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = Bare();
+            SettingsViewModel vm = Bare();
             // Set through the [Reactive] setters (ReactiveUI's static-table change machinery
             // makes this safe on an uninitialised instance).
             vm.ModsFolder = @"C:\Mods";
@@ -451,7 +451,7 @@ public class SettingsViewModelPureTests
             vm.SelectedOutputBackend = OutputBackend.SkyPatcher;
             vm.AutoEslIfy = false;
 
-            var report = vm.GetStatusReport();
+            string report = vm.GetStatusReport();
 
             report.Should().Contain(@"Mods Folder: C:\Mods");
             report.Should().Contain(@"Mugshots Folder: C:\Mugshots");

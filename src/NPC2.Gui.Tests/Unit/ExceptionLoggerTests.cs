@@ -21,7 +21,7 @@ public class ExceptionLoggerTests
         var error = new AggregateException(
             RecordException.Enrich(new TargetInvocationException(malformed), plugin));
 
-        var report = ExceptionLogger.GetExceptionStack(error);
+        string report = ExceptionLogger.GetExceptionStack(error);
 
         report.Should().Contain("Plugin: BrokenAppearance.esp")
             .And.Contain($"Plugin path: {path}")
@@ -37,7 +37,7 @@ public class ExceptionLoggerTests
         var error = RecordException.Enrich(new InvalidOperationException("Failed to read NPC"),
             formKey, typeof(INpcGetter), "ExampleNpc", plugin);
 
-        var report = ExceptionLogger.GetExceptionStack(error);
+        string report = ExceptionLogger.GetExceptionStack(error);
 
         report.Should().Contain("Plugin: AppearanceOverride.esp")
             .And.Contain($"Record: {formKey}")
@@ -54,10 +54,13 @@ public class ExceptionLoggerTests
         var error = new AggregateException(Failure("First.esp"),
             new AggregateException(Failure("Second.esp"), Failure("Third.esp")));
 
-        var report = ExceptionLogger.GetExceptionStack(error);
+        string report = ExceptionLogger.GetExceptionStack(error);
 
-        foreach (var plugin in new[] { "First.esp", "Second.esp", "Third.esp" })
+        foreach (string? plugin in new[] { "First.esp", "Second.esp", "Third.esp" })
+        {
             report.Split($"Plugin: {plugin}").Should().HaveCount(2);
+        }
+
         report.Should().Contain("(branch 1)")
             .And.Contain("(branch 2.1)")
             .And.Contain("(branch 2.2)");
@@ -86,7 +89,7 @@ public class ExceptionLoggerTests
             error = ex;
         }
 
-        var report = ExceptionLogger.GetExceptionStack(error);
+        string report = ExceptionLogger.GetExceptionStack(error);
 
         report.Should().Contain("System.InvalidOperationException: Outer failure")
             .And.Contain("System.ArgumentException: Inner failure")

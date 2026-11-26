@@ -91,7 +91,7 @@ public class AuxilliaryStringPathTests
     {
         // ':' and '"' and '|' are invalid file-name chars on Windows. Each one
         // becomes a single underscore; valid chars are preserved verbatim.
-        var result = Auxilliary.MakeStringPathSafe("a:b\"c|d");
+        string result = Auxilliary.MakeStringPathSafe("a:b\"c|d");
         result.Should().Be("a_b_c_d");
     }
 
@@ -111,7 +111,7 @@ public class AuxilliaryStringPathTests
     public void GetFaceGenSubPathStrings_FormatsEightHexLowercasePaths()
     {
         var fk = FormKey.Factory("01A696:Skyrim.esm");
-        var (mesh, tex) = Auxilliary.GetFaceGenSubPathStrings(fk);
+        (string? mesh, string? tex) = Auxilliary.GetFaceGenSubPathStrings(fk);
 
         mesh.Should().Be(@"actors\character\facegendata\facegeom\skyrim.esm\0001a696.nif");
         tex.Should().Be(@"actors\character\facegendata\facetint\skyrim.esm\0001a696.dds");
@@ -122,7 +122,7 @@ public class AuxilliaryStringPathTests
     {
         // Small ID must be zero-padded to 8 hex digits and the whole path lowercased.
         var fk = FormKey.Factory("000007:Dawnguard.esm");
-        var (mesh, tex) = Auxilliary.GetFaceGenSubPathStrings(fk);
+        (string? mesh, string? tex) = Auxilliary.GetFaceGenSubPathStrings(fk);
 
         mesh.Should().Be(@"actors\character\facegendata\facegeom\dawnguard.esm\00000007.nif");
         tex.Should().Be(@"actors\character\facegendata\facetint\dawnguard.esm\00000007.dds");
@@ -136,7 +136,7 @@ public class AuxilliaryStringPathTests
         // extension) so the type folder is inferred and prepended (meshes\ / textures\),
         // and the final result is lowercased.
         var fk = FormKey.Factory("01A696:Skyrim.esm");
-        var (mesh, tex) = Auxilliary.GetFaceGenSubPathStrings(fk, regularized: true);
+        (string? mesh, string? tex) = Auxilliary.GetFaceGenSubPathStrings(fk, regularized: true);
 
         mesh.Should().Be(@"meshes\actors\character\facegendata\facegeom\skyrim.esm\0001a696.nif");
         tex.Should().Be(@"textures\actors\character\facegendata\facetint\skyrim.esm\0001a696.dds");
@@ -152,7 +152,7 @@ public class AuxilliaryStringPathTests
     [InlineData("   ")]
     public void TryRegularizePath_NullOrWhitespace_ReturnsFalseAndEmpty(string? input)
     {
-        var ok = Auxilliary.TryRegularizePath(input, out var result);
+        bool ok = Auxilliary.TryRegularizePath(input, out string? result);
         ok.Should().BeFalse();
         result.Should().BeEmpty();
     }
@@ -160,7 +160,7 @@ public class AuxilliaryStringPathTests
     [Fact]
     public void TryRegularizePath_StripsDataPrefix()
     {
-        var ok = Auxilliary.TryRegularizePath(@"C:\Games\Skyrim\Data\textures\foo\bar.dds", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"C:\Games\Skyrim\Data\textures\foo\bar.dds", out string? result);
         ok.Should().BeTrue();
         result.Should().Be(@"textures\foo\bar.dds");
     }
@@ -168,7 +168,7 @@ public class AuxilliaryStringPathTests
     [Fact]
     public void TryRegularizePath_DataPrefixIsCaseInsensitive()
     {
-        var ok = Auxilliary.TryRegularizePath(@"X:\modlist\DATA\meshes\actors\x.nif", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"X:\modlist\DATA\meshes\actors\x.nif", out string? result);
         ok.Should().BeTrue();
         result.Should().Be(@"meshes\actors\x.nif");
     }
@@ -178,7 +178,7 @@ public class AuxilliaryStringPathTests
     {
         // dataIdx + 1 must be < segments.Count; a trailing "data" segment falls
         // through to extension inference instead (here .dds -> textures prepended).
-        var ok = Auxilliary.TryRegularizePath(@"foo\data.dds", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"foo\data.dds", out string? result);
         ok.Should().BeTrue();
         result.Should().Be(@"textures\foo\data.dds");
     }
@@ -186,7 +186,7 @@ public class AuxilliaryStringPathTests
     [Fact]
     public void TryRegularizePath_BareDds_PrependsTextures()
     {
-        var ok = Auxilliary.TryRegularizePath(@"foo\bar.dds", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"foo\bar.dds", out string? result);
         ok.Should().BeTrue();
         result.Should().Be(@"textures\foo\bar.dds");
     }
@@ -197,7 +197,7 @@ public class AuxilliaryStringPathTests
     public void TryRegularizePath_BareMeshExtensions_PrependMeshes(string input)
     {
         // Forward slashes are normalised to backslashes; .nif and .tri both map to meshes.
-        var ok = Auxilliary.TryRegularizePath(input, out var result);
+        bool ok = Auxilliary.TryRegularizePath(input, out string? result);
         ok.Should().BeTrue();
         result.Should().StartWith(@"meshes\");
         result.Should().EndWith(Path.GetExtension(input));
@@ -207,7 +207,7 @@ public class AuxilliaryStringPathTests
     public void TryRegularizePath_AlreadyTypePrefixed_LeavesPrefixSingle()
     {
         // segments[0] already equals the expected type folder -> no extra prefix added.
-        var ok = Auxilliary.TryRegularizePath(@"textures\foo\bar.dds", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"textures\foo\bar.dds", out string? result);
         ok.Should().BeTrue();
         result.Should().Be(@"textures\foo\bar.dds");
     }
@@ -215,7 +215,7 @@ public class AuxilliaryStringPathTests
     [Fact]
     public void TryRegularizePath_AlreadyTypePrefixed_IsCaseInsensitive()
     {
-        var ok = Auxilliary.TryRegularizePath(@"Meshes\foo\bar.nif", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"Meshes\foo\bar.nif", out string? result);
         ok.Should().BeTrue();
         // The original casing of the first segment is preserved (only re-joined).
         result.Should().Be(@"Meshes\foo\bar.nif");
@@ -226,7 +226,7 @@ public class AuxilliaryStringPathTests
     {
         // No "data" prefix and an unsupported extension -> cannot guarantee
         // regularization. The normalised (slash-converted, trimmed) path is echoed.
-        var ok = Auxilliary.TryRegularizePath(@"foo/bar.txt", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"foo/bar.txt", out string? result);
         ok.Should().BeFalse();
         result.Should().Be(@"foo\bar.txt");
     }
@@ -236,7 +236,7 @@ public class AuxilliaryStringPathTests
     {
         // When both a "data" segment and a known extension are present, the data
         // strip takes priority and the type folder is NOT prepended.
-        var ok = Auxilliary.TryRegularizePath(@"Data\sub\bar.dds", out var result);
+        bool ok = Auxilliary.TryRegularizePath(@"Data\sub\bar.dds", out string? result);
         ok.Should().BeTrue();
         result.Should().Be(@"sub\bar.dds");
     }
@@ -299,14 +299,14 @@ public class AuxilliaryStringPathTests
     public void NormalizeFolderForCompare_TrimsTrailingSeparators()
     {
         // A rooted absolute path is preserved by GetFullPath; trailing separators are stripped.
-        var result = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Skyrim\Data\");
+        string result = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Skyrim\Data\");
         result.Should().Be(@"C:\Games\Skyrim\Data");
     }
 
     [Fact]
     public void NormalizeFolderForCompare_TrimsAltSeparator()
     {
-        var result = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Skyrim\Data/");
+        string result = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Skyrim\Data/");
         result.Should().Be(@"C:\Games\Skyrim\Data");
     }
 
@@ -315,7 +315,7 @@ public class AuxilliaryStringPathTests
     {
         // A bare relative segment is resolved against the current directory, so the
         // result is rooted and ends with the segment.
-        var result = Auxilliary.NormalizeFolderForCompare("relativeFolder");
+        string result = Auxilliary.NormalizeFolderForCompare("relativeFolder");
         result.Should().Be(Path.Combine(Directory.GetCurrentDirectory(), "relativeFolder"));
     }
 
@@ -365,8 +365,8 @@ public class AuxilliaryStringPathTests
     public void IsUnderRoot_RoundTripWithNormalizeForCompare()
     {
         // Exercise the intended pairing: both args produced by NormalizeFolderForCompare.
-        var root = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Foo\");
-        var candidate = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Foo\sub\");
+        string root = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Foo\");
+        string candidate = Auxilliary.NormalizeFolderForCompare(@"C:\Games\Foo\sub\");
         Auxilliary.IsUnderRoot(candidate, root).Should().BeTrue();
     }
 
@@ -445,7 +445,7 @@ public class AuxilliaryStringPathTests
         // The regularized (data-relative) FaceGen paths the pipeline actually copies must
         // always be classified as FaceGen, or overwrite protection would block them.
         var npc = FormKey.Factory("01A696:Skyrim.esm");
-        var (meshPath, texPath) = Auxilliary.GetFaceGenSubPathStrings(npc, regularized: true);
+        (string? meshPath, string? texPath) = Auxilliary.GetFaceGenSubPathStrings(npc, regularized: true);
 
         Auxilliary.IsFaceGenPath(meshPath).Should().BeTrue();
         Auxilliary.IsFaceGenPath(texPath).Should().BeTrue();

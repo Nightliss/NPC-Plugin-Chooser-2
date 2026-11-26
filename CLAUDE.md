@@ -32,10 +32,10 @@ the full end-user feature walkthrough and UI semantics.
   settings use `RgbaColor` and `PersistedWindowState`.
 - **`NPC2.Cli`** (`net10.0`): `patch -s Settings.json -d <Data> -l <plugins.txt> -o <output>`, the Run tab's
   patch without a GUI. The patch run itself is `PatchRunService`; `RunViewModel` and the CLI both call it.
-- **Build and test on Linux:** `nix develop -c dotnet build src/NPC2.Cli` and
-  `nix develop -c dotnet test src/NPC2.Core.Tests`. The WPF app and `src/NPC2.Gui.Tests/` only build
-  there with `-p:EnableWindowsTargeting=true`, and the NPC Portrait Creator `Content` items
-  then fail with MSB3030 unless that sibling folder exists.
+- **Build, test and format on Linux:** `nix develop -c dotnet build src/NPC2.Cli`,
+  `nix develop -c dotnet test src/NPC2.Core.Tests` and `nix develop -c dotnet format NPC2.slnx --verify-no-changes`.
+  The WPF app and `src/NPC2.Gui.Tests/` build there too, but their NPC Portrait Creator `Content` items
+  fail with MSB3030 unless that sibling folder exists.
 - Data-relative paths are built with `\` in places (`Auxilliary.GetFaceGenSubPathStrings`,
   `AssetHandler`), so loose files are not found on Linux yet.
 

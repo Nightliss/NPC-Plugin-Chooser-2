@@ -46,7 +46,10 @@ public static class RecastRaceCompatibility
         Func<FormKey, IArmorGetter?> resolveArmor,
         Func<FormKey, IArmorAddonGetter?> resolveArma)
     {
-        if (donorRace.FormKey.Equals(targetRace.FormKey)) return new Verdict(null, null);
+        if (donorRace.FormKey.Equals(targetRace.FormKey))
+        {
+            return new Verdict(null, null);
+        }
 
         bool female = Auxilliary.GetGender(donor) == Gender.Female;
         string sexLabel = female ? "female" : "male";
@@ -56,18 +59,21 @@ public static class RecastRaceCompatibility
         FormKey? targetSkin = !donor.WornArmor.IsNull ? donor.WornArmor.FormKey : NullableKey(targetRace.Skin);
 
         // 2-3. Body coverage, then mesh and skin tone per slot.
-        var donorSlots = SlotAddons(donorSkin, donorRace, resolveArmor, resolveArma);
-        var targetSlots = SlotAddons(targetSkin, targetRace, resolveArmor, resolveArma);
-        foreach (var (slot, donorAddon) in donorSlots)
+        Dictionary<BipedObjectFlag, IArmorAddonGetter> donorSlots = SlotAddons(donorSkin, donorRace, resolveArmor, resolveArma);
+        Dictionary<BipedObjectFlag, IArmorAddonGetter> targetSlots = SlotAddons(targetSkin, targetRace, resolveArmor, resolveArma);
+        foreach ((BipedObjectFlag slot, IArmorAddonGetter? donorAddon) in donorSlots)
         {
-            if (!targetSlots.TryGetValue(slot, out var targetAddon))
+            if (!targetSlots.TryGetValue(slot, out IArmorAddonGetter? targetAddon))
             {
                 return new Verdict(
                     $"its {slot} would be invisible: the skin it would wear ({Describe(targetSkin)}) has no ArmorAddon " +
                     $"for {Describe(targetRace)}, while the donor's {Describe(donorRace)} body has one ({donorAddon.FormKey})", null);
             }
 
-            if (donorAddon.FormKey.Equals(targetAddon.FormKey)) continue;
+            if (donorAddon.FormKey.Equals(targetAddon.FormKey))
+            {
+                continue;
+            }
 
             string? donorModel = WorldModel(donorAddon, female);
             string? targetModel = WorldModel(targetAddon, female);
@@ -118,18 +124,31 @@ public static class RecastRaceCompatibility
         Func<FormKey, IArmorAddonGetter?> resolveArma)
     {
         var slots = new Dictionary<BipedObjectFlag, IArmorAddonGetter>();
-        if (skin == null || resolveArmor(skin.Value) is not { Armature: { } armature }) return slots;
-
-        var armorRaceKey = Auxilliary.GetArmorRaceKey(race);
-        foreach (var link in armature)
+        if (skin == null || resolveArmor(skin.Value) is not { Armature: { } armature })
         {
-            if (link.IsNull || resolveArma(link.FormKey) is not { } arma || arma.BodyTemplate == null) continue;
-            if (!Auxilliary.ArmaNamesRace(arma, race.FormKey, armorRaceKey)) continue;
+            return slots;
+        }
 
-            var flags = arma.BodyTemplate.FirstPersonFlags;
-            foreach (var slot in Enum.GetValues<BipedObjectFlag>())
+        FormKey? armorRaceKey = Auxilliary.GetArmorRaceKey(race);
+        foreach (IFormLinkGetter<IArmorAddonGetter> link in armature)
+        {
+            if (link.IsNull || resolveArma(link.FormKey) is not { } arma || arma.BodyTemplate == null)
             {
-                if (slot != 0 && flags.HasFlag(slot)) slots.TryAdd(slot, arma);
+                continue;
+            }
+
+            if (!Auxilliary.ArmaNamesRace(arma, race.FormKey, armorRaceKey))
+            {
+                continue;
+            }
+
+            BipedObjectFlag flags = arma.BodyTemplate.FirstPersonFlags;
+            foreach (BipedObjectFlag slot in Enum.GetValues<BipedObjectFlag>())
+            {
+                if (slot != 0 && flags.HasFlag(slot))
+                {
+                    slots.TryAdd(slot, arma);
+                }
             }
         }
         return slots;
@@ -143,7 +162,7 @@ public static class RecastRaceCompatibility
 
     private static FormKey? SkinTexture(IArmorAddonGetter arma, bool female)
     {
-        var link = female ? arma.SkinTexture?.Female : arma.SkinTexture?.Male;
+        IFormLinkNullableGetter<ITextureSetGetter>? link = female ? arma.SkinTexture?.Female : arma.SkinTexture?.Male;
         return link == null || link.IsNull ? null : link.FormKey;
     }
 

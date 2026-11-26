@@ -21,9 +21,9 @@ public sealed class MugshotSourcePriorityItemViewModel : ReactiveObject
     public static string GetDisplayName(MugshotSourceType source) => source switch
     {
         MugshotSourceType.DownloadedMugshots => "Downloaded Mugshots",
-        MugshotSourceType.FaceFinder         => "FaceFinder",
-        MugshotSourceType.AutoGeneration     => "Auto-Generation",
-        MugshotSourceType.LiveTile           => "Live Tile",
-        _                                    => source.ToString(),
+        MugshotSourceType.FaceFinder => "FaceFinder",
+        MugshotSourceType.AutoGeneration => "Auto-Generation",
+        MugshotSourceType.LiveTile => "Live Tile",
+        _ => source.ToString(),
     };
 }

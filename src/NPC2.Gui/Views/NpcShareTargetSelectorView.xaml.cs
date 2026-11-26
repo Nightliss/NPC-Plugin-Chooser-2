@@ -1,5 +1,4 @@
-﻿using System.Windows;
-using NPC2.Gui.ViewModels;
+using System.Windows;
 
 namespace NPC2.Gui.Views;
 

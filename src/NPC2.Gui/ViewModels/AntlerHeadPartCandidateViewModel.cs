@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Gui.Services.CharacterViewerHost;
@@ -60,7 +57,7 @@ public class AntlerShapeCandidateViewModel : ReactiveObject, IAntlerHoverTarget
 
         this.WhenAnyValue(x => x.IsDesignated)
             .Skip(1)
-            .Subscribe(_ => { if (CanToggle) UserToggled?.Invoke(this); });
+            .Subscribe(_ => { if (CanToggle) { UserToggled?.Invoke(this); } });
     }
 
     public void RaiseHover(bool entered) => HoverChanged?.Invoke(this, entered);
@@ -108,7 +105,13 @@ public class AntlerHeadPartGroupViewModel : ReactiveObject, IAntlerHoverTarget
     public bool? IsChecked
     {
         get => IsMainDesignated ? true : (ExtraShapes.Any(s => s.IsDesignated) ? (bool?)null : false);
-        set { if (CanToggle && value != null) IsMainDesignated = value.Value; }
+        set
+        {
+            if (CanToggle && value != null)
+            {
+                IsMainDesignated = value.Value;
+            }
+        }
     }
 
     /// <summary>Raised once after any user-driven designation change in this group
@@ -127,13 +130,20 @@ public class AntlerHeadPartGroupViewModel : ReactiveObject, IAntlerHoverTarget
         IsMainDesignated = model.IsMainDesignated;
 
         var names = new List<string>();
-        if (!string.IsNullOrEmpty(MainShapeName)) names.Add(MainShapeName);
-        foreach (var e in model.ExtraShapes)
+        if (!string.IsNullOrEmpty(MainShapeName))
+        {
+            names.Add(MainShapeName);
+        }
+
+        foreach (NpcMeshResolver.AntlerHeadPartShape e in model.ExtraShapes)
         {
             var vm = new AntlerShapeCandidateViewModel(e);
             vm.UserToggled += OnChildUserToggled;
             ExtraShapes.Add(vm);
-            if (!string.IsNullOrEmpty(vm.ShapeName)) names.Add(vm.ShapeName);
+            if (!string.IsNullOrEmpty(vm.ShapeName))
+            {
+                names.Add(vm.ShapeName);
+            }
         }
         ShapeNames = names;
 
@@ -143,7 +153,10 @@ public class AntlerHeadPartGroupViewModel : ReactiveObject, IAntlerHoverTarget
             {
                 this.RaisePropertyChanged(nameof(IsChecked));
                 this.RaisePropertyChanged(nameof(ExtrasEnabled));
-                if (CanToggle) DesignationsChanged?.Invoke(this);
+                if (CanToggle)
+                {
+                    DesignationsChanged?.Invoke(this);
+                }
             });
     }
 
@@ -158,6 +171,9 @@ public class AntlerHeadPartGroupViewModel : ReactiveObject, IAntlerHoverTarget
     /// <summary>Detaches child event handlers; call when clearing the selector.</summary>
     public void Detach()
     {
-        foreach (var e in ExtraShapes) e.UserToggled -= OnChildUserToggled;
+        foreach (AntlerShapeCandidateViewModel e in ExtraShapes)
+        {
+            e.UserToggled -= OnChildUserToggled;
+        }
     }
 }

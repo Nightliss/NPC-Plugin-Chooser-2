@@ -24,14 +24,21 @@ public sealed class ConsolePatchHost : IPatchRunHost, IRunLog
 
     public void Log(string message, bool isError = false, bool forceLog = false)
     {
-        if (!_verbose && !isError && !forceLog) return;
+        if (!_verbose && !isError && !forceLog)
+        {
+            return;
+        }
 
         lock (_lock)
         {
-            foreach (var line in message.Split('\n'))
+            foreach (string line in message.Split('\n'))
             {
-                var text = line.TrimEnd('\r');
-                if (text.Length == 0) continue;
+                string text = line.TrimEnd('\r');
+                if (text.Length == 0)
+                {
+                    continue;
+                }
+
                 if (text.StartsWith("ERROR:", StringComparison.Ordinal) || text.StartsWith("CRITICAL ERROR:", StringComparison.Ordinal))
                 {
                     ErrorCount++;
@@ -55,8 +62,16 @@ public sealed class ConsolePatchHost : IPatchRunHost, IRunLog
         lock (_lock)
         {
             int percent = total > 0 ? current * 100 / total : 0;
-            if (percent == _lastPercent && message == _lastProgressMessage) return;
-            if (total > 0 && percent == _lastPercent && current != total) return;
+            if (percent == _lastPercent && message == _lastProgressMessage)
+            {
+                return;
+            }
+
+            if (total > 0 && percent == _lastPercent && current != total)
+            {
+                return;
+            }
+
             _lastPercent = percent;
             _lastProgressMessage = message;
             Console.Out.WriteLine(total > 0 ? $"PROGRESS [{current}/{total}] {message}" : $"PROGRESS {message}");
@@ -91,8 +106,11 @@ public sealed class ConsolePatchHost : IPatchRunHost, IRunLog
     public bool ConfirmInvalidSelections(IReadOnlyList<Validator.InvalidSelection> details)
     {
         Log($"WARNING: screening rejected {details.Count} selection(s); they are skipped.", true);
-        foreach (var d in details)
+        foreach (Validator.InvalidSelection d in details)
+        {
             Log($"WARNING:   {d.NpcDescription} [{d.ModName}]: {d.Reason}", true);
+        }
+
         if (_strict)
         {
             Log("ERROR: --strict: aborting because screening rejected selections.", true);

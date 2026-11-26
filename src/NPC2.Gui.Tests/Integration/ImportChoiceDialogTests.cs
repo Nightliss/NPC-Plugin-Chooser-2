@@ -34,10 +34,10 @@ public class ImportChoiceDialogTests
                 // instead of leaving the modal open and hanging the run.
                 try
                 {
-                    var box = Application.Current.Windows.OfType<ScrollableMessageBox>()
+                    ScrollableMessageBox box = Application.Current.Windows.OfType<ScrollableMessageBox>()
                         .Single(w => w.Title == DialogTitle);
                     var panel = (StackPanel)box.FindName("ButtonPanel");
-                    var buttons = panel.Children.OfType<Button>().Where(b => b.IsVisible).ToArray();
+                    Button[] buttons = panel.Children.OfType<Button>().Where(b => b.IsVisible).ToArray();
                     buttons.Select(b => b.Content).Should().Equal("Import & Keep Others", "Import & Clear Others", "Cancel");
                     buttons[0].IsDefault.Should().BeTrue();
                     buttons[2].IsCancel.Should().BeTrue();
@@ -54,7 +54,7 @@ public class ImportChoiceDialogTests
                 }
                 finally
                 {
-                    foreach (var open in Application.Current.Windows.OfType<ScrollableMessageBox>()
+                    foreach (ScrollableMessageBox? open in Application.Current.Windows.OfType<ScrollableMessageBox>()
                                  .Where(w => w.Title == DialogTitle && w.IsVisible).ToList())
                     {
                         open.Close();
@@ -62,11 +62,15 @@ public class ImportChoiceDialogTests
                 }
             }));
 
-            var result = ScrollableMessageBox.ChooseWithCancel(
+            bool? result = ScrollableMessageBox.ChooseWithCancel(
                 "Import 2 choices? You have choices for 3 NPCs not listed in this file.", DialogTitle,
                 "Import & Keep Others", "Import & Clear Others");
 
-            if (callbackError != null) throw callbackError;
+            if (callbackError != null)
+            {
+                throw callbackError;
+            }
+
             result.Should().Be(expected);
         });
     }

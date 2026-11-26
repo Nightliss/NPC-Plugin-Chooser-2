@@ -1,18 +1,14 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using Autofac;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using Newtonsoft.Json;
 using NPC2.Core.Services;
+using SkyRender;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -124,10 +120,10 @@ public static class AuditScanRunner
         try
         {
             Directory.CreateDirectory(outDir);
-            var env = container.Resolve<EnvironmentStateProvider>();
-            var previewCache = container.Resolve<CharacterPreviewCache>();
-            var assetResolver = container.Resolve<GameAssetResolver>();
-            var bsa = container.Resolve<IBsaArchiveProvider>();
+            EnvironmentStateProvider env = container.Resolve<EnvironmentStateProvider>();
+            CharacterPreviewCache previewCache = container.Resolve<CharacterPreviewCache>();
+            GameAssetResolver assetResolver = container.Resolve<GameAssetResolver>();
+            IBsaArchiveProvider bsa = container.Resolve<IBsaArchiveProvider>();
 
             await Task.Run(() => ScanCore(config, outDir, env, previewCache, assetResolver, bsa, log));
         }
@@ -148,7 +144,7 @@ public static class AuditScanRunner
         EnvironmentStateProvider env, CharacterPreviewCache previewCache,
         GameAssetResolver assetResolver, IBsaArchiveProvider bsa, StringBuilder log)
     {
-        var linkCache = env.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = env.LinkCache;
         if (linkCache == null)
         {
             log.AppendLine("FATAL: link cache unavailable (environment not resolved).");
@@ -161,8 +157,11 @@ public static class AuditScanRunner
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         void AddRow(Row row)
         {
-            counts[row.Issue] = counts.TryGetValue(row.Issue, out var c) ? c + 1 : 1;
-            if (counts[row.Issue] <= config.MaxRowsPerIssue) rows.Add(row);
+            counts[row.Issue] = counts.TryGetValue(row.Issue, out int c) ? c + 1 : 1;
+            if (counts[row.Issue] <= config.MaxRowsPerIssue)
+            {
+                rows.Add(row);
+            }
         }
 
         // ---- Phase 1: record walk (cheap) --------------------------------
@@ -179,38 +178,55 @@ public static class AuditScanRunner
         var armorRaces = new Dictionary<FormKey, FormKey?>();
         int npcCount = 0, outfitNpcCount = 0, armoVisits = 0;
 
-        foreach (var npc in env.LoadOrder.PriorityOrder.Npc().WinningOverrides())
+        foreach (INpcGetter npc in env.LoadOrder.PriorityOrder.Npc().WinningOverrides())
         {
             npcCount++;
-            if (npc.DefaultOutfit == null || npc.DefaultOutfit.IsNull) continue;
-            if (!linkCache.TryResolve<IOutfitGetter>(npc.DefaultOutfit.FormKey, out var outfit)
-                || outfit.Items == null) continue;
+            if (npc.DefaultOutfit == null || npc.DefaultOutfit.IsNull)
+            {
+                continue;
+            }
+
+            if (!linkCache.TryResolve<IOutfitGetter>(npc.DefaultOutfit.FormKey, out IOutfitGetter? outfit)
+                || outfit.Items == null)
+            {
+                continue;
+            }
+
             outfitNpcCount++;
 
             bool female = npc.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
             string npcName = npc.Name?.String ?? "";
             FormKey raceKey = npc.Race.FormKey;
-            if (!raceNames.TryGetValue(raceKey, out var raceName))
+            if (!raceNames.TryGetValue(raceKey, out string? raceName))
             {
-                bool resolved = linkCache.TryResolve<IRaceGetter>(raceKey, out var race);
+                bool resolved = linkCache.TryResolve<IRaceGetter>(raceKey, out IRaceGetter? race);
                 raceName = resolved ? (race!.EditorID ?? raceKey.ToString()) : raceKey.ToString();
                 raceNames[raceKey] = raceName;
                 armorRaces[raceKey] = resolved ? Auxilliary.GetArmorRaceKey(race) : null;
             }
-            var armorRaceKey = armorRaces.TryGetValue(raceKey, out var ar) ? ar : null;
+            FormKey? armorRaceKey = armorRaces.TryGetValue(raceKey, out FormKey? ar) ? ar : null;
 
             var armorKeys = new HashSet<FormKey>();
-            foreach (var item in outfit.Items)
-                CollectArmors(item.FormKey, linkCache, armorKeys, depth: 0);
-
-            foreach (var armoKey in armorKeys)
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in outfit.Items)
             {
-                if (!linkCache.TryResolve<IArmorGetter>(armoKey, out var armo)
-                    || armo.Armature == null) continue;
+                CollectArmors(item.FormKey, linkCache, armorKeys, depth: 0);
+            }
 
-                foreach (var armaLink in armo.Armature)
+            foreach (FormKey armoKey in armorKeys)
+            {
+                if (!linkCache.TryResolve<IArmorGetter>(armoKey, out IArmorGetter? armo)
+                    || armo.Armature == null)
                 {
-                    if (!linkCache.TryResolve<IArmorAddonGetter>(armaLink.FormKey, out var arma)) continue;
+                    continue;
+                }
+
+                foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in armo.Armature)
+                {
+                    if (!linkCache.TryResolve<IArmorAddonGetter>(armaLink.FormKey, out IArmorAddonGetter? arma))
+                    {
+                        continue;
+                    }
+
                     armoVisits++;
                     InspectArma(arma, armo, female, raceKey, armorRaceKey, raceName, linkCache,
                         jobsByPath, npc.FormKey, npcName, log);
@@ -222,11 +238,19 @@ public static class AuditScanRunner
 
         // Eye headparts for the AUD-5 census (few dozen NIFs, cheap).
         int eyeHeadParts = 0;
-        foreach (var hp in env.LoadOrder.PriorityOrder.HeadPart().WinningOverrides())
+        foreach (IHeadPartGetter hp in env.LoadOrder.PriorityOrder.HeadPart().WinningOverrides())
         {
-            if (hp.Type != HeadPart.TypeEnum.Eyes) continue;
+            if (hp.Type != HeadPart.TypeEnum.Eyes)
+            {
+                continue;
+            }
+
             string? file = hp.Model?.File.GivenPath;
-            if (string.IsNullOrWhiteSpace(file)) continue;
+            if (string.IsNullOrWhiteSpace(file))
+            {
+                continue;
+            }
+
             string gamePath = PrefixMeshes(file);
             if (!jobsByPath.ContainsKey(gamePath))
             {
@@ -245,8 +269,8 @@ public static class AuditScanRunner
         int parsed = 0, unresolved = 0, failed = 0;
         if (config.ParseNifs)
         {
-            var meshBuilder = previewCache.MeshBuilder;
-            foreach (var job in jobsByPath.Values)
+            NifMeshBuilder meshBuilder = previewCache.MeshBuilder;
+            foreach (NifJob job in jobsByPath.Values)
             {
                 string? diskPath = null;
                 try { diskPath = assetResolver.ResolveAssetSource(job.GamePath).ResolvedDiskPath; }
@@ -278,11 +302,14 @@ public static class AuditScanRunner
             w.WriteLine("# NPC2 outfit-rendering audit scan — see Docs/OutfitRenderingAudit-2026-07.md");
             w.WriteLine("# generated " + DateTime.Now.ToString("o"));
             w.WriteLine("# " + log.ToString().Replace("\r", "").Replace("\n", " | "));
-            foreach (var kv in counts.OrderBy(k => k.Key))
+            foreach (KeyValuePair<string, int> kv in counts.OrderBy(k => k.Key))
+            {
                 w.WriteLine($"# {kv.Key}: {kv.Value} hit(s)" +
                             (kv.Value > config.MaxRowsPerIssue ? $" (rows capped at {config.MaxRowsPerIssue})" : ""));
+            }
+
             w.WriteLine("issue,npc_or_source,npc_name,armo,armo_edid,arma,txst,txst_edid,nif_game_path,nif_disk_path,shape,ordinal,shader_type,detail");
-            foreach (var r in rows.OrderBy(r => r.Issue, StringComparer.Ordinal))
+            foreach (Row? r in rows.OrderBy(r => r.Issue, StringComparer.Ordinal))
             {
                 w.WriteLine(string.Join(",",
                     Csv(r.Issue), Csv(r.NpcOrSource), Csv(r.NpcName), Csv(r.Armo), Csv(r.ArmoEdid),
@@ -291,8 +318,10 @@ public static class AuditScanRunner
             }
         }
         log.AppendLine($"Report written: {csvPath} ({rows.Count} rows).");
-        foreach (var kv in counts.OrderBy(k => k.Key))
+        foreach (KeyValuePair<string, int> kv in counts.OrderBy(k => k.Key))
+        {
             log.AppendLine($"  {kv.Key}: {kv.Value}");
+        }
     }
 
     /// <summary>Record-side ARMA inspection: NAM0 presence, TX03-bearing TXSTs,
@@ -307,13 +336,17 @@ public static class AuditScanRunner
         Dictionary<string, NifJob> jobsByPath,
         FormKey exampleNpc, string exampleNpcName, StringBuilder log)
     {
-        var model = female ? arma.WorldModel?.Female : arma.WorldModel?.Male;
+        IModelGetter? model = female ? arma.WorldModel?.Female : arma.WorldModel?.Male;
         model ??= female ? arma.WorldModel?.Male : arma.WorldModel?.Female; // sex fallback
         string? file = model?.File.GivenPath;
-        if (string.IsNullOrWhiteSpace(file)) return;
+        if (string.IsNullOrWhiteSpace(file))
+        {
+            return;
+        }
+
         string gamePath = PrefixMeshes(file);
 
-        if (!jobsByPath.TryGetValue(gamePath, out var job))
+        if (!jobsByPath.TryGetValue(gamePath, out NifJob? job))
         {
             job = new NifJob { GamePath = gamePath, Source = "Outfit" };
             jobsByPath[gamePath] = job;
@@ -336,7 +369,11 @@ public static class AuditScanRunner
         }
 
         // Heavy record inspection once per NIF.
-        if (job.Inspected) return;
+        if (job.Inspected)
+        {
+            return;
+        }
+
         job.Inspected = true;
 
         job.Armo = armo.FormKey.ToString();
@@ -344,32 +381,56 @@ public static class AuditScanRunner
         job.Arma = arma.FormKey.ToString();
 
         // NAM0 (flat skin TXST) — AUD-1 candidate; its TXST also checked for TX03 (AUD-2).
-        var skinLink = female ? arma.SkinTexture?.Female : arma.SkinTexture?.Male;
+        IFormLinkNullableGetter<ITextureSetGetter>? skinLink = female ? arma.SkinTexture?.Female : arma.SkinTexture?.Male;
         if (skinLink != null && !skinLink.IsNull)
         {
             job.HasNam0 = true;
-            if (linkCache.TryResolve<ITextureSetGetter>(skinLink.FormKey, out var nam0Txst))
+            if (linkCache.TryResolve<ITextureSetGetter>(skinLink.FormKey, out ITextureSetGetter? nam0Txst))
             {
                 job.Nam0Txst = nam0Txst.FormKey.ToString();
                 job.Nam0TxstEdid = nam0Txst.EditorID ?? "";
                 if (!string.IsNullOrWhiteSpace(nam0Txst.GlowOrDetailMap?.DataRelativePath.Path))
+                {
                     job.Tx03AltTargets.Add(("(NAM0 — applies to all shapes)", -1,
                         nam0Txst.FormKey.ToString(), nam0Txst.EditorID ?? ""));
+                }
             }
         }
 
         // AlternateTextures entries: collect names (AUD-7) + TX03-bearing TXSTs (AUD-2).
-        var alts = model?.AlternateTextures;
-        if (alts == null) return;
-        foreach (var alt in alts)
+        IReadOnlyList<IAlternateTextureGetter>? alts = model?.AlternateTextures;
+        if (alts == null)
         {
-            if (alt == null) continue;
+            return;
+        }
+
+        foreach (IAlternateTextureGetter alt in alts)
+        {
+            if (alt == null)
+            {
+                continue;
+            }
+
             string name = alt.Name ?? "";
-            if (name.Length > 0) job.AltEntryNames.Add(name);
-            if (alt.NewTexture.IsNull) continue;
-            if (!linkCache.TryResolve<ITextureSetGetter>(alt.NewTexture.FormKey, out var txst)) continue;
+            if (name.Length > 0)
+            {
+                job.AltEntryNames.Add(name);
+            }
+
+            if (alt.NewTexture.IsNull)
+            {
+                continue;
+            }
+
+            if (!linkCache.TryResolve<ITextureSetGetter>(alt.NewTexture.FormKey, out ITextureSetGetter? txst))
+            {
+                continue;
+            }
+
             if (!string.IsNullOrWhiteSpace(txst.GlowOrDetailMap?.DataRelativePath.Path))
+            {
                 job.Tx03AltTargets.Add((name, alt.Index, txst.FormKey.ToString(), txst.EditorID ?? ""));
+            }
         }
     }
 
@@ -410,14 +471,19 @@ public static class AuditScanRunner
         }
 
         // AUD-2: TX03-bearing TXSTs — grade against the target shape's shader type.
-        foreach (var (name, index, txst, txstEdid) in job.Tx03AltTargets)
+        foreach ((string? name, int index, string? txst, string? txstEdid) in job.Tx03AltTargets)
         {
             NifMeshBuilder.BuiltMesh? target = null;
             if (index == -1) // NAM0: applies to all; report the first skin shape if any
+            {
                 target = built.FirstOrDefault(IsSkin);
+            }
             else
+            {
                 target = built.FirstOrDefault(b => string.Equals(b.ShapeName, name, StringComparison.OrdinalIgnoreCase))
                       ?? built.FirstOrDefault(b => b.ShapeOrdinal == index);
+            }
+
             string grade = target == null
                 ? "target shape not found in mesh"
                 : IsSkin(target)
@@ -429,29 +495,37 @@ public static class AuditScanRunner
                 grade, txst, txstEdid));
         }
 
-        foreach (var b in built)
+        foreach (NifMeshBuilder.BuiltMesh b in built)
         {
             // AUD-3: slot-7 map present, SLSF1_Specular clear.
             if (b.TexturePaths.ContainsKey(7) && (b.ShaderFlags1 & (1u << 0)) == 0)
+            {
                 addRow(Mk("AUD-3", b.ShapeName, b.ShapeOrdinal.ToString(), b.ShaderType.ToString(),
                     $"slot 7 = {b.TexturePaths[7]} but SLSF1_Specular is clear (flags1=0x{b.ShaderFlags1:X8})"));
+            }
 
             // AUD-4: glow-map census (feature gap).
             if ((b.ShaderFlags2 & (1u << 6)) != 0 && b.TexturePaths.ContainsKey(2) && !IsSkin(b))
+            {
                 addRow(Mk("AUD-4", b.ShapeName, b.ShapeOrdinal.ToString(), b.ShaderType.ToString(),
                     $"SLSF2_Glow_Map with slot 2 = {b.TexturePaths[2]}" +
                     ((b.ShaderFlags1 & (1u << 29)) != 0 ? "; SLSF1_External_Emittance also set" : "")));
+            }
 
             // AUD-5: eye-name census.
             bool namedEyesExact = b.ShapeName.Contains("Eyes", StringComparison.Ordinal);
             bool namedEyesAnyCase = b.ShapeName.Contains("eyes", StringComparison.OrdinalIgnoreCase);
             if (namedEyesAnyCase && !namedEyesExact)
+            {
                 addRow(Mk("AUD-5", b.ShapeName, b.ShapeOrdinal.ToString(), b.ShaderType.ToString(),
                     "miscased eye-ish name — misses the case-sensitive \"Eyes\" heuristic" +
                     (job.Source == "HeadPart:Eyes" ? " on an actual eye headpart mesh" : "")));
+            }
             else if (namedEyesExact && b.ShaderType != 16 && job.Source != "HeadPart:Eyes")
+            {
                 addRow(Mk("AUD-5", b.ShapeName, b.ShapeOrdinal.ToString(), b.ShaderType.ToString(),
                     "non-eye-shader shape named \"Eyes\" — would be treated as an eye (eyeCubemapScale, AO opt-out)"));
+            }
 
             // AUD-6: builder's forced alpha-test fallback engaged (property
             // present, neither enable bit authored). Uses BuiltMesh.AlphaFlagsRaw
@@ -460,14 +534,16 @@ public static class AuditScanRunner
             // sibling source. Returned 0 hits in the 2026-07 scans (AUD-6
             // closed) but kept for future modlists.
             if (b.HasAlphaTest && (b.AlphaFlagsRaw & 0x0201) == 0)
+            {
                 addRow(Mk("AUD-6", b.ShapeName, b.ShapeOrdinal.ToString(), b.ShaderType.ToString(),
                     $"NiAlphaProperty flags=0x{b.AlphaFlagsRaw:X4} (no enable bits) -> alpha test forced; " +
                     $"threshold={b.AlphaThreshold:F3}" +
                     (b.AlphaThreshold > 0f ? " — NONZERO threshold, engine would draw opaque" : "")));
+            }
         }
 
         // AUD-7: duplicate shape names, graded by whether alt entries target them.
-        foreach (var dupe in built.GroupBy(b => b.ShapeName, StringComparer.OrdinalIgnoreCase)
+        foreach (IGrouping<string, NifMeshBuilder.BuiltMesh>? dupe in built.GroupBy(b => b.ShapeName, StringComparer.OrdinalIgnoreCase)
                                   .Where(g => g.Key.Length > 0 && g.Count() > 1))
         {
             bool targeted = job.AltEntryNames.Contains(dupe.Key);
@@ -484,13 +560,25 @@ public static class AuditScanRunner
     private static void CollectArmors(FormKey itemKey, ILinkCache linkCache,
         HashSet<FormKey> armors, int depth)
     {
-        if (depth > 10) return;
-        if (linkCache.TryResolve<IArmorGetter>(itemKey, out _)) { armors.Add(itemKey); return; }
-        if (!linkCache.TryResolve<ILeveledItemGetter>(itemKey, out var lvli) || lvli.Entries == null) return;
-        foreach (var entry in lvli.Entries)
+        if (depth > 10)
         {
-            var refLink = entry?.Data?.Reference;
-            if (refLink == null || refLink.IsNull) continue;
+            return;
+        }
+
+        if (linkCache.TryResolve<IArmorGetter>(itemKey, out _)) { armors.Add(itemKey); return; }
+        if (!linkCache.TryResolve<ILeveledItemGetter>(itemKey, out ILeveledItemGetter? lvli) || lvli.Entries == null)
+        {
+            return;
+        }
+
+        foreach (ILeveledItemEntryGetter entry in lvli.Entries)
+        {
+            IFormLinkGetter<IItemGetter>? refLink = entry?.Data?.Reference;
+            if (refLink == null || refLink.IsNull)
+            {
+                continue;
+            }
+
             CollectArmors(refLink.FormKey, linkCache, armors, depth + 1);
         }
     }
@@ -509,8 +597,16 @@ public static class AuditScanRunner
 
     private static string Csv(string s)
     {
-        if (string.IsNullOrEmpty(s)) return "";
-        if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0) return s;
+        if (string.IsNullOrEmpty(s))
+        {
+            return "";
+        }
+
+        if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
+        {
+            return s;
+        }
+
         return "\"" + s.Replace("\"", "\"\"") + "\"";
     }
 }

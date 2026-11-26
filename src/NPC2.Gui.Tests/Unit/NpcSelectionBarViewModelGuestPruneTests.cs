@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -37,7 +37,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
     /// <see cref="Settings.SelectedAppearanceMods"/> into its cache at construction.</summary>
     private static NpcSelectionBarViewModel MakeBar(Settings settings)
     {
-        var bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
+        NpcSelectionBarViewModel bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
         Reflect.SetField(bar, "_settings", settings);
         Reflect.SetField(bar, "_consistencyProvider",
             new NpcConsistencyProvider(settings, new Lazy<ISettingsSaveRequester>(() => null!)));
@@ -46,7 +46,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
 
     private static void AddGuest(Settings s, FormKey target, string modName, FormKey donor, string display)
     {
-        if (!s.GuestAppearances.TryGetValue(target, out var set))
+        if (!s.GuestAppearances.TryGetValue(target, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? set))
         {
             set = new HashSet<(string, FormKey, string)>();
             s.GuestAppearances[target] = set;
@@ -65,9 +65,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
     {
         var s = new Settings();
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
         removed.Should().Be(1);
         s.GuestAppearances.Should().NotContainKey(TargetA,
@@ -79,9 +79,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
     {
         var s = new Settings();
         AddGuest(s, TargetA, Mod, DonorLive, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
         removed.Should().Be(0);
         s.GuestAppearances[TargetA].Should().ContainSingle()
@@ -95,9 +95,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         // being one of the mod's own NPC records — the fresh set must protect it.
         var s = new Settings();
         AddGuest(s, TargetA, Mod, DonorEnv, "Amalee");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set(DonorEnv));
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set(DonorEnv));
 
         removed.Should().Be(0);
         s.GuestAppearances[TargetA].Should().Contain((Mod, DonorEnv, "Amalee"));
@@ -109,9 +109,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         var s = new Settings();
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
         AddGuest(s, TargetB, OtherMod, DonorGone, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
         removed.Should().Be(1);
         s.GuestAppearances.Should().NotContainKey(TargetA);
@@ -124,9 +124,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
     {
         var s = new Settings();
         AddGuest(s, TargetA, "CHOOEY'S REPLACER", DonorGone, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
         removed.Should().Be(1);
         s.GuestAppearances.Should().NotContainKey(TargetA);
@@ -138,9 +138,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         var s = new Settings();
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
         AddGuest(s, TargetB, Mod, DonorGone, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
         removed.Should().Be(2);
         s.GuestAppearances.Should().BeEmpty();
@@ -157,9 +157,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         AddGuest(s, TargetA, Mod, DonorLive, "Chooey");
         AddGuest(s, TargetB, Mod, DonorGone, "Chooey");
         AddGuest(s, TargetB, OtherMod, DonorEnv, "Amalee");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(), Set());
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(), Set());
 
         removed.Should().Be(2);
         s.GuestAppearances.Should().NotContainKey(TargetA);
@@ -178,7 +178,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
         s.SelectedAppearanceMods[TargetA] = (Mod, DonorGone); // guest selection about to go stale
         s.SelectedAppearanceMods[TargetB] = (Mod, TargetB);   // own-face selection, same mod
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
@@ -194,7 +194,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
         s.RandomizedGuestAppearances[TargetA] =
             new HashSet<(string, FormKey, string)> { (Mod, DonorGone, "Chooey") };
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
@@ -207,7 +207,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
         var s = new Settings();
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
         s.CachedSkyPatcherTemplates.Add(DonorGone);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
@@ -222,7 +222,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
         AddGuest(s, TargetA, Mod, DonorGone, "Chooey");
         AddGuest(s, TargetB, OtherMod, DonorGone, "Chooey");
         s.CachedSkyPatcherTemplates.Add(DonorGone);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
@@ -236,7 +236,7 @@ public class NpcSelectionBarViewModelGuestPruneTests
         AddGuest(s, TargetA, Mod, DonorLive, "Chooey");
         s.CachedSkyPatcherTemplates.Add(DonorLive);
         s.CachedSkyPatcherTemplates.Add(DonorEnv); // no share references this one at all
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set());
 
@@ -265,9 +265,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         s.CachedSkyPatcherTemplates.Add(DonorLive);
         s.CachedSkyPatcherTemplates.Add(DonorEnv);
         s.SelectedAppearanceMods[TargetA] = (Mod, DonorLive);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive, DonorEnv), Set(DonorLive, DonorEnv),
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive, DonorEnv), Set(DonorLive, DonorEnv),
             Pairs((TargetA, DonorEnv), (TargetB, DonorLive)));
 
         removed.Should().Be(1);
@@ -287,9 +287,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         AddGuest(s, TargetA, Mod, DonorLive, "Chooey");
         AddGuest(s, TargetA, Mod, DonorEnv, "Amalee");
         s.CachedSkyPatcherTemplates.Add(DonorEnv);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set(DonorEnv),
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set(DonorEnv),
             Pairs((TargetA, DonorEnv)));
 
         removed.Should().Be(0);
@@ -304,9 +304,9 @@ public class NpcSelectionBarViewModelGuestPruneTests
         var s = new Settings();
         AddGuest(s, TargetB, Mod, DonorLive, "Chooey");
         s.CachedSkyPatcherTemplates.Add(DonorLive);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set(),
+        int removed = bar.PruneStaleGuestAppearances(Mod, Set(DonorLive), Set(),
             Pairs((TargetA, DonorEnv)));
 
         removed.Should().Be(0);

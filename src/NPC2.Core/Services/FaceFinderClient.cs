@@ -1,21 +1,15 @@
-﻿
+
 using System.Diagnostics;
-using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using System.Globalization;
 using System.Net;
+using System.Text;
+using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC2.Core.Services.Logging;
 using NPC2.Core.Models;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
-
-using System.Net.Http;
-using System.Threading.Tasks;
-using Mutagen.Bethesda.Plugins;
-
 // Represents the data returned from a successful API call
 public class FaceFinderResult
 {
@@ -73,19 +67,22 @@ public class FaceFinderClient
         0x36, 0x61, 0x22, 0x67, 0x14, 0x17, 0x67, 0x01, 0x6D, 0x32, 0x36, 0x21, 0x1E, 0x24, 0x30, 0x06, 0x1F, 0x31,
         0x60, 0x27, 0x34, 0x3E, 0x0D, 0x31, 0x22, 0x10,
     };
-    
+
     public FaceFinderClient(Settings settings, EventLogger eventLogger)
     {
         _settings = settings;
         _eventLogger = eventLogger;
-        
+
         // Clear log on startup (only once per session); the document prologue is written lazily
         // on the first logged transaction, so a session with logging off leaves no file.
         if (!_isLogCleared)
         {
             try
             {
-                if (File.Exists(LogFilePath)) File.Delete(LogFilePath);
+                if (File.Exists(LogFilePath))
+                {
+                    File.Delete(LogFilePath);
+                }
             }
             catch (Exception ex)
             {
@@ -97,7 +94,7 @@ public class FaceFinderClient
             }
         }
     }
-    
+
     /// <summary>
     /// Appends one HTTP transaction to FaceFinderLog.html as a collapsed section: the summary
     /// line carries the time, method, path, and a status badge (green 2xx, red 4xx/5xx/failed);
@@ -108,7 +105,10 @@ public class FaceFinderClient
     /// </summary>
     private async Task LogInteractionAsync(HttpRequestMessage request, HttpResponseMessage? response = null, string? responseContent = null)
     {
-        if (!_settings.LogFaceFinderRequests) return;
+        if (!_settings.LogFaceFinderRequests)
+        {
+            return;
+        }
 
         await Task.Run(() =>
         {
@@ -215,7 +215,7 @@ public class FaceFinderClient
         public DateTime UpdatedAt { get; set; }
         public string? ExternalUrl { get; init; }
     }
-    
+
     /// <summary>Paginated walk of <c>/api/public/mods/search</c> that returns
     /// a case-insensitive name → server-id map for every mod the server knows
     /// about. Used by the FaceFinder batch download to translate the user's
@@ -251,7 +251,7 @@ public class FaceFinderClient
 
             bool foundDataOnThisPage = false;
 
-            foreach (var requestUri in urisToFetch)
+            foreach (string requestUri in urisToFetch)
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
                 request.Headers.Add("X-API-Key", _apiKey);
@@ -260,25 +260,43 @@ public class FaceFinderClient
                 try
                 {
                     response = await _httpClient.SendAsync(request);
-                    var content = await response.Content.ReadAsStringAsync();
+                    string content = await response.Content.ReadAsStringAsync();
                     await LogInteractionAsync(request, response, content);
 
-                    if (!response.IsSuccessStatusCode) continue;
-                    var results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        continue;
+                    }
+
+                    List<dynamic>? results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
                     {
                         DateParseHandling = DateParseHandling.None
                     });
 
-                    if (results == null || !results.Any()) continue;
+                    if (results == null || !results.Any())
+                    {
+                        continue;
+                    }
 
                     foundDataOnThisPage = true;
-                    foreach (var r in results)
+                    foreach (dynamic r in results)
                     {
                         int? id = (int?)r.id;
-                        if (!id.HasValue || !seenIds.Add(id.Value)) continue;
+                        if (!id.HasValue || !seenIds.Add(id.Value))
+                        {
+                            continue;
+                        }
+
                         string? name = r.name;
-                        if (string.IsNullOrWhiteSpace(name)) continue;
-                        if (!result.ContainsKey(name)) result.Add(name, id.Value);
+                        if (string.IsNullOrWhiteSpace(name))
+                        {
+                            continue;
+                        }
+
+                        if (!result.ContainsKey(name))
+                        {
+                            result.Add(name, id.Value);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -289,7 +307,11 @@ public class FaceFinderClient
                 }
             }
 
-            if (!foundDataOnThisPage) break;
+            if (!foundDataOnThisPage)
+            {
+                break;
+            }
+
             currentPage++;
         }
         return result;
@@ -312,7 +334,7 @@ public class FaceFinderClient
         int page = 1;
         while (true)
         {
-            var requestUri = $"/api/public/v2/mods/search?page={page}";
+            string requestUri = $"/api/public/v2/mods/search?page={page}";
             var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
             request.Headers.Add("X-API-Key", _apiKey);
 
@@ -320,32 +342,50 @@ public class FaceFinderClient
             try
             {
                 response = await _httpClient.SendAsync(request);
-                var content = await response.Content.ReadAsStringAsync();
+                string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
-                if (!response.IsSuccessStatusCode) break;
+                if (!response.IsSuccessStatusCode)
+                {
+                    break;
+                }
 
-                var envelope = JsonConvert.DeserializeObject<JObject>(content, new JsonSerializerSettings
+                JObject? envelope = JsonConvert.DeserializeObject<JObject>(content, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None
                 });
 
                 if (envelope?["results"] is JArray results)
                 {
-                    foreach (var r in results)
+                    foreach (JToken r in results)
                     {
                         int? id = r["id"]?.Value<int?>();
-                        if (!id.HasValue || !seenIds.Add(id.Value)) continue;
+                        if (!id.HasValue || !seenIds.Add(id.Value))
+                        {
+                            continue;
+                        }
+
                         string? name = r["name"]?.Value<string>();
-                        if (string.IsNullOrWhiteSpace(name)) continue;
-                        if (!result.ContainsKey(name)) result.Add(name, id.Value);
+                        if (string.IsNullOrWhiteSpace(name))
+                        {
+                            continue;
+                        }
+
+                        if (!result.ContainsKey(name))
+                        {
+                            result.Add(name, id.Value);
+                        }
                     }
                 }
 
-                var hasMoreToken = envelope?["hasMore"] ?? envelope?["has_more"];
+                JToken? hasMoreToken = envelope?["hasMore"] ?? envelope?["has_more"];
                 bool hasMore = hasMoreToken?.Type == JTokenType.Boolean && hasMoreToken.Value<bool>();
 
-                if (!hasMore) break;
+                if (!hasMore)
+                {
+                    break;
+                }
+
                 page++;
             }
             catch (Exception ex)
@@ -390,7 +430,7 @@ public class FaceFinderClient
 
             bool foundDataOnThisPage = false;
 
-            foreach (var requestUri in urisToFetch)
+            foreach (string requestUri in urisToFetch)
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
                 request.Headers.Add("X-API-Key", _apiKey);
@@ -399,22 +439,33 @@ public class FaceFinderClient
                 try
                 {
                     response = await _httpClient.SendAsync(request);
-                    var content = await response.Content.ReadAsStringAsync();
+                    string content = await response.Content.ReadAsStringAsync();
                     await LogInteractionAsync(request, response, content);
 
-                    if (!response.IsSuccessStatusCode) continue;
-                    var page = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        continue;
+                    }
+
+                    List<dynamic>? page = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
                     {
                         DateParseHandling = DateParseHandling.None
                     });
 
-                    if (page == null || !page.Any()) continue;
+                    if (page == null || !page.Any())
+                    {
+                        continue;
+                    }
 
                     foundDataOnThisPage = true;
-                    foreach (var entry in page)
+                    foreach (dynamic entry in page)
                     {
                         int? id = (int?)entry.id;
-                        if (!id.HasValue || !seenIds.Add(id.Value)) continue;
+                        if (!id.HasValue || !seenIds.Add(id.Value))
+                        {
+                            continue;
+                        }
+
                         string? formKey = entry.npc?.form_key;
                         string? imageUrl = entry.images?.full;
                         string? externalUrl = entry.mod?.external_url;
@@ -422,7 +473,7 @@ public class FaceFinderClient
                         if (string.IsNullOrWhiteSpace(formKey) ||
                             string.IsNullOrWhiteSpace(imageUrl) ||
                             string.IsNullOrWhiteSpace(updatedAtStr) ||
-                            !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out var updatedAt))
+                            !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out DateTime updatedAt))
                         {
                             continue;
                         }
@@ -443,7 +494,11 @@ public class FaceFinderClient
                 }
             }
 
-            if (!foundDataOnThisPage) break;
+            if (!foundDataOnThisPage)
+            {
+                break;
+            }
+
             currentPage++;
         }
         return results;
@@ -463,7 +518,7 @@ public class FaceFinderClient
         int page = 1;
         while (true)
         {
-            var requestUri = $"/api/public/v2/mod/faces/search?modId={modId}&page={page}";
+            string requestUri = $"/api/public/v2/mod/faces/search?modId={modId}&page={page}";
             var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
             request.Headers.Add("X-API-Key", _apiKey);
 
@@ -471,19 +526,22 @@ public class FaceFinderClient
             try
             {
                 response = await _httpClient.SendAsync(request);
-                var content = await response.Content.ReadAsStringAsync();
+                string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
-                if (!response.IsSuccessStatusCode) break;
+                if (!response.IsSuccessStatusCode)
+                {
+                    break;
+                }
 
-                var envelope = JsonConvert.DeserializeObject<JObject>(content, new JsonSerializerSettings
+                JObject? envelope = JsonConvert.DeserializeObject<JObject>(content, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None
                 });
 
                 if (envelope?["results"] is JArray page1)
                 {
-                    foreach (var entry in page1)
+                    foreach (JToken entry in page1)
                     {
                         string? formKey = entry["npc"]?["form_key"]?.Value<string>();
                         string? imageUrl = entry["images"]?["full"]?.Value<string>();
@@ -492,7 +550,7 @@ public class FaceFinderClient
                         if (string.IsNullOrWhiteSpace(formKey) ||
                             string.IsNullOrWhiteSpace(imageUrl) ||
                             string.IsNullOrWhiteSpace(updatedAtStr) ||
-                            !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out var updatedAt))
+                            !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out DateTime updatedAt))
                         {
                             continue;
                         }
@@ -506,10 +564,14 @@ public class FaceFinderClient
                     }
                 }
 
-                var hasMoreToken = envelope?["hasMore"] ?? envelope?["has_more"];
+                JToken? hasMoreToken = envelope?["hasMore"] ?? envelope?["has_more"];
                 bool hasMore = hasMoreToken?.Type == JTokenType.Boolean && hasMoreToken.Value<bool>();
 
-                if (!hasMore) break;
+                if (!hasMore)
+                {
+                    break;
+                }
+
                 page++;
             }
             catch (Exception ex)
@@ -526,32 +588,40 @@ public class FaceFinderClient
     public async Task<List<string>> GetAllModNamesAsync()
     {
         var allModNames = new List<string>();
-        
+
         int currentPage = 1;
         while (true)
         {
-            var requestUri = $"/api/public/mods/search?page={currentPage}";
+            string requestUri = $"/api/public/mods/search?page={currentPage}";
             var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
             request.Headers.Add("X-API-Key", _apiKey);
 
             try
             {
-                var response = await _httpClient.SendAsync(request);
-                var content = await response.Content.ReadAsStringAsync();
+                HttpResponseMessage response = await _httpClient.SendAsync(request);
+                string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
-                if (!response.IsSuccessStatusCode) break;
-                var results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings 
-                { 
-                    DateParseHandling = DateParseHandling.None 
+                if (!response.IsSuccessStatusCode)
+                {
+                    break;
+                }
+
+                List<dynamic>? results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
+                {
+                    DateParseHandling = DateParseHandling.None
                 });
 
-                if (results == null || !results.Any()) break; // No more pages
+                if (results == null || !results.Any())
+                {
+                    break; // No more pages
+                }
 
                 allModNames.AddRange(results.Select(r => (string)r.name));
                 currentPage++;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 Debug.WriteLine($"FaceFinder API error getting mod list on page {currentPage}: {ex.Message}");
                 await LogInteractionAsync(request, response: null, responseContent: $"FaceFinder API error getting mod list on page {currentPage}: {ex.Message}");
                 _eventLogger.Log($"GetAllModNames: FaceFinder API error getting mod list on page {currentPage}: {ex.Message}");
@@ -564,7 +634,7 @@ public class FaceFinderClient
     public async Task<FaceFinderResult?> GetFaceDataAsync(FormKey npcFormKey, string modNameToFind)
     {
         string faceFinderModName = modNameToFind;
-        if (_settings.FaceFinderModNameMappings.TryGetValue(modNameToFind, out var mappedNames) &&
+        if (_settings.FaceFinderModNameMappings.TryGetValue(modNameToFind, out List<string>? mappedNames) &&
             mappedNames.LastOrDefault() is { } lastMappedName)
         {
             faceFinderModName = lastMappedName;
@@ -576,15 +646,15 @@ public class FaceFinderClient
         // 1. Use 'X8' for Uppercase Hex (Required for IDs like 0001325F)
         // 2. Only apply .ToLowerInvariant() to the FileName (Required for DB match)
         // -------------------------------------------------------------------------
-        var formKeyValue = $"{npcFormKey.ID:X8}:{npcFormKey.ModKey.FileName.String.ToLowerInvariant()}";
+        string formKeyValue = $"{npcFormKey.ID:X8}:{npcFormKey.ModKey.FileName.String.ToLowerInvariant()}";
 
-        var encodedFormKey = WebUtility.UrlEncode(formKeyValue);
-        var encodedModName = WebUtility.UrlEncode(faceFinderModName);
+        string encodedFormKey = WebUtility.UrlEncode(formKeyValue);
+        string encodedModName = WebUtility.UrlEncode(faceFinderModName);
 
         // Note: We do NOT need the "page=1" hack here because we aren't sending 
         // the page parameter at all. The default server behavior (Implicit Page 1) 
         // works correctly as long as the FormKey casing is correct.
-        var requestUri = $"/api/public/npc/faces/search?formKey={encodedFormKey}&search={encodedModName}";
+        string requestUri = $"/api/public/npc/faces/search?formKey={encodedFormKey}&search={encodedModName}";
 
         var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
         request.Headers.Add("X-API-Key", _apiKey);
@@ -592,36 +662,42 @@ public class FaceFinderClient
 
         try
         {
-            var response = await _httpClient.SendAsync(request);
+            HttpResponseMessage response = await _httpClient.SendAsync(request);
 
             content = await response.Content.ReadAsStringAsync();
 
-            var results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings 
-            { 
-                DateParseHandling = DateParseHandling.None 
+            List<dynamic>? results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
+            {
+                DateParseHandling = DateParseHandling.None
             });
-            
+
             await LogInteractionAsync(request, response, content);
 
-            if (!response.IsSuccessStatusCode) return null;
-            
-            var firstResult = results?.FirstOrDefault();
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
 
-            if (firstResult == null) return null;
+            dynamic? firstResult = results?.FirstOrDefault();
+
+            if (firstResult == null)
+            {
+                return null;
+            }
 
             string? imageUrl = firstResult.images?.full;
             string? updatedAtStr = firstResult.updated_at;
             string? externalUrl = firstResult.mod?.external_url;
 
             if (string.IsNullOrWhiteSpace(imageUrl) || string.IsNullOrWhiteSpace(updatedAtStr) ||
-                !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out var updatedAt))
+                !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out DateTime updatedAt))
             {
                 string msg = "One of the following fields are missing or invalid:\n";
                 msg += "imageUrl: " + imageUrl + "\n";
                 msg += "updatedAt: " + updatedAtStr + "\n";
                 await LogInteractionAsync(request, response, msg);
                 _eventLogger.Log($"FaceFinder Clinet: {npcFormKey}: {modNameToFind}:" + Environment.NewLine + msg);
-                
+
                 return null;
             }
 
@@ -638,7 +714,7 @@ public class FaceFinderClient
 
     public async Task<bool> IsCacheStaleAsync(string imagePath, FormKey npcFormKey, string modNameToFind)
     {
-        var metadataPath = imagePath + MetadataFileExtension;
+        string metadataPath = imagePath + MetadataFileExtension;
 
         if (!File.Exists(metadataPath))
         {
@@ -650,22 +726,22 @@ public class FaceFinderClient
         // CASE 3: Both image and metadata exist. Check for updates from the API.
         try
         {
-            var metadataJson = await File.ReadAllTextAsync(metadataPath);
-            var metadata = JsonConvert.DeserializeObject<FaceFinderMetadata>(metadataJson);
+            string metadataJson = await File.ReadAllTextAsync(metadataPath);
+            FaceFinderMetadata? metadata = JsonConvert.DeserializeObject<FaceFinderMetadata>(metadataJson);
 
             if (metadata == null || metadata.Source != "FaceFinder")
             {
                 // The metadata is invalid or from another source. Treat as a manual file.
                 return false;
             }
-            
+
             string faceFinderModName = modNameToFind;
-            if (_settings.FaceFinderModNameMappings.TryGetValue(modNameToFind, out var mappedNames) && mappedNames.LastOrDefault() is { } lastMappedName)
+            if (_settings.FaceFinderModNameMappings.TryGetValue(modNameToFind, out List<string>? mappedNames) && mappedNames.LastOrDefault() is { } lastMappedName)
             {
                 faceFinderModName = lastMappedName;
             }
 
-            var latestData = await GetFaceDataAsync(npcFormKey, faceFinderModName);
+            FaceFinderResult? latestData = await GetFaceDataAsync(npcFormKey, faceFinderModName);
             if (latestData == null)
             {
                 // If the API fails, we can't check for an update.
@@ -687,12 +763,12 @@ public class FaceFinderClient
 
     public async Task WriteMetadataAsync(string imagePath, FaceFinderResult result)
     {
-        var metadataPath = imagePath + MetadataFileExtension;
+        string metadataPath = imagePath + MetadataFileExtension;
         var metadata = new FaceFinderMetadata { UpdatedAt = result.UpdatedAt, ExternalUrl = result.ExternalUrl };
-        
+
         try
         {
-            var metadataJson = JsonConvert.SerializeObject(metadata, Formatting.Indented);
+            string metadataJson = JsonConvert.SerializeObject(metadata, Formatting.Indented);
             await File.WriteAllTextAsync(metadataPath, metadataJson);
             _settings.CachedFaceFinderPaths.Add(imagePath);
         }
@@ -701,15 +777,18 @@ public class FaceFinderClient
             Debug.WriteLine($"Failed to write FaceFinder metadata for {imagePath}: {ex.Message}");
         }
     }
-    
+
     public async Task<FaceFinderMetadata?> ReadMetadataAsync(string imagePath)
     {
-        var metadataPath = imagePath + MetadataFileExtension;
-        if (!File.Exists(metadataPath)) return null;
+        string metadataPath = imagePath + MetadataFileExtension;
+        if (!File.Exists(metadataPath))
+        {
+            return null;
+        }
 
         try
         {
-            var metadataJson = await File.ReadAllTextAsync(metadataPath);
+            string metadataJson = await File.ReadAllTextAsync(metadataPath);
             return JsonConvert.DeserializeObject<FaceFinderMetadata>(metadataJson);
         }
         catch (Exception ex)
@@ -725,8 +804,8 @@ public class FaceFinderClient
         var distinctFaces = new Dictionary<int, FaceFinderNpcResult>();
 
         // Prepare the base Key
-        var formKeyValue = $"{npcFormKey.ID:X8}:{npcFormKey.ModKey.FileName.String.ToLowerInvariant()}";
-        var encodedFormKey = WebUtility.UrlEncode(formKeyValue);
+        string formKeyValue = $"{npcFormKey.ID:X8}:{npcFormKey.ModKey.FileName.String.ToLowerInvariant()}";
+        string encodedFormKey = WebUtility.UrlEncode(formKeyValue);
 
         int currentPage = 1;
 
@@ -752,36 +831,43 @@ public class FaceFinderClient
 
             bool foundDataOnThisPage = false;
 
-            foreach (var requestUri in urisToFetch)
+            foreach (string requestUri in urisToFetch)
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
                 request.Headers.Add("X-API-Key", _apiKey);
 
                 try
                 {
-                    var response = await _httpClient.SendAsync(request);
+                    HttpResponseMessage response = await _httpClient.SendAsync(request);
 
-                    var content = await response.Content.ReadAsStringAsync();
-                    
+                    string content = await response.Content.ReadAsStringAsync();
+
                     await LogInteractionAsync(request, response, content);
-                    
-                    if (!response.IsSuccessStatusCode) continue; // Skip failed requests, try the next one
-                    var results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings 
-                    { 
-                        DateParseHandling = DateParseHandling.None 
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        continue; // Skip failed requests, try the next one
+                    }
+
+                    List<dynamic>? results = JsonConvert.DeserializeObject<List<dynamic>>(content, new JsonSerializerSettings
+                    {
+                        DateParseHandling = DateParseHandling.None
                     });
 
                     if (results != null && results.Any())
                     {
                         foundDataOnThisPage = true;
 
-                        foreach (var result in results)
+                        foreach (dynamic result in results)
                         {
                             // Safely cast the ID to int for deduplication
                             int id = (int)result.id;
 
                             // If we already have this ID, skip it
-                            if (distinctFaces.ContainsKey(id)) continue;
+                            if (distinctFaces.ContainsKey(id))
+                            {
+                                continue;
+                            }
 
                             string? modName = result.mod?.name;
                             string? imageUrl = result.images?.full;
@@ -790,7 +876,7 @@ public class FaceFinderClient
                             if (string.IsNullOrWhiteSpace(modName) ||
                                 string.IsNullOrWhiteSpace(imageUrl) ||
                                 string.IsNullOrWhiteSpace(updatedAtStr) ||
-                                !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out var updatedAt))
+                                !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out DateTime updatedAt))
                             {
                                 await LogInteractionAsync(request, response, $"Invalid mod name: {modName}, image url: {imageUrl}, or updatedAt: {updatedAtStr}");
                                 _eventLogger.Log($"{npcFormKey}: Invalid mod name: {modName}, image url: {imageUrl}, or updatedAt: {updatedAtStr}");
@@ -815,7 +901,10 @@ public class FaceFinderClient
             }
 
             // If NEITHER request returned data for this page, we are done
-            if (!foundDataOnThisPage) break;
+            if (!foundDataOnThisPage)
+            {
+                break;
+            }
 
             currentPage++;
         }
@@ -844,13 +933,13 @@ public class FaceFinderClient
 
         // Same key encoding as v1 (X8 hex + lowercased plugin filename) so both methods
         // ask the server about the exact same NPC.
-        var formKeyValue = $"{npcFormKey.ID:X8}:{npcFormKey.ModKey.FileName.String.ToLowerInvariant()}";
-        var encodedFormKey = WebUtility.UrlEncode(formKeyValue);
+        string formKeyValue = $"{npcFormKey.ID:X8}:{npcFormKey.ModKey.FileName.String.ToLowerInvariant()}";
+        string encodedFormKey = WebUtility.UrlEncode(formKeyValue);
 
         int page = 1;
         while (true)
         {
-            var requestUri = $"/api/public/v2/npc/faces/search?formKey={encodedFormKey}&page={page}";
+            string requestUri = $"/api/public/v2/npc/faces/search?formKey={encodedFormKey}&page={page}";
             var request = new HttpRequestMessage(HttpMethod.Get, new Uri(ApiBaseUrl + requestUri));
             request.Headers.Add("X-API-Key", _apiKey);
 
@@ -858,21 +947,24 @@ public class FaceFinderClient
             try
             {
                 response = await _httpClient.SendAsync(request);
-                var content = await response.Content.ReadAsStringAsync();
+                string content = await response.Content.ReadAsStringAsync();
                 await LogInteractionAsync(request, response, content);
 
-                if (!response.IsSuccessStatusCode) break;
+                if (!response.IsSuccessStatusCode)
+                {
+                    break;
+                }
 
                 // Parse without auto-converting date strings, so updated_at stays a raw
                 // string for the same RoundtripKind parse v1 uses.
-                var envelope = JsonConvert.DeserializeObject<JObject>(content, new JsonSerializerSettings
+                JObject? envelope = JsonConvert.DeserializeObject<JObject>(content, new JsonSerializerSettings
                 {
                     DateParseHandling = DateParseHandling.None
                 });
 
                 if (envelope?["results"] is JArray results)
                 {
-                    foreach (var entry in results)
+                    foreach (JToken entry in results)
                     {
                         string? modName = entry["mod"]?["name"]?.Value<string>();
                         string? imageUrl = entry["images"]?["full"]?.Value<string>();
@@ -881,7 +973,7 @@ public class FaceFinderClient
                         if (string.IsNullOrWhiteSpace(modName) ||
                             string.IsNullOrWhiteSpace(imageUrl) ||
                             string.IsNullOrWhiteSpace(updatedAtStr) ||
-                            !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out var updatedAt))
+                            !DateTime.TryParse(updatedAtStr, null, DateTimeStyles.RoundtripKind, out DateTime updatedAt))
                         {
                             await LogInteractionAsync(request, response, $"(v2) Invalid mod name: {modName}, image url: {imageUrl}, or updatedAt: {updatedAtStr}");
                             _eventLogger.Log($"{npcFormKey}: (v2) Invalid mod name: {modName}, image url: {imageUrl}, or updatedAt: {updatedAtStr}");
@@ -899,10 +991,14 @@ public class FaceFinderClient
 
                 // Accept either casing for the paging flag; the v1 endpoints use snake_case
                 // field names, so a v2 "has_more" would not be surprising.
-                var hasMoreToken = envelope?["hasMore"] ?? envelope?["has_more"];
+                JToken? hasMoreToken = envelope?["hasMore"] ?? envelope?["has_more"];
                 bool hasMore = hasMoreToken?.Type == JTokenType.Boolean && hasMoreToken.Value<bool>();
 
-                if (!hasMore) break;
+                if (!hasMore)
+                {
+                    break;
+                }
+
                 page++;
             }
             catch (Exception ex)
@@ -969,7 +1065,7 @@ public class FaceFinderClient
     private static string GetAPIKey()
     {
         byte[] decoded = new byte[_obfuscatedBytes.Length];
-        
+
         for (int i = 0; i < _obfuscatedBytes.Length; i++)
         {
             decoded[i] = (byte)(_obfuscatedBytes[i] ^ _xorKey);

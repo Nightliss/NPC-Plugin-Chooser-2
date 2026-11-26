@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using NPC2.Core.Services;
 
@@ -30,16 +29,19 @@ internal static class TintRewriteTolerance
     {
         return hashMismatches.RemoveAll(row =>
         {
-            var rel = row.Split("  ->", 2)[0].Trim();
+            string rel = row.Split("  ->", 2)[0].Trim();
             if (!rel.Contains("facegendata/facegeom/", StringComparison.OrdinalIgnoreCase) ||
                 !rel.EndsWith(".nif", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            var freshPath = Path.Combine(freshRoot, rel.Replace('/', Path.DirectorySeparatorChar));
-            var refPath = Path.Combine(refRoot, rel.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(freshPath) || !File.Exists(refPath)) return false;
+            string freshPath = Path.Combine(freshRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            string refPath = Path.Combine(refRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(freshPath) || !File.Exists(refPath))
+            {
+                return false;
+            }
 
             return RewrittenReferenceMatchesFresh(refPath, freshPath, SelfTintFor(freshPath));
         });
@@ -56,24 +58,34 @@ internal static class TintRewriteTolerance
         List<string> missingFromFresh, List<string> extraInFresh)
     {
         bool IsContentRow(string row) => row.StartsWith("(facegen content", StringComparison.Ordinal);
-        if (!missingFromFresh.Any(IsContentRow) && !extraInFresh.Any(IsContentRow)) return 0;
+        if (!missingFromFresh.Any(IsContentRow) && !extraInFresh.Any(IsContentRow))
+        {
+            return 0;
+        }
 
-        var refUnmatched = UnmatchedFaceGenNifs(refRoot, freshRoot);
-        var freshUnmatched = UnmatchedFaceGenNifs(freshRoot, refRoot);
+        List<string> refUnmatched = UnmatchedFaceGenNifs(refRoot, freshRoot);
+        List<string> freshUnmatched = UnmatchedFaceGenNifs(freshRoot, refRoot);
 
         var pairedRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pairedFresh = new List<string>();
-        foreach (var freshPath in freshUnmatched)
+        foreach (string freshPath in freshUnmatched)
         {
-            var selfTint = SelfTintFor(freshPath);
-            var match = refUnmatched.FirstOrDefault(refPath =>
+            string selfTint = SelfTintFor(freshPath);
+            string? match = refUnmatched.FirstOrDefault(refPath =>
                 !pairedRefs.Contains(refPath) &&
                 RewrittenReferenceMatchesFresh(refPath, freshPath, selfTint));
-            if (match == null) return 0; // an unpaired fresh file: not (only) the tint fix — keep the failure
+            if (match == null)
+            {
+                return 0; // an unpaired fresh file: not (only) the tint fix — keep the failure
+            }
+
             pairedRefs.Add(match);
             pairedFresh.Add(freshPath);
         }
-        if (pairedRefs.Count != refUnmatched.Count) return 0; // reference files the fresh run no longer produces
+        if (pairedRefs.Count != refUnmatched.Count)
+        {
+            return 0; // reference files the fresh run no longer produces
+        }
 
         // Clear only the rows that belong to the verified NIF pairs. This used to clear EVERY
         // "(facegen content ...)" row, which also discarded mismatched face TINTS (.dds share the
@@ -93,30 +105,42 @@ internal static class TintRewriteTolerance
     private static List<string> UnmatchedFaceGenNifs(string root, string otherRoot)
     {
         var otherHashes = new Dictionary<string, int>();
-        foreach (var f in EnumerateFaceGenNifs(otherRoot))
+        foreach (string f in EnumerateFaceGenNifs(otherRoot))
         {
-            var h = Hash(f);
+            string h = Hash(f);
             otherHashes[h] = otherHashes.GetValueOrDefault(h) + 1;
         }
 
         var unmatched = new List<string>();
-        foreach (var f in EnumerateFaceGenNifs(root))
+        foreach (string f in EnumerateFaceGenNifs(root))
         {
-            var h = Hash(f);
-            if (otherHashes.GetValueOrDefault(h) > 0) otherHashes[h]--;
-            else unmatched.Add(f);
+            string h = Hash(f);
+            if (otherHashes.GetValueOrDefault(h) > 0)
+            {
+                otherHashes[h]--;
+            }
+            else
+            {
+                unmatched.Add(f);
+            }
         }
         return unmatched;
     }
 
     private static IEnumerable<string> EnumerateFaceGenNifs(string root)
     {
-        var meshes = Path.Combine(root, "meshes");
-        if (!Directory.Exists(meshes)) yield break;
-        foreach (var f in Directory.GetFiles(meshes, "*.nif", SearchOption.AllDirectories))
+        string meshes = Path.Combine(root, "meshes");
+        if (!Directory.Exists(meshes))
+        {
+            yield break;
+        }
+
+        foreach (string f in Directory.GetFiles(meshes, "*.nif", SearchOption.AllDirectories))
         {
             if (f.Contains(@"facegendata\facegeom\", StringComparison.OrdinalIgnoreCase))
+            {
                 yield return f;
+            }
         }
     }
 
@@ -125,25 +149,32 @@ internal static class TintRewriteTolerance
     /// <see cref="Auxilliary.GetFaceGenSubPathStrings"/> produces — required for byte equality.</summary>
     private static string SelfTintFor(string deliveredNifPath)
     {
-        var formId = Path.GetFileNameWithoutExtension(deliveredNifPath).ToLowerInvariant();
-        var plugin = Path.GetFileName(Path.GetDirectoryName(deliveredNifPath))!.ToLowerInvariant();
+        string formId = Path.GetFileNameWithoutExtension(deliveredNifPath).ToLowerInvariant();
+        string plugin = Path.GetFileName(Path.GetDirectoryName(deliveredNifPath))!.ToLowerInvariant();
         return $@"textures\actors\character\facegendata\facetint\{plugin}\{formId}.dds";
     }
 
     private static bool RewrittenReferenceMatchesFresh(string refPath, string freshPath, string selfTint)
     {
         // The reference's embedded tint is whatever the donor baked; read it back rather than guessing.
-        var refTint = NifHandler.GetTexturesByShape(refPath)
+        string? refTint = NifHandler.GetTexturesByShape(refPath)
             .SelectMany(s => s.TexturePaths)
             .FirstOrDefault(p => p.Replace('/', '\\')
                 .Contains(@"facegendata\facetint\", StringComparison.OrdinalIgnoreCase));
-        if (refTint == null) return false;
+        if (refTint == null)
+        {
+            return false;
+        }
 
-        var temp = Path.Combine(Path.GetTempPath(), "npc2-tinttolerance-" + Guid.NewGuid().ToString("N") + ".nif");
+        string temp = Path.Combine(Path.GetTempPath(), "npc2-tinttolerance-" + Guid.NewGuid().ToString("N") + ".nif");
         try
         {
             File.Copy(refPath, temp);
-            if (AssetHandler.RewriteCopiedFaceTintPath(temp, refTint, selfTint) == 0) return false;
+            if (AssetHandler.RewriteCopiedFaceTintPath(temp, refTint, selfTint) == 0)
+            {
+                return false;
+            }
+
             return Hash(temp) == Hash(freshPath);
         }
         finally
@@ -154,7 +185,7 @@ internal static class TintRewriteTolerance
 
     private static string Hash(string path)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream));
     }
 }

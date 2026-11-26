@@ -1,27 +1,24 @@
-﻿using System;
-using System.IO;
-using System.Reactive;
-using System.Windows; 
-using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Gui.Views;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
-using Splat; 
-using System.Collections.Generic; 
-using System.Collections.ObjectModel; 
-using System.Linq; 
+using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Net.Http;
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
+using NPC2.Gui.Views;
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
+using Splat;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -236,7 +233,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         NpcDisplayName = npcDisplayName;
         IsVisible = true;
 
-        IsFavorite = _settings.FavoriteFaces.Contains((this.NpcFormKey, _parentVMModSetting.DisplayName));
+        IsFavorite = _settings.FavoriteFaces.Contains((NpcFormKey, _parentVMModSetting.DisplayName));
 
         // START MODIFIED SECTION
         // Set initial selection state based on the consistency provider
@@ -251,12 +248,19 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             .DisposeWith(_disposables);
 
         // Freeze the brushes to make them thread-safe for background creation
-        if (_selectedBrush.CanFreeze) _selectedBrush.Freeze();
-        if (_deselectedBrush.CanFreeze) _deselectedBrush.Freeze();
+        if (_selectedBrush.CanFreeze)
+        {
+            _selectedBrush.Freeze();
+        }
+
+        if (_deselectedBrush.CanFreeze)
+        {
+            _deselectedBrush.Freeze();
+        }
 
         // Subscribe to global selection changes to keep this mugshot's border up to date
         _consistencyProvider.NpcSelectionChanged
-            .Where(args => args.NpcFormKey == this.NpcFormKey)
+            .Where(args => args.NpcFormKey == NpcFormKey)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(args => IsSelected = (args.SelectedModName == _parentVMModSetting.DisplayName &&
                                              args.SourceNpcFormKey.Equals(NpcFormKey)))
@@ -287,7 +291,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
         // Placeholder tiles get an expanded tooltip listing the expected image
         // paths for each source; real mugshots keep the plain name + FormKey.
-        var baseToolTip = $"{NpcDisplayName} ({NpcFormKey})";
+        string baseToolTip = $"{NpcDisplayName} ({NpcFormKey})";
         this.WhenAnyValue(x => x.HasMugshot)
             .Select(hasMugshot => hasMugshot
                 ? baseToolTip
@@ -306,16 +310,16 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             .DisposeWith(_disposables);
 
         // --- NEW: Parse meta.ini files ---
-        foreach (var modPath in _parentVMModSetting.CorrespondingFolderPaths)
+        foreach (string modPath in _parentVMModSetting.CorrespondingFolderPaths)
         {
-            var metaPath = Path.Combine(modPath, "meta.ini");
+            string metaPath = Path.Combine(modPath, "meta.ini");
             if (File.Exists(metaPath))
             {
-                var (gameName, modId) = ParseMetaIni(metaPath);
+                (string? gameName, string? modId) = ParseMetaIni(metaPath);
                 if (!string.IsNullOrWhiteSpace(gameName) && !string.IsNullOrWhiteSpace(modId))
                 {
-                    var url = $"https://www.nexusmods.com/{gameName}/mods/{modId}";
-                    var folderName = Path.GetFileName(modPath.TrimEnd(Path.DirectorySeparatorChar));
+                    string url = $"https://www.nexusmods.com/{gameName}/mods/{modId}";
+                    string folderName = Path.GetFileName(modPath.TrimEnd(Path.DirectorySeparatorChar));
                     ModPageUrls.Add(new ModPageInfo(folderName, url));
                 }
             }
@@ -325,7 +329,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         // ToggleFullScreenCommand can now operate on the placeholder too. Also
         // accept an in-memory MugshotSource (auto-generated tiles populate it
         // without going through ImagePath/File.Exists).
-        var canToggleFullScreen =
+        IObservable<bool> canToggleFullScreen =
             this.WhenAnyValue(x => x.ImagePath, x => x.MugshotSource,
                 (path, src) => src != null
                     || (!string.IsNullOrWhiteSpace(path) && File.Exists(path)));
@@ -336,7 +340,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         // CorrespondingFolderPaths (records + assets come from the vanilla
         // data folder and BSAs, which the renderer's vanilla scope already
         // covers), so we don't gate on folder count here.
-        var canShow3DPreview = Observable.Return(
+        IObservable<bool> canShow3DPreview = Observable.Return(
             !_parentVMModSetting.IsMugshotOnlyEntry
             && !npcFormKey.IsNull);
         Show3DPreviewCommand =
@@ -345,21 +349,27 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         // Live tile: same eligibility as the 3D preview.
         ToggleLiveTileCommand = ReactiveCommand.Create(() =>
         {
-            if (IsLiveTile) DeactivateLiveTile();
-            else ActivateLiveTile();
+            if (IsLiveTile)
+            {
+                DeactivateLiveTile();
+            }
+            else
+            {
+                ActivateLiveTile();
+            }
         }, canShow3DPreview).DisposeWith(_disposables);
 
         JumpToNpcCommand = ReactiveCommand.Create(JumpToNpc).DisposeWith(_disposables);
 
-        var canSetNpcSource = this.WhenAnyValue(x => x.IsAmbiguousSource).Select(isAmbiguous => isAmbiguous);
+        IObservable<bool> canSetNpcSource = this.WhenAnyValue(x => x.IsAmbiguousSource).Select(isAmbiguous => isAmbiguous);
         SetNpcSourcePluginCommand = ReactiveCommand.Create<ModKey>(SetNpcSourcePluginInternal, canSetNpcSource)
             .DisposeWith(_disposables);
 
         SelectSameSourcePluginWherePossibleCommand = ReactiveCommand.Create(() =>
             {
-                if (this.CurrentSourcePlugin.HasValue)
+                if (CurrentSourcePlugin.HasValue)
                 {
-                    _parentVMModSetting.SetAndNotifySourcePluginForAll(this.CurrentSourcePlugin.Value);
+                    _parentVMModSetting.SetAndNotifySourcePluginForAll(CurrentSourcePlugin.Value);
                 }
             },
             this.WhenAnyValue(x => x.IsAmbiguousSource, x => x.CurrentSourcePlugin,
@@ -390,7 +400,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             .Subscribe(ex => ScrollableMessageBox.ShowError($"Could not open URL: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
     }
-    
+
     /// <summary>Loads the tile's initial image. Default behavior: load the
     /// curated file at <see cref="ImagePath"/> if present, otherwise the
     /// placeholder. When <paramref name="placeholderOnly"/> is true, skips
@@ -401,7 +411,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// loop decides which source wins.</summary>
     public async Task LoadInitialImageAsync(bool placeholderOnly = false)
     {
-        if (MugshotSource != null) return; // Already loaded
+        if (MugshotSource != null)
+        {
+            return; // Already loaded
+        }
 
         string pathToLoad =
             (!placeholderOnly && !string.IsNullOrWhiteSpace(ImagePath) && File.Exists(ImagePath))
@@ -444,7 +457,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             bool tryReadAssetMeta = isAutoGen;
 
             // Load bitmap and dimensions on a background thread
-            var loadResult = await Task.Run(() =>
+            (BitmapImage bmp, (int PixelWidth, int PixelHeight, double DipWidth, double DipHeight) dimensions, List<string> meshes, List<string> textures, List<string> physicsNotices, List<string> missingOutfitAssets, List<string> dataFolderAssets, string? faceGenMismatch, string outfitNotice) loadResult = await Task.Run(() =>
             {
                 var bmp = new BitmapImage();
                 using (var stream = new FileStream(pathToLoad, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -456,7 +469,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
                 }
                 bmp.Freeze();
 
-                var dimensions = ImagePacker.GetImageDimensions(pathToLoad);
+                (int PixelWidth, int PixelHeight, double DipWidth, double DipHeight) dimensions = ImagePacker.GetImageDimensions(pathToLoad);
 
                 List<string> meshes = new();
                 List<string> textures = new();
@@ -466,7 +479,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
                 string? faceGenMismatch = null;
                 if (tryReadAssetMeta)
                 {
-                    var json = MugshotPngMetadata.TryRead(pathToLoad);
+                    string? json = MugshotPngMetadata.TryRead(pathToLoad);
                     if (!string.IsNullOrWhiteSpace(json))
                     {
                         InternalMugshotMetadata.TryReadMissingAssets(json, out meshes, out textures);
@@ -499,8 +512,8 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             HasOutfitNotice = loadResult.outfitNotice.Length > 0;
 
             // Assign results back on the UI thread
-            var bitmap = loadResult.bmp;
-            var dims = loadResult.dimensions;
+            BitmapImage bitmap = loadResult.bmp;
+            (int PixelWidth, int PixelHeight, double DipWidth, double DipHeight) dims = loadResult.dimensions;
             MugshotSource = bitmap;
             OriginalPixelWidth = dims.PixelWidth;
             OriginalPixelHeight = dims.PixelHeight;
@@ -529,7 +542,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// loading it dimmed and waiting for a slot behind genuine renders.</summary>
     private bool IsFreshAuthoritativeAutoGen(string autoGenPath)
     {
-        if (!IsAutoGenTopSource()) return false;
+        if (!IsAutoGenTopSource())
+        {
+            return false;
+        }
         // Fresh = staleness checker says no regeneration needed. The Internal
         // renderer's check needs only the PNG path + FormKey; the Legacy branch
         // only uses the NIF path for an SHA compare against stamped metadata, so
@@ -545,15 +561,30 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// AutoGen — let the priority loop give it its turn.</summary>
     private bool IsAutoGenTopSource()
     {
-        if (!_settings.UsePortraitCreatorFallback) return false;
-        var priority = _settings.MugshotSourcePriority;
-        if (priority == null) return true;
+        if (!_settings.UsePortraitCreatorFallback)
+        {
+            return false;
+        }
+
+        List<MugshotSourceType> priority = _settings.MugshotSourcePriority;
+        if (priority == null)
+        {
+            return true;
+        }
+
         int autoGenIdx = priority.IndexOf(MugshotSourceType.AutoGeneration);
-        if (autoGenIdx < 0) return false;
+        if (autoGenIdx < 0)
+        {
+            return false;
+        }
+
         if (_settings.UseFaceFinderFallback)
         {
             int faceFinderIdx = priority.IndexOf(MugshotSourceType.FaceFinder);
-            if (faceFinderIdx >= 0 && faceFinderIdx < autoGenIdx) return false;
+            if (faceFinderIdx >= 0 && faceFinderIdx < autoGenIdx)
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -567,7 +598,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         }
 
         // Prioritize the in-memory source, otherwise fall back to the path.
-        var fullScreenVM = MugshotSource != null
+        FullScreenImageViewModel fullScreenVM = MugshotSource != null
             ? new FullScreenImageViewModel(MugshotSource)
             : new FullScreenImageViewModel(ImagePath);
 
@@ -597,12 +628,12 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     {
         try
         {
-            var inner = _internalPreviewFactory();
+            InternalMugshotPreviewViewModel inner = _internalPreviewFactory();
             // Popup attire toggles are non-persistent overrides of the Settings-
             // tab defaults — seeded from them, but never written back.
             inner.PersistAttireToggles = false;
-            var modSetting = _parentVMModSetting.SaveToModel();
-            var title = $"3D Preview — {NpcDisplayName} ({_parentVMModSetting.DisplayName})";
+            ModSetting modSetting = _parentVMModSetting.SaveToModel();
+            string title = $"3D Preview — {NpcDisplayName} ({_parentVMModSetting.DisplayName})";
             var fsVm = new FullScreen3DPreviewViewModel(inner, _settings, title);
 
             if (Locator.Current.GetService<IViewFor<FullScreen3DPreviewViewModel>>() is not Window window)
@@ -663,13 +694,21 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
     public void ActivateLiveTile()
     {
-        if (LiveTilePreview != null) return;
-        if (!CanBeLiveTile) return;
+        if (LiveTilePreview != null)
+        {
+            return;
+        }
+
+        if (!CanBeLiveTile)
+        {
+            return;
+        }
+
         try
         {
-            var inner = _internalPreviewFactory();
+            InternalMugshotPreviewViewModel inner = _internalPreviewFactory();
             inner.PersistAttireToggles = false;
-            var modSetting = _parentVMModSetting.SaveToModel();
+            ModSetting modSetting = _parentVMModSetting.SaveToModel();
 
             LiveTilePreview = inner;
             IsLiveTile = true;
@@ -700,8 +739,11 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
     public void DeactivateLiveTile()
     {
-        var preview = LiveTilePreview;
-        if (preview == null && !IsLiveTile) return;
+        InternalMugshotPreviewViewModel? preview = LiveTilePreview;
+        if (preview == null && !IsLiveTile)
+        {
+            return;
+        }
 
         IsLiveTile = false;
         if (preview != null && !preview.RequestViewShutdown())
@@ -714,7 +756,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
     private void ToggleFavorite()
     {
-        var favoriteTuple = (this.NpcFormKey, _parentVMModSetting.DisplayName);
+        (FormKey NpcFormKey, string DisplayName) favoriteTuple = (NpcFormKey, _parentVMModSetting.DisplayName);
         if (IsFavorite)
         {
             _settings.FavoriteFaces.Remove(favoriteTuple);
@@ -759,16 +801,16 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             // Now, this specific ModsMenuMugshotViewModel instance should update its own CurrentSourcePlugin
             // to reflect the new choice for the context menu checkmark.
             // We can re-fetch it from the parent's map.
-            if (_parentVMModSetting.NpcPluginDisambiguation.TryGetValue(this.NpcFormKey, out var newResolvedSource))
+            if (_parentVMModSetting.NpcPluginDisambiguation.TryGetValue(NpcFormKey, out ModKey newResolvedSource))
             {
-                this.CurrentSourcePlugin = newResolvedSource;
+                CurrentSourcePlugin = newResolvedSource;
             }
             else
             {
                 // This case should be rare if SetSingleNpcSourcePlugin succeeded and RefreshNpcLists ran.
                 // It implies the NPC might have been removed or is no longer ambiguous after the refresh.
                 // For safety, set to null or the passed key.
-                this.CurrentSourcePlugin = selectedPluginKey;
+                CurrentSourcePlugin = selectedPluginKey;
                 Debug.WriteLine(
                     $"Warning: Could not re-resolve source for NPC {NpcFormKey} from NpcSourcePluginMap after setting. Displayed checkmark might be based on direct selection.");
             }
@@ -784,7 +826,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         {
             // Unrecognized bytes (e.g. an HTML error page) throw, as ImageSharp's DetectFormat did,
             // rather than being cached under an image extension.
-            var extension = ImageHeaderReader.DetectExtension(imageData)
+            string extension = ImageHeaderReader.DetectExtension(imageData)
                             ?? throw new NotSupportedException("Downloaded FaceFinder data is not a recognized image format.");
             finalImagePath = $"{baseSavePath}.{extension}";
 
@@ -835,7 +877,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         try
         {
             IsLoading = true;
-            if (_cancellationToken.IsCancellationRequested) return;
+            if (_cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
 
             bool deferCurated = ShouldDeferCuratedLoad();
 
@@ -847,23 +892,29 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             //  - actively loads it when curated was deferred (AutoGen outranks
             //    Downloaded), so curated still appears as a fallback if higher-
             //    priority sources produced nothing.
-            foreach (var source in _settings.MugshotSourcePriority)
+            foreach (MugshotSourceType source in _settings.MugshotSourcePriority)
             {
-                if (_cancellationToken.IsCancellationRequested) return;
+                if (_cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
 
                 bool handled = source switch
                 {
                     MugshotSourceType.DownloadedMugshots => deferCurated
                                                             ? TryLoadCuratedMugshot()
                                                             : IsDownloadedMugshotAvailable(),
-                    MugshotSourceType.FaceFinder         => _settings.UseFaceFinderFallback
+                    MugshotSourceType.FaceFinder => _settings.UseFaceFinderFallback
                                                             && await TryFaceFinderSourceAsync(),
-                    MugshotSourceType.AutoGeneration     => _settings.UsePortraitCreatorFallback
+                    MugshotSourceType.AutoGeneration => _settings.UsePortraitCreatorFallback
                                                             && await TryAutoGenerationSourceAsync(),
                     _ => false,
                 };
 
-                if (handled) return;
+                if (handled)
+                {
+                    return;
+                }
             }
         }
         catch (TaskCanceledException)
@@ -902,8 +953,12 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// produce nothing.</summary>
     private bool ShouldDeferCuratedLoad()
     {
-        var priority = _settings.MugshotSourcePriority;
-        if (priority == null) return false;
+        List<MugshotSourceType> priority = _settings.MugshotSourcePriority;
+        if (priority == null)
+        {
+            return false;
+        }
+
         int autoGenIdx = priority.IndexOf(MugshotSourceType.AutoGeneration);
         int downloadedIdx = priority.IndexOf(MugshotSourceType.DownloadedMugshots);
         return autoGenIdx >= 0 && downloadedIdx >= 0 && autoGenIdx < downloadedIdx;
@@ -916,7 +971,11 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// gate since that already fired in placeholder-only mode and won't re-run.</summary>
     private bool TryLoadCuratedMugshot()
     {
-        if (!IsDownloadedMugshotAvailable()) return false;
+        if (!IsDownloadedMugshotAvailable())
+        {
+            return false;
+        }
+
         SetImageSource(ImagePath, isPlaceholder: false);
         return true;
     }
@@ -927,15 +986,15 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// or successful download.</summary>
     private async Task<bool> TryFaceFinderSourceAsync()
     {
-        var baseCacheFolder = Settings.GetEffectiveFaceFinderMugshotsFolder(_settings);
-        var saveFolder = Path.Combine(baseCacheFolder, _parentVMModSetting.DisplayName);
-        var baseSavePath = Path.Combine(saveFolder, NpcFormKey.ModKey.ToString(), $"{NpcFormKey.ID:X8}");
+        string baseCacheFolder = Settings.GetEffectiveFaceFinderMugshotsFolder(_settings);
+        string saveFolder = Path.Combine(baseCacheFolder, _parentVMModSetting.DisplayName);
+        string baseSavePath = Path.Combine(saveFolder, NpcFormKey.ModKey.ToString(), $"{NpcFormKey.ID:X8}");
 
-        var existingCachedFile = Auxilliary.FindExistingCachedImage(baseSavePath);
+        string? existingCachedFile = Auxilliary.FindExistingCachedImage(baseSavePath);
 
         if (existingCachedFile != null)
         {
-            var metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
+            FaceFinderClient.FaceFinderMetadata? metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
             if (metadata?.ExternalUrl != null && ModPageUrls.All(p => p.Url != metadata.ExternalUrl))
             {
                 ModPageUrls.Add(new ModPageInfo("FaceFinder", metadata.ExternalUrl));
@@ -956,7 +1015,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         }
 
         // Cache empty or stale — try the FaceFinder API.
-        var faceData = await _faceFinderClient.GetFaceDataAsync(NpcFormKey, _parentVMModSetting.DisplayName);
+        FaceFinderResult? faceData = await _faceFinderClient.GetFaceDataAsync(NpcFormKey, _parentVMModSetting.DisplayName);
         if (faceData != null && !string.IsNullOrWhiteSpace(faceData.ImageUrl))
         {
             try
@@ -968,7 +1027,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
                 }
 
                 using var client = new HttpClient();
-                var imageData = await client.GetByteArrayAsync(faceData.ImageUrl, _cancellationToken);
+                byte[] imageData = await client.GetByteArrayAsync(faceData.ImageUrl, _cancellationToken);
                 await HandleSuccessfulDownload(imageData, faceData, baseSavePath, _cancellationToken);
                 return true;
             }
@@ -1005,9 +1064,9 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             return false;
         }
 
-        var baseAutoGenFolder = Settings.GetEffectiveAutogenMugshotsFolder(_settings);
-        var saveFolder = Path.Combine(baseAutoGenFolder, ParentVMModSetting.DisplayName);
-        var pngSavePath = Path.Combine(saveFolder, NpcFormKey.ModKey.ToString(), $"{NpcFormKey.ID:X8}.png");
+        string baseAutoGenFolder = Settings.GetEffectiveAutogenMugshotsFolder(_settings);
+        string saveFolder = Path.Combine(baseAutoGenFolder, ParentVMModSetting.DisplayName);
+        string pngSavePath = Path.Combine(saveFolder, NpcFormKey.ModKey.ToString(), $"{NpcFormKey.ID:X8}.png");
 
         bool autoGen =
             ParentVMModSetting.DisplayName == ModsViewModel.BaseGameModSettingName ||
@@ -1041,7 +1100,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         {
             // Tile's source mod — every tile must render its own mod's
             // appearance (not the user's currently-selected mod).
-            var sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == _parentVMModSetting.DisplayName);
+            ModSetting? sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == _parentVMModSetting.DisplayName);
             var missingMeshes = new List<string>();
             var missingTextures = new List<string>();
             var faceGenMismatch = new List<string>();
@@ -1083,8 +1142,8 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// v12 comparison input.</summary>
     private string ComputeOutfitIdentityStamp()
     {
-        var sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == _parentVMModSetting.DisplayName);
-        var (includeOutfit, _) = _settings.GetEffectiveAttireFlags(NpcFormKey);
+        ModSetting? sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == _parentVMModSetting.DisplayName);
+        (bool includeOutfit, bool _) = _settings.GetEffectiveAttireFlags(NpcFormKey);
         return _outfitDisplayResolver.ResolveForDisplay(NpcFormKey, NpcFormKey, sourceMod, includeOutfit).IdentityStamp
                + _outfitDisplayResolver.ComputeWigIdentitySuffix(NpcFormKey, sourceMod, includeOutfit);
     }
@@ -1095,18 +1154,25 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     {
         try
         {
-            var sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == _parentVMModSetting.DisplayName);
-            if (sourceMod == null) return string.Empty;
-            var (includeOutfit, _) = _settings.GetEffectiveAttireFlags(NpcFormKey);
-            var result = _outfitDisplayResolver.ResolveForDisplay(NpcFormKey, NpcFormKey, sourceMod, includeOutfit);
-            if (string.IsNullOrEmpty(result.WarningText)) return string.Empty;
+            ModSetting? sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == _parentVMModSetting.DisplayName);
+            if (sourceMod == null)
+            {
+                return string.Empty;
+            }
+
+            (bool includeOutfit, bool _) = _settings.GetEffectiveAttireFlags(NpcFormKey);
+            OutfitDisplayResult result = _outfitDisplayResolver.ResolveForDisplay(NpcFormKey, NpcFormKey, sourceMod, includeOutfit);
+            if (string.IsNullOrEmpty(result.WarningText))
+            {
+                return string.Empty;
+            }
 
             var sbNotice = new System.Text.StringBuilder(result.WarningText);
             if (!string.IsNullOrEmpty(result.SourceDetail))
             {
                 sbNotice.Append("\n\nDisplayed outfit: ").Append(result.SourceDetail);
             }
-            foreach (var approx in result.Approximations)
+            foreach (string approx in result.Approximations)
             {
                 sbNotice.Append("\nNote: approximated — ").Append(approx);
             }
@@ -1123,7 +1189,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// and applies it. Fire-and-forget from load/generation paths.</summary>
     private async Task RefreshOutfitNoticeAsync()
     {
-        var notice = await Task.Run(ComputeOutfitNoticeSafe);
+        string notice = await Task.Run(ComputeOutfitNoticeSafe);
         OutfitNoticeText = notice;
         HasOutfitNotice = notice.Length > 0;
     }
@@ -1227,23 +1293,41 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             if (meshes.Count > 0)
             {
                 sb.Append("The following expected mesh paths could not be found:");
-                foreach (var p in meshes) sb.Append('\n').Append(p);
+                foreach (string? p in meshes)
+                {
+                    sb.Append('\n').Append(p);
+                }
             }
             if (textures.Count > 0)
             {
-                if (sb.Length > 0) sb.Append("\n\n");
+                if (sb.Length > 0)
+                {
+                    sb.Append("\n\n");
+                }
+
                 sb.Append("The following expected texture paths could not be found:");
-                foreach (var p in textures) sb.Append('\n').Append(p);
+                foreach (string? p in textures)
+                {
+                    sb.Append('\n').Append(p);
+                }
             }
             if (hasFaceGen)
             {
-                if (sb.Length > 0) sb.Append("\n\n");
+                if (sb.Length > 0)
+                {
+                    sb.Append("\n\n");
+                }
+
                 sb.Append(metaFaceGenMismatch);
             }
         }
         if (scanText != null)
         {
-            if (sb.Length > 0) sb.Append("\n\n");
+            if (sb.Length > 0)
+            {
+                sb.Append("\n\n");
+            }
+
             sb.Append(scanText);
         }
         return sb.ToString();
@@ -1300,11 +1384,18 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         {
             bool LineCovered(string line)
             {
-                if (scanCoveredPaths is not { Count: > 0 }) return false;
-                string normalized = line.Replace('/', '\\');
-                foreach (var covered in scanCoveredPaths)
+                if (scanCoveredPaths is not { Count: > 0 })
                 {
-                    if (normalized.Contains(covered, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                }
+
+                string normalized = line.Replace('/', '\\');
+                foreach (string covered in scanCoveredPaths)
+                {
+                    if (normalized.Contains(covered, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -1313,11 +1404,18 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
             if (assets.Count > 0)
             {
                 sb.Append("The following outfit assets could not be found:");
-                foreach (var p in assets) sb.Append('\n').Append(p);
+                foreach (string? p in assets)
+                {
+                    sb.Append('\n').Append(p);
+                }
             }
             if (metaPhysicsNotices.Count > 0)
             {
-                if (sb.Length > 0) sb.Append("\n\n");
+                if (sb.Length > 0)
+                {
+                    sb.Append("\n\n");
+                }
+
                 sb.Append("An outfit mesh references a physics config that doesn't exist ")
                   .Append("(a broken link inside the mod). The mugshot is rendered correctly; ")
                   .Append("in game the piece's physics likely won't load:\n - ")
@@ -1326,7 +1424,11 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         }
         if (scanText != null)
         {
-            if (sb.Length > 0) sb.Append("\n\n");
+            if (sb.Length > 0)
+            {
+                sb.Append("\n\n");
+            }
+
             sb.Append(scanText);
         }
         return sb.ToString();
@@ -1378,18 +1480,29 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     {
         try
         {
-            var providers = await Task.Run(() =>
+            Dictionary<string, IReadOnlyList<string>> providers = await Task.Run(() =>
             {
                 var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-                foreach (var p in paths)
+                foreach (string p in paths)
                 {
-                    if (!map.ContainsKey(p)) map[p] = _dataFolderAttributor.GetProviders(p);
+                    if (!map.ContainsKey(p))
+                    {
+                        map[p] = _dataFolderAttributor.GetProviders(p);
+                    }
                 }
                 return map;
             }).ConfigureAwait(false);
 
-            if (providers.Values.All(v => v.Count == 0)) return; // nothing attributable — keep the paths-only text
-            if (System.Threading.Volatile.Read(ref _dataFolderNoticeVersion) != version) return;
+            if (providers.Values.All(v => v.Count == 0))
+            {
+                return; // nothing attributable — keep the paths-only text
+            }
+
+            if (System.Threading.Volatile.Read(ref _dataFolderNoticeVersion) != version)
+            {
+                return;
+            }
+
             DataFolderAssetsText = DataFolderAssetAttributor.ComposeNoticeText(
                 _parentVMModSetting.DisplayName, paths, providers);
         }
@@ -1409,18 +1522,18 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     /// <c>&lt;Plugin&gt;\{FormID:X8}</c>.</summary>
     private string BuildExpectedPathsTooltip()
     {
-        var modKey = NpcFormKey.ModKey.ToString();
-        var fileStem = $"{NpcFormKey.ID:X8}";
+        string modKey = NpcFormKey.ModKey.ToString();
+        string fileStem = $"{NpcFormKey.ID:X8}";
         var sb = new System.Text.StringBuilder();
 
         sb.Append("Expected image locations:");
 
         // Curated (user-supplied) mugshots: <MugshotFolder>\<Plugin>\<FormID>.png
         sb.Append("\n\nCurated:");
-        var mugFolders = _parentVMModSetting.MugShotFolderPaths;
+        ObservableCollection<string> mugFolders = _parentVMModSetting.MugShotFolderPaths;
         if (mugFolders != null && mugFolders.Count > 0)
         {
-            foreach (var folder in mugFolders)
+            foreach (string folder in mugFolders)
             {
                 sb.Append('\n').Append(Path.Combine(folder, modKey, $"{fileStem}.png"));
             }
@@ -1439,13 +1552,13 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         }
 
         // FaceFinder cache: <FaceFinderCache>\<ModName>\<Plugin>\<FormID>.<ext>
-        var faceFinderPath = Path.Combine(
+        string faceFinderPath = Path.Combine(
             BatchMugshotGenerator.GetFaceFinderModFolder(_settings, _parentVMModSetting.DisplayName),
             modKey, $"{fileStem}.png");
         sb.Append("\n\nFaceFinder Cache:\n").Append(faceFinderPath);
 
         // Auto-generated: <AutoGenMugshots>\<ModName>\<Plugin>\<FormID>.png
-        var autoGenPath = BatchMugshotGenerator.GetAutoGenSavePath(
+        string autoGenPath = BatchMugshotGenerator.GetAutoGenSavePath(
             _settings, _parentVMModSetting.DisplayName, NpcFormKey);
         sb.Append("\n\nAuto-Generated:\n").Append(autoGenPath);
 
@@ -1454,7 +1567,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
     private void SetImageSource(string path, bool isPlaceholder)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return;
+        }
         // This is the key to updating the UI from a background thread.
         // We create and freeze the BitmapImage, which makes it thread-safe.
         var bitmap = new BitmapImage();
@@ -1469,11 +1585,11 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         }
 
         bitmap.Freeze(); // IMPORTANT: Makes the image cross-thread accessible
-        this.MugshotSource = bitmap;
-        this.ImagePath = path;
-        this.HasMugshot = !isPlaceholder;
-        
-        var (pixelWidth, pixelHeight, dipWidth, dipHeight) = ImagePacker.GetImageDimensions(path);
+        MugshotSource = bitmap;
+        ImagePath = path;
+        HasMugshot = !isPlaceholder;
+
+        (int pixelWidth, int pixelHeight, double dipWidth, double dipHeight) = ImagePacker.GetImageDimensions(path);
         OriginalPixelWidth = pixelWidth;
         OriginalPixelHeight = pixelHeight;
         OriginalDipWidth = dipWidth;
@@ -1496,7 +1612,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
     private void SetImageSourceFromMemory(byte[] imageData)
     {
-        if (imageData == null || imageData.Length == 0) return;
+        if (imageData == null || imageData.Length == 0)
+        {
+            return;
+        }
 
         var bitmap = new BitmapImage();
         using (var stream = new MemoryStream(imageData))
@@ -1509,9 +1628,9 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
         bitmap.Freeze();
 
-        this.MugshotSource = bitmap;
-        this.ImagePath = "in-memory";
-        this.HasMugshot = true; // A real image was loaded
+        MugshotSource = bitmap;
+        ImagePath = "in-memory";
+        HasMugshot = true; // A real image was loaded
 
         // Header dimensions; the bitmap decoded above from the same bytes is the fallback.
         if (!ImageHeaderReader.TryGetDimensions(imageData, out int width, out int height))
@@ -1524,7 +1643,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         OriginalDipWidth = width;
         OriginalDipHeight = height;
         OriginalDipDiagonal = Math.Sqrt(OriginalDipWidth * OriginalDipWidth + OriginalDipHeight * OriginalDipHeight);
-        
+
 
     }
 
@@ -1534,8 +1653,8 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         string? modId = null;
         try
         {
-            var lines = File.ReadAllLines(filePath);
-            foreach (var line in lines)
+            string[] lines = File.ReadAllLines(filePath);
+            foreach (string line in lines)
             {
                 if (line.StartsWith("gameName=", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1551,7 +1670,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
                     modId = line.Split('=').Last().Trim();
                 }
 
-                if (gameName != null && modId != null) break;
+                if (gameName != null && modId != null)
+                {
+                    break;
+                }
             }
         }
         catch (Exception ex)

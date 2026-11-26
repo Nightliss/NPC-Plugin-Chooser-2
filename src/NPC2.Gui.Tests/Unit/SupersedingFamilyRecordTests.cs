@@ -1,5 +1,3 @@
-﻿using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -38,7 +36,7 @@ public class SupersedingFamilyRecordTests
     private static ILinkCache<ISkyrimMod, ISkyrimModGetter> Cache(ModKey[] order, params ModKey[] carriers)
     {
         var lo = new LoadOrder<IModListingGetter<ISkyrimModGetter>>();
-        foreach (var key in order)
+        foreach (ModKey key in order)
         {
             var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
             if (carriers.Contains(key))
@@ -63,7 +61,7 @@ public class SupersedingFamilyRecordTests
     public void FamilyMemberOverridingTheOrigin_Triggers()
     {
         // The measured case: Dawnguard overrides a Skyrim.esm vampire.
-        var p = Cache(new[] { Skyrim, Dawnguard }, Skyrim, Dawnguard);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> p = Cache(new[] { Skyrim, Dawnguard }, Skyrim, Dawnguard);
 
         HasSuperseding(p, new HashSet<ModKey> { Skyrim, Dawnguard }).Should().BeTrue();
     }
@@ -72,7 +70,7 @@ public class SupersedingFamilyRecordTests
     public void OnlyTheOriginCarriesIt_DoesNotTrigger()
     {
         // The overwhelmingly common shape — and the whole point of the gate: no mesh is parsed.
-        var p = Cache(new[] { Skyrim, Dawnguard }, Skyrim);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> p = Cache(new[] { Skyrim, Dawnguard }, Skyrim);
 
         HasSuperseding(p, new HashSet<ModKey> { Skyrim, Dawnguard }).Should().BeFalse();
     }
@@ -82,7 +80,7 @@ public class SupersedingFamilyRecordTests
     {
         // An unrelated overhaul overriding the NPC is not a candidate to pair the mesh with —
         // that is the cross-author mismatch the origin rule exists to avoid.
-        var p = Cache(new[] { Skyrim, Unrelated }, Skyrim, Unrelated);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> p = Cache(new[] { Skyrim, Unrelated }, Skyrim, Unrelated);
 
         HasSuperseding(p, new HashSet<ModKey> { Skyrim, Dawnguard }).Should().BeFalse();
     }
@@ -90,7 +88,7 @@ public class SupersedingFamilyRecordTests
     [Fact]
     public void EmptyFamily_DoesNotTrigger()
     {
-        var p = Cache(new[] { Skyrim, Dawnguard }, Skyrim, Dawnguard);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> p = Cache(new[] { Skyrim, Dawnguard }, Skyrim, Dawnguard);
 
         HasSuperseding(p, new HashSet<ModKey>()).Should().BeFalse();
     }

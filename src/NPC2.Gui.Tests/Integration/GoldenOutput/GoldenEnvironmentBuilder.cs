@@ -41,7 +41,7 @@ internal static class GoldenEnvironmentBuilder
         // Map each active-extra plugin (USSEP, AI Overhaul...) to the mod folder it must be loaded from.
         var extraByKey = new Dictionary<ModKey, string>();
         var extraOrder = new List<ModKey>();
-        foreach (var entry in config.EnvironmentPlugins)
+        foreach (GoldenOutputConfig.EnvironmentPluginEntry entry in config.EnvironmentPlugins)
         {
             var key = ModKey.FromFileName(entry.Plugin);
             extraByKey[key] = entry.Folder;
@@ -60,27 +60,31 @@ internal static class GoldenEnvironmentBuilder
         {
             var existing = input.OnlyEnabledAndExisting().ToList();
             var existingByKey = new Dictionary<ModKey, IModListingGetter<ISkyrimModGetter>>();
-            foreach (var listing in existing)
+            foreach (IModListingGetter<ISkyrimModGetter>? listing in existing)
             {
                 existingByKey[listing.ModKey] = listing;
             }
 
             // Fallback order when no profile files: vanilla/CC the builder found, then the extras.
-            var order = desiredOrder ?? existing.Where(l => IsVanillaOrCc(l.ModKey))
+            List<ModKey> order = desiredOrder ?? existing.Where(l => IsVanillaOrCc(l.ModKey))
                 .Select(l => l.ModKey).Concat(extraOrder).ToList();
 
             var result = new List<IModListingGetter<ISkyrimModGetter>>();
-            foreach (var key in order)
+            foreach (ModKey key in order)
             {
-                if (key == outputKey) continue; // trim the app's own prior output
-                if (extraByKey.TryGetValue(key, out var folder))
+                if (key == outputKey)
                 {
-                    var path = Path.Combine(folder, key.FileName);
-                    var mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
+                    continue; // trim the app's own prior output
+                }
+
+                if (extraByKey.TryGetValue(key, out string? folder))
+                {
+                    string path = Path.Combine(folder, key.FileName);
+                    ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
                     result.Add(new ModListing<ISkyrimModGetter>(key, mod, enabled: true));
                     injected.Add(key);
                 }
-                else if (existingByKey.TryGetValue(key, out var listing))
+                else if (existingByKey.TryGetValue(key, out IModListingGetter<ISkyrimModGetter>? listing))
                 {
                     result.Add(listing);
                 }
@@ -144,31 +148,51 @@ internal static class GoldenEnvironmentBuilder
     private static List<ModKey>? TryReadProfileOrder(GoldenOutputConfig config, ModKey outputKey,
         HashSet<ModKey> extraKeys)
     {
-        if (string.IsNullOrWhiteSpace(config.LoadOrderFile) || !File.Exists(config.LoadOrderFile)) return null;
+        if (string.IsNullOrWhiteSpace(config.LoadOrderFile) || !File.Exists(config.LoadOrderFile))
+        {
+            return null;
+        }
 
         var active = new HashSet<ModKey>();
         if (!string.IsNullOrWhiteSpace(config.PluginsFile) && File.Exists(config.PluginsFile))
         {
-            foreach (var raw in File.ReadAllLines(config.PluginsFile))
+            foreach (string raw in File.ReadAllLines(config.PluginsFile))
             {
-                var line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith('#') || !line.StartsWith('*')) continue;
-                var key = TryModKey(line.Substring(1).Trim());
-                if (key != null) active.Add(key.Value);
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith('#') || !line.StartsWith('*'))
+                {
+                    continue;
+                }
+
+                ModKey? key = TryModKey(line.Substring(1).Trim());
+                if (key != null)
+                {
+                    active.Add(key.Value);
+                }
             }
         }
 
         var order = new List<ModKey>();
         var seen = new HashSet<ModKey>();
-        foreach (var raw in File.ReadAllLines(config.LoadOrderFile))
+        foreach (string raw in File.ReadAllLines(config.LoadOrderFile))
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#')) continue;
-            var key = TryModKey(line);
-            if (key == null || key.Value == outputKey || !seen.Add(key.Value)) continue;
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            ModKey? key = TryModKey(line);
+            if (key == null || key.Value == outputKey || !seen.Add(key.Value))
+            {
+                continue;
+            }
 
             bool include = IsVanillaOrCc(key.Value) || active.Contains(key.Value) || extraKeys.Contains(key.Value);
-            if (include) order.Add(key.Value);
+            if (include)
+            {
+                order.Add(key.Value);
+            }
         }
         return order.Count > 0 ? order : null;
     }
@@ -180,7 +204,11 @@ internal static class GoldenEnvironmentBuilder
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
         string fn = key.FileName;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);

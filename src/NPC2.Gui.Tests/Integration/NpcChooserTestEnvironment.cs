@@ -31,7 +31,11 @@ public sealed class NpcChooserTestEnvironment : IDisposable
     public static EnvironmentStateProvider Invalid(bool setTarget = true, string outputPluginName = "NPCTest")
     {
         var p = new EnvironmentStateProvider();
-        if (setTarget) p.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName);
+        if (setTarget)
+        {
+            p.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName);
+        }
+
         return p;
     }
 

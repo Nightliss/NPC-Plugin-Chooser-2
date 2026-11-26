@@ -3,8 +3,8 @@ using System.IO;
 using System.Reactive;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services.SetupValidation;
 using NPC2.Core.Models;
+using NPC2.Core.Services.SetupValidation;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -52,15 +52,26 @@ public abstract class WizardStep : ReactiveObject
         {
             findings = new() { SetupFinding.Error($"This page could not be checked: {ex.Message}") };
         }
-        if (version != _validationVersion) return; // a newer edit superseded this run
+        if (version != _validationVersion)
+        {
+            return; // a newer edit superseded this run
+        }
 
         Findings.Clear();
-        foreach (var finding in findings.OrderByDescending(f => f.Severity)) Findings.Add(finding);
+        foreach (SetupFinding? finding in findings.OrderByDescending(f => f.Severity))
+        {
+            Findings.Add(finding);
+        }
+
         HasErrors = findings.Any(f => f.Severity == SetupSeverity.Error);
 
         // An acknowledgement covers the warnings the user actually read, not whatever replaces them.
         string warnings = string.Join("\n", findings.Where(f => f.Severity == SetupSeverity.Warning).Select(f => f.Message));
-        if (warnings != _acknowledgedWarnings) WarningsAcknowledged = false;
+        if (warnings != _acknowledgedWarnings)
+        {
+            WarningsAcknowledged = false;
+        }
+
         _acknowledgedWarnings = warnings;
         HasWarnings = warnings.Length > 0;
         IsValidating = false;
@@ -150,7 +161,7 @@ public sealed class GameDataStep : WizardStep
 
     protected override async Task<List<SetupFinding>> ValidateAsync()
     {
-        var findings = SetupValidators.DataFolderPath(Wizard.SkyrimGamePath);
+        List<SetupFinding> findings = SetupValidators.DataFolderPath(Wizard.SkyrimGamePath);
         if (findings.Any(f => f.Severity == SetupSeverity.Error))
         {
             Wizard.LastProbe = null;
@@ -158,11 +169,11 @@ public sealed class GameDataStep : WizardStep
             return findings;
         }
 
-        var key = (Wizard.SkyrimRelease, Wizard.SkyrimGamePath ?? string.Empty);
+        (SkyrimRelease SkyrimRelease, string) key = (Wizard.SkyrimRelease, Wizard.SkyrimGamePath ?? string.Empty);
         if (_probedFor != key || Wizard.LastProbe == null)
         {
-            var release = Wizard.SkyrimRelease;
-            var path = Wizard.SkyrimGamePath;
+            SkyrimRelease release = Wizard.SkyrimRelease;
+            string? path = Wizard.SkyrimGamePath;
             Wizard.LastProbe = await Task.Run(() => EnvironmentProbe.Run(release, path));
             _probedFor = key;
         }
@@ -293,7 +304,7 @@ public sealed class FaceFinderStep : WizardStep
         string folder = string.IsNullOrWhiteSpace(Wizard.FaceFinderMugshotsFolder)
             ? Settings.GetDefaultFaceFinderMugshotsFolder()
             : Wizard.FaceFinderMugshotsFolder;
-        var findings = SetupValidators.WritableFolder(folder, "FaceFinder cache folder");
+        List<SetupFinding> findings = SetupValidators.WritableFolder(folder, "FaceFinder cache folder");
         findings.Add(Wizard.FaceFinderTestResult switch
         {
             null => SetupFinding.Info("Connection not tested yet."),
@@ -318,7 +329,7 @@ public sealed class AutoGenerationStep : WizardStep
         string folder = string.IsNullOrWhiteSpace(Wizard.AutogenMugshotsFolder)
             ? Settings.GetDefaultAutogenMugshotsFolder()
             : Wizard.AutogenMugshotsFolder;
-        var findings = SetupValidators.WritableFolder(folder, "mugshot folder");
+        List<SetupFinding> findings = SetupValidators.WritableFolder(folder, "mugshot folder");
         if (Wizard.ModsFolder?.Any(c => c > 127) == true)
         {
             findings.Add(SetupFinding.Warning("Your mods folder path contains non-English characters, which have broken mugshot rendering for some users."));
@@ -419,17 +430,33 @@ public sealed class SummaryStep : WizardStep
         "Finish applies these settings. Everything else keeps its default and can be changed on the Settings page; you can " +
         "run this wizard again from the button at the top of that page.";
 
-    [Reactive] public IReadOnlyList<KeyValuePair<string, string>> Rows { get; private set; } =
+    [Reactive]
+    public IReadOnlyList<KeyValuePair<string, string>> Rows { get; private set; } =
         Array.Empty<KeyValuePair<string, string>>();
 
     protected override Task<List<SetupFinding>> ValidateAsync()
     {
-        var d = Wizard.ToDraft();
+        SetupWizardDraft d = Wizard.ToDraft();
         var sources = new List<string>();
-        if (d.UseCuratedMugshots) sources.Add("Downloaded");
-        if (d.UseFaceFinder) sources.Add("FaceFinder");
-        if (d.UseAutoGeneration) sources.Add("Auto-generated");
-        if (d.UseLiveTiles) sources.Add("Live tiles");
+        if (d.UseCuratedMugshots)
+        {
+            sources.Add("Downloaded");
+        }
+
+        if (d.UseFaceFinder)
+        {
+            sources.Add("FaceFinder");
+        }
+
+        if (d.UseAutoGeneration)
+        {
+            sources.Add("Auto-generated");
+        }
+
+        if (d.UseLiveTiles)
+        {
+            sources.Add("Live tiles");
+        }
 
         var rows = new List<KeyValuePair<string, string>>
         {
@@ -439,8 +466,16 @@ public sealed class SummaryStep : WizardStep
             new("Active mods filter", d.FilterByActiveModsMO2 ? d.MO2ModlistPath : "Off"),
             new("Mugshot sources", string.Join(", ", sources)),
         };
-        if (d.UseCuratedMugshots) rows.Add(new("Mugshots folder", d.MugshotsFolder));
-        if (d.UseAutoGeneration || d.UseLiveTiles) rows.Add(new("Renderer", d.Renderer.ToString()));
+        if (d.UseCuratedMugshots)
+        {
+            rows.Add(new("Mugshots folder", d.MugshotsFolder));
+        }
+
+        if (d.UseAutoGeneration || d.UseLiveTiles)
+        {
+            rows.Add(new("Renderer", d.Renderer.ToString()));
+        }
+
         rows.Add(new("Output folder", SetupValidators.ResolveOutputDirectory(d.OutputDirectory, d.ModsFolder) ?? d.OutputDirectory));
         rows.Add(new("Output plugin", d.OutputPluginName + ".esp"));
         rows.Add(new("Patching mode", d.PatchingMode.ToString()));

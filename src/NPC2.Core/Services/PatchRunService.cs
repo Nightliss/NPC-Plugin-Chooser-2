@@ -1,12 +1,13 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda;
-using Mutagen.Bethesda.Plugins.Records;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
+using Mutagen.Bethesda.Strings;
 using Noggog;
+using NPC2.Core.Models;
+using NPC2.Core.Services.OutfitDistribution;
 
 namespace NPC2.Core.Services;
 
@@ -73,8 +74,10 @@ public class PatchRunService
     public void ConnectToUILogger(Action<string, bool, bool>? appendLog, Action<int, int, string>? updateProgress,
         Action? resetProgress, Action? resetLog)
     {
-        foreach (var module in _loggedModules)
+        foreach (OptionalUIModule module in _loggedModules)
+        {
             module.ConnectToUILogger(appendLog, updateProgress, resetProgress, resetLog);
+        }
     }
 
     /// <summary>Throws on failure and on cancellation; the caller owns reporting both.</summary>
@@ -88,19 +91,26 @@ public class PatchRunService
                 return PatchRunOutcome.NoModSettings;
             }
 
-            var modSettingsMap = _patcher.BuildModSettingsMap();
+            Dictionary<string, ModSetting> modSettingsMap = _patcher.BuildModSettingsMap();
 
-            if (!ConfirmWigOutfitForwarding(modSettingsMap, host)) return PatchRunOutcome.DeclinedByUser;
-            if (!ConfirmRecastOnly(modSettingsMap, host)) return PatchRunOutcome.DeclinedByUser;
+            if (!ConfirmWigOutfitForwarding(modSettingsMap, host))
+            {
+                return PatchRunOutcome.DeclinedByUser;
+            }
+
+            if (!ConfirmRecastOnly(modSettingsMap, host))
+            {
+                return PatchRunOutcome.DeclinedByUser;
+            }
 
             await _patcher.PreInitializationLogicAsync();
 
             NpcDiagnosticLogger.Configure(BuildNpcLogTargets());
 
             host.ValidationStarted();
-            var validationStart = DateTime.Now;
-            var validationReport = await _validator.ScreenSelectionsAsync(modSettingsMap, selectedNpcGroup, token);
-            var validationTime = DateTime.Now - validationStart;
+            DateTime validationStart = DateTime.Now;
+            Validator.ValidationReport validationReport = await _validator.ScreenSelectionsAsync(modSettingsMap, selectedNpcGroup, token);
+            TimeSpan validationTime = DateTime.Now - validationStart;
             host.ValidationFinished(validationTime);
 
             _patcher.RecordScreenedOutNpcs(_validator.GetRejectedSelections());
@@ -109,7 +119,7 @@ public class PatchRunService
             {
                 host.WaitingForUser();
 
-                var details = validationReport.DetailedSelections;
+                IReadOnlyList<Validator.InvalidSelection> details = validationReport.DetailedSelections;
                 if (!details.Any())
                 {
                     details = validationReport.InvalidSelections
@@ -125,7 +135,7 @@ public class PatchRunService
             }
 
             host.PatchingStarted();
-            var patchingStart = DateTime.Now;
+            DateTime patchingStart = DateTime.Now;
 
             var validSelections = _validator.GetScreeningCache().Where(kv => kv.Value.SelectionIsValid).ToList();
 
@@ -136,12 +146,12 @@ public class PatchRunService
             if (_settings.SplitOutput && validSelections.Any())
             {
                 host.Log("\nSplitting output based on user settings...", forceLog: true);
-                var batches = CreatePatchingBatches(validSelections);
+                List<PatchingBatch> batches = CreatePatchingBatches(validSelections);
                 host.Log($"Created {batches.Count} patching batches.", forceLog: true);
 
                 for (int i = 0; i < batches.Count; i++)
                 {
-                    var batch = batches[i];
+                    PatchingBatch batch = batches[i];
                     token.ThrowIfCancellationRequested();
 
                     string originalPluginName = Path.GetFileNameWithoutExtension(_environmentStateProvider.OutputPluginName);
@@ -167,7 +177,7 @@ public class PatchRunService
                 _patcher.WriteUnifiedTokenFile();
             }
 
-            var totalDuration = validationTime + (DateTime.Now - patchingStart);
+            TimeSpan totalDuration = validationTime + (DateTime.Now - patchingStart);
             host.Log($"\nPatch generation process completed in {totalDuration:hh\\:mm\\:ss}.", forceLog: true);
             return PatchRunOutcome.Completed;
         }
@@ -179,7 +189,10 @@ public class PatchRunService
 
     private bool ConfirmWigOutfitForwarding(Dictionary<string, ModSetting> modSettingsMap, IPatchRunHost host)
     {
-        if (!_settings.SkyPatcherDirectivesAvailable || _settings.SuppressPopupWarnings) return true;
+        if (!_settings.SkyPatcherDirectivesAvailable || _settings.SuppressPopupWarnings)
+        {
+            return true;
+        }
 
         var outfitForwardingMods = modSettingsMap.Values
             .Where(ms => _settings.GetEffectiveWigMode(ms) == WigHandlingMode.ForwardToOutfit)
@@ -187,21 +200,26 @@ public class PatchRunService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        if (!outfitForwardingMods.Any()) return true;
+        if (!outfitForwardingMods.Any())
+        {
+            return true;
+        }
 
         host.WaitingForUser();
 
         var warning = new StringBuilder(HandlingModeDisplay.SkyPatcherForwardToOutfitWarning);
         warning.AppendLine().AppendLine();
         warning.AppendLine($"Wigs forward to outfits for {outfitForwardingMods.Count} mod(s):");
-        foreach (var modName in outfitForwardingMods)
+        foreach (string? modName in outfitForwardingMods)
         {
             warning.AppendLine("    " + modName);
         }
         warning.Append("\nContinue patching anyway?");
 
         if (host.ConfirmWigOutfitForwarding(warning.ToString(), HandlingModeDisplay.SkyPatcherForwardToOutfitWarningTitle))
+        {
             return true;
+        }
 
         host.Log("Patching aborted: SkyPatcher mode with wigs forwarded to outfits.", true);
         return false;
@@ -210,7 +228,9 @@ public class PatchRunService
     private bool ConfirmRecastOnly(Dictionary<string, ModSetting> modSettingsMap, IPatchRunHost host)
     {
         if (!(_settings.UsesRecast && _settings.RecastMode == RecastMode.RecastOnly && !_settings.SuppressPopupWarnings))
+        {
             return true;
+        }
 
         var outfitMods = modSettingsMap.Values.Where(ms => ms.IncludeOutfits)
             .Select(ms => ms.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -218,7 +238,10 @@ public class PatchRunService
         var keywordMods = modSettingsMap.Values.Where(ms => ms.Keywords.Any(k => !string.IsNullOrWhiteSpace(k)))
             .Select(ms => ms.DisplayName).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
-        if (!outfitMods.Any() && !keywordMods.Any()) return true;
+        if (!outfitMods.Any() && !keywordMods.Any())
+        {
+            return true;
+        }
 
         host.WaitingForUser();
 
@@ -229,13 +252,21 @@ public class PatchRunService
         if (outfitMods.Any())
         {
             message.AppendLine($"Include Outfits is on for {outfitMods.Count} mod(s); their outfits will not be applied:");
-            foreach (var name in outfitMods) message.AppendLine("    " + name);
+            foreach (string? name in outfitMods)
+            {
+                message.AppendLine("    " + name);
+            }
+
             message.AppendLine();
         }
         if (keywordMods.Any())
         {
             message.AppendLine($"{keywordMods.Count} mod(s) add keywords, which will not be applied:");
-            foreach (var name in keywordMods) message.AppendLine("    " + name);
+            foreach (string? name in keywordMods)
+            {
+                message.AppendLine("    " + name);
+            }
+
             message.AppendLine();
         }
         message.Append("Hybrid keeps the Recast faces and delivers these through SkyPatcher.");
@@ -264,17 +295,24 @@ public class PatchRunService
     private List<(FormKey FormKey, string DisplayString)> BuildNpcLogTargets()
     {
         var targets = new List<(FormKey, string)>();
-        var toLog = _settings.NpcsToLog;
-        if (toLog == null || toLog.Count == 0) return targets;
-
-        var lang = _settings.LocalizationLanguage;
-        var linkCache = _environmentStateProvider.LinkCache;
-
-        foreach (var formKey in toLog)
+        List<FormKey> toLog = _settings.NpcsToLog;
+        if (toLog == null || toLog.Count == 0)
         {
-            if (formKey.IsNull) continue;
+            return targets;
+        }
+
+        Language? lang = _settings.LocalizationLanguage;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+
+        foreach (FormKey formKey in toLog)
+        {
+            if (formKey.IsNull)
+            {
+                continue;
+            }
+
             string display = formKey.ToString();
-            if (linkCache != null && linkCache.TryResolve<INpcGetter>(formKey, out var npc) && npc != null)
+            if (linkCache != null && linkCache.TryResolve<INpcGetter>(formKey, out INpcGetter? npc) && npc != null)
             {
                 display = Auxilliary.GetLogString(npc, lang);
             }
@@ -292,11 +330,14 @@ public class PatchRunService
     private List<PatchingBatch> CreatePatchingBatches(List<KeyValuePair<FormKey, ScreeningResult>> validSelections)
     {
         var batches = new List<PatchingBatch>();
-        if (!validSelections.Any()) return batches;
-
-        var groupedByCriteria = validSelections.GroupBy(kvp =>
+        if (!validSelections.Any())
         {
-            var npc = kvp.Value.WinningNpcOverride;
+            return batches;
+        }
+
+        IEnumerable<IGrouping<(string Gender, string Race), KeyValuePair<FormKey, ScreeningResult>>> groupedByCriteria = validSelections.GroupBy(kvp =>
+        {
+            INpcGetter npc = kvp.Value.WinningNpcOverride;
 
             string genderKey = _settings.SplitOutputByGender ? Auxilliary.GetGender(npc).ToString() : string.Empty;
             string raceKey = string.Empty;
@@ -314,7 +355,7 @@ public class PatchRunService
 
         int maxNpcsPerPlugin = _settings.SplitOutputMaxNpcs ?? int.MaxValue;
 
-        foreach (var group in groupedByCriteria)
+        foreach (IGrouping<(string Gender, string Race), KeyValuePair<FormKey, ScreeningResult>> group in groupedByCriteria)
         {
             var npcsInGroup = group.ToList();
             int totalInGroup = npcsInGroup.Count;
@@ -327,9 +368,14 @@ public class PatchRunService
 
                 var nameParts = new List<string>();
                 if (_settings.SplitOutputByGender && !string.IsNullOrEmpty(group.Key.Gender))
+                {
                     nameParts.Add(group.Key.Gender);
+                }
+
                 if (_settings.SplitOutputByRace && !string.IsNullOrEmpty(group.Key.Race))
+                {
                     nameParts.Add(group.Key.Race);
+                }
 
                 if (totalInGroup > maxNpcsPerPlugin)
                 {

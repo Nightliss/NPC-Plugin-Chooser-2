@@ -1,6 +1,5 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.IO;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
@@ -10,15 +9,11 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Assets;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Order;
-using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.Primitives;
 using Mutagen.Bethesda.Plugins.Aspects;
 using Mutagen.Bethesda.Strings;
-using ReactiveUI;
 
 #if NET8_0_OR_GREATER
 using System.IO.Hashing;
@@ -30,9 +25,9 @@ public class Auxilliary : IDisposable
 {
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private IAssetLinkCache _assetLinkCache;
-    
+
     private readonly CompositeDisposable _disposables = new();
-    
+
     // caches to speed up building
     public Dictionary<FormKey, string> FormIDCache = new();
 
@@ -51,7 +46,7 @@ public class Auxilliary : IDisposable
     /// kept so the 2.2.6 migration can delete the orphan — see <see cref="DeletePersistedRaceValidityCache"/>.
     /// </summary>
     public const string RaceValidityCacheFileName = "RaceEvalCache.json";
-    
+
     // Session-scoped cache: true = chain terminates in a Leveled NPC, false = chain is valid.
     // Keyed by NPC FormKey, so it only ever holds verdicts for chains walked entirely through the load
     // order — see TemplateChainTerminatesInLeveledNpc.
@@ -63,7 +58,7 @@ public class Auxilliary : IDisposable
         ".esm",
         ".esl"
     };
-    
+
     private enum RaceEvaluation
     {
         Valid,
@@ -74,11 +69,11 @@ public class Auxilliary : IDisposable
         /// <summary>Race is Bethesda's DefaultRace placeholder (an "unset" marker, not a real race).</summary>
         InvalidPlaceholderRace
     }
-    
+
     public Auxilliary(EnvironmentStateProvider environmentStateProvider)
     {
         _environmentStateProvider = environmentStateProvider;
-        
+
         _environmentStateProvider.OnEnvironmentUpdated
             .ObserveOn(RxApp.MainThreadScheduler) // Ensure re-initialization happens on the UI thread if needed
             .Subscribe(_ =>
@@ -92,7 +87,7 @@ public class Auxilliary : IDisposable
             })
             .DisposeWith(_disposables); // Add the subscription to the container for easy cleanup
     }
-    
+
     public void Dispose()
     {
         // Clean up all subscriptions when this object is disposed
@@ -115,7 +110,7 @@ public class Auxilliary : IDisposable
             return false;
         }
 
-        if (language != null && namedGetter.Name.TryLookup(language.Value, out var localizedName))
+        if (language != null && namedGetter.Name.TryLookup(language.Value, out string? localizedName))
         {
             name = localizedName;
             if (fixGarbled)
@@ -135,7 +130,7 @@ public class Auxilliary : IDisposable
         }
         return false;
     }
-    
+
     private static readonly Lazy<Encoding> _windows1252 = new(() =>
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -155,13 +150,17 @@ public class Auxilliary : IDisposable
     public static string FixMojibake(string input)
     {
         if (string.IsNullOrEmpty(input))
+        {
             return input;
+        }
 
         try
         {
             // Already contains CJK / Cyrillic / Hangul / etc. → decoded correctly
             if (ContainsNonLatinScript(input))
+            {
                 return input;
+            }
 
             // Attempt Windows-1252 → bytes → UTF-8 round-trip
             byte[] rawBytes = _windows1252.Value.GetBytes(input);
@@ -169,7 +168,9 @@ public class Auxilliary : IDisposable
 
             // U+FFFD means the bytes weren't valid UTF-8 — not mojibake
             if (candidate.Contains('\uFFFD'))
+            {
                 return input;
+            }
 
             // Accept only if the conversion actually changed something AND
             // the result contains meaningful non-Latin text or is at least
@@ -196,19 +197,70 @@ public class Auxilliary : IDisposable
     {
         foreach (char c in s)
         {
-            if (c >= 0x4E00 && c <= 0x9FFF) return true;  // CJK Unified Ideographs
-            if (c >= 0x3400 && c <= 0x4DBF) return true;  // CJK Extension A
-            if (c >= 0x3040 && c <= 0x309F) return true;  // Hiragana
-            if (c >= 0x30A0 && c <= 0x30FF) return true;  // Katakana
-            if (c >= 0xAC00 && c <= 0xD7AF) return true;  // Hangul Syllables
-            if (c >= 0x0400 && c <= 0x04FF) return true;  // Cyrillic
-            if (c >= 0x0600 && c <= 0x06FF) return true;  // Arabic
-            if (c >= 0x0590 && c <= 0x05FF) return true;  // Hebrew
-            if (c >= 0x0E00 && c <= 0x0E7F) return true;  // Thai
-            if (c >= 0x0900 && c <= 0x097F) return true;  // Devanagari
-            if (c >= 0xF900 && c <= 0xFAFF) return true;  // CJK Compat. Ideographs
-            if (c >= 0xFF65 && c <= 0xFFDC) return true;  // Halfwidth Katakana/CJK
-            if (c >= 0x3000 && c <= 0x303F) return true;  // CJK Symbols & Punctuation
+            if (c >= 0x4E00 && c <= 0x9FFF)
+            {
+                return true;  // CJK Unified Ideographs
+            }
+
+            if (c >= 0x3400 && c <= 0x4DBF)
+            {
+                return true;  // CJK Extension A
+            }
+
+            if (c >= 0x3040 && c <= 0x309F)
+            {
+                return true;  // Hiragana
+            }
+
+            if (c >= 0x30A0 && c <= 0x30FF)
+            {
+                return true;  // Katakana
+            }
+
+            if (c >= 0xAC00 && c <= 0xD7AF)
+            {
+                return true;  // Hangul Syllables
+            }
+
+            if (c >= 0x0400 && c <= 0x04FF)
+            {
+                return true;  // Cyrillic
+            }
+
+            if (c >= 0x0600 && c <= 0x06FF)
+            {
+                return true;  // Arabic
+            }
+
+            if (c >= 0x0590 && c <= 0x05FF)
+            {
+                return true;  // Hebrew
+            }
+
+            if (c >= 0x0E00 && c <= 0x0E7F)
+            {
+                return true;  // Thai
+            }
+
+            if (c >= 0x0900 && c <= 0x097F)
+            {
+                return true;  // Devanagari
+            }
+
+            if (c >= 0xF900 && c <= 0xFAFF)
+            {
+                return true;  // CJK Compat. Ideographs
+            }
+
+            if (c >= 0xFF65 && c <= 0xFFDC)
+            {
+                return true;  // Halfwidth Katakana/CJK
+            }
+
+            if (c >= 0x3000 && c <= 0x303F)
+            {
+                return true;  // CJK Symbols & Punctuation
+            }
         }
         return false;
     }
@@ -225,11 +277,13 @@ public class Auxilliary : IDisposable
         foreach (char c in s)
         {
             if (!char.IsControl(c) && c != '\uFFFD')
+            {
                 printableCount++;
+            }
         }
         return printableCount > s.Length * 0.5;
     }
-    
+
     /// <summary>
     /// Returns a directory path safe to assign to a WPF file dialog's InitialDirectory.
     /// The Vista-style common item dialog throws E_INVALIDARG ("Value does not fall within
@@ -259,7 +313,7 @@ public class Auxilliary : IDisposable
             string? name = null;
             if (namedGetter.Name != null && namedGetter.Name.String != null)
             {
-                name = language != null && namedGetter.Name.TryLookup(language.Value, out var localizedName)
+                name = language != null && namedGetter.Name.TryLookup(language.Value, out string? localizedName)
                     ? localizedName
                     : namedGetter.Name.String;
             }
@@ -375,7 +429,7 @@ public class Auxilliary : IDisposable
         {
             using (ContextualPerformanceTracer.Trace("IVAR.TerminusWalk"))
             {
-                var chainStatus = TryResolveAppearanceTerminus(npcGetter, resolveNpc, out var terminusKey);
+                FaceGenChainStatus chainStatus = TryResolveAppearanceTerminus(npcGetter, resolveNpc, out FormKey terminusKey);
                 if (chainStatus != FaceGenChainStatus.Resolved)
                 {
                     // A dangling link, a cycle, or a levelled terminus. None of these can be judged
@@ -387,7 +441,7 @@ public class Auxilliary : IDisposable
                     return true;
                 }
 
-                var terminus = terminusKey == npcGetter.FormKey ? null : resolveNpc(terminusKey);
+                INpcGetter? terminus = terminusKey == npcGetter.FormKey ? null : resolveNpc(terminusKey);
                 if (terminus != null)
                 {
                     raceFormKey = terminus.Race.FormKey;
@@ -412,7 +466,7 @@ public class Auxilliary : IDisposable
 
             // Only resolved on the rejection path, so naming the race costs nothing in the common
             // case. Rejection logs that omit it are near-useless for diagnosing a bad filter.
-            var raceForLabel = resolvedRace; // an out parameter cannot be captured by a local function
+            IRaceGetter? raceForLabel = resolvedRace; // an out parameter cannot be captured by a local function
 
             string RaceLabel()
             {
@@ -421,7 +475,7 @@ public class Auxilliary : IDisposable
                     return GetLogString(raceForLabel, language, true);
                 }
                 if (!raceFormKey.IsNull &&
-                    _environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceFormKey, out var rg) && rg != null)
+                    _environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceFormKey, out IRaceGetter? rg) && rg != null)
                 {
                     return GetLogString(rg, language, true);
                 }
@@ -448,7 +502,7 @@ public class Auxilliary : IDisposable
 
         return true;
     }
-    
+
     /// <summary>
     /// The verdict on one race, decided only by the race record itself and taken from the load order
     /// whenever the load order has it.
@@ -469,16 +523,16 @@ public class Auxilliary : IDisposable
             return RaceEvaluation.InvalidNull;
         }
 
-        if (_raceValidityCache.TryGetValue(raceFormKey, out var cached))
+        if (_raceValidityCache.TryGetValue(raceFormKey, out RaceEvaluation cached))
         {
             return cached;
         }
 
-        if (_environmentStateProvider.LinkCache?.TryResolve<IRaceGetter>(raceFormKey, out var loadOrderRace) == true &&
+        if (_environmentStateProvider.LinkCache?.TryResolve<IRaceGetter>(raceFormKey, out IRaceGetter? loadOrderRace) == true &&
             loadOrderRace != null)
         {
             resolvedRace = loadOrderRace;
-            var verdict = JudgeRaceRecord(raceFormKey, loadOrderRace);
+            RaceEvaluation verdict = JudgeRaceRecord(raceFormKey, loadOrderRace);
             _raceValidityCache.TryAdd(raceFormKey, verdict);
             return verdict;
         }
@@ -531,17 +585,17 @@ public class Auxilliary : IDisposable
         string modFolderName = Path.GetFileName(modFolderPath);
         try
         {
-            var enabledKeys = _environmentStateProvider.Status == EnvironmentStateProvider.EnvironmentStatus.Valid ? _environmentStateProvider.LoadOrder.Keys.ToHashSet() : new HashSet<ModKey>();
+            HashSet<ModKey> enabledKeys = _environmentStateProvider.Status == EnvironmentStateProvider.EnvironmentStatus.Valid ? _environmentStateProvider.LoadOrder.Keys.ToHashSet() : new HashSet<ModKey>();
             DiscoveryMetrics.Add(DiscoveryMetrics.Counter.PluginDirectoryListings);
 
-            foreach (var filePath in Directory.EnumerateFiles(modFolderPath, "*.es*", SearchOption.TopDirectoryOnly))
+            foreach (string filePath in Directory.EnumerateFiles(modFolderPath, "*.es*", SearchOption.TopDirectoryOnly))
             {
                 string fileNameWithExt = Path.GetFileName(filePath);
                 if (fileNameWithExt.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) || fileNameWithExt.EndsWith(".esm", StringComparison.OrdinalIgnoreCase) || fileNameWithExt.EndsWith(".esl", StringComparison.OrdinalIgnoreCase))
                 {
                     try
                     {
-                        ModKey parsedKey = ModKey.FromFileName(fileNameWithExt);
+                        var parsedKey = ModKey.FromFileName(fileNameWithExt);
                         if (!onlyEnabled || enabledKeys.Contains(parsedKey))
                         {
                             foundEnabledKeysInFolder.Add(parsedKey);
@@ -552,10 +606,10 @@ public class Auxilliary : IDisposable
             }
         }
         catch (Exception fileScanEx) { warnings.Add($"Error scanning Mod folder '{modFolderName}': {fileScanEx.Message}"); }
-        
+
         return foundEnabledKeysInFolder;
     }
-    
+
     /// <summary>
     /// ModKey -> FormID prefix for a load order: two hex digits for a full master (its index
     /// among full masters), <c>FE</c> + three for a light one (its index among light masters).
@@ -575,17 +629,25 @@ public class Auxilliary : IDisposable
         int fullMasterIndex = 0;
         int lightMasterIndex = 0;
 
-        foreach (var listing in listedOrder)
+        foreach (IModListingGetter<ISkyrimModGetter> listing in listedOrder)
         {
             if (listing.Mod != null && listing.Mod.ModHeader.Flags.HasFlag(SkyrimModHeader.HeaderFlag.Small))
             {
-                if (lightMasterIndex > 4095) continue; // past FFF: no valid FormID to give
+                if (lightMasterIndex > 4095)
+                {
+                    continue; // past FFF: no valid FormID to give
+                }
+
                 prefixes[listing.ModKey] = $"FE{lightMasterIndex:X3}";
                 lightMasterIndex++;
             }
             else
             {
-                if (fullMasterIndex > 253) continue; // past FD: same
+                if (fullMasterIndex > 253)
+                {
+                    continue; // past FD: same
+                }
+
                 prefixes[listing.ModKey] = fullMasterIndex.ToString("X2");
                 fullMasterIndex++;
             }
@@ -601,7 +663,10 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static string FormatFormId(FormKey formKey, IReadOnlyDictionary<ModKey, string> prefixes)
     {
-        if (!prefixes.TryGetValue(formKey.ModKey, out var prefix)) return string.Empty;
+        if (!prefixes.TryGetValue(formKey.ModKey, out string? prefix))
+        {
+            return string.Empty;
+        }
 
         return prefix.StartsWith("FE", StringComparison.Ordinal)
             ? $"{prefix}{formKey.ID & 0xFFF:X3}"
@@ -610,11 +675,11 @@ public class Auxilliary : IDisposable
 
     public string FormKeyToFormIDString(FormKey formKey)
     {
-        if (FormIDCache.TryGetValue(formKey, out var cachedId))
+        if (FormIDCache.TryGetValue(formKey, out string? cachedId))
         {
             return cachedId;
         }
-        
+
         if (TryFormKeyToFormIDString(formKey, out string formIDstr))
         {
             FormIDCache[formKey] = formIDstr;
@@ -644,7 +709,7 @@ public class Auxilliary : IDisposable
             sb.AppendLine(preCommands);
         }
 
-        foreach (var npcFormKey in npcFormKeys)
+        foreach (FormKey npcFormKey in npcFormKeys)
         {
             string formId = FormKeyToFormIDString(npcFormKey);
             if (!string.IsNullOrEmpty(formId))
@@ -686,8 +751,12 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static FormKey? GetArmorRaceKey(IRaceGetter? raceGetter)
     {
-        if (raceGetter == null || raceGetter.ArmorRace.IsNull) return null;
-        var armorRace = raceGetter.ArmorRace.FormKey;
+        if (raceGetter == null || raceGetter.ArmorRace.IsNull)
+        {
+            return null;
+        }
+
+        FormKey armorRace = raceGetter.ArmorRace.FormKey;
         return armorRace.Equals(raceGetter.FormKey) ? null : armorRace;
     }
 
@@ -708,13 +777,21 @@ public class Auxilliary : IDisposable
         Func<IFormLinkGetter<IRaceGetter>, IRaceGetter?> resolveRace)
     {
         var chain = new List<FormKey>();
-        if (raceGetter == null) return chain;
+        if (raceGetter == null)
+        {
+            return chain;
+        }
+
         var visited = new HashSet<FormKey> { raceGetter.FormKey };
-        var current = raceGetter;
+        IRaceGetter? current = raceGetter;
         while (current != null && !current.ArmorRace.IsNull)
         {
-            var next = current.ArmorRace.FormKey;
-            if (!visited.Add(next)) break; // self-reference or cycle
+            FormKey next = current.ArmorRace.FormKey;
+            if (!visited.Add(next))
+            {
+                break; // self-reference or cycle
+            }
+
             chain.Add(next);
             current = resolveRace(current.ArmorRace);
         }
@@ -750,7 +827,7 @@ public class Auxilliary : IDisposable
     {
         lock (_mintedValidRacesLock)
         {
-            var list = outputMod.FormLists.FirstOrDefault(f =>
+            FormList? list = outputMod.FormLists.FirstOrDefault(f =>
                 string.Equals(f.EditorID, MintedHeadPartValidRacesEditorId, StringComparison.OrdinalIgnoreCase));
             if (list == null)
             {
@@ -796,14 +873,24 @@ public class Auxilliary : IDisposable
         bool Matches(FormKey key) =>
             (npcRaceKey.HasValue && key.Equals(npcRaceKey.Value)) || armorRaceChain.Contains(key);
 
-        if (arma.Race != null && !arma.Race.IsNull && Matches(arma.Race.FormKey)) return true;
+        if (arma.Race != null && !arma.Race.IsNull && Matches(arma.Race.FormKey))
+        {
+            return true;
+        }
 
         if (arma.AdditionalRaces != null)
         {
-            foreach (var addRace in arma.AdditionalRaces)
+            foreach (IFormLinkGetter<IRaceGetter> addRace in arma.AdditionalRaces)
             {
-                if (addRace == null || addRace.IsNull) continue;
-                if (Matches(addRace.FormKey)) return true;
+                if (addRace == null || addRace.IsNull)
+                {
+                    continue;
+                }
+
+                if (Matches(addRace.FormKey))
+                {
+                    return true;
+                }
             }
         }
 
@@ -830,9 +917,13 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static (string Term, bool Exact) ParseRaceSearchTerm(string? searchText)
     {
-        var trimmed = (searchText ?? string.Empty).Trim();
+        string trimmed = (searchText ?? string.Empty).Trim();
         bool exact = trimmed.EndsWith("~", StringComparison.Ordinal);
-        if (exact) trimmed = trimmed.TrimEnd('~').Trim();
+        if (exact)
+        {
+            trimmed = trimmed.TrimEnd('~').Trim();
+        }
+
         return (trimmed, exact);
     }
 
@@ -849,9 +940,20 @@ public class Auxilliary : IDisposable
         bool hasName = !string.IsNullOrEmpty(name);
         bool hasId = !string.IsNullOrEmpty(editorId);
         if (hasName && hasId)
+        {
             return string.Equals(name, editorId, StringComparison.OrdinalIgnoreCase) ? name : $"{name} ({editorId})";
-        if (hasId) return editorId;
-        if (hasName) return name;
+        }
+
+        if (hasId)
+        {
+            return editorId;
+        }
+
+        if (hasName)
+        {
+            return name;
+        }
+
         return null;
     }
 
@@ -864,8 +966,12 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static bool RaceMatches(string? raceName, string? raceEditorId, string term, bool exact)
     {
-        if (string.IsNullOrEmpty(term)) return false;
-        var combined = CombineRaceLabel(raceName, raceEditorId);
+        if (string.IsNullOrEmpty(term))
+        {
+            return false;
+        }
+
+        string? combined = CombineRaceLabel(raceName, raceEditorId);
         if (exact)
         {
             return string.Equals(raceEditorId, term, StringComparison.OrdinalIgnoreCase)
@@ -885,10 +991,13 @@ public class Auxilliary : IDisposable
     public static List<string> BuildRaceFilterOptions(IEnumerable<(string? Name, string? EditorId)> races)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, editorId) in races)
+        foreach ((string? name, string? editorId) in races)
         {
-            var label = CombineRaceLabel(name, editorId);
-            if (!string.IsNullOrWhiteSpace(label)) set.Add(label);
+            string? label = CombineRaceLabel(name, editorId);
+            if (!string.IsNullOrWhiteSpace(label))
+            {
+                set.Add(label);
+            }
         }
         return set.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -911,13 +1020,29 @@ public class Auxilliary : IDisposable
         public int CompareTo(NpcGroupingKey other)
         {
             int c = IsFemale.CompareTo(other.IsFemale);
-            if (c != 0) return c;
+            if (c != 0)
+            {
+                return c;
+            }
+
             c = string.CompareOrdinal(Race, other.Race);
-            if (c != 0) return c;
+            if (c != 0)
+            {
+                return c;
+            }
+
             c = string.CompareOrdinal(WornArmor, other.WornArmor);
-            if (c != 0) return c;
+            if (c != 0)
+            {
+                return c;
+            }
+
             c = string.CompareOrdinal(HeadPartsHash, other.HeadPartsHash);
-            if (c != 0) return c;
+            if (c != 0)
+            {
+                return c;
+            }
+
             return string.CompareOrdinal(HairColor, other.HairColor);
         }
     }
@@ -939,9 +1064,12 @@ public class Auxilliary : IDisposable
             // on a separator that can't appear inside a FormKey string so the
             // hash is collision-free over the input set.
             var keys = new List<string>(npc.HeadParts.Count);
-            foreach (var link in npc.HeadParts)
+            foreach (IFormLinkGetter<IHeadPartGetter> link in npc.HeadParts)
             {
-                if (!link.IsNull) keys.Add(link.FormKey.ToString());
+                if (!link.IsNull)
+                {
+                    keys.Add(link.FormKey.ToString());
+                }
             }
             keys.Sort(StringComparer.Ordinal);
             headPartsHash = string.Join("|", keys);
@@ -987,22 +1115,36 @@ public class Auxilliary : IDisposable
         Func<FormKey, INpcGetter?> resolveNpc,
         int maxDepth = 50)
     {
-        var current = resolveNpc(npcFormKey);
-        if (current == null) return npcFormKey;
+        INpcGetter? current = resolveNpc(npcFormKey);
+        if (current == null)
+        {
+            return npcFormKey;
+        }
 
         var visited = new HashSet<FormKey> { npcFormKey };
-        var terminus = npcFormKey;
+        FormKey terminus = npcFormKey;
 
         for (int depth = 0; depth < maxDepth; depth++)
         {
             // Own traits (or a Traits flag with no template to follow) — this is
             // the record the appearance comes from.
-            if (!IsValidTemplatedNpc(current)) return terminus;
+            if (!IsValidTemplatedNpc(current))
+            {
+                return terminus;
+            }
 
-            var next = current.Template.FormKey;
-            if (!visited.Add(next)) return npcFormKey; // cycle
-            var nextNpc = resolveNpc(next);
-            if (nextNpc == null) return npcFormKey;    // dangling link, or a Leveled NPC
+            FormKey next = current.Template.FormKey;
+            if (!visited.Add(next))
+            {
+                return npcFormKey; // cycle
+            }
+
+            INpcGetter? nextNpc = resolveNpc(next);
+            if (nextNpc == null)
+            {
+                return npcFormKey;    // dangling link, or a Leveled NPC
+            }
+
             terminus = next;
             current = nextNpc;
         }
@@ -1027,19 +1169,33 @@ public class Auxilliary : IDisposable
         Func<FormKey, INpcGetter?> resolveNpc,
         int maxDepth = 50)
     {
-        var current = resolveNpc(npcFormKey);
-        if (current == null) return 0;
+        INpcGetter? current = resolveNpc(npcFormKey);
+        if (current == null)
+        {
+            return 0;
+        }
 
         var visited = new HashSet<FormKey> { npcFormKey };
 
         for (int depth = 0; depth < maxDepth; depth++)
         {
-            if (!IsValidTemplatedNpc(current)) return depth;
+            if (!IsValidTemplatedNpc(current))
+            {
+                return depth;
+            }
 
-            var next = current.Template.FormKey;
-            if (!visited.Add(next)) return 0;       // cycle
-            var nextNpc = resolveNpc(next);
-            if (nextNpc == null) return 0;          // dangling link, or a Leveled NPC
+            FormKey next = current.Template.FormKey;
+            if (!visited.Add(next))
+            {
+                return 0;       // cycle
+            }
+
+            INpcGetter? nextNpc = resolveNpc(next);
+            if (nextNpc == null)
+            {
+                return 0;          // dangling link, or a Leveled NPC
+            }
+
             current = nextNpc;
         }
 
@@ -1073,14 +1229,17 @@ public class Auxilliary : IDisposable
         int maxDepth = 50)
     {
         terminus = donor.FormKey;
-        if (!IsValidTemplatedNpc(donor)) return FaceGenChainStatus.NotTemplated;
+        if (!IsValidTemplatedNpc(donor))
+        {
+            return FaceGenChainStatus.NotTemplated;
+        }
 
         // Walk from the DONOR RECORD, not from its FormKey. Re-resolving the FormKey through the
         // link cache would start the walk at the load order's WINNING override, which can disagree
         // with the record the user actually selected about whether this NPC inherits at all — and
         // the output carries the donor's inheritance, not the winner's. Starting from the winner
         // made valid one-hop chains look unfollowable.
-        var current = donor;
+        INpcGetter current = donor;
         var visited = new HashSet<FormKey> { donor.FormKey };
 
         for (int depth = 0; depth < maxDepth; depth++)
@@ -1091,7 +1250,7 @@ public class Auxilliary : IDisposable
                 return FaceGenChainStatus.Resolved;
             }
 
-            var next = current.Template.FormKey;
+            FormKey next = current.Template.FormKey;
 
             if (!visited.Add(next))
             {
@@ -1107,7 +1266,7 @@ public class Auxilliary : IDisposable
                 return FaceGenChainStatus.LeveledTerminus;
             }
 
-            var nextNpc = resolveNpc(next);
+            INpcGetter? nextNpc = resolveNpc(next);
             if (nextNpc == null)
             {
                 trace?.Invoke($"unresolvable {next}");
@@ -1150,7 +1309,7 @@ public class Auxilliary : IDisposable
         target.TextureLighting = terminus.TextureLighting;
 
         target.HeadParts.Clear();
-        foreach (var hp in terminus.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in terminus.HeadParts)
         {
             target.HeadParts.Add(hp.FormKey);
         }
@@ -1159,7 +1318,7 @@ public class Auxilliary : IDisposable
         target.FaceParts = terminus.FaceParts?.DeepCopy();
 
         target.TintLayers.Clear();
-        foreach (var layer in terminus.TintLayers)
+        foreach (ITintLayerGetter layer in terminus.TintLayers)
         {
             target.TintLayers.Add(layer.DeepCopy());
         }
@@ -1209,16 +1368,16 @@ public class Auxilliary : IDisposable
             if (_npcs == null)
             {
                 _npcs = new Dictionary<FormKey, INpcGetter>();
-                foreach (var plugin in _plugins)
+                foreach (ISkyrimModGetter plugin in _plugins)
                 {
-                    foreach (var npc in plugin.Npcs)
+                    foreach (INpcGetter npc in plugin.Npcs)
                     {
                         _npcs.TryAdd(npc.FormKey, npc); // first plugin wins, as the per-hop scan did
                     }
                 }
             }
 
-            return _npcs.TryGetValue(formKey, out var found) ? found : null;
+            return _npcs.TryGetValue(formKey, out INpcGetter? found) ? found : null;
         }
     }
 
@@ -1262,7 +1421,7 @@ public class Auxilliary : IDisposable
 
         var visitedTargets = new List<FormKey>();
         var visitedSet = new HashSet<FormKey> { npcGetter.FormKey };
-        var templateFormKey = npcGetter.Template.FormKey;
+        FormKey templateFormKey = npcGetter.Template.FormKey;
         bool result = false; // assume valid until proven otherwise
 
         for (int depth = 0; depth < maxDepth; depth++)
@@ -1272,7 +1431,7 @@ public class Auxilliary : IDisposable
                 break; // null link or cycle detected
             }
 
-            if (TryGetVerdict(templateFormKey, out var cached))
+            if (TryGetVerdict(templateFormKey, out bool cached))
             {
                 result = cached;
                 break; // propagate the memoised answer to everything upstream
@@ -1289,7 +1448,7 @@ public class Auxilliary : IDisposable
             }
 
             // --- Not a Leveled NPC — resolve as a regular NPC and keep walking ---
-            var nextNpc = scope.ResolveNpc(templateFormKey);
+            INpcGetter? nextNpc = scope.ResolveNpc(templateFormKey);
             if (nextNpc == null)
             {
                 _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(templateFormKey, out nextNpc);
@@ -1303,7 +1462,7 @@ public class Auxilliary : IDisposable
             templateFormKey = nextNpc.Template.FormKey;
         }
 
-        foreach (var formKey in visitedTargets)
+        foreach (FormKey formKey in visitedTargets)
         {
             if (scope.HasPlugins)
             {
@@ -1317,7 +1476,7 @@ public class Auxilliary : IDisposable
 
         return result;
     }
-    
+
     /// <summary>
     /// The top-level record groups covered by <see cref="LazyEnumerateMajorRecords(ISkyrimModGetter)"/>: each
     /// group's getter interface (the key matched against typesToSkip / <see cref="AppearanceRecordTypes"/>)
@@ -1461,14 +1620,20 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static IEnumerable<IFormLinkGetter> LazyEnumerateMajorRecords(ISkyrimModGetter mod, HashSet<Type> typesToSkip)
     {
-        foreach (var (getterType, getGroup) in TopLevelRecordGroups)
+        foreach ((Type? getterType, Func<ISkyrimModGetter, IGroupGetter?>? getGroup) in TopLevelRecordGroups)
         {
-            if (typesToSkip.Contains(getterType)) continue;
+            if (typesToSkip.Contains(getterType))
+            {
+                continue;
+            }
 
-            var group = getGroup(mod);
-            if (group == null) continue;
+            IGroupGetter? group = getGroup(mod);
+            if (group == null)
+            {
+                continue;
+            }
 
-            foreach (var formKey in group.FormKeys)
+            foreach (FormKey formKey in group.FormKeys)
             {
                 yield return new FormLinkInformation(formKey, getterType);
             }
@@ -1542,10 +1707,10 @@ public class Auxilliary : IDisposable
 
         if (regularized)
         {
-            TryRegularizePath(meshPath, out var regularizedMeshPath);
+            TryRegularizePath(meshPath, out string? regularizedMeshPath);
             meshPath = regularizedMeshPath;
 
-            TryRegularizePath(texPath, out var regularizedTexPath);
+            TryRegularizePath(texPath, out string? regularizedTexPath);
             texPath = regularizedTexPath;
         }
 
@@ -1562,7 +1727,11 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static bool IsFaceGenPath(string? relativePath)
     {
-        if (string.IsNullOrEmpty(relativePath)) return false;
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            return false;
+        }
+
         string normalized = relativePath.Replace('/', '\\').TrimStart('\\');
         return normalized.StartsWith(@"meshes\actors\character\facegendata\", StringComparison.OrdinalIgnoreCase)
                || normalized.StartsWith(@"textures\actors\character\facegendata\", StringComparison.OrdinalIgnoreCase);
@@ -1575,7 +1744,7 @@ public class Auxilliary : IDisposable
     public bool TryFormKeyToFormIDString(FormKey formKey, out string formIDstr)
     {
         formIDstr = string.Empty;
-        if (_environmentStateProvider.TryGetPluginIndex(formKey.ModKey, out var prefix))
+        if (_environmentStateProvider.TryGetPluginIndex(formKey.ModKey, out string? prefix))
         {
             if (prefix.StartsWith("FE"))
             {
@@ -1591,7 +1760,7 @@ public class Auxilliary : IDisposable
         }
         return false;
     }
-    
+
     public enum PathType
     {
         File,
@@ -1601,13 +1770,13 @@ public class Auxilliary : IDisposable
     {
         if (type == PathType.File)
         {
-            FileInfo file = new FileInfo(path);
+            var file = new FileInfo(path);
             file.Directory.Create(); // If the directory already exists, this method does nothing.
             return file;
         }
         else
         {
-            DirectoryInfo directory = new DirectoryInfo(path);
+            var directory = new DirectoryInfo(path);
             directory.Create();
             return directory;
         }
@@ -1618,7 +1787,11 @@ public class Auxilliary : IDisposable
     /// string for null/whitespace input or paths that Path.GetFullPath rejects.</summary>
     public static string NormalizeFolderForCompare(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return string.Empty;
+        }
+
         try
         {
             return Path.GetFullPath(path)
@@ -1636,9 +1809,16 @@ public class Auxilliary : IDisposable
     /// <see cref="NormalizeFolderForCompare"/>.</summary>
     public static bool IsUnderRoot(string normalizedCandidate, string normalizedRoot)
     {
-        if (string.IsNullOrEmpty(normalizedRoot)) return false;
+        if (string.IsNullOrEmpty(normalizedRoot))
+        {
+            return false;
+        }
+
         if (normalizedCandidate.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        {
             return true;
+        }
+
         return normalizedCandidate.StartsWith(
             normalizedRoot + Path.DirectorySeparatorChar,
             StringComparison.OrdinalIgnoreCase);
@@ -1651,17 +1831,17 @@ public class Auxilliary : IDisposable
         {
             return Path.Combine("Textures", path);
         }
-        
+
         if ((path.EndsWith(".nif", StringComparison.OrdinalIgnoreCase) ||
             path.EndsWith(".tri", StringComparison.OrdinalIgnoreCase)) &&
             !path.StartsWith("meshes", StringComparison.OrdinalIgnoreCase))
         {
             return Path.Combine("Meshes", path);
         }
-        
+
         return path;
     }
-    
+
     /// <summary>
     /// Attempts to regularise <paramref name="inputPath"/> so that the result is:
     ///     textures\arbitrary\file.dds     – or –
@@ -1681,32 +1861,34 @@ public class Auxilliary : IDisposable
         regularizedPath = string.Empty;
 
         if (string.IsNullOrWhiteSpace(inputPath))
+        {
             return false;
+        }
 
         // Normalise path separators.
-        var path = inputPath.Replace('/', '\\').Trim();
+        string path = inputPath.Replace('/', '\\').Trim();
 
         // Determine the expected type folder from the extension.
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        var expectedType = ext switch
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        string? expectedType = ext switch
         {
             ".dds" => "textures",
             ".nif" => "meshes",
             ".tri" => "meshes",
-            _      => null
+            _ => null
         };
 
         // Split into components.
-        var segments = path
+        List<string> segments = path
             .Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries)
             .ToList();
 
         // The return value will be true if we perform an action that guarantees regularization.
-        var canGuaranteeRegularization = false;
-        
+        bool canGuaranteeRegularization = false;
+
         // Check if the path contains “…\data\…” as a prefix to be removed.
         // This is the first regularization check.
-        var dataIdx = segments
+        int dataIdx = segments
             .FindIndex(s => s.Equals("data", StringComparison.OrdinalIgnoreCase));
 
         if (dataIdx >= 0 && dataIdx + 1 < segments.Count)
@@ -1744,7 +1926,7 @@ public class Auxilliary : IDisposable
 
         return canGuaranteeRegularization;
     }
-    
+
     public static void OpenFolder(string folderPath)
     {
         if (!string.IsNullOrEmpty(folderPath) && Directory.Exists(folderPath))
@@ -1763,7 +1945,7 @@ public class Auxilliary : IDisposable
             UserNotification.Current.ShowWarning($"The folder path '{folderPath}' could not be found.", "Path Not Found");
         }
     }
-    
+
     /// <summary>
     /// Opens the given URL in the default web browser.
     /// </summary>
@@ -1799,15 +1981,15 @@ public class Auxilliary : IDisposable
             throw;
         }
     }
-    
+
     public static (string? gameName, string? modId) ParseMetaIni(string filePath)
     {
         string? gameName = null;
         string? modId = null;
         try
         {
-            var lines = File.ReadAllLines(filePath);
-            foreach (var line in lines)
+            string[] lines = File.ReadAllLines(filePath);
+            foreach (string line in lines)
             {
                 if (line.StartsWith("gameName=", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1822,7 +2004,10 @@ public class Auxilliary : IDisposable
                 {
                     modId = line.Split('=').Last().Trim();
                 }
-                if (gameName != null && modId != null) break;
+                if (gameName != null && modId != null)
+                {
+                    break;
+                }
             }
         }
         catch (Exception ex)
@@ -1831,14 +2016,14 @@ public class Auxilliary : IDisposable
         }
         return (gameName, modId);
     }
-    
+
     public static string? FindExistingCachedImage(string baseFilePath)
     {
         // Check for the most common formats in order of likelihood.
-        var extensionsToTry = new[] { ".webp", ".png", ".jpg", ".jpeg" };
-        foreach (var ext in extensionsToTry)
+        string[] extensionsToTry = new[] { ".webp", ".png", ".jpg", ".jpeg" };
+        foreach (string? ext in extensionsToTry)
         {
-            var fullPath = baseFilePath + ext;
+            string fullPath = baseFilePath + ext;
             if (File.Exists(fullPath))
             {
                 return fullPath;
@@ -1850,7 +2035,7 @@ public class Auxilliary : IDisposable
 
     public static bool TryDuplicateGenericRecordAsNew(IMajorRecordGetter recordGetter, ISkyrimMod outputMod, out dynamic? duplicateRecord, out string exceptionString)
     {
-        if(TryGetPatchRecordGroup(recordGetter, outputMod, out var group, out exceptionString) && group != null)
+        if (TryGetPatchRecordGroup(recordGetter, outputMod, out dynamic? group, out exceptionString) && group != null)
         {
             duplicateRecord = IGroupMixIns.DuplicateInAsNewRecord(group, recordGetter);
             return true;
@@ -1859,11 +2044,11 @@ public class Auxilliary : IDisposable
         duplicateRecord = null;
         return false;
     }
-    
+
     public static bool TryGetOrAddGenericRecordAsOverride(IMajorRecordGetter recordGetter, ISkyrimMod outputMod, out MajorRecord? duplicateRecord, out string exceptionString)
     {
-        using var _ = ContextualPerformanceTracer.Trace("Auxilliary.TryGetOrAddGenericRecordAsOverride");
-        if(TryGetPatchRecordGroup(recordGetter, outputMod, out var group, out exceptionString) && group != null)
+        using IDisposable _ = ContextualPerformanceTracer.Trace("Auxilliary.TryGetOrAddGenericRecordAsOverride");
+        if (TryGetPatchRecordGroup(recordGetter, outputMod, out dynamic? group, out exceptionString) && group != null)
         {
             duplicateRecord = GetOrAddAsOverrideMixIns.GetOrAddAsOverride(group, recordGetter);
             return true;
@@ -1875,7 +2060,7 @@ public class Auxilliary : IDisposable
     public static bool TryGetPatchRecordGroup(IMajorRecordGetter recordGetter, ISkyrimMod outputMod, out dynamic? group, out string exceptionString)
     {
         exceptionString = string.Empty;
-        var getterType = GetRecordGetterType(recordGetter);
+        Type? getterType = GetRecordGetterType(recordGetter);
         try
         {
             group = outputMod.GetTopLevelGroup(getterType);
@@ -1886,9 +2071,9 @@ public class Auxilliary : IDisposable
             group = null;
             exceptionString = e.Message;
             return false;
-        } 
+        }
     }
-    
+
     public static Type? GetRecordGetterType(IMajorRecordGetter recordGetter)
     {
         try
@@ -1899,24 +2084,24 @@ public class Auxilliary : IDisposable
         {
             return null;
         }
-        
+
     }
 
     public void CollectShallowAssetLinks(IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> recordContexts, List<IAssetLinkGetter> assetLinks)
     {
-        foreach (var context in recordContexts)
+        foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> context in recordContexts)
         {
-            var recordAssetLinks = ShallowGetAssetLinks(context.Record);
+            List<IAssetLinkGetter> recordAssetLinks = ShallowGetAssetLinks(context.Record);
             assetLinks.AddRange(recordAssetLinks.Where(x => !assetLinks.Contains(x)));
         }
     }
-    
+
     public void CollectShallowAssetLinks(IEnumerable<IMajorRecordGetter> recordGetters, List<IAssetLinkGetter> assetLinks)
     {
-        using var _ = ContextualPerformanceTracer.Trace("Aux.CollectShallowAssetLinks");
-        foreach (var recordGetter in recordGetters)
+        using IDisposable _ = ContextualPerformanceTracer.Trace("Aux.CollectShallowAssetLinks");
+        foreach (IMajorRecordGetter recordGetter in recordGetters)
         {
-            var recordAssetLinks = ShallowGetAssetLinks(recordGetter);
+            List<IAssetLinkGetter> recordAssetLinks = ShallowGetAssetLinks(recordGetter);
             assetLinks.AddRange(recordAssetLinks.Where(x => !assetLinks.Contains(x)));
         }
     }
@@ -1929,14 +2114,14 @@ public class Auxilliary : IDisposable
     {
         var assetLinks = recordGetter.EnumerateAssetLinks(AssetLinkQuery.Listed, _assetLinkCache, null)
             .ToList();
-        foreach (var formLink in recordGetter.EnumerateFormLinks())
+        foreach (IFormLinkGetter formLink in recordGetter.EnumerateFormLinks())
         {
             CollectDeepAssetLinks(formLink, assetLinks, relevantContextKeys, _assetLinkCache);
         }
 
         return assetLinks;
     }
-    
+
     private void CollectDeepAssetLinks(IFormLinkGetter formLinkGetter, List<IAssetLinkGetter> assetLinkGetters, List<ModKey> relevantContextKeys, IAssetLinkCache assetLinkCache, HashSet<FormKey>? searchedFormKeys = null)
     {
         if (searchedFormKeys == null)
@@ -1944,8 +2129,8 @@ public class Auxilliary : IDisposable
             searchedFormKeys = new HashSet<FormKey>();
         }
         searchedFormKeys.Add(formLinkGetter.FormKey);
-        var contexts = _environmentStateProvider.LinkCache.ResolveAllContexts(formLinkGetter);
-        foreach (var context in contexts)
+        IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> contexts = _environmentStateProvider.LinkCache.ResolveAllContexts(formLinkGetter);
+        foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> context in contexts)
         {
             if (relevantContextKeys.Contains(context.ModKey))
             {
@@ -1953,14 +2138,14 @@ public class Auxilliary : IDisposable
                     context.Record.EnumerateAssetLinks(AssetLinkQuery.Listed, assetLinkCache, null));
             }
 
-            var sublinks = context.Record.EnumerateFormLinks();
-            foreach (var subLink in sublinks.Where(x => !searchedFormKeys.Contains(x.FormKey)))
+            IEnumerable<IFormLinkGetter> sublinks = context.Record.EnumerateFormLinks();
+            foreach (IFormLinkGetter? subLink in sublinks.Where(x => !searchedFormKeys.Contains(x.FormKey)))
             {
                 CollectDeepAssetLinks(subLink, assetLinkGetters, relevantContextKeys, assetLinkCache, searchedFormKeys);
             }
         }
     }
-    
+
     private const int BufferSize = 4 * 1024 * 1024;   // 4 MB blocks
 
     /* -----------------------------------------------------------------------
@@ -1968,10 +2153,16 @@ public class Auxilliary : IDisposable
      * -------------------------------------------------------------------- */
     public static (int Length, string CheapHash) GetCheapFileEqualityIdentifiers(string filePath)
     {
-        if (filePath is null) throw new ArgumentNullException(nameof(filePath));
+        if (filePath is null)
+        {
+            throw new ArgumentNullException(nameof(filePath));
+        }
 
         var info = new FileInfo(filePath);
-        if (!info.Exists) throw new FileNotFoundException("File not found.", filePath);
+        if (!info.Exists)
+        {
+            throw new FileNotFoundException("File not found.", filePath);
+        }
 
         int length = unchecked((int)info.Length);             // cast keeps original API
         string cheapHash = ComputeXxHash128Hex(info);
@@ -1983,18 +2174,30 @@ public class Auxilliary : IDisposable
      * 2.  Compare another file against the pre-computed identifiers
      * -------------------------------------------------------------------- */
     public static bool FastFilesAreIdentical(string candidateFilePath,
-                                            int    targetFileLength,
+                                            int targetFileLength,
                                             string targetFileCheapHash)
     {
-        if (candidateFilePath is null)      throw new ArgumentNullException(nameof(candidateFilePath));
-        if (targetFileCheapHash is null)    throw new ArgumentNullException(nameof(targetFileCheapHash));
+        if (candidateFilePath is null)
+        {
+            throw new ArgumentNullException(nameof(candidateFilePath));
+        }
+
+        if (targetFileCheapHash is null)
+        {
+            throw new ArgumentNullException(nameof(targetFileCheapHash));
+        }
 
         var info = new FileInfo(candidateFilePath);
-        if (!info.Exists) return false;
+        if (!info.Exists)
+        {
+            return false;
+        }
 
         // Early-out: different size ⇒ definitely different file
         if (unchecked((int)info.Length) != targetFileLength)
+        {
             return false;
+        }
 
         // Sizes match – compute the same cheap hash and compare
         string candidateHash = ComputeXxHash128Hex(info);
@@ -2010,7 +2213,7 @@ public class Auxilliary : IDisposable
         Span<byte> digest = stackalloc byte[16];   // 128 bits = 16 bytes
         var hasher = new XxHash128();
 
-        using var stream = info.OpenRead();
+        using FileStream stream = info.OpenRead();
         byte[] buffer = new byte[BufferSize];
 
         int read;

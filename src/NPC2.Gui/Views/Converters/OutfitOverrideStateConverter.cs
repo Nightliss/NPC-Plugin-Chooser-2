@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Windows.Data;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;

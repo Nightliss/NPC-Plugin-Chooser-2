@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -41,16 +38,16 @@ public class PatcherDanglingMasterDiagnosticsTests
     [Fact]
     public void NamedAppearanceLinks_LabelEveryCopiedField_AndIndexHeadParts()
     {
-        var mod = MutagenFixtures.NewMod("Named.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
-        var armor = mod.Armors.AddNew();
-        var headPart0 = mod.HeadParts.AddNew();
-        var headPart1 = mod.HeadParts.AddNew();
-        var hairColor = mod.Colors.AddNew();
-        var headTexture = mod.TextureSets.AddNew();
-        var outfit = mod.Outfits.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Named.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
+        Armor armor = mod.Armors.AddNew();
+        HeadPart headPart0 = mod.HeadParts.AddNew();
+        HeadPart headPart1 = mod.HeadParts.AddNew();
+        ColorRecord hairColor = mod.Colors.AddNew();
+        TextureSet headTexture = mod.TextureSets.AddNew();
+        Outfit outfit = mod.Outfits.AddNew();
 
-        var npc = MutagenFixtures.NewNpc(mod, "TestNpc", race: race);
+        Npc npc = MutagenFixtures.NewNpc(mod, "TestNpc", race: race);
         npc.WornArmor.SetTo(armor);
         npc.HeadParts.Add(headPart0.ToLink());
         npc.HeadParts.Add(headPart1.ToLink());
@@ -58,7 +55,7 @@ public class PatcherDanglingMasterDiagnosticsTests
         npc.HeadTexture.SetTo(headTexture);
         npc.DefaultOutfit.SetTo(outfit);
 
-        var withOutfit = NamedAppearanceLinks(npc, includeOutfit: true);
+        IReadOnlyList<(string Field, FormKey Key)> withOutfit = NamedAppearanceLinks(npc, includeOutfit: true);
 
         withOutfit.Should().Contain(("Race", race.FormKey));
         withOutfit.Should().Contain(("WornArmor(skin)", armor.FormKey));
@@ -78,11 +75,11 @@ public class PatcherDanglingMasterDiagnosticsTests
     [Fact]
     public void NamedAppearanceLinks_SkipUnsetFields()
     {
-        var mod = MutagenFixtures.NewMod("Sparse.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
-        var npc = MutagenFixtures.NewNpc(mod, "Sparse", race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("Sparse.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Sparse", race: race);
 
-        var links = NamedAppearanceLinks(npc, includeOutfit: true);
+        IReadOnlyList<(string Field, FormKey Key)> links = NamedAppearanceLinks(npc, includeOutfit: true);
 
         links.Should().ContainSingle().Which.Should().Be(("Race", race.FormKey));
         links.Select(l => l.Key).Should().NotContain(FormKey.Null);
@@ -95,10 +92,10 @@ public class PatcherDanglingMasterDiagnosticsTests
         // DeepCopyIn in SkyPatcher mode — and it fails the save exactly like a head part does.
         // Omitting it let 98 surrogates carrying a TPLT into a plugin outside the load order reach
         // the save with no per-NPC warning at all.
-        var mod = MutagenFixtures.NewMod("Templated.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
-        var template = MutagenFixtures.NewNpc(mod, "TheTemplate");
-        var npc = MutagenFixtures.NewNpc(mod, "Inheritor", race: race, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Templated.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
+        Npc template = MutagenFixtures.NewNpc(mod, "TheTemplate");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Inheritor", race: race, template: template);
 
         NamedAppearanceLinks(npc, includeOutfit: false)
             .Should().Contain(("Template", template.FormKey));
@@ -108,8 +105,8 @@ public class PatcherDanglingMasterDiagnosticsTests
     public void NamedAppearanceLinks_SkipAnUnsetTemplate()
     {
         // The overwhelmingly common case: no TPLT at all, and no bogus FormKey.Null entry.
-        var mod = MutagenFixtures.NewMod("Untemplated.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Plain", race: MutagenFixtures.NewRace(mod, "R"));
+        SkyrimMod mod = MutagenFixtures.NewMod("Untemplated.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Plain", race: MutagenFixtures.NewRace(mod, "R"));
 
         NamedAppearanceLinks(npc, includeOutfit: true)
             .Select(l => l.Field).Should().NotContain("Template");
@@ -120,16 +117,16 @@ public class PatcherDanglingMasterDiagnosticsTests
     {
         // The real-world shape: an NPC patched from an appearance mod whose Race and head
         // parts live in a plugin that is not in the load order.
-        var missing = MutagenFixtures.Mk("Project ja-Kha'jay- Khajiit Diversity.esp");
+        ModKey missing = MutagenFixtures.Mk("Project ja-Kha'jay- Khajiit Diversity.esp");
         var danglingRace = FormKey.Factory($"0008C4:{missing.FileName}");
         var danglingHeadPart = FormKey.Factory($"0008A0:{missing.FileName}");
 
-        var mod = MutagenFixtures.NewMod("Output.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "DA05Hunter11_04Melee_Ahjisi");
+        SkyrimMod mod = MutagenFixtures.NewMod("Output.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "DA05Hunter11_04Melee_Ahjisi");
         npc.Race.SetTo(danglingRace);
         npc.HeadParts.Add(new FormLink<IHeadPartGetter>(danglingHeadPart));
 
-        var names = FieldNames(npc, danglingRace, danglingHeadPart);
+        Dictionary<FormKey, List<string>> names = FieldNames(npc, danglingRace, danglingHeadPart);
 
         names.Should().ContainKey(danglingRace);
         names[danglingRace].Should().Contain("Race");
@@ -143,15 +140,15 @@ public class PatcherDanglingMasterDiagnosticsTests
     {
         // Non-NPC records dangle too (an armor merged in as an appearance dependency whose
         // armature points at a missing plugin). The link sits one level down, inside a list.
-        var missing = MutagenFixtures.Mk("MissingDependency.esp");
+        ModKey missing = MutagenFixtures.Mk("MissingDependency.esp");
         var danglingArmature = FormKey.Factory($"000801:{missing.FileName}");
 
-        var mod = MutagenFixtures.NewMod("Output2.esp");
-        var armor = mod.Armors.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Output2.esp");
+        Armor armor = mod.Armors.AddNew();
         armor.EditorID = "SomeMergedArmor";
         armor.Armature.Add(new FormLink<IArmorAddonGetter>(danglingArmature));
 
-        var names = FieldNames(armor, danglingArmature);
+        Dictionary<FormKey, List<string>> names = FieldNames(armor, danglingArmature);
 
         names.Should().ContainKey(danglingArmature);
         names[danglingArmature].Should().Contain(n => n.StartsWith("Armature", StringComparison.Ordinal));
@@ -160,9 +157,9 @@ public class PatcherDanglingMasterDiagnosticsTests
     [Fact]
     public void FieldNames_IgnoreLinksThatWereNotAskedAbout()
     {
-        var mod = MutagenFixtures.NewMod("Output3.esp");
-        var race = MutagenFixtures.NewRace(mod, "PresentRace");
-        var npc = MutagenFixtures.NewNpc(mod, "Fine", race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("Output3.esp");
+        Race race = MutagenFixtures.NewRace(mod, "PresentRace");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Fine", race: race);
 
         // Nothing dangles, so nothing is named — the caller prints no reference lines.
         FieldNames(npc).Should().BeEmpty();
@@ -174,8 +171,8 @@ public class PatcherDanglingMasterDiagnosticsTests
     {
         // Guard the contract that matters most: this runs inside the catch block of a save
         // failure, so it must degrade to "(field unknown)" instead of masking the real error.
-        var mod = MutagenFixtures.NewMod("Output4.esp");
-        var npc = mod.Npcs.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Output4.esp");
+        Npc npc = mod.Npcs.AddNew();
 
         Action act = () => FieldNames(npc, FormKey.Factory("000123:Missing.esp"));
 

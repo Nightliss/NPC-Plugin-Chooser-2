@@ -1,14 +1,11 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
 using NPC2.Gui.Tests.Integration;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -58,7 +55,7 @@ public class ForwardedOutfitDistributorTests
 
     private static Harness Make(bool skyPatcherMode = false, bool publish = true)
     {
-        var env = NpcChooserTestEnvironment.Invalid();
+        EnvironmentStateProvider env = NpcChooserTestEnvironment.Invalid();
         env.OutputMod = new SkyrimMod(OutputKey, SkyrimRelease.SkyrimSE);
 
         var h = new Harness
@@ -95,12 +92,12 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void SpidFileName_SortsBeforeOrdinaryConfigs()
     {
-        var ours = ForwardedOutfitDistributor.BuildSpidFileName(OutputKey);
+        string ours = ForwardedOutfitDistributor.BuildSpidFileName(OutputKey);
         ours.Should().EndWith("_DISTR.ini", "SPID only reads Data\\*.ini whose name contains _DISTR");
 
         // SPID applies the FIRST matching outfit entry in ordinal path order, so the
         // generated file has to sort ahead of the configs it is competing with.
-        foreach (var competitor in new[]
+        foreach (string? competitor in new[]
                  {
                      "kco_brd_DISTR.ini", "Skyrim_DISTR.ini", "AAA_DISTR.ini", "0_DISTR.ini",
                  })
@@ -123,7 +120,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void RecordMode_SkyPatcherContest_EmitsOutfitDefaultDirective()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SkyContest(), "Ataf");
@@ -140,7 +137,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void RecordMode_SpidContest_WritesDistrIniTargetingTheNpc()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SpidContest(), "Ataf");
@@ -150,9 +147,9 @@ public class ForwardedOutfitDistributorTests
 
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey).Should().BeTrue();
 
-        var lines = File.ReadAllLines(Path.Combine(tmp.Path,
+        string[] lines = File.ReadAllLines(Path.Combine(tmp.Path,
             ForwardedOutfitDistributor.BuildSpidFileName(OutputKey)));
-        var entry = lines.Single(l => l.StartsWith("Outfit", StringComparison.Ordinal));
+        string entry = lines.Single(l => l.StartsWith("Outfit", StringComparison.Ordinal));
 
         // Form|StringFilters|FormFilters — the outfit, no string filters, the NPC.
         entry.Should().Be("Outfit = 0x801~NPCTest.esp|NONE|0x13295~Skyrim.esm");
@@ -165,13 +162,13 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void GeneratedLines_AreCommentedWithTheNpcAndThePriorConflictWinner()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SpidContest(), "Ataf");
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey);
 
-        var lines = File.ReadAllLines(Path.Combine(tmp.Path,
+        List<string> lines = File.ReadAllLines(Path.Combine(tmp.Path,
             ForwardedOutfitDistributor.BuildSpidFileName(OutputKey))).ToList();
         int entryIdx = lines.FindIndex(l => l.StartsWith("Outfit", StringComparison.Ordinal));
 
@@ -185,7 +182,7 @@ public class ForwardedOutfitDistributorTests
         // SimpleIni (SPID) and SkyPatcher both only honour ';' at the START of a line;
         // mid-line it is swallowed into the value. A trailing note on an entry would
         // therefore corrupt the NPC form filter and silently stop it ever matching.
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SkyContest(), "Ataf");
@@ -193,13 +190,17 @@ public class ForwardedOutfitDistributorTests
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey);
         h.SkyPatcher.WriteIni(tmp.Path);
 
-        var all = File.ReadAllLines(Path.Combine(tmp.Path,
+        IEnumerable<string> all = File.ReadAllLines(Path.Combine(tmp.Path,
                       ForwardedOutfitDistributor.BuildSpidFileName(OutputKey)))
             .Concat(File.ReadAllLines(SkyIniPath(tmp.Path)));
 
-        foreach (var line in all.Where(l => l.Trim().Length > 0))
+        foreach (string? line in all.Where(l => l.Trim().Length > 0))
         {
-            if (line.TrimStart().StartsWith(";", StringComparison.Ordinal)) continue;
+            if (line.TrimStart().StartsWith(";", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             line.Should().NotContain(";", "a directive line must carry no comment at all");
         }
     }
@@ -209,24 +210,24 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void GeneratedSpidIni_ParsesBackToTheIntendedOutfitAndNpc()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SpidContest(), "Ataf");
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey);
 
-        var fileName = ForwardedOutfitDistributor.BuildSpidFileName(OutputKey);
-        var parsed = new SpidOutfitConfigParser()
+        string fileName = ForwardedOutfitDistributor.BuildSpidFileName(OutputKey);
+        List<SpidOutfitEntry> parsed = new SpidOutfitConfigParser()
             .ParseFile(File.ReadAllLines(Path.Combine(tmp.Path, fileName)), fileName);
 
-        var entry = parsed.Should().ContainSingle().Subject;
+        SpidOutfitEntry entry = parsed.Should().ContainSingle().Subject;
         entry.IsFinal.Should().BeFalse();
 
         entry.OutfitForm.Kind.Should().Be(RuntimeFormIdentifierKind.ModAndLocalId);
         entry.OutfitForm.ModName.Should().Be("NPCTest.esp");
         entry.OutfitForm.LocalOrRuntimeId.Should().Be(OutfitDup.ID);
 
-        var npcFilter = entry.FormsMatch.Should().ContainSingle().Subject;
+        RuntimeFormIdentifier npcFilter = entry.FormsMatch.Should().ContainSingle().Subject;
         npcFilter.Kind.Should().Be(RuntimeFormIdentifierKind.ModAndLocalId,
             "a comment bleeding into this section would make it an unresolvable EditorID");
         npcFilter.ModName.Should().Be("Skyrim.esm");
@@ -240,16 +241,16 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void GeneratedSkyPatcherIni_ParsesBackToTheIntendedOutfitAndNpc()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SkyContest(), "Ataf");
         h.SkyPatcher.WriteIni(tmp.Path);
 
-        var parsed = new SkyPatcherOutfitConfigParser()
+        List<SkyPatcherOutfitInstruction> parsed = new SkyPatcherOutfitConfigParser()
             .ParseFile(File.ReadAllLines(SkyIniPath(tmp.Path)), "NPCTest.ini");
 
-        var instruction = parsed.Should().ContainSingle(
+        SkyPatcherOutfitInstruction instruction = parsed.Should().ContainSingle(
             "the ';' provenance line must be skipped, not parsed as an instruction").Subject;
 
         instruction.OutfitIdentifier.Should().Be("NPCTest.esp|801",
@@ -260,7 +261,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void RecordMode_BothContest_EmitsToBoth()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, new RuntimeOutfitContest
@@ -280,7 +281,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void NoContest_WritesNothing()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, RuntimeOutfitContest.None, "Ataf");
@@ -297,7 +298,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void SpidConfig_AppliesSplitRemapToTheOutfitKey()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
         var relocated = FormKey.Factory("000801:NPCTest_2.esp");
 
@@ -305,7 +306,7 @@ public class ForwardedOutfitDistributorTests
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey,
             new Dictionary<FormKey, FormKey> { [OutfitDup] = relocated }).Should().BeTrue();
 
-        var text = File.ReadAllText(Path.Combine(tmp.Path, ForwardedOutfitDistributor.BuildSpidFileName(OutputKey)));
+        string text = File.ReadAllText(Path.Combine(tmp.Path, ForwardedOutfitDistributor.BuildSpidFileName(OutputKey)));
         text.Should().Contain("0x801~NPCTest_2.esp", "the duplicate moved into the split file");
         text.Should().Contain("0x13295~Skyrim.esm", "the target NPC is not an output record and is untouched");
     }
@@ -315,7 +316,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void SettingOff_WarnsInsteadOfPublishing()
     {
-        var h = Make(publish: false);
+        Harness h = Make(publish: false);
 
         h.Distributor.Publish(Npc, OutfitDup, SpidContest(), "Ataf");
 
@@ -327,12 +328,15 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void SkyPatcherMode_PublishesNothing_BecauseTheAppearanceIniAlreadyCarriesTheDirective()
     {
-        var h = Make(skyPatcherMode: true);
+        Harness h = Make(skyPatcherMode: true);
 
         h.Distributor.Publish(Npc, OutfitDup, new RuntimeOutfitContest
         {
-            SkyPatcher = true, SkyPatcherDetail = "x.ini (line 1)",
-            Spid = true, SpidDetail = "y_DISTR.ini (line 1)", SpidSourceFile = "y_DISTR.ini",
+            SkyPatcher = true,
+            SkyPatcherDetail = "x.ini (line 1)",
+            Spid = true,
+            SpidDetail = "y_DISTR.ini (line 1)",
+            SpidSourceFile = "y_DISTR.ini",
         }, "Ataf");
 
         h.SkyPatcher.HasEntries.Should().BeFalse(
@@ -343,7 +347,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void OutrankedSkyPatcherConfig_Warns_ButStillEmits()
     {
-        var h = Make();
+        Harness h = Make();
 
         h.Distributor.Publish(Npc, OutfitDup, SkyContest(outranked: true), "Ataf");
 
@@ -354,7 +358,7 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void EarlierSortingSpidConfig_IsReportedAtWriteTime()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         // '!' beats letters and digits ordinally, but not a name starting with a space.
@@ -369,12 +373,12 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void Reinitialize_ClearsTheQueueAndTheStaleFile()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         h.Distributor.Publish(Npc, OutfitDup, SpidContest(), "Ataf");
         h.Distributor.WriteSpidConfig(tmp.Path, OutputKey);
-        var path = Path.Combine(tmp.Path, ForwardedOutfitDistributor.BuildSpidFileName(OutputKey));
+        string path = Path.Combine(tmp.Path, ForwardedOutfitDistributor.BuildSpidFileName(OutputKey));
         File.Exists(path).Should().BeTrue();
 
         h.Distributor.Reinitialize(tmp.Path, OutputKey);
@@ -386,22 +390,26 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void Reinitialize_FirstIteration_SweepsEveryGeneratedIni_ButSparesForeignOnes()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
         // A previous run split into three plugins; this one only writes the first.
-        var ours = new[]
+        string[] ours = new[]
         {
             ForwardedOutfitDistributor.BuildSpidFileName(OutputKey),
             ForwardedOutfitDistributor.BuildSpidFileName(ModKey.FromNameAndExtension("NPCTest_2.esp")),
             ForwardedOutfitDistributor.BuildSpidFileName(ModKey.FromNameAndExtension("NPCTest_3.esp")),
         };
-        foreach (var f in ours) File.WriteAllText(Path.Combine(tmp.Path, f), "Outfit = x");
+        foreach (string? f in ours)
+        {
+            File.WriteAllText(Path.Combine(tmp.Path, f), "Outfit = x");
+        }
+
         File.WriteAllText(Path.Combine(tmp.Path, "kco_brd_DISTR.ini"), "Outfit = y");
 
         h.Distributor.Reinitialize(tmp.Path, OutputKey, clearAllGenerated: true);
 
-        foreach (var f in ours)
+        foreach (string? f in ours)
         {
             File.Exists(Path.Combine(tmp.Path, f)).Should().BeFalse(
                 $"{f} would otherwise keep distributing outfits from a plugin this run no longer writes");
@@ -413,10 +421,10 @@ public class ForwardedOutfitDistributorTests
     [Fact]
     public void Reinitialize_LaterIteration_SparesTheOtherPluginsInis()
     {
-        var h = Make();
+        Harness h = Make();
         using var tmp = new TempDir();
 
-        var first = Path.Combine(tmp.Path, ForwardedOutfitDistributor.BuildSpidFileName(OutputKey));
+        string first = Path.Combine(tmp.Path, ForwardedOutfitDistributor.BuildSpidFileName(OutputKey));
         var second = ModKey.FromNameAndExtension("NPCTest_2.esp");
         File.WriteAllText(first, "Outfit = x");
 

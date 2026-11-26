@@ -52,7 +52,7 @@ public class NpcListTreeTests
         var a1 = new Node("A1", a);
         var b = new Node("B", guard);
 
-        var rows = NpcListTree.Build(new[] { guard, a, a1, b }, n => n.Parent, n => n.Expanded);
+        List<NpcListTree.Row<Node>> rows = NpcListTree.Build(new[] { guard, a, a1, b }, n => n.Parent, n => n.Expanded);
 
         // Guard's lane runs past A and A1 down to B, its last child; A's lane ends at A1.
         rows.Select(r => (r.Node.Name, string.Join(",", r.Guides))).Should().Equal(
@@ -68,7 +68,7 @@ public class NpcListTreeTests
         var guard = new Node("Guard");
         var bandit = new Node("Bandit", guard);
 
-        var rows = NpcListTree.Build(new[] { bandit }, n => n.Parent, n => n.Expanded);
+        List<NpcListTree.Row<Node>> rows = NpcListTree.Build(new[] { bandit }, n => n.Parent, n => n.Expanded);
 
         rows.Select(r => (r.Node.Name, r.Depth, r.IsContext)).Should().Equal(
             ("Guard", 0, true),
@@ -95,7 +95,7 @@ public class NpcListTreeTests
         var guard = new Node("Guard") { Expanded = false };
         var bandit = new Node("Bandit", guard);
 
-        var rows = NpcListTree.Build(new[] { guard, bandit }, n => n.Parent, n => n.Expanded);
+        List<NpcListTree.Row<Node>> rows = NpcListTree.Build(new[] { guard, bandit }, n => n.Parent, n => n.Expanded);
 
         rows.Should().ContainSingle().Which.HasChildren.Should().BeTrue("the arrow must stay to re-expand it");
     }
@@ -108,7 +108,7 @@ public class NpcListTreeTests
         x.Parent = y;
         var z = new Node("Z", y);
 
-        var rows = NpcListTree.Build(new[] { x, y, z }, n => n.Parent, n => n.Expanded);
+        List<NpcListTree.Row<Node>> rows = NpcListTree.Build(new[] { x, y, z }, n => n.Parent, n => n.Expanded);
 
         rows.Select(r => r.Node.Name).Should().BeEquivalentTo(new[] { "X", "Y", "Z" });
         NpcListTree.FindChainTerminus(z, n => n.Parent).Should().BeNull("a looping chain has no face owner");
@@ -135,7 +135,7 @@ public class NpcListTreeTests
         var b2 = new Node("bandit");
         var templated = new Node("Bandit (templated)");
 
-        var leaders = NpcListTree.PickNameGroupLeaders(new[] { b1, lydia, b2, templated },
+        Dictionary<string, Node> leaders = NpcListTree.PickNameGroupLeaders(new[] { b1, lydia, b2, templated },
             n => n == templated ? null : n.Name);
 
         leaders.Should().HaveCount(2);

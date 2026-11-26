@@ -1,8 +1,4 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
 
@@ -114,7 +110,11 @@ public static class AssetProvenanceDiag
     /// <summary>Clears the accumulated map. Called once at the start of a patch run.</summary>
     public static void Reset()
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         _byFile.Clear();
     }
 
@@ -125,8 +125,12 @@ public static class AssetProvenanceDiag
     /// </summary>
     public static void RecordReference(string destRelPath, string modDisplayName, AssetRequestContext ctx)
     {
-        if (!IsEnabled || string.IsNullOrEmpty(destRelPath)) return;
-        var rec = _byFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
+        if (!IsEnabled || string.IsNullOrEmpty(destRelPath))
+        {
+            return;
+        }
+
+        FileProvenance rec = _byFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
         rec.AddReference(new AssetReference(
             ctx.NpcDisplay(),
             ctx.TargetFormKeyString(),
@@ -144,8 +148,12 @@ public static class AssetProvenanceDiag
     /// </summary>
     public static void RecordSource(string destRelPath, string modDisplayName, string sourceKind, string? sourcePath)
     {
-        if (!IsEnabled || string.IsNullOrEmpty(destRelPath)) return;
-        var rec = _byFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
+        if (!IsEnabled || string.IsNullOrEmpty(destRelPath))
+        {
+            return;
+        }
+
+        FileProvenance rec = _byFile.GetOrAdd(destRelPath, static p => new FileProvenance(p));
         rec.SetSource(modDisplayName ?? "(unknown mod)", FriendlyKind(sourceKind), sourcePath ?? string.Empty);
     }
 
@@ -156,17 +164,21 @@ public static class AssetProvenanceDiag
     /// </summary>
     public static void Flush()
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         try
         {
             var sb = new StringBuilder();
             sb.Append("DestFile,Reason,Referencer,NPC,TargetFormKey,Mod,DonorFormKey,DonorEditorID,SourceKind,SourcePath\r\n");
 
-            foreach (var f in _byFile.Values.OrderBy(f => f.DestRelPath, StringComparer.OrdinalIgnoreCase))
+            foreach (FileProvenance? f in _byFile.Values.OrderBy(f => f.DestRelPath, StringComparer.OrdinalIgnoreCase))
             {
-                foreach (var r in f.SnapshotReferences())
+                foreach (AssetReference r in f.SnapshotReferences())
                 {
-                    var (kind, path) = f.SourceForMod(r.ModDisplayName);
+                    (string? kind, string? path) = f.SourceForMod(r.ModDisplayName);
                     sb.Append(Csv(f.DestRelPath)).Append(',')
                       .Append(Csv(r.Reason)).Append(',')
                       .Append(Csv(r.Referencer)).Append(',')
@@ -239,7 +251,7 @@ public static class AssetProvenanceDiag
         {
             lock (_lock)
             {
-                return _sourceByMod.TryGetValue(modDisplayName, out var s) ? s : (string.Empty, string.Empty);
+                return _sourceByMod.TryGetValue(modDisplayName, out (string Kind, string Path) s) ? s : (string.Empty, string.Empty);
             }
         }
 
@@ -337,7 +349,11 @@ public readonly struct AssetRequestContext
     /// <summary>Display identity for the target NPC (identifier if present, else FormKey).</summary>
     public string NpcDisplay()
     {
-        if (!string.IsNullOrEmpty(NpcIdentifier)) return NpcIdentifier!;
+        if (!string.IsNullOrEmpty(NpcIdentifier))
+        {
+            return NpcIdentifier!;
+        }
+
         return TargetNpc.IsNull ? "(unknown NPC)" : TargetNpc.ToString();
     }
 

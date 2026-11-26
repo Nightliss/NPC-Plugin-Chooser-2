@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services.SetupValidation;
@@ -48,7 +45,7 @@ public sealed class SetupValidatorsTests : IDisposable
     public void DataPath_GameFolderInsteadOfData_PointsAtDataSubfolder()
     {
         File("Stock Game", "Data", "Skyrim.esm");
-        var findings = SetupValidators.DataFolderPath(Path.Combine(_root, "Stock Game"));
+        List<SetupFinding> findings = SetupValidators.DataFolderPath(Path.Combine(_root, "Stock Game"));
         Errors(findings).Should().ContainSingle().Which.Message.Should().Contain(Path.Combine(_root, "Stock Game", "Data"));
     }
 
@@ -86,7 +83,7 @@ public sealed class SetupValidatorsTests : IDisposable
     public void GameVersion_MatchingExe_IsFine()
     {
         File("SE", "SkyrimSE.exe");
-        var findings = SetupValidators.GameVersion(SkyrimRelease.SkyrimSE, Path.Combine(_root, "SE"));
+        List<SetupFinding> findings = SetupValidators.GameVersion(SkyrimRelease.SkyrimSE, Path.Combine(_root, "SE"));
         Errors(findings).Should().BeEmpty();
         Warnings(findings).Should().BeEmpty();
     }
@@ -104,7 +101,7 @@ public sealed class SetupValidatorsTests : IDisposable
     public void ModsFolder_SingleModPicked_PointsAtParent()
     {
         File("MO2", "mods", "Some Mod", "SomeMod.esp");
-        var findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods", "Some Mod"), null, SetupModManager.MO2);
+        List<SetupFinding> findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods", "Some Mod"), null, SetupModManager.MO2);
         Errors(findings).Should().ContainSingle().Which.Message.Should().Contain(Path.Combine(_root, "MO2", "mods"));
     }
 
@@ -113,7 +110,7 @@ public sealed class SetupValidatorsTests : IDisposable
     {
         File("MO2", "ModOrganizer.ini");
         File("MO2", "mods", "Some Mod", "SomeMod.esp");
-        var findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods"), null, SetupModManager.MO2);
+        List<SetupFinding> findings = SetupValidators.ModsFolder(Path.Combine(_root, "MO2", "mods"), null, SetupModManager.MO2);
         Errors(findings).Should().BeEmpty();
         findings.Should().Contain(f => f.Message.Contains("Mod Organizer 2"));
     }
@@ -199,7 +196,7 @@ public sealed class SetupValidatorsTests : IDisposable
         File("Mugshots", "Mod A", "ModA.esp", "1.png");
         File("Mugshots", "Mod B", "ModB.esp", "1.png");
         Dir("mods", "mod a");
-        var findings = SetupValidators.MugshotsFolder(Path.Combine(_root, "Mugshots"), Path.Combine(_root, "mods"));
+        List<SetupFinding> findings = SetupValidators.MugshotsFolder(Path.Combine(_root, "Mugshots"), Path.Combine(_root, "mods"));
         Errors(findings).Should().BeEmpty();
         findings.Should().Contain(f => f.Message.StartsWith("1 of 2"));
     }
@@ -245,7 +242,7 @@ public sealed class SetupValidatorsTests : IDisposable
     public void Output_NewFolderInsideModsFolder_IsFine()
     {
         string mods = Dir("mods");
-        var findings = SetupValidators.OutputDirectory("NPC Output", mods, null, SetupModManager.MO2);
+        List<SetupFinding> findings = SetupValidators.OutputDirectory("NPC Output", mods, null, SetupModManager.MO2);
         Errors(findings).Should().BeEmpty();
         Warnings(findings).Should().BeEmpty();
     }

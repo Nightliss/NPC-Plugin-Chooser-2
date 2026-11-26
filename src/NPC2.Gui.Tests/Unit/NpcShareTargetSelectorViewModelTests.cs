@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using FluentAssertions;
-using Mutagen.Bethesda.Plugins;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -20,7 +19,7 @@ public class NpcShareTargetSelectorViewModelTests
 {
     private static NpcsMenuSelectionViewModel MakeNpc(string display, string editorId, string formKey)
     {
-        var npc = Reflect.Uninitialized<NpcsMenuSelectionViewModel>();
+        NpcsMenuSelectionViewModel npc = Reflect.Uninitialized<NpcsMenuSelectionViewModel>();
         Reflect.SetField(npc, "DisplayName", display);
         Reflect.SetField(npc, "NpcEditorId", editorId);
         Reflect.SetField(npc, "NpcFormKeyString", formKey);
@@ -34,7 +33,7 @@ public class NpcShareTargetSelectorViewModelTests
         List<NpcsMenuSelectionViewModel> pickable, NpcsMenuSelectionViewModel? excluded,
         string searchText, NpcSearchType searchType = NpcSearchType.Name)
     {
-        var vm = Reflect.Uninitialized<NpcShareTargetSelectorViewModel>();
+        NpcShareTargetSelectorViewModel vm = Reflect.Uninitialized<NpcShareTargetSelectorViewModel>();
         Reflect.SetField(vm, "_allNpcs", pickable);
         Reflect.SetField(vm, "_excludedNpc", excluded);
         Reflect.SetField(vm, "FilteredNpcs", new ObservableCollection<NpcsMenuSelectionViewModel>());
@@ -55,7 +54,7 @@ public class NpcShareTargetSelectorViewModelTests
     [Fact]
     public void ExcludedNpc_IsNotInTheList()
     {
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, string.Empty);
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, string.Empty);
 
         vm.FilteredNpcs.Should().ContainSingle().Which.Should().BeSameAs(Amalee);
     }
@@ -65,7 +64,7 @@ public class NpcShareTargetSelectorViewModelTests
     [Fact]
     public void SearchMatchingOnlyTheExcludedNpc_ExplainsWhyTheListIsEmpty()
     {
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "Lydia");
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "Lydia");
 
         vm.HasExclusionNote.Should().BeTrue();
         vm.ExclusionNote.Should().Contain("Lydia").And.Contain("cannot be shared with itself");
@@ -76,7 +75,7 @@ public class NpcShareTargetSelectorViewModelTests
     {
         // "a" matches both Amalee (listed) and Lydia (excluded): the list isn't empty, so there
         // is nothing to explain.
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "a");
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "a");
 
         vm.FilteredNpcs.Should().ContainSingle().Which.Should().BeSameAs(Amalee);
         vm.HasExclusionNote.Should().BeFalse();
@@ -87,7 +86,7 @@ public class NpcShareTargetSelectorViewModelTests
     public void SearchMatchingNothingAtAll_StaysSilent()
     {
         // An empty list here is the user's own search miss, not the exclusion's doing.
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "Nobody");
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "Nobody");
 
         vm.FilteredNpcs.Should().BeEmpty();
         vm.HasExclusionNote.Should().BeFalse();
@@ -96,7 +95,7 @@ public class NpcShareTargetSelectorViewModelTests
     [Fact]
     public void NoExclusion_NeverShowsTheNote()
     {
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee, Lydia }, null, "Lydia");
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee, Lydia }, null, "Lydia");
 
         vm.FilteredNpcs.Should().ContainSingle().Which.Should().BeSameAs(Lydia);
         vm.HasExclusionNote.Should().BeFalse();
@@ -109,7 +108,7 @@ public class NpcShareTargetSelectorViewModelTests
     [InlineData(NpcSearchType.FormKey, "0A2C94")]
     public void NoteAppearsForEverySearchType(NpcSearchType searchType, string searchText)
     {
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, searchText, searchType);
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, searchText, searchType);
 
         vm.FilteredNpcs.Should().BeEmpty();
         vm.HasExclusionNote.Should().BeTrue();
@@ -119,7 +118,7 @@ public class NpcShareTargetSelectorViewModelTests
     public void NoteDoesNotAppear_WhenTheSearchTypeDoesNotMatchTheExcludedNpc()
     {
         // The FormKey search text matches nothing at all, including the excluded NPC.
-        var vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "Lydia",
+        NpcShareTargetSelectorViewModel vm = MakeSelector(new List<NpcsMenuSelectionViewModel> { Amalee }, Lydia, "Lydia",
             NpcSearchType.FormKey);
 
         vm.FilteredNpcs.Should().BeEmpty();

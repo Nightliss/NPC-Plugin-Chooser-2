@@ -1,39 +1,31 @@
-﻿using System.Collections.ObjectModel;
-using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows;
 using System.IO;
 using System.Reactive;
-using SkyRender;
-using SkyRender.Character;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Media;
-using Microsoft.Win32;
 using Microsoft.WindowsAPICodePack.Dialogs;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
-using Mutagen.Bethesda.Plugins.Order;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
 using Newtonsoft.Json;
 using Noggog; // For IsNullOrWhitespace
-using NPC2.Core.Services;
-using NPC2.Gui.Services;
-using NPC2.Core.Services.CharacterViewerHost;
-using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Services.SetupValidation;
-using NPC2.Gui.ViewModels.SetupWizard;
 using NPC2.Core.Models;
-using NPC2.Gui.Views;
+using NPC2.Core.Services;
+using NPC2.Core.Services.SetupValidation;
+using NPC2.Gui.Services;
+using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Themes;
+using NPC2.Gui.ViewModels.SetupWizard;
+using NPC2.Gui.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SkyRender;
 using Splat;
 
 namespace NPC2.Gui.ViewModels;
@@ -117,10 +109,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     [Reactive] public bool FilterByActiveModsMO2 { get; set; }
     [Reactive] public string MO2ModlistPath { get; set; }
     [Reactive] public SkyrimRelease SkyrimRelease { get; set; }
-    
+
     // --- NEW: Mugshot Fallback Properties ---
     [Reactive] public bool UseFaceFinderFallback { get; set; }
-    [Reactive] public bool CacheFaceFinderImages { get; set; } 
+    [Reactive] public bool CacheFaceFinderImages { get; set; }
     [Reactive] public bool LogFaceFinderRequests { get; set; }
     [Reactive] public bool UsePortraitCreatorFallback { get; set; }
     [Reactive] public bool EnableLiveTilesOnSelection { get; set; }
@@ -266,9 +258,9 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     /// </summary>
     public void RefreshMugshotGenerationModOptions()
     {
-        var previousSelection = SelectedMugshotGenerationMod;
+        string previousSelection = SelectedMugshotGenerationMod;
 
-        var dataModNames = _lazyModListVM.IsValueCreated
+        List<string> dataModNames = _lazyModListVM.IsValueCreated
             ? _lazyModListVM.Value.AllModSettings
                 .Where(m => !m.IsMugshotOnlyEntry
                             && m.NpcFormKeysToDisplayName != null
@@ -282,7 +274,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
         MugshotGenerationModOptions.Clear();
         MugshotGenerationModOptions.Add(AllMugshotModsOption);
-        foreach (var name in dataModNames)
+        foreach (string name in dataModNames)
         {
             MugshotGenerationModOptions.Add(name);
         }
@@ -520,7 +512,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     [Reactive] public bool GroupSameNameNpcsInList { get; set; }
     [Reactive] public bool HideInheritingTemplatedNpcs { get; set; }
     public IEnumerable<TemplateIconPosition> TemplateIconPositions { get; } = Enum.GetValues(typeof(TemplateIconPosition)).Cast<TemplateIconPosition>();
-    
+
     [Reactive] public bool LogActivity { get; set; }
     [Reactive] public bool LogStartup { get; set; }
     [Reactive] public bool LogRecordProvenance { get; set; }
@@ -719,7 +711,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         MO2ModlistPath = _model.MO2ModlistPath;
 
         // --- NEW: Mugshot Fallback Initialization ---
-        
+
         UseFaceFinderFallback = _model.UseFaceFinderFallback;
         CacheFaceFinderImages = _model.CacheFaceFinderImages;
         LogFaceFinderRequests = _model.LogFaceFinderRequests;
@@ -731,7 +723,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         // Seed the priority-list VMs from the persisted order. LoadSettings
         // back-fills missing entries, so the model list is guaranteed to
         // contain all three sources at this point.
-        foreach (var src in _model.MugshotSourcePriority)
+        foreach (MugshotSourceType src in _model.MugshotSourcePriority)
         {
             MugshotSourcePriority.Add(new MugshotSourcePriorityItemViewModel(src));
         }
@@ -813,7 +805,11 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         AutoUpdateMugshotsWithMissingOutfitAssets = _model.AutoUpdateMugshotsWithMissingOutfitAssets;
         AssetValidatedMugshotsOnly = _model.AssetValidatedMugshotsOnly;
         MugshotBackgroundColor = new SolidColorBrush(_model.MugshotBackgroundColor.ToWpf());
-        if (MugshotBackgroundColor.CanFreeze) MugshotBackgroundColor.Freeze(); // Good practice
+        if (MugshotBackgroundColor.CanFreeze)
+        {
+            MugshotBackgroundColor.Freeze(); // Good practice
+        }
+
         DefaultLightingJsonString = _model.DefaultLightingJsonString;
         EnableNormalMapHack = _model.EnableNormalMapHack;
         UseModdedFallbackTextures = _model.UseModdedFallbackTextures;
@@ -830,7 +826,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         ImageXRes = _model.ImageXRes;
         ImageYRes = _model.ImageYRes;
         SelectedMugshotSearchModePC = MugshotSearchMode.Fast;
-        
+
         OutputDirectory = _model.OutputDirectory;
         SelectedOutputBackend = _model.OutputBackend;
         SelectedRecastMode = _model.RecastMode;
@@ -880,26 +876,53 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         FaceGenHighlightCriterion = _model.FaceGenHighlightCriterion;
         FaceGenHighlightThreshold = _model.FaceGenHighlightThreshold;
         FaceGenHighlightColor = new SolidColorBrush(_model.FaceGenHighlightColor.ToWpf());
-        if (FaceGenHighlightColor.CanFreeze) FaceGenHighlightColor.Freeze();
+        if (FaceGenHighlightColor.CanFreeze)
+        {
+            FaceGenHighlightColor.Freeze();
+        }
+
         FaceGenNoHighlightColor = new SolidColorBrush(_model.FaceGenNoHighlightColor.ToWpf());
-        if (FaceGenNoHighlightColor.CanFreeze) FaceGenNoHighlightColor.Freeze();
+        if (FaceGenNoHighlightColor.CanFreeze)
+        {
+            FaceGenNoHighlightColor.Freeze();
+        }
+
         FaceGenSpectrumLowColor = new SolidColorBrush(_model.FaceGenSpectrumLowColor.ToWpf());
-        if (FaceGenSpectrumLowColor.CanFreeze) FaceGenSpectrumLowColor.Freeze();
+        if (FaceGenSpectrumLowColor.CanFreeze)
+        {
+            FaceGenSpectrumLowColor.Freeze();
+        }
+
         FaceGenSpectrumMidColor = new SolidColorBrush(_model.FaceGenSpectrumMidColor.ToWpf());
-        if (FaceGenSpectrumMidColor.CanFreeze) FaceGenSpectrumMidColor.Freeze();
+        if (FaceGenSpectrumMidColor.CanFreeze)
+        {
+            FaceGenSpectrumMidColor.Freeze();
+        }
+
         FaceGenSpectrumHighColor = new SolidColorBrush(_model.FaceGenSpectrumHighColor.ToWpf());
-        if (FaceGenSpectrumHighColor.CanFreeze) FaceGenSpectrumHighColor.Freeze();
+        if (FaceGenSpectrumHighColor.CanFreeze)
+        {
+            FaceGenSpectrumHighColor.Freeze();
+        }
+
         IsSpectrumMode = _model.FaceGenHighlightCriterion == FaceGenHighlightCriterion.Spectrum;
 
         // Populate available themes from the Themes folder
-        foreach (var theme in ThemeManager.GetAvailableThemes())
+        foreach (string theme in ThemeManager.GetAvailableThemes())
+        {
             AvailableThemes.Add(theme);
+        }
 
         // Resolve saved theme: prefer ThemeName, fall back to IsDarkMode for backward compatibility
         if (!string.IsNullOrEmpty(_model.ThemeName) && AvailableThemes.Contains(_model.ThemeName))
+        {
             SelectedThemeName = _model.ThemeName;
+        }
         else if (AvailableThemes.Count > 0)
+        {
             SelectedThemeName = _model.IsDarkMode ? "Dark" : "Light";
+        }
+
         SelectedTabStyle = _model.TabStyle;
         SelectedNpcSelectionIndicator = _model.NpcSelectionIndicator;
         AutoAdvanceAfterSelection = _model.AutoAdvanceAfterSelection;
@@ -913,7 +936,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         GroupTemplatedNpcsInList = _model.GroupTemplatedNpcsInList;
         GroupSameNameNpcsInList = _model.GroupSameNameNpcsInList;
         HideInheritingTemplatedNpcs = _model.HideInheritingTemplatedNpcs;
-        
+
         LogActivity = _model.LogActivity;
         LogStartup = _model.LogStartup;
         LogRecordProvenance = _model.LogRecordProvenance;
@@ -929,10 +952,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 .Select(kvp => new CachedNonAppearanceModEntry(
                     kvp.Key,
                     kvp.Value,
-                    _model.CachedMissingMasterMods.TryGetValue(kvp.Key, out var missing) ? missing : null)));
+                    _model.CachedMissingMasterMods.TryGetValue(kvp.Key, out List<string>? missing) ? missing : null)));
 
         // Initialize the ignored mods collection from the model.
-        foreach (var path in _model.IgnoredMods.OrderBy(p => Path.GetFileName(p) ?? p, StringComparer.OrdinalIgnoreCase))
+        foreach (string? path in _model.IgnoredMods.OrderBy(p => Path.GetFileName(p) ?? p, StringComparer.OrdinalIgnoreCase))
         {
             IgnoredMods.Add(path);
         }
@@ -992,13 +1015,16 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .DisposeWith(_disposables);
         RemoveCachedModCommand = ReactiveCommand.Create<string>(path =>
         {
-            if (string.IsNullOrWhiteSpace(path)) return;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
 
             // Remove from both underlying dictionaries
             _model.CachedNonAppearanceMods.Remove(path);
             _model.CachedMissingMasterMods.Remove(path);
 
-            var itemToRemove = CachedNonAppearanceMods.FirstOrDefault(e => e.Path == path);
+            CachedNonAppearanceModEntry? itemToRemove = CachedNonAppearanceMods.FirstOrDefault(e => e.Path == path);
             if (itemToRemove != null)
             {
                 CachedNonAppearanceMods.Remove(itemToRemove);
@@ -1015,7 +1041,11 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         AddIgnoredModCommand = ReactiveCommand.Create(AddIgnoredMod).DisposeWith(_disposables);
         RemoveIgnoredModCommand = ReactiveCommand.Create<string>(path =>
         {
-            if (string.IsNullOrWhiteSpace(path)) return;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
+
             _model.IgnoredMods.Remove(path);
             IgnoredMods.Remove(path);
             FilteredIgnoredMods.Remove(path);
@@ -1046,8 +1076,8 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         BatchDownloadFaceFinderMugshotsCommand.ThrownExceptions
             .Subscribe(ex => ScrollableMessageBox.ShowError($"Error downloading FaceFinder mugshots: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
-        
-        ShowFullEnvironmentErrorCommand = ReactiveCommand.Create(() => 
+
+        ShowFullEnvironmentErrorCommand = ReactiveCommand.Create(() =>
             ScrollableMessageBox.ShowError(EnvironmentErrorText, "Environment Error")).DisposeWith(_disposables);
 
         // Property subscriptions (as before, ensure .Skip(1) where appropriate if values are set above)
@@ -1092,7 +1122,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         // --- NEW: Subscriptions for Mugshot Settings ---
         this.WhenAnyValue(x => x.UseFaceFinderFallback).Skip(1)
             .Subscribe(b => _model.UseFaceFinderFallback = b).DisposeWith(_disposables);
-        this.WhenAnyValue(x => x.CacheFaceFinderImages).Skip(1) 
+        this.WhenAnyValue(x => x.CacheFaceFinderImages).Skip(1)
             .Subscribe(b => _model.CacheFaceFinderImages = b).DisposeWith(_disposables);
         this.WhenAnyValue(x => x.LogFaceFinderRequests).Skip(1)
             .Subscribe(b => _model.LogFaceFinderRequests = b).DisposeWith(_disposables);
@@ -1245,7 +1275,11 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         this.WhenAnyValue(x => x.InternalBackgroundColor).Skip(1)
             .Subscribe(brush =>
             {
-                if (brush == null) return;
+                if (brush == null)
+                {
+                    return;
+                }
+
                 _model.InternalMugshot.BackgroundR = brush.Color.R;
                 _model.InternalMugshot.BackgroundG = brush.Color.G;
                 _model.InternalMugshot.BackgroundB = brush.Color.B;
@@ -1311,7 +1345,9 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 _model.TemplateHandlingMode = m;
                 // The NPC list's red template-conflict marks depend on the mode.
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.RecalculateAllAppModTemplateIndicators();
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SelectedDefaultWigHandlingMode).Skip(1)
@@ -1333,9 +1369,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .Buffer(2, 1)
             .Subscribe(pair =>
             {
-                var previous = pair[0];
-                var current = pair[1];
-                if (current == previous || SuppressPopupWarnings) return;
+                WigHandlingMode previous = pair[0];
+                WigHandlingMode current = pair[1];
+                if (current == previous || SuppressPopupWarnings)
+                {
+                    return;
+                }
 
                 string warning;
                 string title;
@@ -1398,40 +1437,50 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             {
                 _model.ShowTemplateStatusInList = b;
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.ShowTemplateStatusInList = b;
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.TemplateIconPosition).Skip(1).Subscribe(p =>
             {
                 _model.TemplateIconPosition = p;
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.TemplateIconPosition = p;
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.GroupTemplatedNpcsInList).Skip(1).Subscribe(b =>
             {
                 _model.GroupTemplatedNpcsInList = b;
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.GroupTemplatedNpcsInList = b;
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.GroupSameNameNpcsInList).Skip(1).Subscribe(b =>
             {
                 _model.GroupSameNameNpcsInList = b;
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.GroupSameNameNpcsInList = b;
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.HideInheritingTemplatedNpcs).Skip(1).Subscribe(b =>
             {
                 _model.HideInheritingTemplatedNpcs = b;
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.HideInheritingTemplatedNpcs = b;
+                }
             })
             .DisposeWith(_disposables);
 
         // Combine all display setting changes into a single observable to trigger updates
-        var npcDisplaySettingsChanged = Observable.Merge(
+        IObservable<Unit> npcDisplaySettingsChanged = Observable.Merge(
             this.WhenAnyValue(x => x.ShowNpcNameInList).Select(_ => Unit.Default),
             this.WhenAnyValue(x => x.ShowNpcEditorIdInList).Select(_ => Unit.Default),
             this.WhenAnyValue(x => x.ShowNpcFormKeyInList).Select(_ => Unit.Default),
@@ -1465,10 +1514,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 }
             })
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.FixGarbledText)
             .Skip(1)
-            .Subscribe(x => 
+            .Subscribe(x =>
             {
                 _model.FixGarbledText = x;
                 if (_lazyNpcSelectionBar.IsValueCreated)
@@ -1482,7 +1531,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .Skip(1)
             .Subscribe(b => _model.SuppressPopupWarnings = b)
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.LogActivity)
             .Skip(1)
             .Subscribe(b => _model.LogActivity = b)
@@ -1560,7 +1609,9 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             {
                 _model.NpcSelectionIndicator = indicator;
                 if (_lazyNpcSelectionBar.IsValueCreated)
+                {
                     _lazyNpcSelectionBar.Value.NpcSelectionIndicator = indicator;
+                }
             })
             .DisposeWith(_disposables);
 
@@ -1651,9 +1702,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .Buffer(2, 1)
             .Subscribe(pair =>
             {
-                var previous = pair[0];
-                var current = pair[1];
-                if (current == previous) return;
+                OutputBackend previous = pair[0];
+                OutputBackend current = pair[1];
+                if (current == previous)
+                {
+                    return;
+                }
 
                 if (current == OutputBackend.SkyPatcher)
                 {
@@ -1720,7 +1774,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
 
         // Consolidate all environment update logic into a single, throttled subscription.
-        var gameEnvironmentChanged = Observable.Merge(
+        IObservable<Unit> gameEnvironmentChanged = Observable.Merge(
             this.WhenAnyValue(x => x.SkyrimRelease).Select(_ => Unit.Default),
             this.WhenAnyValue(x => x.SkyrimGamePath).Select(_ => Unit.Default),
             this.WhenAnyValue(x => x.TargetPluginName).Select(_ => Unit.Default));
@@ -1778,13 +1832,13 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(availablePlugins =>
             {
-                var currentUISelctions = ExclusionSelectorViewModel.SaveToModel(); // Save current UI state
+                List<ModKey> currentUISelctions = ExclusionSelectorViewModel.SaveToModel(); // Save current UI state
                 ExclusionSelectorViewModel.LoadFromModel(availablePlugins, currentUISelctions,
                     _environmentStateProvider?.LoadOrder?.ListedOrder?.Select(x => x.ModKey).ToList() ??
                     new List<ModKey>()); // Reload with new available, preserving selections
 
                 // ADDED: Do the same for the new selector
-                var currentLoadOrderExclusionSelections =
+                List<ModKey> currentLoadOrderExclusionSelections =
                     ImportFromLoadOrderExclusionSelectorViewModel.SaveToModel();
                 ImportFromLoadOrderExclusionSelectorViewModel.LoadFromModel(availablePlugins,
                     currentLoadOrderExclusionSelections,
@@ -1841,7 +1895,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
             _disposables.Add(d);
         });
-        
+
         this.WhenAnyValue(x => x.MugshotBackgroundColor).Skip(1)
             .Subscribe(brush => _model.MugshotBackgroundColor = brush.Color.ToRgba())
             .DisposeWith(_disposables);
@@ -1983,8 +2037,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
     private void ApplyEnvironmentTargetNow()
     {
-        var target = (SkyrimRelease, SkyrimGamePath, TargetPluginName);
-        if (_appliedEnvironmentTarget == target) return;
+        (SkyrimRelease SkyrimRelease, string SkyrimGamePath, string TargetPluginName) target = (SkyrimRelease, SkyrimGamePath, TargetPluginName);
+        if (_appliedEnvironmentTarget == target)
+        {
+            return;
+        }
+
         _appliedEnvironmentTarget = target;
 
         // 1. Update the model to persist the new settings
@@ -2002,8 +2060,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     // resolved load order before Mutagen maps them (preventing a self-inflicted file lock on re-runs).
     private string? ResolveOutputModFolderForEnv()
     {
-        var outDir = _model?.OutputDirectory;
-        if (string.IsNullOrWhiteSpace(outDir)) return null;
+        string? outDir = _model?.OutputDirectory;
+        if (string.IsNullOrWhiteSpace(outDir))
+        {
+            return null;
+        }
+
         return Path.IsPathRooted(outDir)
             ? outDir
             : Path.Combine(_model?.ModsFolder ?? string.Empty, outDir);
@@ -2021,7 +2083,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
     public static Settings LoadSettings()
     {
-        var settings = SettingsLoader.Load(
+        Settings settings = SettingsLoader.Load(
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json"), out bool isFreshInstall);
         IsFreshInstall = isFreshInstall;
         return settings;
@@ -2049,7 +2111,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     /// would still display the old values until the next app restart.</summary>
     private void RefreshInternalFromModel()
     {
-        var c = _model.InternalMugshot;
+        InternalMugshotSettings c = _model.InternalMugshot;
         InternalCameraMode = c.CameraMode;
         InternalHeadTopFraction = c.HeadTopFraction;
         InternalHeadBottomFraction = c.HeadBottomFraction;
@@ -2077,7 +2139,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     /// TryXxxAsync branch.</summary>
     private void RefreshMugshotSourceEnabledStates()
     {
-        foreach (var item in MugshotSourcePriority)
+        foreach (MugshotSourcePriorityItemViewModel item in MugshotSourcePriority)
         {
             switch (item.Source)
             {
@@ -2138,7 +2200,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
             FileName = $"NPC2 Settings Backup {DateTime.Now:yyyy-MM-dd HHmm}.json"
         };
-        if (dialog.ShowDialog() != true) return;
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
 
         // Save first so the backup holds the current state (groups, selections, mod settings),
         // not whatever the last throttled autosave wrote.
@@ -2161,9 +2226,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             Title = "Restore NPC2 Settings",
             Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*"
         };
-        if (dialog.ShowDialog() != true) return;
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
 
-        var restored = JSONhandler<Settings>.LoadJSONFile(dialog.FileName, out bool ok, out string error);
+        Settings? restored = JSONhandler<Settings>.LoadJSONFile(dialog.FileName, out bool ok, out string error);
         if (!ok || restored == null)
         {
             ScrollableMessageBox.ShowError(
@@ -2176,7 +2244,9 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 $"{dialog.FileName}\n\nNPC2 will close afterwards; start it again to load them. " +
                 "Your current settings are kept as Settings.json.bak. Continue?",
                 "Restore Settings"))
+        {
             return;
+        }
 
         try
         {
@@ -2196,7 +2266,11 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
     public void SaveSettings()
     {
-        if (SuppressSettingsSaves) return;
+        if (SuppressSettingsSaves)
+        {
+            return;
+        }
+
         BsaContentsDiag.Log($"SaveSettings ENTER — env.Status={_environmentStateProvider.Status} _model.ModSettings.Count={_model.ModSettings.Count}");
         if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)
         {
@@ -2245,7 +2319,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             InitialDirectory = GetSafeInitialDirectory(ModsFolder)
         };
 
-        if (dialog.ShowDialog() != CommonFileDialogResult.Ok) return;
+        if (dialog.ShowDialog() != CommonFileDialogResult.Ok)
+        {
+            return;
+        }
 
         await ApplyModsFolderAsync(dialog.FileName);
     }
@@ -2290,12 +2367,19 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         // Resolve the owner before constructing the window: when Application.MainWindow is null (it
         // can be, after the splash screen closes), WPF adopts the first new Window as MainWindow, so
         // reading it afterwards returns the wizard itself and setting Owner to it throws.
-        var owner = System.Windows.Application.Current.Windows.OfType<System.Windows.Window>()
+        Window owner = System.Windows.Application.Current.Windows.OfType<System.Windows.Window>()
                         .FirstOrDefault(w => w.IsActive)
                     ?? System.Windows.Application.Current.MainWindow;
         var window = new SetupWizardWindow(wizard);
-        if (owner != null && owner != window) window.Owner = owner;
-        if (window.ShowDialog() != true) return;
+        if (owner != null && owner != window)
+        {
+            window.Owner = owner;
+        }
+
+        if (window.ShowDialog() != true)
+        {
+            return;
+        }
 
         await ApplySetupWizardAsync(wizard.ToDraft());
     }
@@ -2335,10 +2419,18 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             AutogenMugshotsFolder = string.IsNullOrWhiteSpace(d.AutogenMugshotsFolder)
                 ? Settings.GetDefaultAutogenMugshotsFolder()
                 : d.AutogenMugshotsFolder;
-            if (d.UseCuratedMugshots) MugshotsFolder = d.MugshotsFolder;
+            if (d.UseCuratedMugshots)
+            {
+                MugshotsFolder = d.MugshotsFolder;
+            }
+
             MoveUnchosenMugshotSourcesLast(d);
 
-            if (filterChanged) _suppressNextActiveModsFilterOffer = true;
+            if (filterChanged)
+            {
+                _suppressNextActiveModsFilterOffer = true;
+            }
+
             FilterByActiveModsMO2 = d.FilterByActiveModsMO2;
             MO2ModlistPath = d.MO2ModlistPath;
 
@@ -2355,9 +2447,18 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             SuppressPopupWarnings = suppressPopups;
         }
 
-        if (modsFolderChanged) await ApplyModsFolderAsync(d.ModsFolder);
-        else if (filterChanged) await ReapplyActiveModsFilterAsync();
-        else if (mugshotsChanged) await RelinkMugshotsAsync();
+        if (modsFolderChanged)
+        {
+            await ApplyModsFolderAsync(d.ModsFolder);
+        }
+        else if (filterChanged)
+        {
+            await ReapplyActiveModsFilterAsync();
+        }
+        else if (mugshotsChanged)
+        {
+            await RelinkMugshotsAsync();
+        }
 
         RequestThrottledSave();
     }
@@ -2383,7 +2484,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         for (int target = 0; target < desired.Count; target++)
         {
             int index = MugshotSourcePriority.ToList().FindIndex(i => i.Source == desired[target]);
-            if (index != target) MugshotSourcePriority.Move(index, target);
+            if (index != target)
+            {
+                MugshotSourcePriority.Move(index, target);
+            }
         }
     }
 
@@ -2414,7 +2518,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             //
 
             _lazyMainWindowVm.Value.IsLoadingFolders = true;
-            var footerMsg = "First time analyzing mods folder. Subsequent runs will be faster.";
+            string footerMsg = "First time analyzing mods folder. Subsequent runs will be faster.";
             splashScreen = SplashScreenViewModel.InitializeAndShow(App.ProgramVersion, footerMessage: footerMsg);
 
             // *** FIX: Removed the incorrect Task.Run wrapper. ***
@@ -2498,10 +2602,20 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             _suppressNextActiveModsFilterOffer = false;
             return;
         }
-        if (_reapplyingActiveModsFilter || !_lazyModListVM.IsValueCreated) return;
-        if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid) return;
+        if (_reapplyingActiveModsFilter || !_lazyModListVM.IsValueCreated)
+        {
+            return;
+        }
+
+        if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)
+        {
+            return;
+        }
         // Filter on but no usable file: nothing to apply yet (the user may be about to pick one).
-        if (FilterByActiveModsMO2 && (string.IsNullOrWhiteSpace(MO2ModlistPath) || !File.Exists(MO2ModlistPath))) return;
+        if (FilterByActiveModsMO2 && (string.IsNullOrWhiteSpace(MO2ModlistPath) || !File.Exists(MO2ModlistPath)))
+        {
+            return;
+        }
 
         string what = FilterByActiveModsMO2
             ? "hide mods that are disabled in your modlist.txt"
@@ -2511,14 +2625,20 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 "Your NPC selections and per-mod settings are kept, including those of hidden mods. " +
                 "If you choose No, the change takes effect the next time N.P.C.2 starts.",
                 "Apply Active Mods Filter"))
+        {
             return;
+        }
 
         await ReapplyActiveModsFilterAsync();
     }
 
     private async Task ReapplyActiveModsFilterAsync()
     {
-        if (_reapplyingActiveModsFilter || !_lazyModListVM.IsValueCreated) return;
+        if (_reapplyingActiveModsFilter || !_lazyModListVM.IsValueCreated)
+        {
+            return;
+        }
+
         _reapplyingActiveModsFilter = true;
         SplashScreenViewModel? splashScreen = null;
         try
@@ -2584,7 +2704,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             InitialDirectory = GetSafeInitialDirectory(MugshotsFolder)
         };
 
-        if (dialog.ShowDialog() != CommonFileDialogResult.Ok) return;
+        if (dialog.ShowDialog() != CommonFileDialogResult.Ok)
+        {
+            return;
+        }
 
         MugshotsFolder = dialog.FileName;
         await RelinkMugshotsAsync();
@@ -2692,7 +2815,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         // Final fallback if neither preferred nor specific fallback exists
         return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     }
-    
+
     private void OpenModLinkerWindow()
     {
         var linkerViewModel = new ModFaceFinderLinkerViewModel(_model, new FaceFinderClient(_model, _eventLogger), _lazyModListVM.Value);
@@ -2722,8 +2845,8 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         var progressVM = new ProgressWindowViewModel
         {
             Title = "Scanning Mugshots",
-            StatusMessage = SelectedMugshotSearchModeFF == MugshotSearchMode.Fast 
-                ? "Checking cached FaceFinder images..." 
+            StatusMessage = SelectedMugshotSearchModeFF == MugshotSearchMode.Fast
+                ? "Checking cached FaceFinder images..."
                 : "Counting cached FaceFinder images...",
             IsIndeterminate = SelectedMugshotSearchModeFF == MugshotSearchMode.Fast
         };
@@ -2736,7 +2859,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         // Try to set the owner, but don't fail if we can't
         try
         {
-            var mainWindow = Application.Current.MainWindow;
+            Window mainWindow = Application.Current.MainWindow;
             if (mainWindow != null && mainWindow != progressWindow)
             {
                 progressWindow.Owner = mainWindow;
@@ -2752,7 +2875,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         try
         {
             // Declare cachedFiles outside the if/else to ensure it's always initialized
-            List<string> cachedFiles = new List<string>();
+            var cachedFiles = new List<string>();
             int cachedCount = 0;
 
             if (SelectedMugshotSearchModeFF == MugshotSearchMode.Fast)
@@ -2774,7 +2897,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                     {
                         Application.Current.Dispatcher.Invoke(() =>
                         {
-                            foreach (var file in nonExistentFiles)
+                            foreach (string? file in nonExistentFiles)
                             {
                                 _model.CachedFaceFinderPaths.Remove(file);
                             }
@@ -2796,7 +2919,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 var allMugshotFolders = new List<(ModSettingViewModel modSetting, string folder)>();
 
                 // Collect all folders
-                foreach (var modSetting in modSettings)
+                foreach (ModSettingViewModel? modSetting in modSettings)
                 {
                     if (progressVM.IsCancellationRequested)
                     {
@@ -2804,10 +2927,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                         return;
                     }
 
-                    foreach (var mugshotFolder in modSetting.MugShotFolderPaths)
+                    foreach (string mugshotFolder in modSetting.MugShotFolderPaths)
                     {
                         if (string.IsNullOrWhiteSpace(mugshotFolder) || !Directory.Exists(mugshotFolder))
+                        {
                             continue;
+                        }
 
                         allMugshotFolders.Add((modSetting, mugshotFolder));
                     }
@@ -2829,32 +2954,36 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
                 await Task.Run(() =>
                 {
-                    foreach (var (modSetting, mugshotFolder) in allMugshotFolders)
+                    foreach ((ModSettingViewModel? modSetting, string? mugshotFolder) in allMugshotFolders)
                     {
                         if (progressVM.IsCancellationRequested)
+                        {
                             return;
+                        }
 
                         try
                         {
-                            var imageFiles = Directory.EnumerateFiles(mugshotFolder, "*.*", SearchOption.AllDirectories)
+                            IEnumerable<string> imageFiles = Directory.EnumerateFiles(mugshotFolder, "*.*", SearchOption.AllDirectories)
                                 .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
                                            f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
                                            f.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase));
 
-                            foreach (var imageFile in imageFiles)
+                            foreach (string? imageFile in imageFiles)
                             {
                                 if (progressVM.IsCancellationRequested)
+                                {
                                     return;
+                                }
 
                                 // Check if this is a FaceFinder cached image
-                                var metadataPath = imageFile + FaceFinderClient.MetadataFileExtension;
+                                string metadataPath = imageFile + FaceFinderClient.MetadataFileExtension;
                                 if (File.Exists(metadataPath))
                                 {
                                     try
                                     {
-                                        var metadataJson = File.ReadAllText(metadataPath);
-                                        var metadata = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(metadataJson);
-                                        
+                                        string metadataJson = File.ReadAllText(metadataPath);
+                                        FaceFinderClient.FaceFinderMetadata? metadata = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(metadataJson);
+
                                         if (metadata?.Source == "FaceFinder")
                                         {
                                             cachedFiles.Add(imageFile);
@@ -2916,10 +3045,10 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             messageBuilder.AppendLine("═══════════════════════════════════════════════════════════");
             messageBuilder.AppendLine();
 
-            foreach (var folderGroup in filesByFolder)
+            foreach (KeyValuePair<string, List<string>> folderGroup in filesByFolder)
             {
                 messageBuilder.AppendLine($"📁 {folderGroup.Key}");
-                foreach (var file in folderGroup.Value)
+                foreach (string? file in folderGroup.Value)
                 {
                     messageBuilder.AppendLine($"   • {Path.GetFileName(file)}");
                 }
@@ -2953,7 +3082,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             // Try to set the owner, but don't fail if we can't
             try
             {
-                var mainWindow = Application.Current.MainWindow;
+                Window mainWindow = Application.Current.MainWindow;
                 if (mainWindow != null && mainWindow != progressWindow)
                 {
                     progressWindow.Owner = mainWindow;
@@ -2972,15 +3101,17 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
             await Task.Run(() =>
             {
-                foreach (var imageFile in cachedFiles)
+                foreach (string imageFile in cachedFiles)
                 {
                     if (progressVM.IsCancellationRequested)
+                    {
                         return;
+                    }
 
                     try
                     {
                         // Find which mod setting this file belongs to
-                        var mugshotFolder = modSettings
+                        ModSettingViewModel mugshotFolder = modSettings
                             .SelectMany(ms => ms.MugShotFolderPaths.Select(folder => (ms, folder)))
                             .FirstOrDefault(x => imageFile.StartsWith(x.folder, StringComparison.OrdinalIgnoreCase))
                             .ms;
@@ -2990,7 +3121,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                         deletedCount++;
 
                         // Delete the metadata file
-                        var metadataPath = imageFile + FaceFinderClient.MetadataFileExtension;
+                        string metadataPath = imageFile + FaceFinderClient.MetadataFileExtension;
                         if (File.Exists(metadataPath))
                         {
                             File.Delete(metadataPath);
@@ -3008,12 +3139,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                         // Clean up empty parent directories
                         if (mugshotFolder != null)
                         {
-                            var correspondingFolder = mugshotFolder.MugShotFolderPaths
+                            string? correspondingFolder = mugshotFolder.MugShotFolderPaths
                                 .FirstOrDefault(f => imageFile.StartsWith(f, StringComparison.OrdinalIgnoreCase));
 
                             if (correspondingFolder != null)
                             {
-                                var parentDir = Path.GetDirectoryName(imageFile);
+                                string? parentDir = Path.GetDirectoryName(imageFile);
                                 while (parentDir != null &&
                                        !parentDir.Equals(correspondingFolder, StringComparison.OrdinalIgnoreCase) &&
                                        Directory.Exists(parentDir) &&
@@ -3086,12 +3217,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 // Update mod settings on the UI thread
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    foreach (var kvp in emptyFoldersToRemove)
+                    foreach (KeyValuePair<ModSettingViewModel, List<string>> kvp in emptyFoldersToRemove)
                     {
-                        var modSetting = kvp.Key;
-                        var foldersToRemove = kvp.Value;
+                        ModSettingViewModel modSetting = kvp.Key;
+                        List<string> foldersToRemove = kvp.Value;
 
-                        foreach (var folder in foldersToRemove)
+                        foreach (string folder in foldersToRemove)
                         {
                             if (modSetting.MugShotFolderPaths.Contains(folder))
                             {
@@ -3163,19 +3294,19 @@ Options:
         ScrollableMessageBox.Show(helpText, "Override Handling Mode Information");
     }
 
-// --- NEW: Method to launch the color picker dialog ---
+    // --- NEW: Method to launch the color picker dialog ---
     private void SelectBackgroundColor()
     {
         // Note: This requires adding a reference to System.Windows.Forms.dll in your project
         var dialog = new System.Windows.Forms.ColorDialog();
 
         // Set initial color from the view model
-        var initialColor = MugshotBackgroundColor.Color;
+        Color initialColor = MugshotBackgroundColor.Color;
         dialog.Color = System.Drawing.Color.FromArgb(initialColor.A, initialColor.R, initialColor.G, initialColor.B);
 
         if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
         {
-            var newColor = dialog.Color;
+            System.Drawing.Color newColor = dialog.Color;
             MugshotBackgroundColor = new SolidColorBrush(Color.FromArgb(newColor.A, newColor.R, newColor.G, newColor.B));
         }
     }
@@ -3187,12 +3318,12 @@ Options:
     private void SelectInternalBackgroundColor()
     {
         var dialog = new System.Windows.Forms.ColorDialog();
-        var initialColor = InternalBackgroundColor.Color;
+        Color initialColor = InternalBackgroundColor.Color;
         dialog.Color = System.Drawing.Color.FromArgb(255, initialColor.R, initialColor.G, initialColor.B);
 
         if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
         {
-            var newColor = dialog.Color;
+            System.Drawing.Color newColor = dialog.Color;
             InternalBackgroundColor = new SolidColorBrush(Color.FromRgb(newColor.R, newColor.G, newColor.B));
         }
     }
@@ -3204,11 +3335,11 @@ Options:
     private void PickFaceGenColor(Action<SolidColorBrush> setter, Func<Color> getInitial)
     {
         var dialog = new System.Windows.Forms.ColorDialog();
-        var initial = getInitial();
+        Color initial = getInitial();
         dialog.Color = System.Drawing.Color.FromArgb(255, initial.R, initial.G, initial.B);
         if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
         {
-            var c = dialog.Color;
+            System.Drawing.Color c = dialog.Color;
             setter(new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)));
         }
     }
@@ -3216,7 +3347,11 @@ Options:
     // --- NEW: Helper to validate JSON string ---
     private bool IsValidJson(string? str)
     {
-        if (string.IsNullOrWhiteSpace(str)) return false;
+        if (string.IsNullOrWhiteSpace(str))
+        {
+            return false;
+        }
+
         try
         {
             JsonConvert.DeserializeObject(str);
@@ -3227,7 +3362,7 @@ Options:
             return false;
         }
     }
-    
+
     private async Task GenerateAllMugshotsAsync()
     {
         if (!_lazyModListVM.IsValueCreated)
@@ -3281,7 +3416,7 @@ Options:
         // hair) inside each mod. This minimizes the number of distinct
         // skeletons / body meshes / textures the renderer touches between
         // adjacent renders, without any NIF parsing.
-        var linkCache = _environmentStateProvider.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
         if (linkCache == null)
         {
             ScrollableMessageBox.ShowError(
@@ -3291,23 +3426,26 @@ Options:
         }
 
         var workList = new List<(ModSettingViewModel Mod, FormKey Npc, string Display, Auxilliary.NpcGroupingKey Key)>();
-        foreach (var mod in modSettings)
+        foreach (ModSettingViewModel? mod in modSettings)
         {
-            if (mod.NpcFormKeysToDisplayName == null || mod.NpcFormKeysToDisplayName.Count == 0) continue;
+            if (mod.NpcFormKeysToDisplayName == null || mod.NpcFormKeysToDisplayName.Count == 0)
+            {
+                continue;
+            }
             // Group all of one mod's NPCs together (so the popup's mod name
             // is meaningful), then sort within the mod by the grouping key.
             var modBucket = new List<(ModSettingViewModel Mod, FormKey Npc, string Display, Auxilliary.NpcGroupingKey Key)>(
                 mod.NpcFormKeysToDisplayName.Count);
-            foreach (var (fk, displayName) in mod.NpcFormKeysToDisplayName)
+            foreach ((FormKey fk, string? displayName) in mod.NpcFormKeysToDisplayName)
             {
-                if (!linkCache.TryResolve<INpcGetter>(fk, out var npcGetter) || npcGetter == null)
+                if (!linkCache.TryResolve<INpcGetter>(fk, out INpcGetter? npcGetter) || npcGetter == null)
                 {
                     // Records that don't resolve in the current load order
                     // can't be rendered — skip silently. The batch counters
                     // never see them so progress totals stay accurate.
                     continue;
                 }
-                var key = Auxilliary.BuildNpcGroupingKey(npcGetter);
+                Auxilliary.NpcGroupingKey key = Auxilliary.BuildNpcGroupingKey(npcGetter);
                 modBucket.Add((mod, fk, displayName, key));
             }
             modBucket.Sort((a, b) => a.Key.CompareTo(b.Key));
@@ -3345,7 +3483,7 @@ Options:
 
         try
         {
-            var mainWindow = Application.Current.MainWindow;
+            Window mainWindow = Application.Current.MainWindow;
             if (mainWindow != null && mainWindow != progressWindow)
             {
                 progressWindow.Owner = mainWindow;
@@ -3386,9 +3524,12 @@ Options:
             {
                 for (int i = 0; i < workList.Count; i++)
                 {
-                    if (progressVM.IsCancellationRequested) break;
+                    if (progressVM.IsCancellationRequested)
+                    {
+                        break;
+                    }
 
-                    var (mod, npcFormKey, displayName, _) = workList[i];
+                    (ModSettingViewModel? mod, FormKey npcFormKey, string? displayName, Auxilliary.NpcGroupingKey _) = workList[i];
 
                     // Marshal UI updates onto the dispatcher; everything else
                     // runs on the background pool so the UI stays responsive
@@ -3400,7 +3541,7 @@ Options:
                     });
 
                     bool produced = false;
-                    var itemStart = stopwatch.Elapsed;
+                    TimeSpan itemStart = stopwatch.Elapsed;
                     try
                     {
                         // The renderer is internally serialized; passing
@@ -3409,7 +3550,7 @@ Options:
                         // just stops dispatching new ones). Callers expecting
                         // a hard mid-render kill should use the per-tile
                         // pipeline which threads its own token through.
-                        var rendererResult = await _batchMugshotGenerator.RunSelectedRendererAsync(
+                        GenerationResult rendererResult = await _batchMugshotGenerator.RunSelectedRendererAsync(
                             npcFormKey, mod, CancellationToken.None, assetValidatedOnly);
                         if (rendererResult.AlreadyCurrent)
                         {
@@ -3540,17 +3681,20 @@ Options:
         // a long batch that produces no on-disk artifacts.
         if (!CacheFaceFinderImages)
         {
-            var confirmNoCache = MessageBox.Show(
+            MessageBoxResult confirmNoCache = MessageBox.Show(
                 "FaceFinder image caching is OFF. The batch will query availability for every matched NPC " +
                 "but will NOT download any images — they'll only be fetched on-demand at view time.\n\n" +
                 "Continue with availability-only checks?",
                 "FaceFinder Caching Disabled",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
-            if (confirmNoCache != MessageBoxResult.Yes) return;
+            if (confirmNoCache != MessageBoxResult.Yes)
+            {
+                return;
+            }
         }
 
-        var linkCache = _environmentStateProvider.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
         if (linkCache == null)
         {
             ScrollableMessageBox.ShowError(
@@ -3564,17 +3708,24 @@ Options:
         // face enumeration would have nothing to intersect against, so the
         // mod-catalog and faces-for-mod calls would both be wasted work.
         var modsWithNpcs = new List<(ModSettingViewModel Mod, Dictionary<string, (FormKey FormKey, string Display)> LocalByFormKeyString)>();
-        foreach (var mod in modSettings)
+        foreach (ModSettingViewModel? mod in modSettings)
         {
-            if (mod.NpcFormKeysToDisplayName == null || mod.NpcFormKeysToDisplayName.Count == 0) continue;
-            var localByFormKeyString = new Dictionary<string, (FormKey FormKey, string Display)>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (fk, displayName) in mod.NpcFormKeysToDisplayName)
+            if (mod.NpcFormKeysToDisplayName == null || mod.NpcFormKeysToDisplayName.Count == 0)
             {
-                if (!linkCache.TryResolve<INpcGetter>(fk, out var npcGetter) || npcGetter == null) continue;
+                continue;
+            }
+
+            var localByFormKeyString = new Dictionary<string, (FormKey FormKey, string Display)>(StringComparer.OrdinalIgnoreCase);
+            foreach ((FormKey fk, string? displayName) in mod.NpcFormKeysToDisplayName)
+            {
+                if (!linkCache.TryResolve<INpcGetter>(fk, out INpcGetter? npcGetter) || npcGetter == null)
+                {
+                    continue;
+                }
                 // Mirror FaceFinderClient.GetFaceDataAsync's wire format so
                 // the server's npc.form_key strings compare cleanly: uppercase
                 // 8-char hex id + lowercase plugin filename.
-                var keyStr = $"{fk.ID:X8}:{fk.ModKey.FileName.String.ToLowerInvariant()}";
+                string keyStr = $"{fk.ID:X8}:{fk.ModKey.FileName.String.ToLowerInvariant()}";
                 if (!localByFormKeyString.ContainsKey(keyStr))
                 {
                     localByFormKeyString.Add(keyStr, (fk, displayName));
@@ -3614,7 +3765,7 @@ Options:
         progressWindow.ShowInTaskbar = true;
         try
         {
-            var mainWindow = Application.Current.MainWindow;
+            Window mainWindow = Application.Current.MainWindow;
             if (mainWindow != null && mainWindow != progressWindow)
             {
                 progressWindow.Owner = mainWindow;
@@ -3659,7 +3810,10 @@ Options:
                     serverMods = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 }
 
-                if (progressVM.IsCancellationRequested) return;
+                if (progressVM.IsCancellationRequested)
+                {
+                    return;
+                }
 
                 // Phase 2: per-mod face enumeration + download. Build a flat
                 // list of (mod, localNpcFormKey, displayName, serverFace)
@@ -3668,9 +3822,13 @@ Options:
                 var workItems = new List<(ModSettingViewModel Mod, FormKey Npc, string Display, FaceFinderModFaceResult? Face)>();
                 int totalMods = modsWithNpcs.Count;
                 int modIndex = 0;
-                foreach (var (mod, localByFormKeyString) in modsWithNpcs)
+                foreach ((ModSettingViewModel? mod, Dictionary<string, (FormKey FormKey, string Display)>? localByFormKeyString) in modsWithNpcs)
                 {
-                    if (progressVM.IsCancellationRequested) break;
+                    if (progressVM.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
                     modIndex++;
 
                     Application.Current.Dispatcher.Invoke(() =>
@@ -3683,7 +3841,7 @@ Options:
                     // mapping table (Settings > "Link Mod Names to
                     // FaceFinder"), falling back to the local display name.
                     string faceFinderModName = mod.DisplayName;
-                    if (_model.FaceFinderModNameMappings.TryGetValue(mod.DisplayName, out var mappedNames)
+                    if (_model.FaceFinderModNameMappings.TryGetValue(mod.DisplayName, out List<string>? mappedNames)
                         && mappedNames.LastOrDefault() is { } lastMappedName)
                     {
                         faceFinderModName = lastMappedName;
@@ -3698,7 +3856,7 @@ Options:
                         notAvailableCount += localByFormKeyString.Count;
                         // Still tick the progress bar by the mod's NPC count
                         // so the bar moves smoothly between mod transitions.
-                        foreach (var entry in localByFormKeyString.Values)
+                        foreach ((FormKey FormKey, string Display) entry in localByFormKeyString.Values)
                         {
                             workItems.Add((mod, entry.FormKey, entry.Display, null));
                         }
@@ -3718,7 +3876,7 @@ Options:
                         Debug.WriteLine($"FaceFinder batch: faces fetch failed for {mod.DisplayName} (modId={modId}): {ex.Message}");
                         _eventLogger.Log($"FaceFinder batch faces fetch failed for {mod.DisplayName}: {ex.Message}", "FACEFINDER");
                         // Still enqueue the NPCs so they get a progress tick.
-                        foreach (var entry in localByFormKeyString.Values)
+                        foreach ((FormKey FormKey, string Display) entry in localByFormKeyString.Values)
                         {
                             workItems.Add((mod, entry.FormKey, entry.Display, null));
                         }
@@ -3726,7 +3884,7 @@ Options:
                     }
 
                     var serverFacesByKey = new Dictionary<string, FaceFinderModFaceResult>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var face in serverFaces)
+                    foreach (FaceFinderModFaceResult face in serverFaces)
                     {
                         if (!serverFacesByKey.ContainsKey(face.FormKey))
                         {
@@ -3734,14 +3892,17 @@ Options:
                         }
                     }
 
-                    foreach (var (keyStr, entry) in localByFormKeyString)
+                    foreach ((string? keyStr, (FormKey FormKey, string Display) entry) in localByFormKeyString)
                     {
-                        serverFacesByKey.TryGetValue(keyStr, out var face);
+                        serverFacesByKey.TryGetValue(keyStr, out FaceFinderModFaceResult? face);
                         workItems.Add((mod, entry.FormKey, entry.Display, face));
                     }
                 }
 
-                if (progressVM.IsCancellationRequested) return;
+                if (progressVM.IsCancellationRequested)
+                {
+                    return;
+                }
 
                 // Phase 3: drive the per-NPC cache-check / download loop
                 // off the pre-built work plan.
@@ -3755,10 +3916,13 @@ Options:
 
                 for (int i = 0; i < workItems.Count; i++)
                 {
-                    if (progressVM.IsCancellationRequested) break;
+                    if (progressVM.IsCancellationRequested)
+                    {
+                        break;
+                    }
 
-                    var (mod, npcFormKey, displayName, face) = workItems[i];
-                    var itemStart = stopwatch.Elapsed;
+                    (ModSettingViewModel? mod, FormKey npcFormKey, string? displayName, FaceFinderModFaceResult? face) = workItems[i];
+                    TimeSpan itemStart = stopwatch.Elapsed;
 
                     Application.Current.Dispatcher.Invoke(() =>
                     {
@@ -3775,7 +3939,7 @@ Options:
                     {
                         try
                         {
-                            var ffResult = await _batchMugshotGenerator.ProcessKnownFaceAsync(
+                            GenerationResult ffResult = await _batchMugshotGenerator.ProcessKnownFaceAsync(
                                 npcFormKey, mod.DisplayName, face.ImageUrl,
                                 face.UpdatedAt, face.ExternalUrl,
                                 downloadBytesIfHit: cacheBytes,
@@ -3877,8 +4041,16 @@ Options:
 
     private static string FormatElapsed(TimeSpan elapsed)
     {
-        if (elapsed.TotalHours >= 1) return $"{(int)elapsed.TotalHours}h {elapsed.Minutes:D2}m {elapsed.Seconds:D2}s";
-        if (elapsed.TotalMinutes >= 1) return $"{elapsed.Minutes}m {elapsed.Seconds:D2}s";
+        if (elapsed.TotalHours >= 1)
+        {
+            return $"{(int)elapsed.TotalHours}h {elapsed.Minutes:D2}m {elapsed.Seconds:D2}s";
+        }
+
+        if (elapsed.TotalMinutes >= 1)
+        {
+            return $"{elapsed.Minutes}m {elapsed.Seconds:D2}s";
+        }
+
         return $"{elapsed.Seconds}s";
     }
 
@@ -3901,8 +4073,8 @@ Options:
         var progressVM = new ProgressWindowViewModel
         {
             Title = "Scanning Mugshots",
-            StatusMessage = SelectedMugshotSearchModePC == MugshotSearchMode.Fast 
-                ? "Checking cached generated mugshots..." 
+            StatusMessage = SelectedMugshotSearchModePC == MugshotSearchMode.Fast
+                ? "Checking cached generated mugshots..."
                 : "Counting auto-generated mugshots...",
             IsIndeterminate = SelectedMugshotSearchModePC == MugshotSearchMode.Fast
         };
@@ -3915,7 +4087,7 @@ Options:
         // Try to set the owner, but don't fail if we can't
         try
         {
-            var mainWindow = Application.Current.MainWindow;
+            Window mainWindow = Application.Current.MainWindow;
             if (mainWindow != null && mainWindow != progressWindow)
             {
                 progressWindow.Owner = mainWindow;
@@ -3931,7 +4103,7 @@ Options:
         try
         {
             // Declare autoGenFiles outside the if/else to ensure it's always initialized
-            List<string> autoGenFiles = new List<string>();
+            var autoGenFiles = new List<string>();
             int autoGenCount = 0;
 
             if (SelectedMugshotSearchModePC == MugshotSearchMode.Fast)
@@ -3953,7 +4125,7 @@ Options:
                     {
                         Application.Current.Dispatcher.Invoke(() =>
                         {
-                            foreach (var file in nonExistentFiles)
+                            foreach (string? file in nonExistentFiles)
                             {
                                 _model.GeneratedMugshotPaths.Remove(file);
                             }
@@ -3974,7 +4146,7 @@ Options:
                 var allMugshotFolders = new List<(ModSettingViewModel modSetting, string folder)>();
 
                 // Collect all folders
-                foreach (var modSetting in modSettings)
+                foreach (ModSettingViewModel? modSetting in modSettings)
                 {
                     if (progressVM.IsCancellationRequested)
                     {
@@ -3982,10 +4154,12 @@ Options:
                         return;
                     }
 
-                    foreach (var mugshotFolder in modSetting.MugShotFolderPaths)
+                    foreach (string mugshotFolder in modSetting.MugShotFolderPaths)
                     {
                         if (string.IsNullOrWhiteSpace(mugshotFolder) || !Directory.Exists(mugshotFolder))
+                        {
                             continue;
+                        }
 
                         allMugshotFolders.Add((modSetting, mugshotFolder));
                     }
@@ -4007,18 +4181,22 @@ Options:
 
                 await Task.Run(() =>
                 {
-                    foreach (var (modSetting, mugshotFolder) in allMugshotFolders)
+                    foreach ((ModSettingViewModel? modSetting, string? mugshotFolder) in allMugshotFolders)
                     {
                         if (progressVM.IsCancellationRequested)
+                        {
                             return;
+                        }
 
                         try
                         {
-                            var pngFiles = Directory.EnumerateFiles(mugshotFolder, "*.png", SearchOption.AllDirectories);
-                            foreach (var pngFile in pngFiles)
+                            IEnumerable<string> pngFiles = Directory.EnumerateFiles(mugshotFolder, "*.png", SearchOption.AllDirectories);
+                            foreach (string pngFile in pngFiles)
                             {
                                 if (progressVM.IsCancellationRequested)
+                                {
                                     return;
+                                }
 
                                 if (_portraitCreator.IsAutoGenerated(pngFile))
                                 {
@@ -4075,10 +4253,10 @@ Options:
             messageBuilder.AppendLine("═══════════════════════════════════════════════════════════");
             messageBuilder.AppendLine();
 
-            foreach (var folderGroup in filesByFolder)
+            foreach (KeyValuePair<string, List<string>> folderGroup in filesByFolder)
             {
                 messageBuilder.AppendLine($"📁 {folderGroup.Key}");
-                foreach (var file in folderGroup.Value)
+                foreach (string? file in folderGroup.Value)
                 {
                     messageBuilder.AppendLine($"   • {Path.GetFileName(file)}");
                 }
@@ -4112,7 +4290,7 @@ Options:
             // Try to set the owner, but don't fail if we can't
             try
             {
-                var mainWindow = Application.Current.MainWindow;
+                Window mainWindow = Application.Current.MainWindow;
                 if (mainWindow != null && mainWindow != progressWindow)
                 {
                     progressWindow.Owner = mainWindow;
@@ -4131,15 +4309,17 @@ Options:
 
             await Task.Run(() =>
             {
-                foreach (var pngFile in autoGenFiles)
+                foreach (string pngFile in autoGenFiles)
                 {
                     if (progressVM.IsCancellationRequested)
+                    {
                         return;
+                    }
 
                     try
                     {
                         // Find which mod setting this file belongs to
-                        var mugshotFolder = modSettings
+                        ModSettingViewModel mugshotFolder = modSettings
                             .SelectMany(ms => ms.MugShotFolderPaths.Select(folder => (ms, folder)))
                             .FirstOrDefault(x => pngFile.StartsWith(x.folder, StringComparison.OrdinalIgnoreCase))
                             .ms;
@@ -4159,12 +4339,12 @@ Options:
                         // Clean up empty parent directories
                         if (mugshotFolder != null)
                         {
-                            var correspondingFolder = mugshotFolder.MugShotFolderPaths
+                            string? correspondingFolder = mugshotFolder.MugShotFolderPaths
                                 .FirstOrDefault(f => pngFile.StartsWith(f, StringComparison.OrdinalIgnoreCase));
 
                             if (correspondingFolder != null)
                             {
-                                var parentDir = Path.GetDirectoryName(pngFile);
+                                string? parentDir = Path.GetDirectoryName(pngFile);
                                 while (parentDir != null &&
                                        !parentDir.Equals(correspondingFolder, StringComparison.OrdinalIgnoreCase) &&
                                        Directory.Exists(parentDir) &&
@@ -4237,12 +4417,12 @@ Options:
                 // Update mod settings on the UI thread
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    foreach (var kvp in emptyFoldersToRemove)
+                    foreach (KeyValuePair<ModSettingViewModel, List<string>> kvp in emptyFoldersToRemove)
                     {
-                        var modSetting = kvp.Key;
-                        var foldersToRemove = kvp.Value;
+                        ModSettingViewModel modSetting = kvp.Key;
+                        List<string> foldersToRemove = kvp.Value;
 
-                        foreach (var folder in foldersToRemove)
+                        foreach (string folder in foldersToRemove)
                         {
                             if (modSetting.MugShotFolderPaths.Contains(folder))
                             {
@@ -4272,7 +4452,7 @@ Options:
             ScrollableMessageBox.ShowError($"An error occurred: {ExceptionLogger.GetExceptionStack(ex)}");
         }
     }
-    
+
     /// <summary>
     /// Rebuilds the Mod Import Settings list from the model. Public because ModsViewModel calls it after
     /// a Refresh All: that path mutates the cache without going through this VM, so the projection
@@ -4286,7 +4466,7 @@ Options:
                 .Select(kvp => new CachedNonAppearanceModEntry(
                     kvp.Key,
                     kvp.Value,
-                    _model.CachedMissingMasterMods.TryGetValue(kvp.Key, out var missing) ? missing : null)));
+                    _model.CachedMissingMasterMods.TryGetValue(kvp.Key, out List<string>? missing) ? missing : null)));
         ApplyNonAppearanceFilter();
         UpdateHasMissingMasterMods();
     }
@@ -4301,12 +4481,15 @@ Options:
     /// </summary>
     private void ApplyNonAppearanceFilter()
     {
-        if (CachedNonAppearanceMods == null) return;
+        if (CachedNonAppearanceMods == null)
+        {
+            return;
+        }
 
         FilteredNonAppearanceMods.Clear();
 
-        var filter = NonAppearanceModFilterText;
-        var sourceList = CachedNonAppearanceMods;
+        string filter = NonAppearanceModFilterText;
+        ObservableCollection<CachedNonAppearanceModEntry> sourceList = CachedNonAppearanceMods;
 
         IEnumerable<CachedNonAppearanceModEntry> itemsToDisplay;
 
@@ -4321,7 +4504,7 @@ Options:
                 (Path.GetFileName(entry.Path) ?? entry.Path).Contains(filter, StringComparison.OrdinalIgnoreCase));
         }
 
-        foreach (var item in itemsToDisplay)
+        foreach (CachedNonAppearanceModEntry item in itemsToDisplay)
         {
             FilteredNonAppearanceMods.Add(item);
         }
@@ -4334,15 +4517,19 @@ Options:
     /// menu has been populated.</summary>
     private IEnumerable<NpcsMenuSelectionViewModel> GetLoggableNpcSource()
     {
-        var bar = _lazyNpcSelectionBar.Value;
-        var all = bar?.AllNpcs;
-        if (all == null) return Enumerable.Empty<NpcsMenuSelectionViewModel>();
+        NpcSelectionBarViewModel bar = _lazyNpcSelectionBar.Value;
+        List<NpcsMenuSelectionViewModel>? all = bar?.AllNpcs;
+        if (all == null)
+        {
+            return Enumerable.Empty<NpcsMenuSelectionViewModel>();
+        }
+
         return all.Where(n => _consistencyProvider.DoesNpcHaveSelection(n.NpcFormKey));
     }
 
     private LoggedNpcViewModel BuildLoggedNpc(FormKey formKey)
     {
-        var match = _lazyNpcSelectionBar.Value?.AllNpcs?.FirstOrDefault(n => n.NpcFormKey.Equals(formKey));
+        NpcsMenuSelectionViewModel? match = _lazyNpcSelectionBar.Value?.AllNpcs?.FirstOrDefault(n => n.NpcFormKey.Equals(formKey));
         if (match != null)
         {
             return new LoggedNpcViewModel(formKey, match.DisplayName, match.NpcName, match.NpcEditorId);
@@ -4355,7 +4542,7 @@ Options:
     private void LoadLoggedNpcsFromModel()
     {
         LoggedNpcs.Clear();
-        foreach (var loggedNpc in (_model.NpcsToLog ?? new List<FormKey>())
+        foreach (LoggedNpcViewModel? loggedNpc in (_model.NpcsToLog ?? new List<FormKey>())
                  .Select(BuildLoggedNpc)
                  .OrderBy(n => n.DisplayName, StringComparer.OrdinalIgnoreCase))
         {
@@ -4368,7 +4555,7 @@ Options:
     {
         NpcLogSearchResults.Clear();
 
-        var text = NpcLogSearchText?.Trim();
+        string? text = NpcLogSearchText?.Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
             HasNpcLogSearchResults = false;
@@ -4389,7 +4576,7 @@ Options:
             .Select(n => new LoggedNpcViewModel(n.NpcFormKey, n.DisplayName, n.NpcName, n.NpcEditorId))
             .ToList();
 
-        foreach (var m in matches)
+        foreach (LoggedNpcViewModel? m in matches)
         {
             NpcLogSearchResults.Add(m);
         }
@@ -4399,8 +4586,15 @@ Options:
 
     private void AddNpcToLog(LoggedNpcViewModel npc)
     {
-        if (npc == null || npc.NpcFormKey.IsNull) return;
-        if (LoggedNpcs.Any(l => l.NpcFormKey.Equals(npc.NpcFormKey))) return;
+        if (npc == null || npc.NpcFormKey.IsNull)
+        {
+            return;
+        }
+
+        if (LoggedNpcs.Any(l => l.NpcFormKey.Equals(npc.NpcFormKey)))
+        {
+            return;
+        }
 
         // Insert in sorted position to match the search/menu ordering.
         int insertIndex = 0;
@@ -4411,8 +4605,15 @@ Options:
         }
         LoggedNpcs.Insert(insertIndex, npc);
 
-        if (_model.NpcsToLog == null) _model.NpcsToLog = new List<FormKey>();
-        if (!_model.NpcsToLog.Contains(npc.NpcFormKey)) _model.NpcsToLog.Add(npc.NpcFormKey);
+        if (_model.NpcsToLog == null)
+        {
+            _model.NpcsToLog = new List<FormKey>();
+        }
+
+        if (!_model.NpcsToLog.Contains(npc.NpcFormKey))
+        {
+            _model.NpcsToLog.Add(npc.NpcFormKey);
+        }
 
         NpcLogSearchText = string.Empty; // collapses the match dropdown
         UpdateNpcLogSearchResults();
@@ -4421,10 +4622,17 @@ Options:
 
     private void RemoveNpcFromLog(LoggedNpcViewModel npc)
     {
-        if (npc == null) return;
+        if (npc == null)
+        {
+            return;
+        }
 
-        var existing = LoggedNpcs.FirstOrDefault(l => l.NpcFormKey.Equals(npc.NpcFormKey));
-        if (existing != null) LoggedNpcs.Remove(existing);
+        LoggedNpcViewModel? existing = LoggedNpcs.FirstOrDefault(l => l.NpcFormKey.Equals(npc.NpcFormKey));
+        if (existing != null)
+        {
+            LoggedNpcs.Remove(existing);
+        }
+
         _model.NpcsToLog?.RemoveAll(fk => fk.Equals(npc.NpcFormKey));
 
         UpdateNpcLogSearchResults(); // removed NPC may re-appear as a match
@@ -4441,16 +4649,25 @@ Options:
             InitialDirectory = GetSafeInitialDirectory(ModsFolder)
         };
 
-        if (dialog.ShowDialog() != CommonFileDialogResult.Ok) return;
-
-        var modsVm = _lazyModListVM.Value;
-
-        foreach (var folderPath in dialog.FileNames)
+        if (dialog.ShowDialog() != CommonFileDialogResult.Ok)
         {
-            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) continue;
+            return;
+        }
+
+        ModsViewModel modsVm = _lazyModListVM.Value;
+
+        foreach (string? folderPath in dialog.FileNames)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+            {
+                continue;
+            }
 
             // Skip if already ignored
-            if (!_model.IgnoredMods.Add(folderPath)) continue;
+            if (!_model.IgnoredMods.Add(folderPath))
+            {
+                continue;
+            }
 
             // Insert in sorted position
             string folderName = Path.GetFileName(folderPath) ?? folderPath;
@@ -4459,7 +4676,10 @@ Options:
             {
                 string existingName = Path.GetFileName(IgnoredMods[i]) ?? IgnoredMods[i];
                 if (string.Compare(folderName, existingName, StringComparison.OrdinalIgnoreCase) < 0)
+                {
                     break;
+                }
+
                 insertIndex = i + 1;
             }
             IgnoredMods.Insert(insertIndex, folderPath);
@@ -4468,7 +4688,7 @@ Options:
             var matchingModSettings = modsVm.AllModSettings
                 .Where(ms => ms.CorrespondingFolderPaths.Contains(folderPath, StringComparer.OrdinalIgnoreCase))
                 .ToList();
-            foreach (var modSetting in matchingModSettings)
+            foreach (ModSettingViewModel? modSetting in matchingModSettings)
             {
                 modsVm.RemoveModSetting(modSetting);
             }
@@ -4481,7 +4701,7 @@ Options:
     {
         FilteredIgnoredMods.Clear();
 
-        var filter = IgnoredModFilterText;
+        string filter = IgnoredModFilterText;
 
         IEnumerable<string> itemsToDisplay;
 
@@ -4495,7 +4715,7 @@ Options:
                 (Path.GetFileName(path) ?? path).Contains(filter, StringComparison.OrdinalIgnoreCase));
         }
 
-        foreach (var item in itemsToDisplay)
+        foreach (string item in itemsToDisplay)
         {
             FilteredIgnoredMods.Add(item);
         }
@@ -4510,17 +4730,17 @@ Options:
             return;
         }
 
-        var modsVM = _lazyModListVM.Value;
+        ModsViewModel modsVM = _lazyModListVM.Value;
 
         // Deconstruct the result to get the reason
-        var (wasReimported, failureReason) = await modsVM.RescanSingleModFolderAsync(path);
+        (bool wasReimported, string? failureReason) = await modsVM.RescanSingleModFolderAsync(path);
 
         if (wasReimported)
         {
             _model.CachedNonAppearanceMods.Remove(path);
             _model.CachedMissingMasterMods.Remove(path);
 
-            var itemToRemove = CachedNonAppearanceMods.FirstOrDefault(e => e.Path == path);
+            CachedNonAppearanceModEntry? itemToRemove = CachedNonAppearanceMods.FirstOrDefault(e => e.Path == path);
             if (itemToRemove != null)
             {
                 CachedNonAppearanceMods.Remove(itemToRemove);
@@ -4546,7 +4766,7 @@ Options:
 
     public string GetStatusReport()
     {
-        StringBuilder sb = new StringBuilder();
+        var sb = new StringBuilder();
 
         sb.AppendLine("Mods Folder: " + ModsFolder);
         sb.AppendLine("Mugshots Folder: " + MugshotsFolder);

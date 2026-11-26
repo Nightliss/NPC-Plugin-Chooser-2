@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
@@ -60,7 +59,7 @@ public class PatcherFaceGenProbeTests
     public void RowTwoFaceGenOnly_ProbesTheModMesh_AndNotTheFallbacks()
     {
         // Mod ships the mesh, no tint, no record: the mesh pairs with the origin's record.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             FaceGenAssetPresence.LooseFile, FaceGenAssetPresence.NotFound, hasPluginRecord: false));
 
         d.Row.Should().Be(FaceGenLadderRow.NifOnly);
@@ -73,7 +72,7 @@ public class PatcherFaceGenProbeTests
     public void RowTwoWithARecord_ProbesNothing()
     {
         // Mesh and record share an author — self-consistent, like row 1.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             FaceGenAssetPresence.LooseFile, FaceGenAssetPresence.NotFound, hasPluginRecord: true));
 
         d.Row.Should().Be(FaceGenLadderRow.NifOnly);
@@ -84,7 +83,7 @@ public class PatcherFaceGenProbeTests
     [Fact]
     public void RowOne_ProbesNothing_EvenWhenFaceGenOnly()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             FaceGenAssetPresence.LooseFile, FaceGenAssetPresence.LooseFile, hasPluginRecord: false));
 
         d.Row.Should().Be(FaceGenLadderRow.NifAndDds);
@@ -95,7 +94,7 @@ public class PatcherFaceGenProbeTests
     [Fact]
     public void RowThree_ProbesTheFallbacks_AndNotTheModMesh()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             FaceGenAssetPresence.NotFound, FaceGenAssetPresence.LooseFile, hasPluginRecord: true));
 
         d.Row.Should().Be(FaceGenLadderRow.DdsOnlyWithRecord);
@@ -107,7 +106,7 @@ public class PatcherFaceGenProbeTests
     public void AnAbort_ProbesNothing()
     {
         // Row 3 with no origin mesh and no winner: aborts, and neither probe fires on a corpse.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             FaceGenAssetPresence.NotFound, FaceGenAssetPresence.LooseFile, hasPluginRecord: true,
             originNif: FaceGenAssetPresence.NotFound, winnerNif: false));
 
@@ -152,9 +151,9 @@ public class PatcherFaceGenProbeTests
         // The precedence IS the seam-3 fix: a flattened chain overlays the terminus's head parts
         // onto whatever ships, so the probe must grade against the terminus, not the donor.
         var mod = new SkyrimMod(ModKey.FromNameAndExtension("Probe.esp"), SkyrimRelease.SkyrimSE);
-        var terminus = mod.Npcs.AddNew();
-        var origin = mod.Npcs.AddNew();
-        var donor = mod.Npcs.AddNew();
+        Npc terminus = mod.Npcs.AddNew();
+        Npc origin = mod.Npcs.AddNew();
+        Npc donor = mod.Npcs.AddNew();
 
         Choose(terminus, origin, donor).Should().BeSameAs(terminus);
         Choose(null, origin, donor).Should().BeSameAs(origin);

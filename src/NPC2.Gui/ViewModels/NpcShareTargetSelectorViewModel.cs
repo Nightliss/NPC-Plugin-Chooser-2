@@ -1,14 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -76,7 +72,7 @@ public class NpcShareTargetSelectorViewModel : ReactiveObject, IDisposable
             .Subscribe(_ => ApplyFilter())
             .DisposeWith(_disposables);
 
-        var canOk = this.WhenAnyValue(x => x.SelectedNpc)
+        IObservable<bool> canOk = this.WhenAnyValue(x => x.SelectedNpc)
             .Select(npc => npc != null);
 
         ShareAndSelectCommand = ReactiveCommand.Create<Window>(window =>
@@ -103,7 +99,7 @@ public class NpcShareTargetSelectorViewModel : ReactiveObject, IDisposable
     private void ApplyFilter()
     {
         FilteredNpcs.Clear();
-        foreach (var item in Filter(_allNpcs).OrderBy(n => n.DisplayName))
+        foreach (NpcsMenuSelectionViewModel? item in Filter(_allNpcs).OrderBy(n => n.DisplayName))
         {
             FilteredNpcs.Add(item);
         }
@@ -125,7 +121,10 @@ public class NpcShareTargetSelectorViewModel : ReactiveObject, IDisposable
     /// identically.</summary>
     private IEnumerable<NpcsMenuSelectionViewModel> Filter(IEnumerable<NpcsMenuSelectionViewModel> source)
     {
-        if (string.IsNullOrWhiteSpace(SearchText)) return source;
+        if (string.IsNullOrWhiteSpace(SearchText))
+        {
+            return source;
+        }
 
         return SearchType switch
         {

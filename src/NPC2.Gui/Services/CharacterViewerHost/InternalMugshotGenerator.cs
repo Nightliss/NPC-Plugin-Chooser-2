@@ -1,18 +1,16 @@
-using System;
-using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyRender;
-using SkyRender.Character;
-using SkyRender.Offscreen;
-using SkyRender.Character.Offscreen;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
+using NPC2.Core.Services.OutfitDistribution;
+using NPC2.Gui.ViewModels;
+using SkyRender;
+using SkyRender.Character;
+using SkyRender.Character.Offscreen;
+using SkyRender.Offscreen;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -87,7 +85,9 @@ public sealed class InternalMugshotGenerator
 
         // Per-decode attribution beside RenderTimings.csv (same opt-in trigger).
         if (RenderTimingsEnabled)
+        {
             previewCache.DecodeObserver = WriteDecodeEventCsv;
+        }
     }
 
     /// <summary>
@@ -151,7 +151,7 @@ public sealed class InternalMugshotGenerator
         // session would interleave them into one unreadable log). Forces
         // RenderLogGate.Verbose on for the duration so the renderer
         // emits its own [CharacterViewer] verbose lines.
-        using var captureScope = MaybeStartRenderLogCapture(npcFormKey, modSetting);
+        using IDisposable captureScope = MaybeStartRenderLogCapture(npcFormKey, modSetting);
         // Flows into the prewarm worker (Task.Run carries the ExecutionContext) so
         // DecodeEvents.csv can name the tile; the dedicated GL thread sees null.
         _currentTile.Value = (modSetting?.DisplayName ?? "(none)", npcFormKey.ToString());
@@ -173,7 +173,7 @@ public sealed class InternalMugshotGenerator
             host.SlotWaitMs = sw.ElapsedMilliseconds - preAcquire;
             Trace($"  acquired-slot tid={Environment.CurrentManagedThreadId} waited={host.SlotWaitMs}ms");
 
-            var linkCache = _env.LinkCache;
+            ILinkCache<Mutagen.Bethesda.Skyrim.ISkyrimMod, Mutagen.Bethesda.Skyrim.ISkyrimModGetter>? linkCache = _env.LinkCache;
             if (linkCache == null) { Trace($"EXIT tid={tid} npc={npcFormKey} no-linkcache elapsed={sw.ElapsedMilliseconds}ms"); return false; }
 
             // With the extraction cache or output drive nearly full, BSA assets
@@ -190,7 +190,7 @@ public sealed class InternalMugshotGenerator
             // doesn't override) and asset paths get rebased to mod folders
             // when present.
             long preResolve = sw.ElapsedMilliseconds;
-            var paths = _resolver.Resolve(npcFormKey, modSetting);
+            ResolvedNpcMeshPaths? paths = _resolver.Resolve(npcFormKey, modSetting);
             host.ResolveMs = sw.ElapsedMilliseconds - preResolve;
             Trace($"  resolve tid={tid} npc={npcFormKey} ok={paths != null} elapsed={sw.ElapsedMilliseconds}ms");
             if (paths == null) { Trace($"EXIT tid={tid} npc={npcFormKey} resolve-null elapsed={sw.ElapsedMilliseconds}ms"); return false; }
@@ -224,7 +224,7 @@ public sealed class InternalMugshotGenerator
                 return false;
             }
 
-            var cfg = _settings.InternalMugshot;
+            InternalMugshotSettings cfg = _settings.InternalMugshot;
 
             // Attire / headgear (Include Default Outfit / Include headgear).
             // Honors a per-NPC override (right-click > Render in the NPC list)
@@ -233,7 +233,7 @@ public sealed class InternalMugshotGenerator
             // preview; the offscreen renderer loads/skins/hides them like the
             // live preview. The same effective flags are stamped into the PNG
             // metadata below so the staleness checker stays consistent.
-            var (effectiveIncludeDefaultOutfit, effectiveIncludeHeadgear) =
+            (bool effectiveIncludeDefaultOutfit, bool effectiveIncludeHeadgear) =
                 _settings.GetEffectiveAttireFlags(npcFormKey);
             // targetNpcFormKey is the NPC being patched in the load order (only
             // differs from npcFormKey for guest appearances); the effective-
@@ -253,9 +253,9 @@ public sealed class InternalMugshotGenerator
             // wig the output doesn't keep (the No Antlers / No Wig badges explain).
             // (Batch generation routes through here too.)
             long preAttire = sw.ElapsedMilliseconds;
-            var meshOverrides = _resolver.ResolveAttireMeshOverrides(
+            IReadOnlyList<MeshOverride> meshOverrides = _resolver.ResolveAttireMeshOverrides(
                 npcFormKey, modSetting, effectiveIncludeDefaultOutfit, effectiveIncludeHeadgear,
-                targetNpcFormKey, out var outfitDisplay, alwaysRenderOutfitWigsAndAntlers: true);
+                targetNpcFormKey, out OutfitDisplayResult? outfitDisplay, alwaysRenderOutfitWigsAndAntlers: true);
             host.AttireMs = sw.ElapsedMilliseconds - preAttire;
             var meshOverrideWarningsOut = new List<MeshOverrideWarning>();
             // Attire (outfit/headgear) textures the override build couldn't decode.
@@ -273,10 +273,10 @@ public sealed class InternalMugshotGenerator
             // Opt-in per-render phase timing (drop a LogRenderTimings.txt file
             // next to the exe). Pure data, no logging — so timings are
             // representative with the verbose render trace OFF.
-            var renderTimings = RenderTimingsEnabled ? new RenderTimings() : null;
+            RenderTimings? renderTimings = RenderTimingsEnabled ? new RenderTimings() : null;
 
             long preScopes = sw.ElapsedMilliseconds;
-            var resolutionScopes = _resolver.BuildResolutionScopes(modSetting, npcFormKey);
+            IReadOnlyList<RenderScope> resolutionScopes = _resolver.BuildResolutionScopes(modSetting, npcFormKey);
             host.ScopesMs = sw.ElapsedMilliseconds - preScopes;
 
             var request = new NpcRenderRequest
@@ -398,7 +398,11 @@ public sealed class InternalMugshotGenerator
             // PNG write, metadata stamp) is included.
             void LogTimings()
             {
-                if (renderTimings == null) return;
+                if (renderTimings == null)
+                {
+                    return;
+                }
+
                 host.PostRenderMs = sw.ElapsedMilliseconds - postRenderStart;
                 WriteRenderTimingsCsv(npcFormKey, modSetting, renderTimings, host, png.Length,
                     hostElapsedMs: sw.ElapsedMilliseconds, targetNpcFormKey);
@@ -453,15 +457,22 @@ public sealed class InternalMugshotGenerator
                     .Where(w => w.Kind == MeshOverrideWarningKind.StalePhysicsConfig)
                     .Select(w => w.Message).ToList();
                 if (physicsConfigNotices.Count > 0)
+                {
                     physicsConfigNoticesOut?.AddRange(physicsConfigNotices);
+                }
             }
             // Attire textures the override build couldn't decode (renderer delta).
             // Formatted so they read clearly beside the mesh lines in the shared
             // outfit-asset tooltip.
-            foreach (var texPath in missingOutfitTextures)
+            foreach (string texPath in missingOutfitTextures)
+            {
                 missingOutfitAssets.Add("Outfit texture not found: " + texPath);
+            }
+
             if (missingOutfitAssets.Count > 0)
+            {
                 missingOutfitAssetsOut?.AddRange(missingOutfitAssets);
+            }
 
             // Data-folder-fallback assets, minus anything living at a vanilla
             // asset path — a fallback hit that the base game itself ships is
@@ -471,21 +482,27 @@ public sealed class InternalMugshotGenerator
             // before membership testing.
             // Hits an earlier next-NPC prewarm recorded for this tile (its own request);
             // this render may have found those assets cached without re-resolving them.
-            if (_prewarmFallbackHits.TryRemove(TileKey(npcFormKey, modSetting, targetNpcFormKey), out var prewarmed))
+            if (_prewarmFallbackHits.TryRemove(TileKey(npcFormKey, modSetting, targetNpcFormKey), out string[]? prewarmed))
             {
-                foreach (var hit in prewarmed)
+                foreach (string hit in prewarmed)
+                {
                     if (!dataFolderFallbackRaw.Contains(hit, StringComparer.OrdinalIgnoreCase))
+                    {
                         dataFolderFallbackRaw.Add(hit);
+                    }
+                }
             }
             var dataFolderAssets = new List<string>();
             if (dataFolderFallbackRaw.Count > 0)
             {
-                var vanillaPaths = await _bsaHandler.GetVanillaAssetPathsAsync().ConfigureAwait(false);
-                foreach (var gamePath in dataFolderFallbackRaw)
+                IReadOnlySet<string> vanillaPaths = await _bsaHandler.GetVanillaAssetPathsAsync().ConfigureAwait(false);
+                foreach (string gamePath in dataFolderFallbackRaw)
                 {
                     string normalized = gamePath.Replace('/', '\\').TrimStart('\\');
                     if (!vanillaPaths.Contains(normalized))
+                    {
                         dataFolderAssets.Add(gamePath);
+                    }
                 }
                 if (dataFolderAssets.Count > 0)
                 {
@@ -507,11 +524,11 @@ public sealed class InternalMugshotGenerator
                 string? headNif = paths.HeadMeshPath;
                 if (!string.IsNullOrEmpty(headNif) && Path.IsPathRooted(headNif) && File.Exists(headNif))
                 {
-                    var (npcForCheck, resolveHeadPart, resolveRace, npcFromModPlugins) =
+                    (Mutagen.Bethesda.Skyrim.INpcGetter? npcForCheck, Func<FormKey, Mutagen.Bethesda.Skyrim.IHeadPartGetter?>? resolveHeadPart, Func<FormKey, Mutagen.Bethesda.Skyrim.IRaceGetter?>? resolveRace, bool npcFromModPlugins) =
                         _resolver.ResolveNpcForConsistency(npcFormKey, modSetting);
                     if (npcForCheck != null)
                     {
-                        var analysis = _faceGenConsistency.Analyze(npcForCheck, resolveHeadPart, resolveRace, headNif);
+                        FaceGenConsistencyAnalyzer.Result analysis = _faceGenConsistency.Analyze(npcForCheck, resolveHeadPart, resolveRace, headNif);
                         if (analysis.HasMismatch)
                         {
                             // Mod-scoped resolution (the tile's own mod first), so the remedies
@@ -554,7 +571,7 @@ public sealed class InternalMugshotGenerator
                 // contribution (WigHandlingMode) — same composition the
                 // staleness checker's identity providers use, so a mode or
                 // wig-set change re-stales exactly the affected tiles.
-                var parametersJson = InternalMugshotMetadata.Build(
+                string parametersJson = InternalMugshotMetadata.Build(
                     npcFormKey, _settings.InternalMugshot,
                     effectiveIncludeDefaultOutfit, effectiveIncludeHeadgear,
                     outfitDisplay.IdentityStamp + _resolver.ComputeWigIdentitySuffix(
@@ -617,7 +634,11 @@ public sealed class InternalMugshotGenerator
         }
         finally
         {
-            if (acquired) _renderSemaphore.Release();
+            if (acquired)
+            {
+                _renderSemaphore.Release();
+            }
+
             Interlocked.Decrement(ref _inFlightRenders);
         }
     }
@@ -659,16 +680,28 @@ public sealed class InternalMugshotGenerator
     {
         try
         {
-            if (_env.LinkCache == null) return false;
-            var paths = _resolver.Resolve(npcFormKey, modSetting);
-            if (paths == null) return false;
+            if (_env.LinkCache == null)
+            {
+                return false;
+            }
+
+            ResolvedNpcMeshPaths? paths = _resolver.Resolve(npcFormKey, modSetting);
+            if (paths == null)
+            {
+                return false;
+            }
+
             await Task.Run(() => EnsureArchivesFor(modSetting), token).ConfigureAwait(false);
-            if (!_resolver.FaceGenExists(npcFormKey, modSetting)) return false;
-            var (includeOutfit, includeHeadgear) = _settings.GetEffectiveAttireFlags(npcFormKey);
-            var meshOverrides = _resolver.ResolveAttireMeshOverrides(
+            if (!_resolver.FaceGenExists(npcFormKey, modSetting))
+            {
+                return false;
+            }
+
+            (bool includeOutfit, bool includeHeadgear) = _settings.GetEffectiveAttireFlags(npcFormKey);
+            IReadOnlyList<MeshOverride> meshOverrides = _resolver.ResolveAttireMeshOverrides(
                 npcFormKey, modSetting, includeOutfit, includeHeadgear,
                 targetNpcFormKey, out _, alwaysRenderOutfitWigsAndAntlers: true);
-            var cfg = _settings.InternalMugshot;
+            InternalMugshotSettings cfg = _settings.InternalMugshot;
             var fallbackHits = new List<string>();
             var request = new NpcRenderRequest
             {
@@ -685,10 +718,17 @@ public sealed class InternalMugshotGenerator
             };
             token.ThrowIfCancellationRequested();
             await _renderer.PrewarmAsync(request).ConfigureAwait(false);
-            if (token.IsCancellationRequested) return false;
+            if (token.IsCancellationRequested)
+            {
+                return false;
+            }
             // Entries for tiles that were never rendered (the user went elsewhere) would
             // otherwise accumulate for the session; losing one only drops a badge hint.
-            if (_prewarmFallbackHits.Count > 512) _prewarmFallbackHits.Clear();
+            if (_prewarmFallbackHits.Count > 512)
+            {
+                _prewarmFallbackHits.Clear();
+            }
+
             _prewarmFallbackHits[TileKey(npcFormKey, modSetting, targetNpcFormKey)] = fallbackHits.ToArray();
             return true;
         }
@@ -752,9 +792,9 @@ public sealed class InternalMugshotGenerator
     {
         try
         {
-            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             string Q(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
-            var tile = _currentTile.Value;
+            (string Mod, string Npc)? tile = _currentTile.Value;
             string row = string.Join(",",
                 DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff", ci),
                 Q(tile?.Mod ?? ""), Q(tile?.Npc ?? ""), e.Reason, e.Cubemap ? "1" : "0",
@@ -774,7 +814,10 @@ public sealed class InternalMugshotGenerator
                     }
                 }
                 if (!File.Exists(_decodeCsvPath))
+                {
                     File.AppendAllText(_decodeCsvPath, DecodeCsvHeader + "\n");
+                }
+
                 File.AppendAllText(_decodeCsvPath, row + "\n");
             }
         }
@@ -798,7 +841,7 @@ public sealed class InternalMugshotGenerator
     {
         try
         {
-            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             string mod = modSetting?.DisplayName ?? "(none)";
             string npcName = _npcSelectionBar.Value?.AllNpcs
                 .FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey))?.DisplayName ?? string.Empty;
@@ -863,8 +906,12 @@ public sealed class InternalMugshotGenerator
     /// short-circuits the diagnostic build-up entirely.</summary>
     private static Action<string>? BuildRenderDiagnosticLog()
     {
-        var snapshot = RenderLogCapture.SnapshotWriter();
-        if (snapshot == null) return null;
+        Action<string>? snapshot = RenderLogCapture.SnapshotWriter();
+        if (snapshot == null)
+        {
+            return null;
+        }
+
         return msg => snapshot("[CharacterViewer] " + msg);
     }
 
@@ -880,7 +927,10 @@ public sealed class InternalMugshotGenerator
     /// off so callers can <c>using var</c> unconditionally.</summary>
     private IDisposable MaybeStartRenderLogCapture(FormKey formKey, ModSetting? modSetting)
     {
-        if (!_settings.InternalMugshot.LogRenderLogic) return EmptyDisposable.Instance;
+        if (!_settings.InternalMugshot.LogRenderLogic)
+        {
+            return EmptyDisposable.Instance;
+        }
 
         // Sanitize all fields — FormKey.ToString() is "xxxxxxxx:Plugin.esp",
         // the colon is illegal in Windows filenames; mod and NPC display
@@ -895,7 +945,7 @@ public sealed class InternalMugshotGenerator
 
         bool prevVerbose = _logGate.Verbose;
         _logGate.Verbose = true;
-        var capture = RenderLogCapture.BeginScopedCapture(filePath,
+        IDisposable capture = RenderLogCapture.BeginScopedCapture(filePath,
             $"NPC2 Mugshot Render Log — Mod=[{modName}] NPC=[{formKey}]");
 
         return new ActionDisposable(() =>
@@ -907,12 +957,19 @@ public sealed class InternalMugshotGenerator
 
     private static string SanitizeForFileName(string s)
     {
-        if (string.IsNullOrWhiteSpace(s)) return "_";
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = s.ToCharArray();
+        if (string.IsNullOrWhiteSpace(s))
+        {
+            return "_";
+        }
+
+        char[] invalid = Path.GetInvalidFileNameChars();
+        char[] chars = s.ToCharArray();
         for (int i = 0; i < chars.Length; i++)
         {
-            if (Array.IndexOf(invalid, chars[i]) >= 0) chars[i] = '_';
+            if (Array.IndexOf(invalid, chars[i]) >= 0)
+            {
+                chars[i] = '_';
+            }
         }
         return new string(chars);
     }
@@ -921,7 +978,7 @@ public sealed class InternalMugshotGenerator
     {
         private Action? _action;
         public ActionDisposable(Action action) { _action = action; }
-        public void Dispose() { var a = _action; _action = null; a?.Invoke(); }
+        public void Dispose() { Action? a = _action; _action = null; a?.Invoke(); }
     }
 
     private sealed class EmptyDisposable : IDisposable
@@ -932,13 +989,21 @@ public sealed class InternalMugshotGenerator
 
     private LightingLayout? ResolveLayout(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return null;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
         return LightingPresets.FindLayoutOrDefault(name, _viewerSettings.UserLightingLayouts);
     }
 
     private LightingColorScheme? ResolveColors(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return null;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
         return LightingPresets.FindColorSchemeOrDefault(name, _viewerSettings.UserLightingColorSchemes);
     }
 

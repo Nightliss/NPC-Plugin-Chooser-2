@@ -1,26 +1,24 @@
-﻿using System;
 using System.Runtime.InteropServices;
 
-namespace NPC2.Gui.Themes
+namespace NPC2.Gui.Themes;
+
+internal static class DwmHelper
 {
-    internal static class DwmHelper
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+    internal static bool UseImmersiveDarkMode(IntPtr handle, bool enabled)
     {
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
-        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-
-        internal static bool UseImmersiveDarkMode(IntPtr handle, bool enabled)
+        try
         {
-            try
-            {
-                int useImmersiveDarkMode = enabled ? 1 : 0;
-                return DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useImmersiveDarkMode, sizeof(int)) == 0;
-            }
-            catch
-            {
-                return false;
-            }
+            int useImmersiveDarkMode = enabled ? 1 : 0;
+            return DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useImmersiveDarkMode, sizeof(int)) == 0;
+        }
+        catch
+        {
+            return false;
         }
     }
 }

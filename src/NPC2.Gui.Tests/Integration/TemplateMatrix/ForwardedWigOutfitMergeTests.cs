@@ -4,8 +4,8 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
@@ -37,8 +37,12 @@ public class ForwardedWigOutfitMergeTests
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
-        var fn = key.FileName.String;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
+        string fn = key.FileName.String;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);
     }
@@ -55,38 +59,38 @@ public class ForwardedWigOutfitMergeTests
     [InlineData(true)]  // SkyPatcher mode
     public async Task ForwardedSkinWig_MergesItsArmorAddon_SoThePluginCanBeWritten(bool skyPatcherMode)
     {
-        var root = Path.Combine(Path.GetTempPath(), "NpcWigMerge_" + Guid.NewGuid().ToString("N"));
-        var modFolder = Path.Combine(root, "Mod");
-        var outDir = Path.Combine(root, "Output");
-        var envOutDir = Path.Combine(root, "EnvOutput");
+        string root = Path.Combine(Path.GetTempPath(), "NpcWigMerge_" + Guid.NewGuid().ToString("N"));
+        string modFolder = Path.Combine(root, "Mod");
+        string outDir = Path.Combine(root, "Output");
+        string envOutDir = Path.Combine(root, "EnvOutput");
 
         try
         {
             var baseKey = ModKey.FromFileName("NPC2WigBase.esp");
             var resKey = ModKey.FromFileName("NPC2WigRes.esp");
             var modKey = ModKey.FromFileName("NPC2WigMod.esp");
-            var writeOrder = BaseMasters.Concat(new[] { baseKey, resKey, modKey }).ToArray();
+            ModKey[] writeOrder = BaseMasters.Concat(new[] { baseKey, resKey, modKey }).ToArray();
 
             // --- base: the NPC, plain, wearing a vanilla outfit -------------------------------
             var baseMod = new SkyrimMod(baseKey, SkyrimRelease.SkyrimSE);
-            var hp = baseMod.HeadParts.AddNew();
+            HeadPart hp = baseMod.HeadParts.AddNew();
             hp.EditorID = "NPC2Wig_HP";
             hp.Type = HeadPart.TypeEnum.Face;
 
-            var npc = baseMod.Npcs.AddNew();
+            Npc npc = baseMod.Npcs.AddNew();
             npc.EditorID = EidNpc;
             npc.Name = EidNpc;
             npc.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.NordRace);
             npc.HeadParts.Add(hp.FormKey);
             npc.DefaultOutfit.SetTo(VanillaOutfit);
-            var npcKey = npc.FormKey;
+            FormKey npcKey = npc.FormKey;
 
-            var basePath = Path.Combine(root, "Base", baseKey.FileName);
+            string basePath = Path.Combine(root, "Base", baseKey.FileName);
             WriteMod(baseMod, basePath, writeOrder);
 
             // --- resource plugin (never enabled): the wig ARMA + the skin ARMO carrying it ----
             var resMod = new SkyrimMod(resKey, SkyrimRelease.SkyrimSE);
-            var wigArma = resMod.ArmorAddons.AddNew();
+            ArmorAddon wigArma = resMod.ArmorAddons.AddNew();
             wigArma.EditorID = "NPC2Wig_WigAA";
             wigArma.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.DefaultRace);
             wigArma.BodyTemplate = new BodyTemplate
@@ -95,24 +99,24 @@ public class ForwardedWigOutfitMergeTests
                 ArmorType = ArmorType.Clothing,
             };
 
-            var skin = resMod.Armors.AddNew();
+            Armor skin = resMod.Armors.AddNew();
             skin.EditorID = "NPC2Wig_Skin";
             skin.Armature.Add(wigArma.FormKey.ToLink<IArmorAddonGetter>());
             skin.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.DefaultRace);
             skin.BodyTemplate = new BodyTemplate { ArmorType = ArmorType.Clothing };
 
-            var resPath = Path.Combine(modFolder, resKey.FileName);
+            string resPath = Path.Combine(modFolder, resKey.FileName);
             WriteMod(resMod, resPath, writeOrder);
 
             // --- appearance mod: points the NPC's WornArmor at that skin ----------------------
             var appearanceMod = new SkyrimMod(modKey, SkyrimRelease.SkyrimSE);
-            var modNpc = appearanceMod.Npcs.GetOrAddAsOverride(npc);
+            Npc modNpc = appearanceMod.Npcs.GetOrAddAsOverride(npc);
             modNpc.WornArmor.SetTo(skin.FormKey);
 
-            var modPath = Path.Combine(modFolder, modKey.FileName);
+            string modPath = Path.Combine(modFolder, modKey.FileName);
             WriteMod(appearanceMod, modPath, writeOrder);
 
-            var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(npcKey, regularized: true);
+            (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(npcKey, regularized: true);
             WriteText(Path.Combine(modFolder, meshRel), "npc2-wigmerge-nif");
             WriteText(Path.Combine(modFolder, texRel), "npc2-wigmerge-dds");
 
@@ -185,17 +189,17 @@ public class ForwardedWigOutfitMergeTests
             settings.GetEffectiveWigMode(modSetting).Should().Be(WigHandlingMode.ForwardToOutfit);
 
             Directory.CreateDirectory(outDir);
-            var run = await GoldenPatchRunner.RunAsync(provider, settings);
+            GoldenPatchResult run = await GoldenPatchRunner.RunAsync(provider, settings);
             _output.WriteLine("--- RUN LOG ---\n" + run.Log + "\n--- END RUN LOG ---");
 
             // --- the decisive check -------------------------------------------------------------
             run.Log.Should().NotContain("FATAL SAVE ERROR",
                 "a dangling reference into the unloaded resource plugin makes the plugin unwritable");
 
-            var outPlugin = Path.Combine(outDir, "NPC.esp");
+            string outPlugin = Path.Combine(outDir, "NPC.esp");
             File.Exists(outPlugin).Should().BeTrue("the patcher must write an output plugin");
 
-            using var outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
             ISkyrimModGetter outMod = outHandle;
 
             _output.WriteLine("output records: " + string.Join(", ",
@@ -204,7 +208,7 @@ public class ForwardedWigOutfitMergeTests
             outMod.ModHeader.MasterReferences.Select(m => m.Master).Should().NotContain(resKey,
                 "every reference into the resource plugin must have been merged into the output");
 
-            var mintedWig = outMod.Armors.SingleOrDefault(a =>
+            IArmorGetter? mintedWig = outMod.Armors.SingleOrDefault(a =>
                 a.EditorID != null && a.EditorID.StartsWith("NPC2WigArmor_", StringComparison.Ordinal));
             mintedWig.Should().NotBeNull("ForwardToOutfit mints a wearable ARMO for the skin-carried wig");
             mintedWig!.Armature.Should().ContainSingle()
@@ -213,7 +217,7 @@ public class ForwardedWigOutfitMergeTests
         }
         finally
         {
-            try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { /* overlay may hold a map */ }
+            try { if (Directory.Exists(root)) { Directory.Delete(root, true); } } catch { /* overlay may hold a map */ }
         }
     }
 

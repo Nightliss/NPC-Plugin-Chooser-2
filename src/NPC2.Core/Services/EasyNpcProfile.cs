@@ -1,4 +1,3 @@
-using System.IO;
 using System.Globalization;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
@@ -37,11 +36,11 @@ internal static class EasyNpcProfile
     {
         entry = null!;
         error = string.Empty;
-        var sides = line.Split('=', 2);
-        var key = sides[0].Trim().Split('#');
-        var fields = sides.Length == 2 ? sides[1].Split('|') : [];
+        string[] sides = line.Split('=', 2);
+        string[] key = sides[0].Trim().Split('#');
+        string[] fields = sides.Length == 2 ? sides[1].Split('|') : [];
         if (key.Length != 2 || fields.Length is < 2 or > 3 ||
-            !TryParseNpcKey(key[0].Trim(), key.ElementAtOrDefault(1)?.Trim(), out var npc))
+            !TryParseNpcKey(key[0].Trim(), key.ElementAtOrDefault(1)?.Trim(), out FormKey npc))
         {
             error = "Expected BasePlugin#FormID=DefaultPlugin|FacePlugin|FaceMod.";
             return false;
@@ -50,9 +49,17 @@ internal static class EasyNpcProfile
         {
             var defaultPlugin = ModKey.FromFileName(fields[0].Trim());
             var facePlugin = ModKey.FromFileName(fields[1].Trim());
-            if (defaultPlugin.IsNull || facePlugin.IsNull) throw new FormatException("Plugin names cannot be empty.");
-            var faceMod = fields.Length == 3 ? fields[2].Trim() : string.Empty;
-            if (!TryGetFaceModName(faceMod, out _)) throw new FormatException("Invalid FaceMod locator.");
+            if (defaultPlugin.IsNull || facePlugin.IsNull)
+            {
+                throw new FormatException("Plugin names cannot be empty.");
+            }
+
+            string faceMod = fields.Length == 3 ? fields[2].Trim() : string.Empty;
+            if (!TryGetFaceModName(faceMod, out _))
+            {
+                throw new FormatException("Invalid FaceMod locator.");
+            }
+
             entry = new(npc, defaultPlugin, facePlugin, faceMod);
             return true;
         }
@@ -69,33 +76,53 @@ internal static class EasyNpcProfile
         // EasyNPC IDs are local, not runtime load-order IDs. Accept zero-padded eight-digit
         // exports too; Mutagen's FormKey parser expects the six-digit local form.
         return id is { Length: > 0 and <= 8 } &&
-               uint.TryParse(id, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value) &&
+               uint.TryParse(id, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value) &&
                value <= 0xFFFFFF && FormKey.TryFactory($"{value:X6}:{master}", out npc) && !npc.IsNull;
     }
 
     internal static bool TryGetFaceModName(string locator, out string name)
     {
         name = locator;
-        if (!locator.StartsWith("::")) return true;
-        var parts = locator[2..].Split("//", StringSplitOptions.None);
-        if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[1])) return false;
+        if (!locator.StartsWith("::"))
+        {
+            return true;
+        }
+
+        string[] parts = locator[2..].Split("//", StringSplitOptions.None);
+        if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[1]))
+        {
+            return false;
+        }
+
         name = parts[1];
         return true;
     }
 
     internal static List<EasyNpcProfileEntry> Parse(IEnumerable<string> lines, bool autosave, List<EasyNpcIssue> errors)
     {
-        if (autosave) return ParseAutosave(lines, errors);
+        if (autosave)
+        {
+            return ParseAutosave(lines, errors);
+        }
+
         var entries = new Dictionary<FormKey, EasyNpcProfileEntry>();
         int lineNumber = 0;
-        foreach (var line in lines)
+        foreach (string line in lines)
         {
             lineNumber++;
-            if (IsCommentOrBlank(line)) continue;
-            if (!TryParseLine(line, out var entry, out var error))
+            if (IsCommentOrBlank(line))
+            {
+                continue;
+            }
+
+            if (!TryParseLine(line, out EasyNpcProfileEntry? entry, out string? error))
+            {
                 errors.Add(new(error, lineNumber));
+            }
             else if (!entries.TryAdd(entry.NpcKey, entry))
+            {
                 errors.Add(new("Duplicate NPC; only the first entry is used.", lineNumber, entry.NpcKey));
+            }
         }
         return entries.Values.ToList();
     }
@@ -105,23 +132,34 @@ internal static class EasyNpcProfile
         // File order is authoritative, not the timestamp. Null FaceMod explicitly clears an override.
         var states = new Dictionary<FormKey, Dictionary<string, string?>>();
         int lineNumber = 0;
-        foreach (var line in lines)
+        foreach (string line in lines)
         {
             lineNumber++;
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
             try
             {
                 var json = JObject.Parse(line);
                 string? ReadString(string field) => json[field]?.Type == JTokenType.String ? (string?)json[field] : null;
-                var master = ReadString("master");
-                var id = ReadString("id");
-                var field = ReadString("field");
+                string? master = ReadString("master");
+                string? id = ReadString("id");
+                string? field = ReadString("field");
                 if (string.IsNullOrWhiteSpace(master) || string.IsNullOrWhiteSpace(id) ||
-                    !TryParseNpcKey(master, id, out var npc) ||
+                    !TryParseNpcKey(master, id, out FormKey npc) ||
                     field is not ("DefaultPlugin" or "FacePlugin" or "FaceMod") ||
                     json["newValue"] == null || json["newValue"]!.Type is not (JTokenType.String or JTokenType.Null))
+                {
                     throw new FormatException("Invalid profile event (master, id, field or newValue).");
-                if (!states.TryGetValue(npc, out var state)) states[npc] = state = new();
+                }
+
+                if (!states.TryGetValue(npc, out Dictionary<string, string?>? state))
+                {
+                    states[npc] = state = new();
+                }
+
                 state[field] = ReadString("newValue");
             }
             catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
@@ -130,23 +168,33 @@ internal static class EasyNpcProfile
             }
         }
         var entries = new List<EasyNpcProfileEntry>();
-        foreach (var (npc, state) in states)
+        foreach ((FormKey npc, Dictionary<string, string?>? state) in states)
         {
             // Never invent a plugin when only a partial history is available.
-            var line = $"{npc.ModKey.FileName}#{npc.IDString()}={state.GetValueOrDefault("DefaultPlugin")}|" +
+            string line = $"{npc.ModKey.FileName}#{npc.IDString()}={state.GetValueOrDefault("DefaultPlugin")}|" +
                        $"{state.GetValueOrDefault("FacePlugin")}|{state.GetValueOrDefault("FaceMod")}";
-            if (TryParseLine(line, out var entry, out var error)) entries.Add(entry);
-            else errors.Add(new($"Incomplete or invalid autosave selection. {error}", Npc: npc));
+            if (TryParseLine(line, out EasyNpcProfileEntry? entry, out string? error))
+            {
+                entries.Add(entry);
+            }
+            else
+            {
+                errors.Add(new($"Incomplete or invalid autosave selection. {error}", Npc: npc));
+            }
         }
         return entries;
     }
 
     internal static List<string> ReadLines(string path)
     {
-        using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using FileStream stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);
         var lines = new List<string>();
-        while (reader.ReadLine() is { } line) lines.Add(line);
+        while (reader.ReadLine() is { } line)
+        {
+            lines.Add(line);
+        }
+
         return lines;
     }
 
@@ -158,33 +206,44 @@ internal static class EasyNpcProfile
         var seen = new HashSet<FormKey>();
         // A duplicate would otherwise be imported in parallel by EasyNPC with unpredictable results.
         var duplicates = original.Where(line => !IsCommentOrBlank(line))
-            .Select(line => TryParseLine(line, out var entry, out _) ? entry : null)
+            .Select(line => TryParseLine(line, out EasyNpcProfileEntry? entry, out _) ? entry : null)
             .Where(entry => entry != null).GroupBy(entry => entry!.NpcKey)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
         updated = added = 0;
         for (int i = 0; i < original.Count; i++)
         {
-            if (IsCommentOrBlank(original[i])) continue;
-            if (!TryParseLine(original[i], out var entry, out var error))
+            if (IsCommentOrBlank(original[i]))
+            {
+                continue;
+            }
+
+            if (!TryParseLine(original[i], out EasyNpcProfileEntry? entry, out string? error))
             {
                 errors.Add(new($"Left unchanged: {error}", i + 1));
                 continue;
             }
             seen.Add(entry.NpcKey);
-            if (!replacements.TryGetValue(entry.NpcKey, out var replacement)) continue;
+            if (!replacements.TryGetValue(entry.NpcKey, out EasyNpcProfileEntry? replacement))
+            {
+                continue;
+            }
+
             if (duplicates.Contains(entry.NpcKey))
             {
                 errors.Add(new("Duplicate NPC; left unchanged. Remove duplicates before updating.", i + 1, entry.NpcKey));
                 continue;
             }
             // The existing behavior source is intentionally preserved; appearance includes BOTH fields.
-            var after = replacement with { DefaultPlugin = entry.DefaultPlugin };
+            EasyNpcProfileEntry after = replacement with { DefaultPlugin = entry.DefaultPlugin };
             // Keep EasyNPC's "::id//name" locator when it already names the same FaceGen mod.
-            if (after.FaceMod.Length > 0 && TryGetFaceModName(entry.FaceMod, out var existingName) &&
+            if (after.FaceMod.Length > 0 && TryGetFaceModName(entry.FaceMod, out string? existingName) &&
                 entry.FaceMod != after.FaceMod &&
                 string.Equals(existingName, after.FaceMod, StringComparison.OrdinalIgnoreCase))
+            {
                 after = after with { FaceMod = entry.FaceMod };
-            var newLine = after.Serialize();
+            }
+
+            string newLine = after.Serialize();
             if (newLine == original[i])
             {
                 changes?.Add(new(EasyNpcLineChangeKind.Unchanged, entry, after));
@@ -194,16 +253,23 @@ internal static class EasyNpcProfile
             updated++;
             changes?.Add(new(EasyNpcLineChangeKind.Updated, entry, after));
         }
-        foreach (var (key, entry) in replacements)
+        foreach ((FormKey key, EasyNpcProfileEntry? entry) in replacements)
         {
-            if (seen.Contains(key)) continue;
+            if (seen.Contains(key))
+            {
+                continue;
+            }
+
             if (addMissing)
             {
                 result.Add(entry.Serialize());
                 added++;
                 changes?.Add(new(EasyNpcLineChangeKind.Added, null, entry));
             }
-            else errors.Add(new("Absent from profile; Add Missing NPCs is disabled.", Npc: key));
+            else
+            {
+                errors.Add(new("Absent from profile; Add Missing NPCs is disabled.", Npc: key));
+            }
         }
         return result;
     }

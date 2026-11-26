@@ -40,7 +40,10 @@ public static class IssueDetailFormatter
 
     private static void OnAnyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is TextBlock textBlock) Rebuild(textBlock);
+        if (d is TextBlock textBlock)
+        {
+            Rebuild(textBlock);
+        }
     }
 
     private static void Rebuild(TextBlock textBlock)

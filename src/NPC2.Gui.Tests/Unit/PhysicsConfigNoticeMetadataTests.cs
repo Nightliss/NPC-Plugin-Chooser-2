@@ -1,8 +1,8 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -34,7 +34,7 @@ public class PhysicsConfigNoticeMetadataTests
             "Outfit:00080A:Nocturnal Noir Outfit.esp:4194304: the mesh links physics config " +
             "'Meshes\\Obicnii\\NocturnalNoir\\SkirtYXXY.xml' which does not exist",
         };
-        var json = BuildJson(notices);
+        string json = BuildJson(notices);
 
         InternalMugshotMetadata.TryReadPhysicsConfigNotices(json)
             .Should().BeEquivalentTo(notices);
@@ -43,9 +43,9 @@ public class PhysicsConfigNoticeMetadataTests
     [Fact]
     public void Notices_DoNotCountAsMissingAssets()
     {
-        var json = BuildJson(new[] { "some stale physics link notice" });
+        string json = BuildJson(new[] { "some stale physics link notice" });
 
-        InternalMugshotMetadata.TryReadMissingAssets(json, out var meshes, out var textures);
+        InternalMugshotMetadata.TryReadMissingAssets(json, out List<string>? meshes, out List<string>? textures);
         meshes.Should().BeEmpty();
         textures.Should().BeEmpty();
     }

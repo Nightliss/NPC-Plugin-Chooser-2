@@ -1,6 +1,4 @@
-using System;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
@@ -55,7 +53,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     {
         AssetProvenanceDiag.RecordReference(@"meshes\x.nif", "Cool NPCs", Ctx(Target1, "Lydia"));
 
-        var csv = FlushAndRead();
+        string csv = FlushAndRead();
 
         csv.Split('\n')[0].TrimEnd('\r').Should()
             .Be("DestFile,Reason,Referencer,NPC,TargetFormKey,Mod,DonorFormKey,DonorEditorID,SourceKind,SourcePath");
@@ -66,7 +64,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     {
         AssetProvenanceDiag.RecordReference(@"meshes\x.nif", "Cool, Awesome NPCs", Ctx(Target1, "Lydia"));
 
-        var csv = FlushAndRead();
+        string csv = FlushAndRead();
 
         csv.Should().Contain("\"Cool, Awesome NPCs\"", "a field with a comma must be quoted per RFC 4180");
     }
@@ -78,12 +76,12 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     [Fact]
     public void SameFileFromTwoNpcs_EmitsARowForEach()
     {
-        var relPath = @"textures\actors\character\facegendata\facegeom\coolnpcs.esp\shared.dds";
+        string relPath = @"textures\actors\character\facegendata\facegeom\coolnpcs.esp\shared.dds";
         AssetProvenanceDiag.RecordReference(relPath, "Cool NPCs", Ctx(Target1, "Lydia [0A2C94:Skyrim.esm]"));
         AssetProvenanceDiag.RecordReference(relPath, "Cool NPCs", Ctx(Target2, "Aela [01B07C:Skyrim.esm]"));
         AssetProvenanceDiag.RecordSource(relPath, "Cool NPCs", "LooseFile", @"S:\Mods\CoolNpcs\" + relPath);
 
-        var forFile = DataRows(FlushAndRead()).Where(r => Cells(r)[DestFile] == relPath).ToArray();
+        string[] forFile = DataRows(FlushAndRead()).Where(r => Cells(r)[DestFile] == relPath).ToArray();
 
         forFile.Should().HaveCount(2);
         forFile.Should().Contain(r => Cells(r)[Npc] == "Lydia [0A2C94:Skyrim.esm]");
@@ -95,8 +93,8 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     [Fact]
     public void IdenticalTupleRecordedTwice_IsDeduped()
     {
-        var relPath = @"meshes\head.nif";
-        var ctx = Ctx(Target1, "Lydia [0A2C94:Skyrim.esm]");
+        string relPath = @"meshes\head.nif";
+        AssetRequestContext ctx = Ctx(Target1, "Lydia [0A2C94:Skyrim.esm]");
         AssetProvenanceDiag.RecordReference(relPath, "Cool NPCs", ctx);
         AssetProvenanceDiag.RecordReference(relPath, "Cool NPCs", ctx); // exact duplicate
 
@@ -107,11 +105,11 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     [Fact]
     public void BsaSource_IsRenderedAsBsaKind()
     {
-        var relPath = @"meshes\body.nif";
+        string relPath = @"meshes\body.nif";
         AssetProvenanceDiag.RecordReference(relPath, "Cool NPCs", Ctx(Target1, "Lydia"));
         AssetProvenanceDiag.RecordSource(relPath, "Cool NPCs", "BsaFile", @"S:\Mods\CoolNpcs\CoolNpcs.bsa");
 
-        var row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == relPath);
+        string row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == relPath);
 
         Cells(row)[SourceKind].Should().Be("BSA");
         Cells(row)[SourcePath].Should().Be(@"S:\Mods\CoolNpcs\CoolNpcs.bsa");
@@ -128,7 +126,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
             "PluginRef", "HeadPart 'Hair01' [012345:CoolNpcs.esp]");
         AssetProvenanceDiag.RecordReference(@"meshes\hair.nif", "Cool NPCs", ctx);
 
-        var row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\hair.nif");
+        string row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\hair.nif");
 
         Cells(row)[Reason].Should().Be("PluginRef");
         Cells(row)[Referencer].Should().Be("HeadPart 'Hair01' [012345:CoolNpcs.esp]");
@@ -139,7 +137,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     {
         AssetProvenanceDiag.RecordReference(@"meshes\face.nif", "Cool NPCs", Ctx(Target1, "Lydia"));
 
-        var row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\face.nif");
+        string row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\face.nif");
 
         Cells(row)[Reason].Should().Be("FaceGen");
         Cells(row)[Referencer].Should().BeEmpty();
@@ -155,7 +153,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
         var swapCtx = new AssetRequestContext("Lydia [0A2C94:Skyrim.esm]", Target1, Donor, "CoolLydia", "FaceGen");
         AssetProvenanceDiag.RecordReference(@"meshes\swap.nif", "Cool NPCs", swapCtx);
 
-        var row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\swap.nif");
+        string row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\swap.nif");
 
         Cells(row)[DonorFk].Should().Be(Donor.ToString());
         Cells(row)[DonorEid].Should().Be("CoolLydia");
@@ -168,7 +166,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
         var selfCtx = new AssetRequestContext("Lydia [0A2C94:Skyrim.esm]", Target1, Target1, "Lydia", "FaceGen");
         AssetProvenanceDiag.RecordReference(@"meshes\self.nif", "Cool NPCs", selfCtx);
 
-        var row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\self.nif");
+        string row = DataRows(FlushAndRead()).Single(r => Cells(r)[DestFile] == @"meshes\self.nif");
 
         Cells(row)[DonorFk].Should().BeEmpty();
         Cells(row)[DonorEid].Should().BeEmpty();
@@ -182,11 +180,11 @@ public sealed class AssetProvenanceDiagTests : IDisposable
     public void AllFilesForOneNpc_AppearAsRowsWithTheirReasons()
     {
         var ctxFace = new AssetRequestContext("Lydia [0A2C94:Skyrim.esm]", Target1, Target1, "Lydia", "FaceGen");
-        var ctxRef = ctxFace.WithReason("PluginRef", "HeadPart 'Hair01' [012345:CoolNpcs.esp]");
+        AssetRequestContext ctxRef = ctxFace.WithReason("PluginRef", "HeadPart 'Hair01' [012345:CoolNpcs.esp]");
         AssetProvenanceDiag.RecordReference(@"textures\face.dds", "Cool NPCs", ctxFace);
         AssetProvenanceDiag.RecordReference(@"meshes\hair.nif", "Cool NPCs", ctxRef);
 
-        var rows = DataRows(FlushAndRead()).Where(r => Cells(r)[Npc] == "Lydia [0A2C94:Skyrim.esm]").ToArray();
+        string[] rows = DataRows(FlushAndRead()).Where(r => Cells(r)[Npc] == "Lydia [0A2C94:Skyrim.esm]").ToArray();
 
         rows.Should().HaveCount(2);
         rows.Should().Contain(r => Cells(r)[DestFile] == @"textures\face.dds" && Cells(r)[Reason] == "FaceGen");
@@ -205,7 +203,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
         AssetProvenanceDiag.RecordReference(@"meshes\ignored.nif", "Cool NPCs", Ctx(Target1, "Lydia"));
         SetEnabled(true);
 
-        var rows = DataRows(FlushAndRead());
+        string[] rows = DataRows(FlushAndRead());
 
         rows.Should().NotContain(r => Cells(r)[DestFile] == @"meshes\ignored.nif",
             "recording is skipped entirely while disabled");
@@ -217,7 +215,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
         AssetProvenanceDiag.RecordReference(@"meshes\x.nif", "Cool NPCs", Ctx(Target1, "Lydia"));
         SetEnabled(false);
 
-        var act = () => AssetProvenanceDiag.Flush();
+        Action act = () => AssetProvenanceDiag.Flush();
 
         act.Should().NotThrow();
         File.Exists(CsvPath).Should().BeFalse("a disabled Flush must not write the report");
@@ -249,7 +247,7 @@ public sealed class AssetProvenanceDiagTests : IDisposable
 
     private static void DeleteCsv()
     {
-        try { if (File.Exists(CsvPath)) File.Delete(CsvPath); } catch { /* best effort */ }
+        try { if (File.Exists(CsvPath)) { File.Delete(CsvPath); } } catch { /* best effort */ }
     }
 
     /// <summary>Toggles the diag on/off via its public settings hook — the same one the Settings

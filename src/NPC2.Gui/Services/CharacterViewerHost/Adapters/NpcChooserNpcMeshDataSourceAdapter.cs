@@ -1,7 +1,6 @@
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost.Adapters;
 
@@ -38,7 +37,10 @@ public sealed class NpcChooserNpcMeshDataSourceAdapter : INpcMeshDataSource
 
     public ResolvedNpcMeshPaths? Resolve(NpcIdentity identity)
     {
-        if (!FormKey.TryFactory(identity.CacheKey, out var formKey)) return null;
+        if (!FormKey.TryFactory(identity.CacheKey, out FormKey formKey))
+        {
+            return null;
+        }
         // Honor the user's appearance-mod selection for this NPC: records come
         // from the selected mod's plugins and assets are pulled from its data
         // folders, with the conflict-winning override + vanilla data folder as

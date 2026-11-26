@@ -1,13 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
-using NPC2.Core.Services.CharacterViewerHost;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
+using SkyRender;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -70,20 +65,33 @@ public class MugshotSettingsHashCoverageTests
         var unaccounted = new List<string>();
         int examined = 0;
 
-        foreach (var prop in typeof(InternalMugshotSettings).GetProperties(
+        foreach (PropertyInfo prop in typeof(InternalMugshotSettings).GetProperties(
                      BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!prop.CanWrite || !prop.CanRead) continue;
-            if (NonPixelFields.ContainsKey(prop.Name)) continue;
+            if (!prop.CanWrite || !prop.CanRead)
+            {
+                continue;
+            }
+
+            if (NonPixelFields.ContainsKey(prop.Name))
+            {
+                continue;
+            }
 
             var cfg = new InternalMugshotSettings();
             string before = HashWorstCase(cfg);
-            if (!TryMutate(prop, cfg)) continue;   // no meaningful alternate value
+            if (!TryMutate(prop, cfg))
+            {
+                continue;   // no meaningful alternate value
+            }
+
             examined++;
             string after = HashWorstCase(cfg);
 
             if (string.Equals(before, after, StringComparison.OrdinalIgnoreCase))
+            {
                 unaccounted.Add(prop.Name);
+            }
         }
 
         // Guards against the sweep silently mutating nothing (a TryMutate gap or
@@ -193,7 +201,10 @@ public class MugshotSettingsHashCoverageTests
         var cfg = new InternalMugshotSettings { LightingLayoutName = "MyRig" };
         cfg.UserLightingLayouts.Add(new LightingLayout
         {
-            Name = "MyRig", Ambient = 0.9, KeyIntensity = 4.2, RimElevation = 33,
+            Name = "MyRig",
+            Ambient = 0.9,
+            KeyIntensity = 4.2,
+            RimElevation = 33,
         });
 
         string before = InternalMugshotMetadata.ComputeSettingsHash(cfg);
@@ -228,19 +239,43 @@ public class MugshotSettingsHashCoverageTests
         Type t = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
 
         object? mutated;
-        if (t == typeof(bool)) mutated = !(bool)(current ?? false);
-        else if (t == typeof(float)) mutated = (float)(current ?? 0f) + 7.5f;
-        else if (t == typeof(double)) mutated = (double)(current ?? 0d) + 7.5;
-        else if (t == typeof(int)) mutated = (int)(current ?? 0) + 7;
-        else if (t == typeof(byte)) mutated = (byte)(((byte)(current ?? (byte)0) + 7) % 256);
-        else if (t == typeof(string)) mutated = (current as string) + "-mutated";
+        if (t == typeof(bool))
+        {
+            mutated = !(bool)(current ?? false);
+        }
+        else if (t == typeof(float))
+        {
+            mutated = (float)(current ?? 0f) + 7.5f;
+        }
+        else if (t == typeof(double))
+        {
+            mutated = (double)(current ?? 0d) + 7.5;
+        }
+        else if (t == typeof(int))
+        {
+            mutated = (int)(current ?? 0) + 7;
+        }
+        else if (t == typeof(byte))
+        {
+            mutated = (byte)(((byte)(current ?? (byte)0) + 7) % 256);
+        }
+        else if (t == typeof(string))
+        {
+            mutated = (current as string) + "-mutated";
+        }
         else if (t.IsEnum)
         {
             var values = Enum.GetValues(t).Cast<object>().ToList();
             mutated = values.FirstOrDefault(v => !Equals(v, current));
-            if (mutated == null) return false;
+            if (mutated == null)
+            {
+                return false;
+            }
         }
-        else return false;   // collections and reference types: covered explicitly above
+        else
+        {
+            return false;   // collections and reference types: covered explicitly above
+        }
 
         prop.SetValue(cfg, mutated);
         return true;

@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Security.Cryptography;
 
 namespace NPC2.Core.Services.CharacterViewerHost.Adapters;
@@ -21,10 +19,14 @@ internal static class BsaAssetHashDiag
 
     public static void LogFile(string mode, string bsaPath, string subpath, string filePath)
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         try
         {
-            using var stream = File.OpenRead(filePath);
+            using FileStream stream = File.OpenRead(filePath);
             Write(mode, bsaPath, subpath, stream.Length, SHA256.HashData(stream));
         }
         catch (Exception ex)
@@ -35,7 +37,11 @@ internal static class BsaAssetHashDiag
 
     public static void LogBytes(string mode, string bsaPath, string subpath, byte[] bytes)
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         Write(mode, bsaPath, subpath, bytes.LongLength, SHA256.HashData(bytes));
     }
 
@@ -48,7 +54,7 @@ internal static class BsaAssetHashDiag
                 if (_writer == null)
                 {
                     _writer = new StreamWriter(Path.Combine(AppContext.BaseDirectory, "BsaAssetHashes.csv"), append: false)
-                        { AutoFlush = true };
+                    { AutoFlush = true };
                     _writer.WriteLine("Mode,Bsa,Subpath,Length,Sha256");
                 }
                 _writer.WriteLine($"{mode},\"{bsaPath}\",\"{subpath}\",{length},{(hash == null ? "ERROR " + error : Convert.ToHexString(hash))}");

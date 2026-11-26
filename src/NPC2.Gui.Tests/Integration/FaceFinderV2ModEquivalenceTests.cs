@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.IO;
 using FluentAssertions;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
@@ -43,13 +43,13 @@ public class FaceFinderV2ModEquivalenceTests
     [Fact]
     public async Task V2ModsSearch_ReturnsSameModMapAsAmalgamationHack()
     {
-        if (!IsLiveRunRequested(out var liveSkip)) { _output.WriteLine("SKIPPED: " + liveSkip); return; }
+        if (!IsLiveRunRequested(out string? liveSkip)) { _output.WriteLine("SKIPPED: " + liveSkip); return; }
 
         using var tmp = new TempDir();
-        var client = MakeClient(new Settings(), tmp.Path);
+        FaceFinderClient client = MakeClient(new Settings(), tmp.Path);
 
-        var v1 = await client.GetAllModsAsync();
-        var v2 = await client.GetAllModsV2Async();
+        Dictionary<string, int> v1 = await client.GetAllModsAsync();
+        Dictionary<string, int> v2 = await client.GetAllModsV2Async();
 
         if (v1.Count == 0)
         {
@@ -67,23 +67,42 @@ public class FaceFinderV2ModEquivalenceTests
 
         // …and the full name→id mapping (catches a name resolving to a different id between walks).
         var mapDiffs = new List<string>();
-        foreach (var kvp in v1)
+        foreach (KeyValuePair<string, int> kvp in v1)
         {
-            if (!v2.TryGetValue(kvp.Key, out var v2Id))
+            if (!v2.TryGetValue(kvp.Key, out int v2Id))
+            {
                 mapDiffs.Add($"  name '{kvp.Key}' -> v1 id {kvp.Value}, absent in v2");
+            }
             else if (v2Id != kvp.Value)
+            {
                 mapDiffs.Add($"  name '{kvp.Key}' -> v1 id {kvp.Value}, v2 id {v2Id}");
+            }
         }
-        foreach (var kvp in v2)
+        foreach (KeyValuePair<string, int> kvp in v2)
+        {
             if (!v1.ContainsKey(kvp.Key))
+            {
                 mapDiffs.Add($"  name '{kvp.Key}' -> v2 id {kvp.Value}, absent in v1");
+            }
+        }
 
-        if (idsOnlyInV1.Count > 0) _output.WriteLine($"  ids only in v1 ({idsOnlyInV1.Count}): {string.Join(", ", idsOnlyInV1.Take(50))}");
-        if (idsOnlyInV2.Count > 0) _output.WriteLine($"  ids only in v2 ({idsOnlyInV2.Count}): {string.Join(", ", idsOnlyInV2.Take(50))}");
+        if (idsOnlyInV1.Count > 0)
+        {
+            _output.WriteLine($"  ids only in v1 ({idsOnlyInV1.Count}): {string.Join(", ", idsOnlyInV1.Take(50))}");
+        }
+
+        if (idsOnlyInV2.Count > 0)
+        {
+            _output.WriteLine($"  ids only in v2 ({idsOnlyInV2.Count}): {string.Join(", ", idsOnlyInV2.Take(50))}");
+        }
+
         if (mapDiffs.Count > 0)
         {
             _output.WriteLine($"  name→id mapping differences ({mapDiffs.Count}):");
-            foreach (var d in mapDiffs.Take(50)) _output.WriteLine(d);
+            foreach (string? d in mapDiffs.Take(50))
+            {
+                _output.WriteLine(d);
+            }
         }
 
         _output.WriteLine(idsOnlyInV1.Count == 0 && idsOnlyInV2.Count == 0 && mapDiffs.Count == 0
@@ -97,12 +116,12 @@ public class FaceFinderV2ModEquivalenceTests
     [Fact]
     public async Task V2ModFacesSearch_ReturnsSameFaceSetAsAmalgamationHack()
     {
-        if (!IsLiveRunRequested(out var liveSkip)) { _output.WriteLine("SKIPPED: " + liveSkip); return; }
+        if (!IsLiveRunRequested(out string? liveSkip)) { _output.WriteLine("SKIPPED: " + liveSkip); return; }
 
         using var tmp = new TempDir();
-        var client = MakeClient(new Settings(), tmp.Path);
+        FaceFinderClient client = MakeClient(new Settings(), tmp.Path);
 
-        var mods = await client.GetAllModsAsync();
+        Dictionary<string, int> mods = await client.GetAllModsAsync();
         if (mods.Count == 0)
         {
             _output.WriteLine("SKIPPED: could not list mods to sample (no network / bad key / empty index).");
@@ -117,24 +136,32 @@ public class FaceFinderV2ModEquivalenceTests
         int matched = 0;
         long totalV1 = 0, totalV2 = 0;
 
-        foreach (var modId in sampledModIds)
+        foreach (int modId in sampledModIds)
         {
-            var v1 = await client.GetAllFacesForModAsync(modId);
-            var v2 = await client.GetAllFacesForModV2Async(modId);
+            List<FaceFinderModFaceResult> v1 = await client.GetAllFacesForModAsync(modId);
+            List<FaceFinderModFaceResult> v2 = await client.GetAllFacesForModV2Async(modId);
 
             totalV1 += v1.Count;
             totalV2 += v2.Count;
 
-            var v1Set = ToFaceSet(v1);
-            var v2Set = ToFaceSet(v2);
+            HashSet<string> v1Set = ToFaceSet(v1);
+            HashSet<string> v2Set = ToFaceSet(v2);
             if (v1Set.SetEquals(v2Set)) { matched++; continue; }
 
             var onlyInV1 = v1Set.Except(v2Set).OrderBy(s => s).ToList();
             var onlyInV2 = v2Set.Except(v1Set).OrderBy(s => s).ToList();
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"  modId {modId}: v1={v1Set.Count} face(s), v2={v2Set.Count} face(s)");
-            foreach (var f in onlyInV1) sb.AppendLine($"      only in v1: {f}");
-            foreach (var f in onlyInV2) sb.AppendLine($"      only in v2: {f}");
+            foreach (string? f in onlyInV1)
+            {
+                sb.AppendLine($"      only in v1: {f}");
+            }
+
+            foreach (string? f in onlyInV2)
+            {
+                sb.AppendLine($"      only in v2: {f}");
+            }
+
             mismatches.Add(sb.ToString().TrimEnd());
         }
 
@@ -149,7 +176,10 @@ public class FaceFinderV2ModEquivalenceTests
         else
         {
             _output.WriteLine("RESULT: v2 mod/faces/search diverges — hack still load-bearing. Divergences:");
-            foreach (var m in mismatches) _output.WriteLine(m);
+            foreach (string m in mismatches)
+            {
+                _output.WriteLine(m);
+            }
         }
 
         mismatches.Should().BeEmpty(
@@ -167,14 +197,18 @@ public class FaceFinderV2ModEquivalenceTests
 
     private static int GetModSampleSize()
     {
-        var raw = Environment.GetEnvironmentVariable(ModSampleEnvVar);
-        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0) return n;
+        string? raw = Environment.GetEnvironmentVariable(ModSampleEnvVar);
+        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0)
+        {
+            return n;
+        }
+
         return DefaultModSample;
     }
 
     private static bool IsLiveRunRequested(out string skipReason)
     {
-        var raw = Environment.GetEnvironmentVariable(LiveEnvVar);
+        string? raw = Environment.GetEnvironmentVariable(LiveEnvVar);
         if (string.IsNullOrWhiteSpace(raw)
             || raw.Equals("0", StringComparison.Ordinal)
             || raw.Equals("false", StringComparison.OrdinalIgnoreCase))
@@ -188,7 +222,7 @@ public class FaceFinderV2ModEquivalenceTests
 
     private static FaceFinderClient MakeClient(Settings settings, string cwd)
     {
-        var previous = Directory.GetCurrentDirectory();
+        string previous = Directory.GetCurrentDirectory();
         Directory.SetCurrentDirectory(cwd);
         try
         {

@@ -54,13 +54,13 @@ public class SkyPatcherTemplatedScreeningTests
     {
         using var fx = new WigRouteFixture("tmpl-screen");
 
-        var template = fx.AddBaseNpc("NPC2Route_Template");   // owns its face
-        var inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
+        Npc template = fx.AddBaseNpc("NPC2Route_Template");   // owns its face
+        Npc inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
         InheritTraitsFrom(inheritor, template);
 
-        var bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("TS_Skin", bodyArma);
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(inheritor);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("TS_Skin", bodyArma);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(inheritor);
         modNpc.WornArmor.SetTo(skin);
 
         // The terminus is where a templated NPC's FaceGen actually lives.
@@ -68,18 +68,21 @@ public class SkyPatcherTemplatedScreeningTests
         fx.WriteFaceGen(inheritor.FormKey);
         fx.WritePlugins();
 
-        var label = $"{(skyPatcherMode ? "skypatcher" : "record")}-{templateMode}";
-        var settings = fx.NewSettings(skyPatcherMode, label);
+        string label = $"{(skyPatcherMode ? "skypatcher" : "record")}-{templateMode}";
+        Settings settings = fx.NewSettings(skyPatcherMode, label);
         settings.TemplateHandlingMode = templateMode;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         settings.ModSettings = new List<ModSetting> { modSetting };
         settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
         {
             [inheritor.FormKey] = (WigRouteFixture.ModName, inheritor.FormKey),
         };
 
-        using var run = await fx.RunAsync(settings, _output, label);
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, label);
+        if (run == null)
+        {
+            return;
+        }
 
         _output.WriteLine("INVALID: " + string.Join(" | ", run.Result.InvalidSelections));
 
@@ -112,14 +115,14 @@ public class SkyPatcherTemplatedScreeningTests
     {
         using var fx = new WigRouteFixture("tmpl-per-npc");
 
-        var template = fx.AddBaseNpc("NPC2Route_Template");
-        var inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
+        Npc template = fx.AddBaseNpc("NPC2Route_Template");
+        Npc inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
         InheritTraitsFrom(inheritor, template);
-        var plain = fx.AddBaseNpc("NPC2Route_Plain");   // owns its face
+        Npc plain = fx.AddBaseNpc("NPC2Route_Plain");   // owns its face
 
-        var bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("TS_Skin", bodyArma);
-        foreach (var baseNpc in new[] { inheritor, plain })
+        ArmorAddon bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("TS_Skin", bodyArma);
+        foreach (Npc? baseNpc in new[] { inheritor, plain })
         {
             fx.AppearanceMod.Npcs.GetOrAddAsOverride(baseNpc).WornArmor.SetTo(skin);
         }
@@ -129,9 +132,9 @@ public class SkyPatcherTemplatedScreeningTests
         fx.WriteFaceGen(plain.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode: true, "per-npc");
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "per-npc");
         settings.TemplateHandlingMode = TemplateHandlingMode.InheritFromTemplate;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         settings.ModSettings = new List<ModSetting> { modSetting };
         settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
         {
@@ -139,8 +142,11 @@ public class SkyPatcherTemplatedScreeningTests
             [plain.FormKey] = (WigRouteFixture.ModName, plain.FormKey),
         };
 
-        using var run = await fx.RunAsync(settings, _output, "per-npc");
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, "per-npc");
+        if (run == null)
+        {
+            return;
+        }
 
         _output.WriteLine("INVALID: " + string.Join(" | ", run.Result.InvalidSelections));
 
@@ -166,31 +172,34 @@ public class SkyPatcherTemplatedScreeningTests
     {
         using var fx = new WigRouteFixture("tmpl-multihop");
 
-        var terminus = fx.AddBaseNpc("NPC2Route_Terminus");
-        var middle = fx.AddBaseNpc("NPC2Route_Middle");
+        Npc terminus = fx.AddBaseNpc("NPC2Route_Terminus");
+        Npc middle = fx.AddBaseNpc("NPC2Route_Middle");
         InheritTraitsFrom(middle, terminus);
-        var inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
+        Npc inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
         InheritTraitsFrom(inheritor, middle);
 
-        var bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("TS_Skin", bodyArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("TS_Skin", bodyArma);
         fx.AppearanceMod.Npcs.GetOrAddAsOverride(inheritor).WornArmor.SetTo(skin);
 
         fx.WriteFaceGen(terminus.FormKey);
         fx.WriteFaceGen(inheritor.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode: true, "multihop");
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "multihop");
         settings.TemplateHandlingMode = TemplateHandlingMode.InheritFromTemplate;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         settings.ModSettings = new List<ModSetting> { modSetting };
         settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
         {
             [inheritor.FormKey] = (WigRouteFixture.ModName, inheritor.FormKey),
         };
 
-        using var run = await fx.RunAsync(settings, _output, "multihop");
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, "multihop");
+        if (run == null)
+        {
+            return;
+        }
 
         _output.WriteLine("INVALID: " + string.Join(" | ", run.Result.InvalidSelections));
         run.Result.InvalidSelections.Should().ContainSingle(s => s.Contains(RejectionMarker));
@@ -206,21 +215,21 @@ public class SkyPatcherTemplatedScreeningTests
     {
         using var fx = new WigRouteFixture("tmpl-permod");
 
-        var template = fx.AddBaseNpc("NPC2Route_Template");
-        var inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
+        Npc template = fx.AddBaseNpc("NPC2Route_Template");
+        Npc inheritor = fx.AddBaseNpc("NPC2Route_Inheritor");
         InheritTraitsFrom(inheritor, template);
 
-        var bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("TS_Skin", bodyArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("TS_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("TS_Skin", bodyArma);
         fx.AppearanceMod.Npcs.GetOrAddAsOverride(inheritor).WornArmor.SetTo(skin);
 
         fx.WriteFaceGen(template.FormKey);
         fx.WriteFaceGen(inheritor.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode: true, "permod");
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "permod");
         settings.TemplateHandlingMode = TemplateHandlingMode.InheritFromTemplate; // global says inherit
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.ModTemplateHandlingMode = TemplateHandlingMode.GiveEachNpcOwnCopy; // this mod says flatten
         settings.ModSettings = new List<ModSetting> { modSetting };
         settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
@@ -228,8 +237,11 @@ public class SkyPatcherTemplatedScreeningTests
             [inheritor.FormKey] = (WigRouteFixture.ModName, inheritor.FormKey),
         };
 
-        using var run = await fx.RunAsync(settings, _output, "permod");
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, "permod");
+        if (run == null)
+        {
+            return;
+        }
 
         _output.WriteLine("INVALID: " + string.Join(" | ", run.Result.InvalidSelections));
         run.Result.InvalidSelections.Should().NotContain(s => s.Contains(RejectionMarker),

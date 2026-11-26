@@ -1,4 +1,3 @@
-using System;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
 
@@ -37,7 +36,11 @@ public sealed class GeneratedMugshotTracker
     /// present (HashSet semantics).</summary>
     public void Track(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         if (_settings.GeneratedMugshotPaths.Add(path))
         {
             RequestSave();
@@ -50,7 +53,11 @@ public sealed class GeneratedMugshotTracker
     /// cancellation token fired or the exception propagated.</summary>
     public void TrackIfFileExists(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         if (System.IO.File.Exists(path))
         {
             Track(path);
@@ -62,7 +69,11 @@ public sealed class GeneratedMugshotTracker
     /// or absent.</summary>
     public void Untrack(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         if (_settings.GeneratedMugshotPaths.Remove(path))
         {
             RequestSave();

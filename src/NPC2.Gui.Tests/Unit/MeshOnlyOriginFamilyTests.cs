@@ -1,9 +1,7 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -39,10 +37,10 @@ public class MeshOnlyOriginFamilyTests
     /// <summary>A Patcher with only the two collaborators this seam reads.</summary>
     private static Patcher Make(IEnumerable<ModSetting> modSettings, params ModKey[] baseGame)
     {
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "SkyrimVersion", Mutagen.Bethesda.Skyrim.SkyrimRelease.SkyrimSE);
 
-        var patcher = Reflect.Uninitialized<Patcher>();
+        Patcher patcher = Reflect.Uninitialized<Patcher>();
         Reflect.SetField(patcher, "_environmentStateProvider", env);
         Reflect.SetField(patcher, "_npcProvidingOwnersByPlugin",
             MergeEligibility.BuildNpcProvidingOwnerIndex(modSettings));
@@ -65,9 +63,9 @@ public class MeshOnlyOriginFamilyTests
         // BaseGamePlugins is derived from the release's Implicits, so this asserts the real set
         // rather than a fixture: the DLC ship with every SE/AE/VR install, which is why an author's
         // Creation Kit shows Dawnguard's record and their mesh is baked against it.
-        var patcher = Make(new[] { Mod("Base Game", new[] { Skyrim, Dawnguard }, new[] { VanillaVampire }) });
+        Patcher patcher = Make(new[] { Mod("Base Game", new[] { Skyrim, Dawnguard }, new[] { VanillaVampire }) });
 
-        var family = Resolve(patcher, VanillaVampire);
+        HashSet<ModKey>? family = Resolve(patcher, VanillaVampire);
 
         family.Should().NotBeNull();
         family!.Should().Contain(Skyrim).And.Contain(Dawnguard).And.Contain(Dragonborn);
@@ -78,7 +76,7 @@ public class MeshOnlyOriginFamilyTests
     {
         // Explicitly not "the base game": CC is optional content with its own mod entry, so its
         // records are no more authoritative for a vanilla NPC than any other mod's.
-        var patcher = Make(new[] { Mod("Base Game", new[] { Skyrim, Dawnguard }, new[] { VanillaVampire }) });
+        Patcher patcher = Make(new[] { Mod("Base Game", new[] { Skyrim, Dawnguard }, new[] { VanillaVampire }) });
 
         Resolve(patcher, VanillaVampire)!.Should().NotContain(CreationClub);
     }
@@ -86,12 +84,12 @@ public class MeshOnlyOriginFamilyTests
     [Fact]
     public void ModAddedNpc_FamilyIsItsOwnModEntrysPlugins()
     {
-        var patcher = Make(new[]
+        Patcher patcher = Make(new[]
         {
             Mod("Interesting NPCs SE", new[] { ThreeDnpc, ThreeDnpcPatch }, new[] { ModNpc })
         });
 
-        var family = Resolve(patcher, ModNpc);
+        HashSet<ModKey>? family = Resolve(patcher, ModNpc);
 
         family.Should().BeEquivalentTo(new[] { ThreeDnpc, ThreeDnpcPatch });
     }
@@ -102,7 +100,7 @@ public class MeshOnlyOriginFamilyTests
         // The owner index is FIRST-WINS across every mod entry, so a mod that merely names the
         // plugin can be handed back as its owner. Pairing a mesh against that entry's records
         // would be exactly the cross-author mismatch this whole mechanism exists to avoid.
-        var patcher = Make(new[]
+        Patcher patcher = Make(new[]
         {
             Mod("Some Unrelated Mod", new[] { ThreeDnpc, ThreeDnpcPatch }, new[] { FormKey.Factory("999999:3DNPC.esp") })
         });
@@ -113,7 +111,7 @@ public class MeshOnlyOriginFamilyTests
     [Fact]
     public void UnknownOriginPlugin_HasNoFamily()
     {
-        var patcher = Make(System.Array.Empty<ModSetting>());
+        Patcher patcher = Make(System.Array.Empty<ModSetting>());
 
         Resolve(patcher, ModNpc).Should().BeNull();
     }
@@ -123,7 +121,7 @@ public class MeshOnlyOriginFamilyTests
     {
         // The <2 guard lives in the walk, not here, so this stays a faithful "what is the family"
         // answer; the walk declines to probe when there is only one candidate.
-        var patcher = Make(new[] { Mod("Solo Mod", new[] { ThreeDnpc }, new[] { ModNpc }) });
+        Patcher patcher = Make(new[] { Mod("Solo Mod", new[] { ThreeDnpc }, new[] { ModNpc }) });
 
         Resolve(patcher, ModNpc).Should().BeEquivalentTo(new[] { ThreeDnpc });
     }

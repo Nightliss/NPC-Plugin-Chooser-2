@@ -1,17 +1,16 @@
-using System;
-using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
-using System.Linq;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
-using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
+using NPC2.Core.Services.OutfitDistribution;
+using SkyRender;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -69,7 +68,10 @@ public class NpcMeshResolver
 
     private void LogVerbose(string message)
     {
-        if (_logGate != null && _logGate.Verbose) _logger?.LogMessage(message);
+        if (_logGate != null && _logGate.Verbose)
+        {
+            _logger?.LogMessage(message);
+        }
     }
 
     /// <summary>
@@ -118,8 +120,16 @@ public class NpcMeshResolver
         // iteration, providing the spec's "if still no, look in the data
         // folder" fallback for both loose (phase 1) and BSA (phase 2).
         var vanillaModKeyNames = new List<string>();
-        foreach (var mk in _env.BaseGamePlugins) vanillaModKeyNames.Add(mk.FileName.String);
-        foreach (var mk in _env.CreationClubPlugins) vanillaModKeyNames.Add(mk.FileName.String);
+        foreach (ModKey mk in _env.BaseGamePlugins)
+        {
+            vanillaModKeyNames.Add(mk.FileName.String);
+        }
+
+        foreach (ModKey mk in _env.CreationClubPlugins)
+        {
+            vanillaModKeyNames.Add(mk.FileName.String);
+        }
+
         scopes.Add(new RenderScope(_env.DataFolderPath.ToString(), vanillaModKeyNames));
 
         // scopes[1] — the mod that ORIGINALLY added this NPC, when it is not the selected one.
@@ -132,13 +142,17 @@ public class NpcMeshResolver
         // but stored in 3DNPC0.bsa, owned by 3DNPC0.esp).
         if (npcFormKey.HasValue && modSetting != null)
         {
-            var origin = FindOriginModSetting(npcFormKey.Value.ModKey, modSetting);
+            ModSetting? origin = FindOriginModSetting(npcFormKey.Value.ModKey, modSetting);
             if (origin != null && origin.CorrespondingFolderPaths.Count > 0)
             {
                 var originKeyNames = origin.CorrespondingModKeys.Select(mk => mk.FileName.String).ToList();
-                foreach (var folder in origin.CorrespondingFolderPaths)
+                foreach (string folder in origin.CorrespondingFolderPaths)
                 {
-                    if (string.IsNullOrWhiteSpace(folder)) continue;
+                    if (string.IsNullOrWhiteSpace(folder))
+                    {
+                        continue;
+                    }
+
                     scopes.Add(new RenderScope(folder, originKeyNames));
                 }
             }
@@ -165,9 +179,13 @@ public class NpcMeshResolver
             var modKeyNames = modSetting.CorrespondingModKeys
                 .Select(mk => mk.FileName.String)
                 .ToList();
-            foreach (var folder in modSetting.CorrespondingFolderPaths)
+            foreach (string folder in modSetting.CorrespondingFolderPaths)
             {
-                if (string.IsNullOrWhiteSpace(folder)) continue;
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    continue;
+                }
+
                 scopes.Add(new RenderScope(folder, modKeyNames)
                 {
                     DeprioritizeBelowDataFolder = demoteBelowDataFolder
@@ -203,7 +221,7 @@ public class NpcMeshResolver
         // that is the donor. Dropping this key cost the preview the origin scope
         // the mugshot gets, so assets living in the mod that originally added the
         // NPC (face tints, outfit meshes) silently failed to resolve.
-        var modSetting = LookupSelectedModSetting(targetNpcFormKey, out var sourceFormKey);
+        ModSetting? modSetting = LookupSelectedModSetting(targetNpcFormKey, out FormKey sourceFormKey);
         return BuildResolutionScopes(modSetting, sourceFormKey);
     }
 
@@ -223,12 +241,15 @@ public class NpcMeshResolver
     /// </summary>
     public ResolvedNpcMeshPaths? Resolve(FormKey npcFormKey, ModSetting? modSetting)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
         // A Traits-templated NPC has no appearance of its own — resolve the whole
         // render (record, FaceGen NIF, FaceTint, skin) against the record at the end
         // of its template chain, exactly as the game does.
-        var appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
+        FormKey appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
         // npcFormKey, not appearanceKey, for the manual wig/antler designation scope: the user made
         // those designations on the NPC they had open, and this is the only place that still knows
         // which one that was. See ComputeWigHideHeadShapeNames.
@@ -250,10 +271,13 @@ public class NpcMeshResolver
     /// </summary>
     public FormKey ResolveAppearanceNpcKey(FormKey npcFormKey, ModSetting? modSetting)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return npcFormKey;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return npcFormKey;
+        }
 
-        var appearanceKey = Auxilliary.ResolveAppearanceTemplateTerminus(
+        FormKey appearanceKey = Auxilliary.ResolveAppearanceTemplateTerminus(
             npcFormKey,
             fk => ResolveRecord<INpcGetter>(fk.ToLink<INpcGetter>(), linkCache, BuildContext(fk, modSetting)));
 
@@ -277,10 +301,14 @@ public class NpcMeshResolver
     /// </summary>
     public bool KeepsTraitsTemplateInModScope(FormKey npcFormKey, ModSetting? modSetting)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return false;
-        var context = BuildContext(npcFormKey, modSetting, RecordHandler.RecordLookupFallBack.Origin);
-        var npc = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return false;
+        }
+
+        NpcResolutionContext? context = BuildContext(npcFormKey, modSetting, RecordHandler.RecordLookupFallBack.Origin);
+        INpcGetter? npc = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
         return npc != null &&
                npc.Configuration.TemplateFlags.HasFlag(NpcConfiguration.TemplateFlag.Traits) &&
                !npc.Template.IsNull;
@@ -298,18 +326,21 @@ public class NpcMeshResolver
             bool NpcFromModPlugins)
         ResolveNpcForConsistency(FormKey npcFormKey, ModSetting? modSetting)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return (null, _ => null, _ => null, false);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return (null, _ => null, _ => null, false);
+        }
         // The rendered NIF belongs to the appearance source (a templated NPC renders
         // its template's FaceGen), so compare against THAT record's head parts.
         // The chain hop itself stays Winner-scoped (which NIF gets compared must match
         // what the renderer draws); only the record/head-part/race comparison below is
         // Origin-scoped — see NpcResolutionContext.FallbackMode for why a load-order
         // winner must not leak into a mod-scoped consistency verdict.
-        var appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
-        var context = BuildContext(appearanceKey, modSetting,
+        FormKey appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
+        NpcResolutionContext? context = BuildContext(appearanceKey, modSetting,
             RecordHandler.RecordLookupFallBack.Origin);
-        var npc = ResolveRecord<INpcGetter>(appearanceKey.ToLink<INpcGetter>(), linkCache, context);
+        INpcGetter? npc = ResolveRecord<INpcGetter>(appearanceKey.ToLink<INpcGetter>(), linkCache, context);
         Func<FormKey, IHeadPartGetter?> resolveHeadPart =
             fk => ResolveRecord<IHeadPartGetter>(fk.ToLink<IHeadPartGetter>(), linkCache, context);
         Func<FormKey, IRaceGetter?> resolveRace =
@@ -342,11 +373,11 @@ public class NpcMeshResolver
     {
         var results = new List<(ModKey, INpcGetter)>();
         var folderNames = modSetting.CorrespondingFolderPaths.ToHashSet();
-        var link = npcFormKey.ToLink<INpcGetter>();
-        foreach (var modKey in modSetting.CorrespondingModKeys)
+        FormLink<INpcGetter> link = npcFormKey.ToLink<INpcGetter>();
+        foreach (ModKey modKey in modSetting.CorrespondingModKeys)
         {
             if (_recordHandler.TryGetRecordGetterFromMod(link, modKey, folderNames,
-                    RecordHandler.RecordLookupFallBack.None, out var rec) &&
+                    RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? rec) &&
                 rec is INpcGetter npcRec)
             {
                 results.Add((modKey, npcRec));
@@ -367,7 +398,7 @@ public class NpcMeshResolver
     /// </summary>
     public ResolvedNpcMeshPaths? ResolveForActiveSelection(FormKey targetNpcFormKey)
     {
-        var modSetting = LookupSelectedModSetting(targetNpcFormKey, out var sourceFormKey);
+        ModSetting? modSetting = LookupSelectedModSetting(targetNpcFormKey, out FormKey sourceFormKey);
         return Resolve(sourceFormKey, modSetting);
     }
 
@@ -382,11 +413,15 @@ public class NpcMeshResolver
     /// </summary>
     private ModSetting? LookupSelectedModSetting(FormKey targetNpcFormKey, out FormKey sourceFormKey)
     {
-        var selection = _consistency.GetSelectedMod(targetNpcFormKey);
+        (string? ModName, FormKey SourceNpcFormKey) selection = _consistency.GetSelectedMod(targetNpcFormKey);
         sourceFormKey = (!string.IsNullOrEmpty(selection.ModName) && !selection.SourceNpcFormKey.IsNull)
             ? selection.SourceNpcFormKey
             : targetNpcFormKey;
-        if (string.IsNullOrEmpty(selection.ModName)) return null;
+        if (string.IsNullOrEmpty(selection.ModName))
+        {
+            return null;
+        }
+
         return _settings.ModSettings.FirstOrDefault(m => m.DisplayName == selection.ModName);
     }
 
@@ -401,14 +436,17 @@ public class NpcMeshResolver
     private NpcResolutionContext? BuildContext(FormKey targetNpcFormKey, ModSetting? modSetting,
         RecordHandler.RecordLookupFallBack fallbackMode = RecordHandler.RecordLookupFallBack.Winner)
     {
-        if (modSetting == null) return null;
+        if (modSetting == null)
+        {
+            return null;
+        }
 
         // Stored as a separate local so the conditional doesn't pick
         // ModKey's string-implicit conversion over ModKey? as the common
         // type — `(condition ? ModKey : null)` would otherwise route through
         // op_Implicit(string) and throw on null.
         ModKey? disambiguation = null;
-        if (modSetting.NpcPluginDisambiguation.TryGetValue(targetNpcFormKey, out var dis))
+        if (modSetting.NpcPluginDisambiguation.TryGetValue(targetNpcFormKey, out ModKey dis))
         {
             disambiguation = dis;
         }
@@ -417,7 +455,7 @@ public class NpcMeshResolver
             "' (" + modSetting.CorrespondingModKeys.Count + " plugin(s), " +
             modSetting.CorrespondingFolderPaths.Count + " folder(s)); target NPC=" + targetNpcFormKey);
 
-        var origin = FindOriginModSetting(targetNpcFormKey.ModKey, modSetting);
+        ModSetting? origin = FindOriginModSetting(targetNpcFormKey.ModKey, modSetting);
 
         return new NpcResolutionContext
         {
@@ -442,14 +480,25 @@ public class NpcMeshResolver
     /// </summary>
     private ModSetting? FindOriginModSetting(ModKey originKey, ModSetting selected)
     {
-        if (originKey.IsNull) return null;
-        if (selected.CorrespondingModKeys.Contains(originKey)) return null;
+        if (originKey.IsNull)
+        {
+            return null;
+        }
+
+        if (selected.CorrespondingModKeys.Contains(originKey))
+        {
+            return null;
+        }
 
         var candidates = _settings.ModSettings
             .Where(ms => ms.CorrespondingModKeys.Contains(originKey))
             .ToList();
 
-        if (candidates.Count == 0) return null;
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
         return candidates.FirstOrDefault(ms => ms.CorrespondingFolderPaths.Count > 0) ?? candidates[0];
     }
 
@@ -468,38 +517,56 @@ public class NpcMeshResolver
     {
         // FaceGen is keyed by the record that owns the appearance: a templated NPC's
         // face ships under its template's FormID, so probe for that one.
-        var appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
-        var context = BuildContext(appearanceKey, modSetting);
+        FormKey appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
+        NpcResolutionContext? context = BuildContext(appearanceKey, modSetting);
         string facegenPath = BuildFaceGenPath(appearanceKey);
 
         // Loose-file probe under any preferred mod folder rebases to absolute;
         // if that absolute path lands on disk, we're done.
-        var rebased = RebaseToAbsoluteIfPresent(facegenPath, context);
-        if (rebased != null && Path.IsPathRooted(rebased) && File.Exists(rebased)) return true;
+        string? rebased = RebaseToAbsoluteIfPresent(facegenPath, context);
+        if (rebased != null && Path.IsPathRooted(rebased) && File.Exists(rebased))
+        {
+            return true;
+        }
 
-        var scopes = BuildDiagnosticScopes(context);
+        List<RenderScope> scopes = BuildDiagnosticScopes(context);
 
         // Phase 1: loose files, highest-priority-first. Skip vanilla (i==0)
         // for FaceGen — same rule the renderer enforces.
         for (int i = scopes.Count - 1; i >= 1; i--)
         {
-            var scope = scopes[i];
-            if (string.IsNullOrWhiteSpace(scope.FolderPath)) continue;
+            RenderScope scope = scopes[i];
+            if (string.IsNullOrWhiteSpace(scope.FolderPath))
+            {
+                continue;
+            }
+
             string candidate;
             try { candidate = Path.Combine(scope.FolderPath, facegenPath); }
             catch { continue; }
-            if (File.Exists(candidate)) return true;
+            if (File.Exists(candidate))
+            {
+                return true;
+            }
         }
 
         // Phase 2: scoped BSAs, highest-priority-first (vanilla included).
         for (int i = scopes.Count - 1; i >= 0; i--)
         {
-            var scope = scopes[i];
-            if (string.IsNullOrWhiteSpace(scope.FolderPath)) continue;
-            foreach (var keyName in scope.ModKeyFileNames)
+            RenderScope scope = scopes[i];
+            if (string.IsNullOrWhiteSpace(scope.FolderPath))
             {
-                if (!ModKey.TryFromNameAndExtension(keyName, out var modKey)) continue;
-                if (_bsaHandler.FileExistsInArchiveAtFolder(facegenPath, modKey, scope.FolderPath, out var bsaPath) &&
+                continue;
+            }
+
+            foreach (string keyName in scope.ModKeyFileNames)
+            {
+                if (!ModKey.TryFromNameAndExtension(keyName, out ModKey modKey))
+                {
+                    continue;
+                }
+
+                if (_bsaHandler.FileExistsInArchiveAtFolder(facegenPath, modKey, scope.FolderPath, out string? bsaPath) &&
                     bsaPath != null)
                 {
                     return true;
@@ -529,7 +596,10 @@ public class NpcMeshResolver
         // entries in BuildDiagnosticScopes) rather than to this backstop.
         try
         {
-            if (File.Exists(Path.Combine(_env.DataFolderPath, facegenPath))) return true;
+            if (File.Exists(Path.Combine(_env.DataFolderPath, facegenPath)))
+            {
+                return true;
+            }
         }
         catch
         {
@@ -554,21 +624,21 @@ public class NpcMeshResolver
         NpcResolutionContext? context = null, ModSetting? modSetting = null,
         FormKey? designationScopeKey = null)
     {
-        var npcGetter = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
+        INpcGetter? npcGetter = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
         if (npcGetter == null)
         {
             _logger?.LogError("CharacterViewer: Could not resolve NPC " + npcFormKey);
             return null;
         }
 
-        var sex = Auxilliary.IsFemale(npcGetter) ? NpcGender.Female : NpcGender.Male;
+        NpcGender sex = Auxilliary.IsFemale(npcGetter) ? NpcGender.Female : NpcGender.Male;
         string npcName = npcGetter.Name?.String ?? npcGetter.EditorID ?? npcFormKey.ToString();
         LogVerbose("CharacterViewer: Resolving NPC " + npcName + " (" + npcFormKey + ")");
 
         FormKey? npcRaceKey = (npcGetter.Race != null && !npcGetter.Race.IsNull) ? npcGetter.Race.FormKey : null;
-        var armorRaceChain = ResolveArmorRaceChain(npcGetter, linkCache, context);
+        IReadOnlyList<FormKey> armorRaceChain = ResolveArmorRaceChain(npcGetter, linkCache, context);
 
-        var (armorGetter, armorSource) = ResolveWornArmor(npcGetter, linkCache, context, npcName);
+        (IArmorGetter? armorGetter, string? armorSource) = ResolveWornArmor(npcGetter, linkCache, context, npcName);
 
         string? bodyPath = null;
         string? handsPath = null;
@@ -581,11 +651,19 @@ public class NpcMeshResolver
 
         if (armorGetter?.Armature != null)
         {
-            foreach (var armaLink in armorGetter.Armature)
+            foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in armorGetter.Armature)
             {
-                var armaGetter = ResolveRecord<IArmorAddonGetter>(armaLink, linkCache, context);
-                if (armaGetter == null) continue;
-                if (armaGetter.BodyTemplate == null) continue;
+                IArmorAddonGetter? armaGetter = ResolveRecord<IArmorAddonGetter>(armaLink, linkCache, context);
+                if (armaGetter == null)
+                {
+                    continue;
+                }
+
+                if (armaGetter.BodyTemplate == null)
+                {
+                    continue;
+                }
+
                 if (!IsArmatureForRace(armaGetter, npcRaceKey, armorRaceChain))
                 {
                     LogVerbose("CharacterViewer: Skipping Armature " + armaLink.FormKey +
@@ -595,12 +673,15 @@ public class NpcMeshResolver
                     continue;
                 }
 
-                var flags = armaGetter.BodyTemplate.FirstPersonFlags;
+                BipedObjectFlag flags = armaGetter.BodyTemplate.FirstPersonFlags;
                 string? meshPath = GetWorldModelPath(armaGetter, sex);
-                if (meshPath == null) continue;
+                if (meshPath == null)
+                {
+                    continue;
+                }
 
                 string meshFileName = Path.GetFileName(meshPath);
-                var txstPaths = ResolveTxstTextures(armaGetter, sex, linkCache, context, armaLink.FormKey);
+                Dictionary<int, string> txstPaths = ResolveTxstTextures(armaGetter, sex, linkCache, context, armaLink.FormKey);
 
                 if (bodyPath == null && flags.HasFlag(BipedObjectFlag.Body))
                 {
@@ -608,7 +689,10 @@ public class NpcMeshResolver
                     chains["Body"] = npcName + " → " + armorSource + " → Armature(Body):" + armaLink.FormKey +
                         " → " + sexLabel + " → " + meshFileName;
                     LogVerbose("CharacterViewer: Armature[Body]=" + armaLink.FormKey + ", WorldModel=" + meshPath);
-                    if (txstPaths.Count > 0) txstTextures["Body"] = txstPaths;
+                    if (txstPaths.Count > 0)
+                    {
+                        txstTextures["Body"] = txstPaths;
+                    }
                 }
                 if (handsPath == null && flags.HasFlag(BipedObjectFlag.Hands))
                 {
@@ -616,7 +700,10 @@ public class NpcMeshResolver
                     chains["Hands"] = npcName + " → " + armorSource + " → Armature(Hands):" + armaLink.FormKey +
                         " → " + sexLabel + " → " + meshFileName;
                     LogVerbose("CharacterViewer: Armature[Hands]=" + armaLink.FormKey + ", WorldModel=" + meshPath);
-                    if (txstPaths.Count > 0) txstTextures["Hands"] = txstPaths;
+                    if (txstPaths.Count > 0)
+                    {
+                        txstTextures["Hands"] = txstPaths;
+                    }
                 }
                 if (feetPath == null && flags.HasFlag(BipedObjectFlag.Feet))
                 {
@@ -624,7 +711,10 @@ public class NpcMeshResolver
                     chains["Feet"] = npcName + " → " + armorSource + " → Armature(Feet):" + armaLink.FormKey +
                         " → " + sexLabel + " → " + meshFileName;
                     LogVerbose("CharacterViewer: Armature[Feet]=" + armaLink.FormKey + ", WorldModel=" + meshPath);
-                    if (txstPaths.Count > 0) txstTextures["Feet"] = txstPaths;
+                    if (txstPaths.Count > 0)
+                    {
+                        txstTextures["Feet"] = txstPaths;
+                    }
                 }
                 // Hair (biped slots 31 Hair / 41 LongHair): NPC overhauls like
                 // High Poly NPC Overhaul ship a "bald" FaceGen scalp + a wig
@@ -637,7 +727,10 @@ public class NpcMeshResolver
                     chains["Hair"] = npcName + " → " + armorSource + " → Armature(Hair):" + armaLink.FormKey +
                         " → " + sexLabel + " → " + meshFileName;
                     LogVerbose("CharacterViewer: Armature[Hair]=" + armaLink.FormKey + ", WorldModel=" + meshPath);
-                    if (txstPaths.Count > 0) txstTextures["Hair"] = txstPaths;
+                    if (txstPaths.Count > 0)
+                    {
+                        txstTextures["Hair"] = txstPaths;
+                    }
                 }
                 // Tail (biped slot 40): required for Khajiit / Argonian
                 // races whose tails are armatures rather than shapes baked
@@ -648,7 +741,10 @@ public class NpcMeshResolver
                     chains["Tail"] = npcName + " → " + armorSource + " → Armature(Tail):" + armaLink.FormKey +
                         " → " + sexLabel + " → " + meshFileName;
                     LogVerbose("CharacterViewer: Armature[Tail]=" + armaLink.FormKey + ", WorldModel=" + meshPath);
-                    if (txstPaths.Count > 0) txstTextures["Tail"] = txstPaths;
+                    if (txstPaths.Count > 0)
+                    {
+                        txstTextures["Tail"] = txstPaths;
+                    }
                 }
             }
         }
@@ -661,7 +757,7 @@ public class NpcMeshResolver
         string? skeletonPath = ResolveSkeletonPath(npcGetter, sex, linkCache, context);
 
         (float R, float G, float B)? textureLightingColor = null;
-        var qnam = npcGetter.TextureLighting;
+        Color? qnam = npcGetter.TextureLighting;
         if (qnam != null)
         {
             textureLightingColor = (qnam.Value.R / 255f, qnam.Value.G / 255f, qnam.Value.B / 255f);
@@ -676,10 +772,10 @@ public class NpcMeshResolver
         (float R, float G, float B)? hairRgb = null;
         if (npcGetter.HairColor != null && !npcGetter.HairColor.IsNull)
         {
-            var hclr = ResolveRecord<IColorRecordGetter>(npcGetter.HairColor, linkCache, context);
+            IColorRecordGetter? hclr = ResolveRecord<IColorRecordGetter>(npcGetter.HairColor, linkCache, context);
             if (hclr != null)
             {
-                var c = hclr.Color;
+                Color c = hclr.Color;
                 hairRgb = (c.R / 255f, c.G / 255f, c.B / 255f);
             }
         }
@@ -691,28 +787,32 @@ public class NpcMeshResolver
         // heuristic and would receive eye-socket SSAO plus lose the
         // catchlight; the baked FaceGen shape is named after the head part's
         // EditorID, so this set identifies them exactly.
-        var eyeShapeNames = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
+        HashSet<string> eyeShapeNames = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
             npcGetter,
             fk => ResolveRecord<IHeadPartGetter>(fk.ToLink<IHeadPartGetter>(), linkCache, context),
             fk => ResolveRecord<IRaceGetter>(fk.ToLink<IRaceGetter>(), linkCache, context),
             HeadPart.TypeEnum.Eyes);
         if (eyeShapeNames.Count > 0)
+        {
             LogVerbose("CharacterViewer: Eyes HeadPart shape name(s): " + string.Join(", ", eyeShapeNames));
+        }
 
         // Antler Remove (source 3): the patch strips keyword-detected antler head
         // parts from the FaceGen NIF, so the preview/mugshot must not draw those
         // baked shapes either. Collect their shape names (head part EditorID +
         // ExtraParts EditorIDs) so the renderer hides them (HideHeadShapeNames).
-        var hideHeadShapeNames = ComputeAntlerHideHeadShapeNames(npcGetter, modSetting, linkCache, context);
+        IReadOnlySet<string> hideHeadShapeNames = ComputeAntlerHideHeadShapeNames(npcGetter, modSetting, linkCache, context);
         if (hideHeadShapeNames.Count > 0)
+        {
             LogVerbose("CharacterViewer: hiding baked antler head shape(s): " + string.Join(", ", hideHeadShapeNames));
+        }
 
         // Skin-carried (WNAM) wig ConvertToHeadParts parity: the patch strips the
         // donor's Hair-type head parts and bakes the skin wig instead; the preview
         // already draws that wig through the Hair channel (WornArmor walk above),
         // so hiding the donor's baked hair shapes makes the preview depict the
         // output — and makes is/is-not-a-wig designations visibly change it.
-        var wigHideNames = ComputeWigHideHeadShapeNames(npcGetter, modSetting, linkCache, context, npcRaceKey,
+        IReadOnlySet<string> wigHideNames = ComputeWigHideHeadShapeNames(npcGetter, modSetting, linkCache, context, npcRaceKey,
             armorRaceChain, designationScopeKey);
         if (wigHideNames.Count > 0)
         {
@@ -736,13 +836,16 @@ public class NpcMeshResolver
         string finalHeadPath = RebaseToAbsoluteIfPresent(headPath, context) ?? headPath;
         string? finalFaceTintPath = RebaseToAbsoluteIfPresent(faceTintPath, context);
         skeletonPath = RebaseToAbsoluteIfPresent(skeletonPath, context);
-        foreach (var bodyPart in txstTextures.Keys.ToList())
+        foreach (string? bodyPart in txstTextures.Keys.ToList())
         {
-            var slotMap = txstTextures[bodyPart];
-            foreach (var slot in slotMap.Keys.ToList())
+            Dictionary<int, string> slotMap = txstTextures[bodyPart];
+            foreach (int slot in slotMap.Keys.ToList())
             {
-                var rebased = RebaseToAbsoluteIfPresent(slotMap[slot], context);
-                if (rebased != null) slotMap[slot] = rebased;
+                string? rebased = RebaseToAbsoluteIfPresent(slotMap[slot], context);
+                if (rebased != null)
+                {
+                    slotMap[slot] = rebased;
+                }
             }
         }
 
@@ -836,16 +939,26 @@ public class NpcMeshResolver
         ILinkCache linkCache, NpcResolutionContext? context, FormKey? npcRaceKey, IReadOnlyList<FormKey> armorRaceChain,
         FormKey? designationScopeKey = null)
     {
-        if (modSetting == null) return EmptyShapeNameSet;
-        if (_settings.GetEffectiveRenderWigMode(modSetting) != WigHandlingMode.ConvertToHeadParts)
+        if (modSetting == null)
+        {
             return EmptyShapeNameSet;
-        if (npcGetter.WornArmor.IsNull) return EmptyShapeNameSet;
+        }
+
+        if (_settings.GetEffectiveRenderWigMode(modSetting) != WigHandlingMode.ConvertToHeadParts)
+        {
+            return EmptyShapeNameSet;
+        }
+
+        if (npcGetter.WornArmor.IsNull)
+        {
+            return EmptyShapeNameSet;
+        }
 
         // An outfit wig converting for this NPC owns the donor-hair hiding
         // (BuildWigRenderPlan flow) — don't double-cover.
         if (!npcGetter.DefaultOutfit.IsNull)
         {
-            var outfit = ResolveRecord<IOutfitGetter>(npcGetter.DefaultOutfit, linkCache, context);
+            IOutfitGetter? outfit = ResolveRecord<IOutfitGetter>(npcGetter.DefaultOutfit, linkCache, context);
             if (outfit?.Items != null && outfit.Items.Any(i =>
                     i != null && !i.IsNull && modSetting.DetectedWigArmors.Contains(i.FormKey)))
             {
@@ -853,8 +966,8 @@ public class NpcMeshResolver
             }
         }
 
-        var wnam = ResolveRecord<IArmorGetter>(npcGetter.WornArmor, linkCache, context);
-        var scopeKey = designationScopeKey ?? npcGetter.FormKey;
+        IArmorGetter? wnam = ResolveRecord<IArmorGetter>(npcGetter.WornArmor, linkCache, context);
+        FormKey scopeKey = designationScopeKey ?? npcGetter.FormKey;
         int applicableWigArmas = WigDetector.EffectiveWnamWigArmatures(
             wnam,
             link => ResolveRecord<IArmorAddonGetter>(link, linkCache, context),
@@ -864,21 +977,47 @@ public class NpcMeshResolver
 
         // The converter declines zero or multiple applicable wig ARMAs — the
         // donor state is then preserved, so the preview must not hide anything.
-        if (applicableWigArmas != 1) return EmptyShapeNameSet;
+        if (applicableWigArmas != 1)
+        {
+            return EmptyShapeNameSet;
+        }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var hpLink in npcGetter.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in npcGetter.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = ResolveRecord<IHeadPartGetter>(hpLink, linkCache, context);
-            if (hpRec?.Type != HeadPart.TypeEnum.Hair) continue;
-            if (!string.IsNullOrEmpty(hpRec.EditorID)) names.Add(hpRec.EditorID);
-            if (hpRec.ExtraParts == null) continue;
-            foreach (var extraLink in hpRec.ExtraParts)
+            if (hpLink == null || hpLink.IsNull)
             {
-                if (extraLink == null || extraLink.IsNull) continue;
-                var extraRec = ResolveRecord<IHeadPartGetter>(extraLink, linkCache, context);
-                if (!string.IsNullOrEmpty(extraRec?.EditorID)) names.Add(extraRec.EditorID);
+                continue;
+            }
+
+            IHeadPartGetter? hpRec = ResolveRecord<IHeadPartGetter>(hpLink, linkCache, context);
+            if (hpRec?.Type != HeadPart.TypeEnum.Hair)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(hpRec.EditorID))
+            {
+                names.Add(hpRec.EditorID);
+            }
+
+            if (hpRec.ExtraParts == null)
+            {
+                continue;
+            }
+
+            foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hpRec.ExtraParts)
+            {
+                if (extraLink == null || extraLink.IsNull)
+                {
+                    continue;
+                }
+
+                IHeadPartGetter? extraRec = ResolveRecord<IHeadPartGetter>(extraLink, linkCache, context);
+                if (!string.IsNullOrEmpty(extraRec?.EditorID))
+                {
+                    names.Add(extraRec.EditorID);
+                }
             }
         }
         return names;
@@ -937,7 +1076,7 @@ public class NpcMeshResolver
         FormKey targetNpcFormKey, bool includeDefaultOutfit, bool includeHeadgear,
         out OutfitDisplayResult outfitDisplay)
     {
-        var modSetting = LookupSelectedModSetting(targetNpcFormKey, out var sourceFormKey);
+        ModSetting? modSetting = LookupSelectedModSetting(targetNpcFormKey, out FormKey sourceFormKey);
         return ResolveAttireMeshOverrides(sourceFormKey, modSetting, includeDefaultOutfit, includeHeadgear,
             targetNpcFormKey, out outfitDisplay);
     }
@@ -952,7 +1091,7 @@ public class NpcMeshResolver
     /// <see cref="AntlerRemovalApplies"/> for the live preview's info banner.</summary>
     public bool AntlerRemovalAppliesForActiveSelection(FormKey targetNpcFormKey)
     {
-        var modSetting = LookupSelectedModSetting(targetNpcFormKey, out var sourceFormKey);
+        ModSetting? modSetting = LookupSelectedModSetting(targetNpcFormKey, out FormKey sourceFormKey);
         return AntlerRemovalApplies(sourceFormKey, modSetting);
     }
 
@@ -960,7 +1099,7 @@ public class NpcMeshResolver
     /// for the live preview's info banner.</summary>
     public WigPersistenceResult WigNotPersistedAppliesForActiveSelection(FormKey targetNpcFormKey)
     {
-        var modSetting = LookupSelectedModSetting(targetNpcFormKey, out var sourceFormKey);
+        ModSetting? modSetting = LookupSelectedModSetting(targetNpcFormKey, out FormKey sourceFormKey);
         return WigNotPersistedApplies(sourceFormKey, modSetting, targetNpcFormKey);
     }
 
@@ -989,35 +1128,71 @@ public class NpcMeshResolver
     /// </summary>
     public bool AntlerRemovalApplies(FormKey npcFormKey, ModSetting? modSetting)
     {
-        if (modSetting == null || !_settings.ModHasAntlers(modSetting)) return false;
-        if (_settings.GetEffectiveRenderAntlerMode(modSetting) != AntlerHandlingMode.Remove) return false;
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return false;
+        if (modSetting == null || !_settings.ModHasAntlers(modSetting))
+        {
+            return false;
+        }
+
+        if (_settings.GetEffectiveRenderAntlerMode(modSetting) != AntlerHandlingMode.Remove)
+        {
+            return false;
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return false;
+        }
         // Head parts and the WornArmor skin are traits-inherited — for a templated NPC
         // the antlers on screen belong to the template's record, so check that one.
-        var appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
-        var context = BuildContext(appearanceKey, modSetting);
-        var npc = ResolveRecord<INpcGetter>(appearanceKey.ToLink<INpcGetter>(), linkCache, context);
-        if (npc == null) return false;
+        FormKey appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
+        NpcResolutionContext? context = BuildContext(appearanceKey, modSetting);
+        INpcGetter? npc = ResolveRecord<INpcGetter>(appearanceKey.ToLink<INpcGetter>(), linkCache, context);
+        if (npc == null)
+        {
+            return false;
+        }
 
         // Source 3: an antler baked shape on the NPC — the whole head part is
         // keyword-detected, or the user designated its main shape or any of its
         // ExtraPart shapes (per-shape, mirroring CollectAntlerHeadPartRemoval).
-        foreach (var hp in npc.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in npc.HeadParts)
         {
-            if (hp == null || hp.IsNull) continue;
-            if (modSetting.DetectedAntlerHeadParts.Contains(hp.FormKey)) return true;
-            var hpRec = ResolveRecord<IHeadPartGetter>(hp, linkCache, context);
-            if (hpRec == null) continue;
-            if (_settings.IsManualAntlerHeadPart(hpRec.EditorID, modSetting.DisplayName, npc.FormKey)) return true;
+            if (hp == null || hp.IsNull)
+            {
+                continue;
+            }
+
+            if (modSetting.DetectedAntlerHeadParts.Contains(hp.FormKey))
+            {
+                return true;
+            }
+
+            IHeadPartGetter? hpRec = ResolveRecord<IHeadPartGetter>(hp, linkCache, context);
+            if (hpRec == null)
+            {
+                continue;
+            }
+
+            if (_settings.IsManualAntlerHeadPart(hpRec.EditorID, modSetting.DisplayName, npc.FormKey))
+            {
+                return true;
+            }
+
             if (hpRec.ExtraParts != null)
             {
-                foreach (var extraLink in hpRec.ExtraParts)
+                foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hpRec.ExtraParts)
                 {
-                    if (extraLink == null || extraLink.IsNull) continue;
-                    var extraRec = ResolveRecord<IHeadPartGetter>(extraLink, linkCache, context);
+                    if (extraLink == null || extraLink.IsNull)
+                    {
+                        continue;
+                    }
+
+                    IHeadPartGetter? extraRec = ResolveRecord<IHeadPartGetter>(extraLink, linkCache, context);
                     if (_settings.IsManualAntlerHeadPart(extraRec?.EditorID, modSetting.DisplayName, npc.FormKey))
+                    {
                         return true;
+                    }
                 }
             }
         }
@@ -1025,19 +1200,33 @@ public class NpcMeshResolver
         // Source 2: antler ArmorAddon baked into the WornArmor.
         if (!npc.WornArmor.IsNull)
         {
-            var wnam = ResolveRecord<IArmorGetter>(npc.WornArmor, linkCache, context);
+            IArmorGetter? wnam = ResolveRecord<IArmorGetter>(npc.WornArmor, linkCache, context);
             if (wnam?.Armature != null)
-                foreach (var a in wnam.Armature)
-                    if (a != null && !a.IsNull && modSetting.DetectedAntlerArmatures.Contains(a.FormKey)) return true;
+            {
+                foreach (IFormLinkGetter<IArmorAddonGetter> a in wnam.Armature)
+                {
+                    if (a != null && !a.IsNull && modSetting.DetectedAntlerArmatures.Contains(a.FormKey))
+                    {
+                        return true;
+                    }
+                }
+            }
         }
 
         // Source 1: antler ARMO in the Default Outfit.
         if (!npc.DefaultOutfit.IsNull)
         {
-            var outfit = ResolveRecord<IOutfitGetter>(npc.DefaultOutfit, linkCache, context);
+            IOutfitGetter? outfit = ResolveRecord<IOutfitGetter>(npc.DefaultOutfit, linkCache, context);
             if (outfit?.Items != null)
-                foreach (var i in outfit.Items)
-                    if (i != null && !i.IsNull && modSetting.DetectedAntlerArmors.Contains(i.FormKey)) return true;
+            {
+                foreach (IFormLinkGetter<IOutfitTargetGetter> i in outfit.Items)
+                {
+                    if (i != null && !i.IsNull && modSetting.DetectedAntlerArmors.Contains(i.FormKey))
+                    {
+                        return true;
+                    }
+                }
+            }
         }
 
         return false;
@@ -1047,7 +1236,7 @@ public class NpcMeshResolver
     /// for the live preview's info banner.</summary>
     public string AntlerRuntimeLossNoticeForActiveSelection(FormKey targetNpcFormKey)
     {
-        var modSetting = LookupSelectedModSetting(targetNpcFormKey, out var sourceFormKey);
+        ModSetting? modSetting = LookupSelectedModSetting(targetNpcFormKey, out FormKey sourceFormKey);
         return AntlerRuntimeLossNotice(sourceFormKey, modSetting, targetNpcFormKey);
     }
 
@@ -1064,25 +1253,48 @@ public class NpcMeshResolver
     public string AntlerRuntimeLossNotice(FormKey npcFormKey, ModSetting? modSetting,
         FormKey? targetNpcFormKey = null)
     {
-        if (modSetting == null || !_settings.ModHasAntlers(modSetting)) return string.Empty;
-        if (_settings.GetEffectiveAntlerMode(modSetting) != AntlerHandlingMode.None) return string.Empty;
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return string.Empty;
+        if (modSetting == null || !_settings.ModHasAntlers(modSetting))
+        {
+            return string.Empty;
+        }
+
+        if (_settings.GetEffectiveAntlerMode(modSetting) != AntlerHandlingMode.None)
+        {
+            return string.Empty;
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return string.Empty;
+        }
         // Same record AntlerRemovalApplies reads its outfit antlers off.
-        var appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
-        var context = BuildContext(appearanceKey, modSetting);
-        var npc = ResolveRecord<INpcGetter>(appearanceKey.ToLink<INpcGetter>(), linkCache, context);
-        if (npc == null || npc.DefaultOutfit.IsNull) return string.Empty;
-        var outfit = ResolveRecord<IOutfitGetter>(npc.DefaultOutfit, linkCache, context);
-        if (outfit?.Items == null) return string.Empty;
+        FormKey appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
+        NpcResolutionContext? context = BuildContext(appearanceKey, modSetting);
+        INpcGetter? npc = ResolveRecord<INpcGetter>(appearanceKey.ToLink<INpcGetter>(), linkCache, context);
+        if (npc == null || npc.DefaultOutfit.IsNull)
+        {
+            return string.Empty;
+        }
+
+        IOutfitGetter? outfit = ResolveRecord<IOutfitGetter>(npc.DefaultOutfit, linkCache, context);
+        if (outfit?.Items == null)
+        {
+            return string.Empty;
+        }
+
         var antlers = outfit.Items
             .Where(i => i != null && !i.IsNull && modSetting.DetectedAntlerArmors.Contains(i.FormKey))
             .Select(i => i.FormKey)
             .ToList();
 
-        var loss = _outfitDisplayResolver.FindRuntimeDroppedOutfitPieces(
+        RuntimeOutfitLoss loss = _outfitDisplayResolver.FindRuntimeDroppedOutfitPieces(
             npcFormKey, targetNpcFormKey ?? npcFormKey, modSetting, antlers);
-        if (!loss.AnyDropped) return string.Empty;
+        if (!loss.AnyDropped)
+        {
+            return string.Empty;
+        }
+
         return $"The antlers this mod gives this NPC are lost in game: {loss.SourceDetail} replaces " +
                "the outfit carrying them. " +
                (_settings.WigHandlingActiveForOutputMode
@@ -1132,19 +1344,37 @@ public class NpcMeshResolver
     public IReadOnlyList<AntlerHeadPartGroup> GetAntlerHeadPartCandidates(FormKey npcFormKey, ModSetting? modSetting)
     {
         var result = new List<AntlerHeadPartGroup>();
-        if (modSetting == null) return result;
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return result;
-        var context = BuildContext(npcFormKey, modSetting);
-        var npc = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
-        if (npc == null) return result;
+        if (modSetting == null)
+        {
+            return result;
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return result;
+        }
+
+        NpcResolutionContext? context = BuildContext(npcFormKey, modSetting);
+        INpcGetter? npc = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
+        if (npc == null)
+        {
+            return result;
+        }
 
         var seenHeadParts = new HashSet<FormKey>();
-        foreach (var hpLink in npc.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in npc.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull || !seenHeadParts.Add(hpLink.FormKey)) continue;
-            var hp = ResolveRecord<IHeadPartGetter>(hpLink, linkCache, context);
-            if (hp == null || string.IsNullOrEmpty(hp.EditorID)) continue;
+            if (hpLink == null || hpLink.IsNull || !seenHeadParts.Add(hpLink.FormKey))
+            {
+                continue;
+            }
+
+            IHeadPartGetter? hp = ResolveRecord<IHeadPartGetter>(hpLink, linkCache, context);
+            if (hp == null || string.IsNullOrEmpty(hp.EditorID))
+            {
+                continue;
+            }
 
             bool groupAuto = modSetting.DetectedAntlerHeadParts.Contains(hpLink.FormKey);
             bool mainDesignated = groupAuto ||
@@ -1154,24 +1384,38 @@ public class NpcMeshResolver
             var seenShapeNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { hp.EditorID };
             if (hp.ExtraParts != null)
             {
-                foreach (var extraLink in hp.ExtraParts)
+                foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hp.ExtraParts)
                 {
-                    if (extraLink == null || extraLink.IsNull) continue;
-                    var extraRec = ResolveRecord<IHeadPartGetter>(extraLink, linkCache, context);
-                    if (string.IsNullOrEmpty(extraRec?.EditorID) || !seenShapeNames.Add(extraRec.EditorID)) continue;
+                    if (extraLink == null || extraLink.IsNull)
+                    {
+                        continue;
+                    }
+
+                    IHeadPartGetter? extraRec = ResolveRecord<IHeadPartGetter>(extraLink, linkCache, context);
+                    if (string.IsNullOrEmpty(extraRec?.EditorID) || !seenShapeNames.Add(extraRec.EditorID))
+                    {
+                        continue;
+                    }
                     // An ExtraPart is "designated" when the whole head part is (auto or
                     // main) — it goes with it — or when that specific ExtraPart is.
                     bool designated = mainDesignated ||
                         _settings.IsManualAntlerHeadPart(extraRec.EditorID, modSetting.DisplayName, npcFormKey);
                     string extraDisplay = extraRec.Name?.String;
-                    if (string.IsNullOrEmpty(extraDisplay)) extraDisplay = extraRec.EditorID;
+                    if (string.IsNullOrEmpty(extraDisplay))
+                    {
+                        extraDisplay = extraRec.EditorID;
+                    }
+
                     extras.Add(new AntlerHeadPartShape(extraLink.FormKey, extraRec.EditorID, extraDisplay,
                         groupAuto, designated));
                 }
             }
 
             string display = hp.Name?.String ?? string.Empty;
-            if (string.IsNullOrEmpty(display)) display = hp.EditorID;
+            if (string.IsNullOrEmpty(display))
+            {
+                display = hp.EditorID;
+            }
 
             result.Add(new AntlerHeadPartGroup(hpLink.FormKey, hp.EditorID, display,
                 hp.Type?.ToString() ?? "Misc", groupAuto, mainDesignated, extras));
@@ -1204,27 +1448,61 @@ public class NpcMeshResolver
     public IReadOnlyList<WigArmatureCandidate> GetWigArmatureCandidates(FormKey npcFormKey, ModSetting? modSetting)
     {
         var result = new List<WigArmatureCandidate>();
-        if (modSetting == null) return result;
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return result;
-        var context = BuildContext(npcFormKey, modSetting);
-        var npc = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
-        if (npc == null || npc.WornArmor.IsNull) return result;
-        var wnam = ResolveRecord<IArmorGetter>(npc.WornArmor, linkCache, context);
-        if (wnam?.Armature == null) return result;
+        if (modSetting == null)
+        {
+            return result;
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return result;
+        }
+
+        NpcResolutionContext? context = BuildContext(npcFormKey, modSetting);
+        INpcGetter? npc = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
+        if (npc == null || npc.WornArmor.IsNull)
+        {
+            return result;
+        }
+
+        IArmorGetter? wnam = ResolveRecord<IArmorGetter>(npc.WornArmor, linkCache, context);
+        if (wnam?.Armature == null)
+        {
+            return result;
+        }
 
         FormKey? npcRaceKey = npc.Race.IsNull ? null : npc.Race.FormKey;
-        var armorRaceChain = ResolveArmorRaceChain(npc, linkCache, context);
-        var sex = Auxilliary.IsFemale(npc) ? NpcGender.Female : NpcGender.Male;
+        IReadOnlyList<FormKey> armorRaceChain = ResolveArmorRaceChain(npc, linkCache, context);
+        NpcGender sex = Auxilliary.IsFemale(npc) ? NpcGender.Female : NpcGender.Male;
         var seen = new HashSet<FormKey>();
-        foreach (var armaLink in wnam.Armature)
+        foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in wnam.Armature)
         {
-            if (armaLink == null || armaLink.IsNull || !seen.Add(armaLink.FormKey)) continue;
-            if (modSetting.DetectedAntlerArmatures.Contains(armaLink.FormKey)) continue;
-            var arma = ResolveRecord<IArmorAddonGetter>(armaLink, linkCache, context);
-            if (arma?.BodyTemplate == null || string.IsNullOrEmpty(arma.EditorID)) continue;
-            if ((arma.BodyTemplate.FirstPersonFlags & WigDetector.HairSlots) == 0) continue;
-            if (!IsArmatureForRace(arma, npcRaceKey, armorRaceChain)) continue;
+            if (armaLink == null || armaLink.IsNull || !seen.Add(armaLink.FormKey))
+            {
+                continue;
+            }
+
+            if (modSetting.DetectedAntlerArmatures.Contains(armaLink.FormKey))
+            {
+                continue;
+            }
+
+            IArmorAddonGetter? arma = ResolveRecord<IArmorAddonGetter>(armaLink, linkCache, context);
+            if (arma?.BodyTemplate == null || string.IsNullOrEmpty(arma.EditorID))
+            {
+                continue;
+            }
+
+            if ((arma.BodyTemplate.FirstPersonFlags & WigDetector.HairSlots) == 0)
+            {
+                continue;
+            }
+
+            if (!IsArmatureForRace(arma, npcRaceKey, armorRaceChain))
+            {
+                continue;
+            }
 
             bool isAuto = modSetting.DetectedWigArmatures.Contains(armaLink.FormKey);
             bool isEffective = _settings.IsWigArmature(modSetting, armaLink.FormKey, arma.EditorID, npcFormKey);
@@ -1303,8 +1581,8 @@ public class NpcMeshResolver
         // (the renderer never loads HDPT Models and the baked file doesn't exist
         // at preview time), so the wig ARMA mesh stands in for it regardless of
         // the outfit toggle.
-        var wigMode = _settings.GetEffectiveRenderWigMode(modSetting);
-        var antlerMode = _settings.GetEffectiveRenderAntlerMode(modSetting);
+        WigHandlingMode wigMode = _settings.GetEffectiveRenderWigMode(modSetting);
+        AntlerHandlingMode antlerMode = _settings.GetEffectiveRenderAntlerMode(modSetting);
         bool anySkinForward = wigMode == WigHandlingMode.ForwardToSkin ||
                               wigMode == WigHandlingMode.ConvertToHeadParts ||
                               antlerMode == AntlerHandlingMode.ForwardToSkin;
@@ -1315,9 +1593,15 @@ public class NpcMeshResolver
                            ((wigMode == WigHandlingMode.None && _settings.ModHasWigs(modSetting)) ||
                             (antlerMode == AntlerHandlingMode.None && _settings.ModHasAntlers(modSetting)));
         if (!includeDefaultOutfit && !includeHeadgear && !anySkinForward && !anyDepicted)
+        {
             return Array.Empty<MeshOverride>();
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return Array.Empty<MeshOverride>();
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return Array.Empty<MeshOverride>();
+        }
 
         // Effective outfit: patch-mode plugin level + runtime distributors
         // (SkyPatcher / SPID). Replaces the old direct read of the donor
@@ -1326,9 +1610,12 @@ public class NpcMeshResolver
             targetNpcFormKey ?? npcFormKey, npcFormKey, modSetting, includeDefaultOutfit);
         if (showModOutfit && includeDefaultOutfit)
         {
-            var comparison = _outfitDisplayResolver.CompareModOutfit(
+            ModOutfitComparison? comparison = _outfitDisplayResolver.CompareModOutfit(
                 targetNpcFormKey ?? npcFormKey, npcFormKey, modSetting);
-            if (comparison != null) outfitDisplay = OutfitDisplayResolver.ModOutfitDisplay(comparison.ModOutfit);
+            if (comparison != null)
+            {
+                outfitDisplay = OutfitDisplayResolver.ModOutfitDisplay(comparison.ModOutfit);
+            }
         }
 
         // Mode-None outfit pieces the game never shows. The mugshot depicts mode-None
@@ -1365,7 +1652,7 @@ public class NpcMeshResolver
         // face. (The exception is a ForwardToOutfit piece off the TEMPLATE's own outfit —
         // that lands in an outfit this NPC doesn't wear. Narrow enough to accept rather
         // than split the record in two.)
-        var appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
+        FormKey appearanceKey = ResolveAppearanceNpcKey(npcFormKey, modSetting);
         return ResolveAttireMeshOverrides(appearanceKey, linkCache,
             BuildContext(appearanceKey, modSetting), includeDefaultOutfit, includeHeadgear, outfitDisplay,
             wigMode, antlerMode, modSetting, alwaysRenderOutfitWigsAndAntlers, undepictedPieces);
@@ -1403,16 +1690,16 @@ public class NpcMeshResolver
             return result;
         }
 
-        var npcGetter = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
+        INpcGetter? npcGetter = ResolveRecord<INpcGetter>(npcFormKey.ToLink<INpcGetter>(), linkCache, context);
         if (npcGetter == null)
         {
             _logger?.LogError("CharacterViewer: ResolveAttireMeshOverrides could not resolve NPC " + npcFormKey);
             return result;
         }
 
-        var sex = Auxilliary.IsFemale(npcGetter) ? NpcGender.Female : NpcGender.Male;
+        NpcGender sex = Auxilliary.IsFemale(npcGetter) ? NpcGender.Female : NpcGender.Male;
         FormKey? npcRaceKey = (npcGetter.Race != null && !npcGetter.Race.IsNull) ? npcGetter.Race.FormKey : null;
-        var armorRaceChain = ResolveArmorRaceChain(npcGetter, linkCache, context);
+        IReadOnlyList<FormKey> armorRaceChain = ResolveArmorRaceChain(npcGetter, linkCache, context);
         string npcName = npcGetter.Name?.String ?? npcGetter.EditorID ?? npcFormKey.ToString();
 
         // Dedup by override Key (slot(s) + ARMA FormKey) so a piece reachable via
@@ -1426,19 +1713,22 @@ public class NpcMeshResolver
         // toggle; outfit pieces only with the outfit on; Removed pieces never
         // (and are suppressed from the outfit walk) — mirroring what the patched
         // NPC wears in game.
-        var wigPlan = maybeWigsOrAntlers
+        WigRenderPlan? wigPlan = maybeWigsOrAntlers
             ? BuildWigRenderPlan(npcGetter, modSetting!, wigMode, antlerMode, linkCache, context,
                 alwaysRenderOutfitWigsAndAntlers, undepictedPieces)
             : null;
         if (wigPlan != null)
         {
             int emitted = 0;
-            foreach (var (wigArmor, isAntler, forward) in wigPlan.Pieces)
+            foreach ((IArmorGetter? wigArmor, bool isAntler, PieceForward forward) in wigPlan.Pieces)
             {
                 bool render = forward == PieceForward.Skin ||
                               forward == PieceForward.Depiction ||
                               (forward == PieceForward.Outfit && includeDefaultOutfit);
-                if (!render) continue;
+                if (!render)
+                {
+                    continue;
+                }
                 // Depiction pieces are NOT forwarded — labelling them WigForward in the
                 // render log would send anyone reading it looking for a patch action
                 // that never happened.
@@ -1484,7 +1774,7 @@ public class NpcMeshResolver
         int outfitSlotsWorn = 0;
         if (outfitDisplay.OutfitFormKey is { } effectiveOutfitKey)
         {
-            var outfitContext = outfitDisplay.UseModScopedResolution ? context : null;
+            NpcResolutionContext? outfitContext = outfitDisplay.UseModScopedResolution ? context : null;
             // Asset resolution follows the same split as the record resolution above.
             // Mod-scoped = the appearance mod's own donor outfit, whose assets the
             // render's scope chain already covers. NOT mod-scoped = the load-order
@@ -1498,8 +1788,8 @@ public class NpcMeshResolver
             // sets, so their BSAs can be indexed before the render. Only allocated when
             // the fallback is live: the broadcast lookup is the sole consumer, and a
             // donor outfit's assets are already covered by the scope chain.
-            var outfitPluginSink = outfitAssetsOutsideScope ? new HashSet<ModKey>() : null;
-            var outfit = ResolveRecord<IOutfitGetter>(effectiveOutfitKey.ToLink<IOutfitGetter>(), linkCache, outfitContext);
+            HashSet<ModKey>? outfitPluginSink = outfitAssetsOutsideScope ? new HashSet<ModKey>() : null;
+            IOutfitGetter? outfit = ResolveRecord<IOutfitGetter>(effectiveOutfitKey.ToLink<IOutfitGetter>(), linkCache, outfitContext);
             if (outfitDisplay.Source != OutfitDisplaySource.AppearanceMod)
             {
                 LogVerbose("CharacterViewer: effective outfit " + effectiveOutfitKey + " via "
@@ -1519,21 +1809,28 @@ public class NpcMeshResolver
 
                 var outfitArmors = new List<OutfitArmorCandidate>();
                 var seenArmorKeys = new Dictionary<FormKey, int>();
-                foreach (var itemLink in outfit.Items)
+                foreach (IFormLinkGetter<IOutfitTargetGetter> itemLink in outfit.Items)
                 {
-                    if (itemLink == null || itemLink.IsNull) continue;
-                    if (suppressRemovedAntlers && wigPlan!.SuppressedOutfitItemKeys.Contains(itemLink.FormKey))
+                    if (itemLink == null || itemLink.IsNull)
+                    {
                         continue;
+                    }
+
+                    if (suppressRemovedAntlers && wigPlan!.SuppressedOutfitItemKeys.Contains(itemLink.FormKey))
+                    {
+                        continue;
+                    }
+
                     CollectOutfitItemArmors(itemLink.FormKey, linkCache, outfitContext,
                         "Outfit:" + effectiveOutfitKey, outfitArmors, seenArmorKeys, depth: 0,
                         pluginSink: outfitPluginSink);
                 }
 
                 // One armor per biped slot, as the game equips (SelectOutfitArmorsBySlot).
-                var keptIndices = SelectOutfitArmorsBySlot(
+                List<int> keptIndices = SelectOutfitArmorsBySlot(
                     outfitArmors.Select(c => ((int)(c.Armor.BodyTemplate?.FirstPersonFlags ?? 0), c.Rolled)).ToList(),
-                    out var slotConflicts);
-                foreach (var (droppedIndex, winnerIndex) in slotConflicts)
+                    out List<(int Dropped, int Winner)>? slotConflicts);
+                foreach ((int droppedIndex, int winnerIndex) in slotConflicts)
                 {
                     LogVerbose("CharacterViewer: outfit armor " + DescribeArmor(outfitArmors[droppedIndex].Armor)
                         + (outfitArmors[droppedIndex].Rolled ? " (rolled)" : "")
@@ -1541,7 +1838,7 @@ public class NpcMeshResolver
                         + (outfitArmors[winnerIndex].Rolled ? " (rolled)" : " (always carried)"));
                 }
 
-                foreach (var (armor, source, _) in keptIndices.Select(i => outfitArmors[i]))
+                foreach ((IArmorGetter? armor, string? source, bool _) in keptIndices.Select(i => outfitArmors[i]))
                 {
                     outfitSlotsWorn |= (int)(armor.BodyTemplate?.FirstPersonFlags ?? 0);
                     AppendArmorMeshOverrides(armor, source, sex, npcRaceKey, armorRaceChain, linkCache, outfitContext,
@@ -1573,7 +1870,7 @@ public class NpcMeshResolver
         // the NPC's base hair, not removable headgear.
         if (includeHeadgear)
         {
-            var (wornArmor, wornSource) = ResolveWornArmor(npcGetter, linkCache, context, npcName);
+            (IArmorGetter? wornArmor, string? wornSource) = ResolveWornArmor(npcGetter, linkCache, context, npcName);
             if (wornArmor != null)
             {
                 // Antler Remove (source 2): a WornArmor-baked antler ArmorAddon
@@ -1585,7 +1882,7 @@ public class NpcMeshResolver
                 // The engine fills a slot from the skin only when no equipped armor
                 // occupies it, so a skin head piece on a slot the outfit fills (a
                 // helmet) is not drawn — otherwise two pieces would share the slot.
-                var coveredWornArmas = outfitSlotsWorn == 0 || wornArmor.Armature == null
+                HashSet<FormKey>? coveredWornArmas = outfitSlotsWorn == 0 || wornArmor.Armature == null
                     ? null
                     : wornArmor.Armature
                         .Where(l => l != null && !l.IsNull)
@@ -1598,7 +1895,11 @@ public class NpcMeshResolver
                 {
                     LogVerbose("CharacterViewer: worn-armor piece(s) " + string.Join(", ", coveredWornArmas)
                         + " not drawn: the outfit covers their slots");
-                    if (suppressAntlerArmas != null) coveredWornArmas.UnionWith(suppressAntlerArmas);
+                    if (suppressAntlerArmas != null)
+                    {
+                        coveredWornArmas.UnionWith(suppressAntlerArmas);
+                    }
+
                     suppressAntlerArmas = coveredWornArmas;
                 }
                 AppendArmorMeshOverrides(wornArmor, wornSource, sex, npcRaceKey, armorRaceChain, linkCache, context,
@@ -1699,18 +2000,32 @@ public class NpcMeshResolver
         NpcResolutionContext? context, bool alwaysRenderOutfitWigsAndAntlers,
         IReadOnlySet<FormKey>? undepictedPieces = null)
     {
-        if (npcGetter.DefaultOutfit == null || npcGetter.DefaultOutfit.IsNull) return null;
-        var donorOutfit = ResolveRecord<IOutfitGetter>(npcGetter.DefaultOutfit, linkCache, context);
-        if (donorOutfit?.Items == null) return null;
+        if (npcGetter.DefaultOutfit == null || npcGetter.DefaultOutfit.IsNull)
+        {
+            return null;
+        }
+
+        IOutfitGetter? donorOutfit = ResolveRecord<IOutfitGetter>(npcGetter.DefaultOutfit, linkCache, context);
+        if (donorOutfit?.Items == null)
+        {
+            return null;
+        }
 
         bool hasWnam = npcGetter.WornArmor != null && !npcGetter.WornArmor.IsNull;
         var plan = new WigRenderPlan();
-        foreach (var item in donorOutfit.Items)
+        foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items)
         {
-            if (item == null || item.IsNull) continue;
+            if (item == null || item.IsNull)
+            {
+                continue;
+            }
+
             bool isAntler = modSetting.DetectedAntlerArmors.Contains(item.FormKey);
             bool isWig = !isAntler && modSetting.DetectedWigArmors.Contains(item.FormKey);
-            if (!isAntler && !isWig) continue;
+            if (!isAntler && !isWig)
+            {
+                continue;
+            }
 
             if (isAntler)
             {
@@ -1734,11 +2049,15 @@ public class NpcMeshResolver
                         // default) they vanished entirely under "Leave As Is". Depict
                         // them — unless a runtime outfit drops them in game, where the
                         // mugshot follows the game output and leaves them off.
-                        if (undepictedPieces?.Contains(item.FormKey) == true) break;
+                        if (undepictedPieces?.Contains(item.FormKey) == true)
+                        {
+                            break;
+                        }
+
                         AddRenderPiece(plan, item.FormKey, true, PieceForward.Depiction, linkCache, context);
                         break;
-                    // None (preview): legacy passthrough — the outfit walk depicts it,
-                    // gated by Include Headgear, keeping the preview output-faithful.
+                        // None (preview): legacy passthrough — the outfit walk depicts it,
+                        // gated by Include Headgear, keeping the preview output-faithful.
                 }
             }
             else
@@ -1768,25 +2087,36 @@ public class NpcMeshResolver
                         // with the crossed-out has-wig badge (NpcsMenuMugshotViewModel) and
                         // the preview with its own banner. A wig the output loses is the
                         // exception: the mugshot follows the game and leaves it off.
-                        if (undepictedPieces?.Contains(item.FormKey) == true) break;
+                        if (undepictedPieces?.Contains(item.FormKey) == true)
+                        {
+                            break;
+                        }
+
                         AddRenderPiece(plan, item.FormKey, false, PieceForward.Depiction, linkCache, context);
                         break;
-                    // None (preview): legacy passthrough — the outfit walk depicts it,
-                    // gated by Include Headgear like the hood it is indistinguishable
-                    // from at the record level.
+                        // None (preview): legacy passthrough — the outfit walk depicts it,
+                        // gated by Include Headgear like the hood it is indistinguishable
+                        // from at the record level.
                 }
             }
         }
 
-        if (plan.Pieces.Count == 0 && plan.SuppressedOutfitItemKeys.Count == 0) return null;
+        if (plan.Pieces.Count == 0 && plan.SuppressedOutfitItemKeys.Count == 0)
+        {
+            return null;
+        }
+
         return plan;
     }
 
     private void AddRenderPiece(WigRenderPlan plan, FormKey armorKey, bool isAntler, PieceForward forward,
         ILinkCache linkCache, NpcResolutionContext? context)
     {
-        var armor = ResolveRecord<IArmorGetter>(armorKey.ToLink<IArmorGetter>(), linkCache, context);
-        if (armor != null) plan.Pieces.Add((armor, isAntler, forward));
+        IArmorGetter? armor = ResolveRecord<IArmorGetter>(armorKey.ToLink<IArmorGetter>(), linkCache, context);
+        if (armor != null)
+        {
+            plan.Pieces.Add((armor, isAntler, forward));
+        }
     }
 
     /// <summary>
@@ -1810,18 +2140,27 @@ public class NpcMeshResolver
     /// </summary>
     private void WidenArchiveIndexForOutfitDonors(HashSet<ModKey>? donorPlugins, string npcName)
     {
-        if (donorPlugins == null || donorPlugins.Count == 0) return;
+        if (donorPlugins == null || donorPlugins.Count == 0)
+        {
+            return;
+        }
 
-        var loadOrder = _env.LoadOrder;
-        if (loadOrder == null) return;
+        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _env.LoadOrder;
+        if (loadOrder == null)
+        {
+            return;
+        }
 
-        var keys = SelectDonorPluginsToIndex(
+        HashSet<ModKey> keys = SelectDonorPluginsToIndex(
             donorPlugins,
             loadOrder.ListedOrder.Select(l =>
                 (l.ModKey, (IReadOnlyList<ModKey>?)l.Mod?.ModHeader.MasterReferences.Select(m => m.Master).ToList())),
             _env.BaseGamePlugins,
             _env.CreationClubPlugins);
-        if (keys.Count == 0) return;
+        if (keys.Count == 0)
+        {
+            return;
+        }
 
         LogVerbose("CharacterViewer: widening BSA index for " + npcName + "'s load-order outfit donors: "
             + string.Join(", ", keys.Select(k => k.FileName.String)));
@@ -1852,24 +2191,45 @@ public class NpcMeshResolver
         IEnumerable<ModKey>? creationClubPlugins)
     {
         var keys = new HashSet<ModKey>();
-        if (donorPlugins == null || donorPlugins.Count == 0 || loadOrder == null) return keys;
+        if (donorPlugins == null || donorPlugins.Count == 0 || loadOrder == null)
+        {
+            return keys;
+        }
 
-        var wanted = donorPlugins as ISet<ModKey> ?? new HashSet<ModKey>(donorPlugins);
+        ISet<ModKey> wanted = donorPlugins as ISet<ModKey> ?? new HashSet<ModKey>(donorPlugins);
 
         // One pass: confirm membership and harvest masters together, rather than a
         // lookup per key.
-        foreach (var (key, masters) in loadOrder)
+        foreach ((ModKey key, IReadOnlyList<ModKey>? masters) in loadOrder)
         {
-            if (!wanted.Contains(key)) continue;
+            if (!wanted.Contains(key))
+            {
+                continue;
+            }
+
             keys.Add(key);
-            if (masters == null) continue;
+            if (masters == null)
+            {
+                continue;
+            }
             // Masters of a loaded plugin are by definition in the load order, so no
             // second membership check is needed.
-            foreach (var master in masters) keys.Add(master);
+            foreach (ModKey master in masters)
+            {
+                keys.Add(master);
+            }
         }
 
-        if (baseGamePlugins != null) keys.ExceptWith(baseGamePlugins);
-        if (creationClubPlugins != null) keys.ExceptWith(creationClubPlugins);
+        if (baseGamePlugins != null)
+        {
+            keys.ExceptWith(baseGamePlugins);
+        }
+
+        if (creationClubPlugins != null)
+        {
+            keys.ExceptWith(creationClubPlugins);
+        }
+
         keys.Remove(ModKey.Null);
         return keys;
     }
@@ -1914,17 +2274,26 @@ public class NpcMeshResolver
     private void WidenArchiveIndexToFullLoadOrderIfUnreachable(
         IReadOnlyList<MeshOverride> overrides, string npcName)
     {
-        if (_fullLoadOrderIndexSatisfied) return;
+        if (_fullLoadOrderIndexSatisfied)
+        {
+            return;
+        }
 
         string dataFolder = _env.DataFolderPath;
-        var unreachable = CollectUnreachableFallbackAssetPaths(
+        List<string> unreachable = CollectUnreachableFallbackAssetPaths(
             overrides,
             p => !string.IsNullOrWhiteSpace(dataFolder) && File.Exists(Path.Combine(dataFolder, p)),
             p => _bsaHandler.LocateAllInBsas(p).Count > 0);
-        if (unreachable.Count == 0) return;
+        if (unreachable.Count == 0)
+        {
+            return;
+        }
 
-        var loadOrder = _env.LoadOrder;
-        if (loadOrder == null) return;
+        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _env.LoadOrder;
+        if (loadOrder == null)
+        {
+            return;
+        }
 
         var keys = SelectEnabledLoadOrderPluginsToIndex(
                 loadOrder.ListedOrder.Select(l => (l.ModKey, l.Enabled)),
@@ -1986,16 +2355,40 @@ public class NpcMeshResolver
     {
         var unreachable = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var over in overrides)
+        foreach (MeshOverride over in overrides)
         {
-            if (over == null || !over.AllowLoadOrderFallback) continue;
-            foreach (var path in EnumerateOverrideAssetPaths(over))
+            if (over == null || !over.AllowLoadOrderFallback)
             {
-                if (string.IsNullOrWhiteSpace(path)) continue;
-                if (!seen.Add(path)) continue;
-                if (Path.IsPathRooted(path)) continue;
-                if (looseExistsAtDataFolder(path)) continue;
-                if (existsInAnyIndexedArchive(path)) continue;
+                continue;
+            }
+
+            foreach (string path in EnumerateOverrideAssetPaths(over))
+            {
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    continue;
+                }
+
+                if (!seen.Add(path))
+                {
+                    continue;
+                }
+
+                if (Path.IsPathRooted(path))
+                {
+                    continue;
+                }
+
+                if (looseExistsAtDataFolder(path))
+                {
+                    continue;
+                }
+
+                if (existsInAnyIndexedArchive(path))
+                {
+                    continue;
+                }
+
                 unreachable.Add(path);
             }
         }
@@ -2007,17 +2400,31 @@ public class NpcMeshResolver
     /// legacy name-only channel this resolver never emits.</summary>
     private static IEnumerable<string> EnumerateOverrideAssetPaths(MeshOverride over)
     {
-        if (!string.IsNullOrWhiteSpace(over.MeshPath)) yield return over.MeshPath;
+        if (!string.IsNullOrWhiteSpace(over.MeshPath))
+        {
+            yield return over.MeshPath;
+        }
+
         if (over.Textures != null)
         {
-            foreach (var path in over.Textures.Values) yield return path;
+            foreach (string path in over.Textures.Values)
+            {
+                yield return path;
+            }
         }
         if (over.AlternateTextures != null)
         {
-            foreach (var spec in over.AlternateTextures)
+            foreach (AlternateTextureSpec spec in over.AlternateTextures)
             {
-                if (spec?.Textures == null) continue;
-                foreach (var path in spec.Textures.Values) yield return path;
+                if (spec?.Textures == null)
+                {
+                    continue;
+                }
+
+                foreach (string path in spec.Textures.Values)
+                {
+                    yield return path;
+                }
             }
         }
     }
@@ -2041,16 +2448,19 @@ public class NpcMeshResolver
         string source, List<OutfitArmorCandidate> armors, Dictionary<FormKey, int> seen, int depth,
         HashSet<ModKey>? pluginSink = null)
     {
-        if (depth > 10) return; // guard against pathological leveled-list cycles
+        if (depth > 10)
+        {
+            return; // guard against pathological leveled-list cycles
+        }
 
-        var armor = ResolveRecord<IArmorGetter>(itemFormKey.ToLink<IArmorGetter>(), linkCache, context, pluginSink);
+        IArmorGetter? armor = ResolveRecord<IArmorGetter>(itemFormKey.ToLink<IArmorGetter>(), linkCache, context, pluginSink);
         if (armor != null)
         {
             AddOutfitCandidate(armors, seen, armor, source, rolled: false);
             return;
         }
 
-        var lvli = ResolveRecord<ILeveledItemGetter>(itemFormKey.ToLink<ILeveledItemGetter>(), linkCache, context);
+        ILeveledItemGetter? lvli = ResolveRecord<ILeveledItemGetter>(itemFormKey.ToLink<ILeveledItemGetter>(), linkCache, context);
         if (lvli != null)
         {
             var collected = new List<(IArmorGetter armor, string label, bool rolled)>();
@@ -2060,7 +2470,7 @@ public class NpcMeshResolver
                 LogVerbose("CharacterViewer: Outfit LeveledItem " + itemFormKey + " -> collected "
                     + collected.Count + " armor(s): "
                     + string.Join(", ", collected.Select(c => c.label + (c.rolled ? " (rolled)" : ""))));
-                foreach (var (collectedArmor, _, rolled) in collected)
+                foreach ((IArmorGetter? collectedArmor, string _, bool rolled) in collected)
                 {
                     AddOutfitCandidate(armors, seen, collectedArmor, source + " -> LVLI:" + itemFormKey, rolled);
                 }
@@ -2081,7 +2491,11 @@ public class NpcMeshResolver
         if (seen.TryGetValue(armor.FormKey, out int index))
         {
             // Already listed: a guaranteed path makes it guaranteed.
-            if (!rolled && armors[index].Rolled) armors[index] = armors[index] with { Rolled = false };
+            if (!rolled && armors[index].Rolled)
+            {
+                armors[index] = armors[index] with { Rolled = false };
+            }
+
             return;
         }
         seen[armor.FormKey] = armors.Count;
@@ -2103,11 +2517,15 @@ public class NpcMeshResolver
         List<(IArmorGetter armor, string label, bool rolled)> collected, bool rolled,
         HashSet<ModKey>? pluginSink = null)
     {
-        if (depth > 10 || lvli.Entries == null) return;
+        if (depth > 10 || lvli.Entries == null)
+        {
+            return;
+        }
+
         bool useAll = lvli.Flags.HasFlag(LeveledItem.Flag.UseAll);
         bool entriesRolled = rolled || !useAll || lvli.ChanceNone.Value > 0 || !lvli.Global.IsNull;
 
-        var order = useAll
+        List<int> order = useAll
             ? Enumerable.Range(0, lvli.Entries.Count).ToList()
             : OrderPlainListEntries(lvli.Entries
                 .Select(e => (e?.Data?.Reference.FormKey ?? FormKey.Null, e?.Data?.Level ?? (short)0))
@@ -2115,20 +2533,24 @@ public class NpcMeshResolver
 
         foreach (int i in order)
         {
-            var refLink = lvli.Entries[i]?.Data?.Reference;
-            if (refLink == null || refLink.IsNull) continue;
-            var fk = refLink.FormKey;
+            IFormLinkGetter<IItemGetter>? refLink = lvli.Entries[i]?.Data?.Reference;
+            if (refLink == null || refLink.IsNull)
+            {
+                continue;
+            }
+
+            FormKey fk = refLink.FormKey;
 
             int countBefore = collected.Count;
 
-            var armor = ResolveRecord<IArmorGetter>(fk.ToLink<IArmorGetter>(), linkCache, context, pluginSink);
+            IArmorGetter? armor = ResolveRecord<IArmorGetter>(fk.ToLink<IArmorGetter>(), linkCache, context, pluginSink);
             if (armor != null)
             {
                 collected.Add((armor, armor.EditorID ?? fk.ToString(), entriesRolled));
             }
             else
             {
-                var nested = ResolveRecord<ILeveledItemGetter>(fk.ToLink<ILeveledItemGetter>(), linkCache, context);
+                ILeveledItemGetter? nested = ResolveRecord<ILeveledItemGetter>(fk.ToLink<ILeveledItemGetter>(), linkCache, context);
                 if (nested != null)
                 {
                     CollectArmorsFromLeveledItem(nested, linkCache, context, depth + 1, collected, entriesRolled, pluginSink);
@@ -2164,7 +2586,10 @@ public class NpcMeshResolver
     internal static List<int> OrderPlainListEntries(IReadOnlyList<(FormKey Reference, short Level)> entries)
     {
         var indices = Enumerable.Range(0, entries.Count).ToList();
-        if (entries.Count < 2 || entries.Select(e => e.Level).Distinct().Count() > 1) return indices;
+        if (entries.Count < 2 || entries.Select(e => e.Level).Distinct().Count() > 1)
+        {
+            return indices;
+        }
 
         return indices
             .GroupBy(i => entries[i].Reference)
@@ -2244,18 +2669,39 @@ public class NpcMeshResolver
         WigPieceClass wigPiece = WigPieceClass.None, IReadOnlySet<FormKey>? suppressArmaKeys = null,
         bool allowLoadOrderFallback = false, HashSet<ModKey>? pluginSink = null)
     {
-        if (armor.Armature == null) return;
-        foreach (var armaLink in armor.Armature)
+        if (armor.Armature == null)
         {
-            if (armaLink == null || armaLink.IsNull) continue;
+            return;
+        }
+
+        foreach (IFormLinkGetter<IArmorAddonGetter> armaLink in armor.Armature)
+        {
+            if (armaLink == null || armaLink.IsNull)
+            {
+                continue;
+            }
             // Host-designated ArmorAddon suppression (antler Remove, source 2).
-            if (suppressArmaKeys != null && suppressArmaKeys.Contains(armaLink.FormKey)) continue;
-            var arma = ResolveRecord<IArmorAddonGetter>(armaLink, linkCache, context, pluginSink);
-            if (arma?.BodyTemplate == null) continue;
-            if (!IsArmatureForRace(arma, npcRaceKey, armorRaceChain)) continue;
+            if (suppressArmaKeys != null && suppressArmaKeys.Contains(armaLink.FormKey))
+            {
+                continue;
+            }
+
+            IArmorAddonGetter? arma = ResolveRecord<IArmorAddonGetter>(armaLink, linkCache, context, pluginSink);
+            if (arma?.BodyTemplate == null)
+            {
+                continue;
+            }
+
+            if (!IsArmatureForRace(arma, npcRaceKey, armorRaceChain))
+            {
+                continue;
+            }
 
             int slots = (int)arma.BodyTemplate.FirstPersonFlags;
-            if (slots == 0) continue;
+            if (slots == 0)
+            {
+                continue;
+            }
 
             // Wig-forwarding pass (see WigPieceClass): forwarded pieces bypass
             // the includeBody/includeHeadgear gates below — a forwarded wig is
@@ -2286,15 +2732,28 @@ public class NpcMeshResolver
             bool isHead = (slots & headMask) != 0;
             if (!isForwardedWigPiece)
             {
-                if (isHead && !includeHeadgear) continue;
-                if (!isHead && !includeBody) continue;
+                if (isHead && !includeHeadgear)
+                {
+                    continue;
+                }
+
+                if (!isHead && !includeBody)
+                {
+                    continue;
+                }
             }
 
             string? meshPath = GetWorldModelPath(arma, sex);
-            if (meshPath == null) continue;
+            if (meshPath == null)
+            {
+                continue;
+            }
 
             string key = (isHead ? "Headgear:" : "Outfit:") + armaLink.FormKey + ":" + slots;
-            if (!seenKeys.Add(key)) continue;
+            if (!seenKeys.Add(key))
+            {
+                continue;
+            }
 
             // Texture sets — two independent channels can apply, both rebased to
             // the mod's loose overrides like the base meshes:
@@ -2312,29 +2771,35 @@ public class NpcMeshResolver
             //    embedded BSShaderTextureSet renders (correct for plain armor).
             meshPath = RebaseToAbsoluteIfPresent(meshPath, context) ?? meshPath;
 
-            var txst = ResolveTxstTextures(arma, sex, linkCache, context, armaLink.FormKey, pluginSink);
+            Dictionary<int, string> txst = ResolveTxstTextures(arma, sex, linkCache, context, armaLink.FormKey, pluginSink);
             Dictionary<int, string>? textures = null;
             if (txst.Count > 0)
             {
-                foreach (var slot in txst.Keys.ToList())
+                foreach (int slot in txst.Keys.ToList())
                 {
-                    var rebased = RebaseToAbsoluteIfPresent(txst[slot], context);
-                    if (rebased != null) txst[slot] = rebased;
+                    string? rebased = RebaseToAbsoluteIfPresent(txst[slot], context);
+                    if (rebased != null)
+                    {
+                        txst[slot] = rebased;
+                    }
                 }
                 textures = txst;
             }
 
-            var altTxst = ResolveAlternateTextures(arma, sex, linkCache, context, armaLink.FormKey, pluginSink);
+            List<(string ShapeName, int ShapeIndex, Dictionary<int, string> Slots)> altTxst = ResolveAlternateTextures(arma, sex, linkCache, context, armaLink.FormKey, pluginSink);
             IReadOnlyList<AlternateTextureSpec>? alternateTextures = null;
             if (altTxst.Count > 0)
             {
                 var specs = new List<AlternateTextureSpec>(altTxst.Count);
-                foreach (var (shapeName, shapeIndex, slotMap) in altTxst)
+                foreach ((string? shapeName, int shapeIndex, Dictionary<int, string>? slotMap) in altTxst)
                 {
-                    foreach (var slot in slotMap.Keys.ToList())
+                    foreach (int slot in slotMap.Keys.ToList())
                     {
-                        var rebased = RebaseToAbsoluteIfPresent(slotMap[slot], context);
-                        if (rebased != null) slotMap[slot] = rebased;
+                        string? rebased = RebaseToAbsoluteIfPresent(slotMap[slot], context);
+                        if (rebased != null)
+                        {
+                            slotMap[slot] = rebased;
+                        }
                     }
                     specs.Add(new AlternateTextureSpec
                     {
@@ -2353,14 +2818,18 @@ public class NpcMeshResolver
                 // handed-over TXST contents are documented even if the renderer's
                 // own apply trace is lost (it runs later, on a render tick).
                 if (_logGate != null && _logGate.Verbose)
-                    foreach (var spec in specs)
+                {
+                    foreach (AlternateTextureSpec spec in specs)
+                    {
                         LogVerbose("CharacterViewer:   altTex [3D index " + spec.ShapeIndex
                             + "] name='" + spec.ShapeName + "' slots {"
                             + string.Join(", ", spec.Textures.OrderBy(kv => kv.Key)
                                 .Select(kv => kv.Key + "=" + kv.Value)) + "}");
+                    }
+                }
             }
 
-            var kind = isHead ? MeshOverrideKind.Headgear : MeshOverrideKind.Armor;
+            MeshOverrideKind kind = isHead ? MeshOverrideKind.Headgear : MeshOverrideKind.Armor;
             // What a piece hides is driven by the biped slots it actually
             // occupies — matching the engine. Body attire leaves HidesSlots null
             // (defaults to its own BipedSlots), so it hides exactly the slots it
@@ -2375,7 +2844,10 @@ public class NpcMeshResolver
             {
                 int headHides = slots & ~HeadFaceSlotBit;
                 if ((slots & (HeadFaceSlotBit | HairSlotBit)) != 0)
+                {
                     headHides |= HairSlotBit;
+                }
+
                 hides = headHides;
             }
 
@@ -2427,14 +2899,17 @@ public class NpcMeshResolver
         anyMissing |= LogAssetCheck("Tail", tail, context);
         anyMissing |= LogAssetCheck("Skeleton", skeleton, context);
         anyMissing |= LogAssetCheck("FaceTint", faceTint, context);
-        foreach (var (bodyPart, slotMap) in txstTextures)
+        foreach ((string? bodyPart, Dictionary<int, string>? slotMap) in txstTextures)
         {
-            foreach (var (slot, path) in slotMap)
+            foreach ((int slot, string? path) in slotMap)
             {
                 anyMissing |= LogAssetCheck($"{bodyPart} TXST[{slot}]", path, context);
             }
         }
-        if (!anyMissing) WriteTrace("[AssetResolution]   all assets located");
+        if (!anyMissing)
+        {
+            WriteTrace("[AssetResolution]   all assets located");
+        }
     }
 
     /// <summary>Returns true if the asset wasn't found anywhere (so callers
@@ -2445,7 +2920,10 @@ public class NpcMeshResolver
     /// BSA lookup would happen to find first.</summary>
     private bool LogAssetCheck(string label, string? path, NpcResolutionContext? context)
     {
-        if (string.IsNullOrEmpty(path)) return false; // not requested
+        if (string.IsNullOrEmpty(path))
+        {
+            return false; // not requested
+        }
 
         // Absolute path: already rebased to a mod folder during resolution.
         // The renderer's GameAssetResolver passes these through; we just need
@@ -2461,7 +2939,7 @@ public class NpcMeshResolver
             return true;
         }
 
-        var scopes = BuildDiagnosticScopes(context);
+        List<RenderScope> scopes = BuildDiagnosticScopes(context);
         // Mirror the renderer's hard-coded Phase 1 skip at the vanilla scope
         // (i==0) for FaceGen paths — FaceGeom NIFs and FaceTint DDS are NPC-
         // keyed (FormID-named under <plugin>\), so a vanilla loose copy must
@@ -2474,9 +2952,17 @@ public class NpcMeshResolver
         // Phase 1: loose files, walked highest-priority-first (last scope wins).
         for (int i = scopes.Count - 1; i >= 0; i--)
         {
-            if (i == 0 && isFaceGen) continue;
-            var scope = scopes[i];
-            if (string.IsNullOrWhiteSpace(scope.FolderPath)) continue;
+            if (i == 0 && isFaceGen)
+            {
+                continue;
+            }
+
+            RenderScope scope = scopes[i];
+            if (string.IsNullOrWhiteSpace(scope.FolderPath))
+            {
+                continue;
+            }
+
             string candidate;
             try { candidate = Path.Combine(scope.FolderPath, path); }
             catch { continue; }
@@ -2492,12 +2978,20 @@ public class NpcMeshResolver
         // any BSA owned by one of its plugin filenames AT that folder counts.
         for (int i = scopes.Count - 1; i >= 0; i--)
         {
-            var scope = scopes[i];
-            if (string.IsNullOrWhiteSpace(scope.FolderPath)) continue;
-            foreach (var keyName in scope.ModKeyFileNames)
+            RenderScope scope = scopes[i];
+            if (string.IsNullOrWhiteSpace(scope.FolderPath))
             {
-                if (!ModKey.TryFromNameAndExtension(keyName, out var modKey)) continue;
-                if (_bsaHandler.FileExistsInArchiveAtFolder(path, modKey, scope.FolderPath, out var bsaPath) && bsaPath != null)
+                continue;
+            }
+
+            foreach (string keyName in scope.ModKeyFileNames)
+            {
+                if (!ModKey.TryFromNameAndExtension(keyName, out ModKey modKey))
+                {
+                    continue;
+                }
+
+                if (_bsaHandler.FileExistsInArchiveAtFolder(path, modKey, scope.FolderPath, out string? bsaPath) && bsaPath != null)
                 {
                     string sourceLabel = (i == 0) ? "vanilla BSA" : "mod BSA";
                     WriteTrace($"[AssetResolution]   [{label}] OK ({sourceLabel}): {bsaPath} :: {path}");
@@ -2515,9 +3009,17 @@ public class NpcMeshResolver
         missSb.Append("    loose paths checked (highest-priority first):\n");
         for (int i = scopes.Count - 1; i >= 0; i--)
         {
-            if (i == 0 && isFaceGen) continue;
-            var scope = scopes[i];
-            if (string.IsNullOrWhiteSpace(scope.FolderPath)) continue;
+            if (i == 0 && isFaceGen)
+            {
+                continue;
+            }
+
+            RenderScope scope = scopes[i];
+            if (string.IsNullOrWhiteSpace(scope.FolderPath))
+            {
+                continue;
+            }
+
             string candidate;
             try { candidate = Path.Combine(scope.FolderPath, path); }
             catch { continue; }
@@ -2526,9 +3028,13 @@ public class NpcMeshResolver
         missSb.Append("    BSA scopes checked (highest-priority first):\n");
         for (int i = scopes.Count - 1; i >= 0; i--)
         {
-            var scope = scopes[i];
-            if (string.IsNullOrWhiteSpace(scope.FolderPath)) continue;
-            foreach (var keyName in scope.ModKeyFileNames)
+            RenderScope scope = scopes[i];
+            if (string.IsNullOrWhiteSpace(scope.FolderPath))
+            {
+                continue;
+            }
+
+            foreach (string keyName in scope.ModKeyFileNames)
             {
                 missSb.Append("      ").Append(scope.FolderPath).Append(" :: ").Append(keyName).Append('\n');
             }
@@ -2548,8 +3054,16 @@ public class NpcMeshResolver
         var scopes = new List<RenderScope>();
 
         var vanillaModKeyNames = new List<string>();
-        foreach (var mk in _env.BaseGamePlugins) vanillaModKeyNames.Add(mk.FileName.String);
-        foreach (var mk in _env.CreationClubPlugins) vanillaModKeyNames.Add(mk.FileName.String);
+        foreach (ModKey mk in _env.BaseGamePlugins)
+        {
+            vanillaModKeyNames.Add(mk.FileName.String);
+        }
+
+        foreach (ModKey mk in _env.CreationClubPlugins)
+        {
+            vanillaModKeyNames.Add(mk.FileName.String);
+        }
+
         scopes.Add(new RenderScope(_env.DataFolderPath.ToString(), vanillaModKeyNames));
 
         // Origin sits between vanilla and the selected mod: it must be reachable (a tint-only or
@@ -2557,9 +3071,13 @@ public class NpcMeshResolver
         if (context != null && context.OriginFolderPaths.Count > 0)
         {
             var originKeyNames = context.OriginModKeys.Select(mk => mk.FileName.String).ToList();
-            foreach (var folder in context.OriginFolderPaths)
+            foreach (string folder in context.OriginFolderPaths)
             {
-                if (string.IsNullOrWhiteSpace(folder)) continue;
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    continue;
+                }
+
                 scopes.Add(new RenderScope(folder, originKeyNames));
             }
         }
@@ -2569,9 +3087,13 @@ public class NpcMeshResolver
             var modKeyNames = context.PreferredModKeys
                 .Select(mk => mk.FileName.String)
                 .ToList();
-            foreach (var folder in context.PreferredFolderPaths)
+            foreach (string folder in context.PreferredFolderPaths)
             {
-                if (string.IsNullOrWhiteSpace(folder)) continue;
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    continue;
+                }
+
                 scopes.Add(new RenderScope(folder, modKeyNames));
             }
         }
@@ -2608,8 +3130,12 @@ public class NpcMeshResolver
     {
         if (pluginSink != null)
         {
-            if (!link.FormKey.ModKey.IsNull) pluginSink.Add(link.FormKey.ModKey);
-            if (linkCache.TryResolveSimpleContext<T>(link, out var winnerCtx) && !winnerCtx.ModKey.IsNull)
+            if (!link.FormKey.ModKey.IsNull)
+            {
+                pluginSink.Add(link.FormKey.ModKey);
+            }
+
+            if (linkCache.TryResolveSimpleContext<T>(link, out IModContext<T>? winnerCtx) && !winnerCtx.ModKey.IsNull)
             {
                 pluginSink.Add(winnerCtx.ModKey);
             }
@@ -2619,7 +3145,10 @@ public class NpcMeshResolver
         if (capturing)
         {
             string ctxSummary;
-            if (context == null) ctxSummary = "(no context)";
+            if (context == null)
+            {
+                ctxSummary = "(no context)";
+            }
             else
             {
                 ctxSummary = $"PreferredModKeys=[{string.Join(", ", context.PreferredModKeys.Select(k => k.FileName.String))}]"
@@ -2641,10 +3170,14 @@ public class NpcMeshResolver
             // candidates for this NPC (mirrors Patcher.cs:292-298).
             if (context.DisambiguationModKey is { } disKey &&
                 _recordHandler.TryGetRecordGetterFromMod(link, disKey, context.FallBackFolderNames,
-                    RecordHandler.RecordLookupFallBack.None, out var disRec) &&
+                    RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? disRec) &&
                 disRec is T disT)
             {
-                if (capturing) WriteTrace($"[ResolveRecord] resolved via DisambiguationModKey={disKey.FileName}");
+                if (capturing)
+                {
+                    WriteTrace($"[ResolveRecord] resolved via DisambiguationModKey={disKey.FileName}");
+                }
+
                 return disT;
             }
 
@@ -2652,29 +3185,48 @@ public class NpcMeshResolver
             // (last entry wins per NPC2's convention). reverseOrder: true makes
             // TryGetRecordFromMods walk the list backwards.
             if (_recordHandler.TryGetRecordFromMods(link, context.PreferredModKeys, context.FallBackFolderNames,
-                    context.FallbackMode, out var rec, reverseOrder: true) &&
+                    context.FallbackMode, out IMajorRecordGetter? rec, reverseOrder: true) &&
                 rec is T t)
             {
-                if (capturing) WriteTrace($"[ResolveRecord] resolved via TryGetRecordFromMods (mod-scoped or {context.FallbackMode} fallback)");
+                if (capturing)
+                {
+                    WriteTrace($"[ResolveRecord] resolved via TryGetRecordFromMods (mod-scoped or {context.FallbackMode} fallback)");
+                }
+
                 return t;
             }
-            if (capturing) WriteTrace($"[ResolveRecord] mod-scoped path (incl. {context.FallbackMode} fallback) returned no match");
+            if (capturing)
+            {
+                WriteTrace($"[ResolveRecord] mod-scoped path (incl. {context.FallbackMode} fallback) returned no match");
+            }
 
             // Origin mode must NOT fall through to the load-order winner below:
             // the whole point is that a record the mod (and its origin) doesn't
             // supply stays unresolved instead of borrowing a foreign override.
             if (context.FallbackMode == RecordHandler.RecordLookupFallBack.Origin)
             {
-                if (capturing) WriteTrace($"[ResolveRecord] FAILED (Origin mode, no winner fallback) fk={link.FormKey} type={typeof(T).Name}");
+                if (capturing)
+                {
+                    WriteTrace($"[ResolveRecord] FAILED (Origin mode, no winner fallback) fk={link.FormKey} type={typeof(T).Name}");
+                }
+
                 return null;
             }
         }
-        if (linkCache.TryResolve<T>(link.FormKey, out var lcRec))
+        if (linkCache.TryResolve<T>(link.FormKey, out T? lcRec))
         {
-            if (capturing) WriteTrace("[ResolveRecord] resolved via outer linkCache.TryResolve");
+            if (capturing)
+            {
+                WriteTrace("[ResolveRecord] resolved via outer linkCache.TryResolve");
+            }
+
             return lcRec;
         }
-        if (capturing) WriteTrace($"[ResolveRecord] FAILED to resolve fk={link.FormKey} type={typeof(T).Name}");
+        if (capturing)
+        {
+            WriteTrace($"[ResolveRecord] FAILED to resolve fk={link.FormKey} type={typeof(T).Name}");
+        }
+
         return null;
     }
 
@@ -2688,17 +3240,36 @@ public class NpcMeshResolver
     /// </summary>
     private static string? RebaseToAbsoluteIfPresent(string? gameRelativePath, NpcResolutionContext? context)
     {
-        if (gameRelativePath == null) return null;
-        if (context == null || context.PreferredFolderPaths.Count == 0) return gameRelativePath;
-        if (Path.IsPathRooted(gameRelativePath)) return gameRelativePath; // already absolute
+        if (gameRelativePath == null)
+        {
+            return null;
+        }
+
+        if (context == null || context.PreferredFolderPaths.Count == 0)
+        {
+            return gameRelativePath;
+        }
+
+        if (Path.IsPathRooted(gameRelativePath))
+        {
+            return gameRelativePath; // already absolute
+        }
+
         for (int i = context.PreferredFolderPaths.Count - 1; i >= 0; i--)
         {
-            var folder = context.PreferredFolderPaths[i];
-            if (string.IsNullOrWhiteSpace(folder)) continue;
+            string folder = context.PreferredFolderPaths[i];
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                continue;
+            }
+
             try
             {
-                var candidate = Path.Combine(folder, gameRelativePath);
-                if (File.Exists(candidate)) return candidate;
+                string candidate = Path.Combine(folder, gameRelativePath);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
             }
             catch { /* malformed path; skip and let vanilla resolution try */ }
         }
@@ -2710,7 +3281,7 @@ public class NpcMeshResolver
     {
         if (npcGetter.WornArmor != null && !npcGetter.WornArmor.IsNull)
         {
-            var armorGetter = ResolveRecord<IArmorGetter>(npcGetter.WornArmor, linkCache, context);
+            IArmorGetter? armorGetter = ResolveRecord<IArmorGetter>(npcGetter.WornArmor, linkCache, context);
             if (armorGetter != null)
             {
                 LogVerbose("CharacterViewer: WornArmor=" + npcGetter.WornArmor.FormKey);
@@ -2720,10 +3291,10 @@ public class NpcMeshResolver
 
         if (npcGetter.Race != null && !npcGetter.Race.IsNull)
         {
-            var raceGetter = ResolveRecord<IRaceGetter>(npcGetter.Race, linkCache, context);
+            IRaceGetter? raceGetter = ResolveRecord<IRaceGetter>(npcGetter.Race, linkCache, context);
             if (raceGetter?.Skin != null && !raceGetter.Skin.IsNull)
             {
-                var raceSkinArmor = ResolveRecord<IArmorGetter>(raceGetter.Skin, linkCache, context);
+                IArmorGetter? raceSkinArmor = ResolveRecord<IArmorGetter>(raceGetter.Skin, linkCache, context);
                 if (raceSkinArmor != null)
                 {
                     LogVerbose("CharacterViewer: No WornArmor for " + npcName +
@@ -2739,7 +3310,11 @@ public class NpcMeshResolver
 
     private static bool IsArmatureForRace(IArmorAddonGetter armaGetter, FormKey? npcRaceKey, IReadOnlyList<FormKey> armorRaceChain)
     {
-        if (npcRaceKey == null) return true;
+        if (npcRaceKey == null)
+        {
+            return true;
+        }
+
         return Auxilliary.ArmaNamesRaceInChain(armaGetter, npcRaceKey, armorRaceChain);
     }
 
@@ -2752,7 +3327,11 @@ public class NpcMeshResolver
     /// caller then falls back to the raw race comparison.</summary>
     private IReadOnlyList<FormKey> ResolveArmorRaceChain(INpcGetter npcGetter, ILinkCache linkCache, NpcResolutionContext? context)
     {
-        if (npcGetter.Race == null || npcGetter.Race.IsNull) return Array.Empty<FormKey>();
+        if (npcGetter.Race == null || npcGetter.Race.IsNull)
+        {
+            return Array.Empty<FormKey>();
+        }
+
         return Auxilliary.GetArmorRaceChain(
             ResolveRecord<IRaceGetter>(npcGetter.Race, linkCache, context),
             link => ResolveRecord<IRaceGetter>(link, linkCache, context));
@@ -2777,9 +3356,17 @@ public class NpcMeshResolver
     /// the male texture variants with it. Internal for the unit tests.</summary>
     internal static IModelGetter? SelectWorldModel(IArmorAddonGetter armaGetter, NpcGender sex)
     {
-        var models = armaGetter.WorldModel;
-        if (models == null) return null;
-        if (sex != NpcGender.Female) return models.Male;
+        IGenderedItemGetter<IModelGetter?>? models = armaGetter.WorldModel;
+        if (models == null)
+        {
+            return null;
+        }
+
+        if (sex != NpcGender.Female)
+        {
+            return models.Male;
+        }
+
         return HasModelFile(models.Female) ? models.Female : models.Male;
 
         static bool HasModelFile(IModelGetter? model)
@@ -2788,10 +3375,18 @@ public class NpcMeshResolver
 
     internal static string? GetWorldModelPath(IArmorAddonGetter armaGetter, NpcGender sex)
     {
-        var model = SelectWorldModel(armaGetter, sex);
-        if (model?.File == null) return null;
+        IModelGetter? model = SelectWorldModel(armaGetter, sex);
+        if (model?.File == null)
+        {
+            return null;
+        }
+
         string path = model.File.GivenPath;
-        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
         if (!path.StartsWith("meshes\\", StringComparison.OrdinalIgnoreCase) &&
             !path.StartsWith("meshes/", StringComparison.OrdinalIgnoreCase))
         {
@@ -2807,10 +3402,18 @@ public class NpcMeshResolver
         var result = new Dictionary<int, string>();
         try
         {
-            if (armaGetter.SkinTexture == null) return result;
-            var skinTextureLink = sex == NpcGender.Female ? armaGetter.SkinTexture.Female : armaGetter.SkinTexture.Male;
-            if (skinTextureLink == null || skinTextureLink.IsNull) return result;
-            var txst = ResolveRecord<ITextureSetGetter>(skinTextureLink, linkCache, context, pluginSink);
+            if (armaGetter.SkinTexture == null)
+            {
+                return result;
+            }
+
+            IFormLinkNullableGetter<ITextureSetGetter> skinTextureLink = sex == NpcGender.Female ? armaGetter.SkinTexture.Female : armaGetter.SkinTexture.Male;
+            if (skinTextureLink == null || skinTextureLink.IsNull)
+            {
+                return result;
+            }
+
+            ITextureSetGetter? txst = ResolveRecord<ITextureSetGetter>(skinTextureLink, linkCache, context, pluginSink);
             if (txst == null)
             {
                 LogVerbose("CharacterViewer: Could not resolve TXST " + skinTextureLink.FormKey + " from ARMA " + armaFormKey);
@@ -2853,18 +3456,33 @@ public class NpcMeshResolver
         {
             // Same model the mesh came from, so a female actor drawing the male
             // model (no MOD3) gets the male variants (MODS) that go with it.
-            var model = SelectWorldModel(armaGetter, sex);
-            var alts = model?.AlternateTextures;
-            if (alts == null || alts.Count == 0) return result;
-
-            foreach (var alt in alts)
+            IModelGetter? model = SelectWorldModel(armaGetter, sex);
+            IReadOnlyList<IAlternateTextureGetter>? alts = model?.AlternateTextures;
+            if (alts == null || alts.Count == 0)
             {
-                if (alt == null) continue;
+                return result;
+            }
+
+            foreach (IAlternateTextureGetter alt in alts)
+            {
+                if (alt == null)
+                {
+                    continue;
+                }
+
                 string shapeName = alt.Name ?? string.Empty;
                 int shapeIndex = alt.Index;
-                if (string.IsNullOrWhiteSpace(shapeName) && shapeIndex < 0) continue;
-                if (alt.NewTexture.IsNull) continue;
-                var txst = ResolveRecord<ITextureSetGetter>(alt.NewTexture, linkCache, context, pluginSink);
+                if (string.IsNullOrWhiteSpace(shapeName) && shapeIndex < 0)
+                {
+                    continue;
+                }
+
+                if (alt.NewTexture.IsNull)
+                {
+                    continue;
+                }
+
+                ITextureSetGetter? txst = ResolveRecord<ITextureSetGetter>(alt.NewTexture, linkCache, context, pluginSink);
                 if (txst == null)
                 {
                     LogVerbose("CharacterViewer: Could not resolve AlternateTexture TXST " + alt.NewTexture.FormKey
@@ -2874,7 +3492,10 @@ public class NpcMeshResolver
 
                 var slots = new Dictionary<int, string>();
                 PopulateTxstSlots(txst, slots);
-                if (slots.Count > 0) result.Add((shapeName, shapeIndex, slots));
+                if (slots.Count > 0)
+                {
+                    result.Add((shapeName, shapeIndex, slots));
+                }
             }
         }
         catch (Exception ex)
@@ -2894,7 +3515,11 @@ public class NpcMeshResolver
     {
         void TryAdd(int slot, string? path)
         {
-            if (string.IsNullOrWhiteSpace(path)) return;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return;
+            }
+
             string fullPath = path;
             if (!fullPath.StartsWith("textures\\", StringComparison.OrdinalIgnoreCase) &&
                 !fullPath.StartsWith("textures/", StringComparison.OrdinalIgnoreCase))
@@ -2949,13 +3574,29 @@ public class NpcMeshResolver
 
     private string? ResolveSkeletonPath(INpcGetter npcGetter, NpcGender sex, ILinkCache linkCache, NpcResolutionContext? context)
     {
-        if (npcGetter.Race == null || npcGetter.Race.IsNull) return null;
-        var raceGetter = ResolveRecord<IRaceGetter>(npcGetter.Race, linkCache, context);
-        if (raceGetter?.SkeletalModel == null) return null;
-        var skelModel = sex == NpcGender.Female ? raceGetter.SkeletalModel.Female : raceGetter.SkeletalModel.Male;
-        if (skelModel?.File == null) return null;
+        if (npcGetter.Race == null || npcGetter.Race.IsNull)
+        {
+            return null;
+        }
+
+        IRaceGetter? raceGetter = ResolveRecord<IRaceGetter>(npcGetter.Race, linkCache, context);
+        if (raceGetter?.SkeletalModel == null)
+        {
+            return null;
+        }
+
+        ISimpleModelGetter? skelModel = sex == NpcGender.Female ? raceGetter.SkeletalModel.Female : raceGetter.SkeletalModel.Male;
+        if (skelModel?.File == null)
+        {
+            return null;
+        }
+
         string path = skelModel.File.GivenPath;
-        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
         if (!path.StartsWith("meshes\\", StringComparison.OrdinalIgnoreCase) &&
             !path.StartsWith("meshes/", StringComparison.OrdinalIgnoreCase))
         {

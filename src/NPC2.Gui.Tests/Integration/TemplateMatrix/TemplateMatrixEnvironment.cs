@@ -28,8 +28,12 @@ internal sealed class TemplateMatrixEnvironment
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
-        var fn = key.FileName.String;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
+        string fn = key.FileName.String;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);
     }
@@ -48,9 +52,9 @@ internal sealed class TemplateMatrixEnvironment
                 .Where(l => IsVanillaOrCc(l.ModKey))
                 .ToList();
 
-            foreach (var (key, path) in fixturePlugins)
+            foreach ((ModKey key, string? path) in fixturePlugins)
             {
-                var loaded = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
+                ISkyrimModDisposableGetter loaded = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
                 listings.Add(new ModListing<ISkyrimModGetter>(key, loaded, enabled: true));
             }
 

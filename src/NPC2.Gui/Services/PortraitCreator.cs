@@ -1,23 +1,21 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using Mutagen.Bethesda.Plugins;
-using Hjg.Pngcs;
-using Hjg.Pngcs.Chunks;
 using System.Security.Cryptography;
-using Mutagen.Bethesda.Skyrim;
-using Newtonsoft.Json.Linq;
-using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Gui.ViewModels;
-using NPC2.Core.Services;
-
-namespace NPC2.Gui.Services;
-
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
+using Hjg.Pngcs;
+using Hjg.Pngcs.Chunks;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Skyrim;
+using Newtonsoft.Json.Linq;
 using NPC2.Core.Models; // For Settings
+using NPC2.Core.Services;
+using NPC2.Gui.Services.CharacterViewerHost;
+using NPC2.Gui.ViewModels;
+
+namespace NPC2.Gui.Services;
 
 public class PortraitCreator
 {
@@ -53,7 +51,7 @@ public class PortraitCreator
     /// <summary>Applies a new Max parallel renders value without a restart; see
     /// <see cref="ResizableConcurrencyLimiter.SetLimit"/>.</summary>
     public void SetMaxParallelRenders(int maxParallel) => _renderSemaphore.SetLimit(maxParallel);
-    
+
     /// <summary>
     /// Asynchronously queries the C++ executable for its version number.
     /// This should be called once during application startup.
@@ -79,7 +77,7 @@ public class PortraitCreator
             Debug.WriteLine("[NPC Creator ERROR]: Failed to start process for version check.");
             return;
         }
-            
+
         // Read the single line of output from the process.
         string version = await process.StandardOutput.ReadToEndAsync();
         await process.WaitForExitAsync();
@@ -126,7 +124,7 @@ public class PortraitCreator
 
         // Built once here and reused by the BSA branch below, which used to rebuild it
         // on every folder iteration.
-        var modSettingModel = modSetting.SaveToModel();
+        ModSetting modSettingModel = modSetting.SaveToModel();
 
         // A Traits-templated NPC has no FaceGen of its own — the game draws its
         // template's face, and that is the NIF this renderer must portray. Resolved
@@ -143,10 +141,10 @@ public class PortraitCreator
             "Meshes", "actors", "character", "facegendata", "facegeom", pluginName, nifFileName);
 
         string winningPath = string.Empty;
-        
+
         // ModKey info for BSA access
-        var modKey = modSetting.CorrespondingModKeys.Last();
-        if (modSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var trueSourcePLugin))
+        ModKey modKey = modSetting.CorrespondingModKeys.Last();
+        if (modSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey trueSourcePLugin))
         {
             modKey = trueSourcePLugin;
         }
@@ -157,9 +155,12 @@ public class PortraitCreator
 
         // 2. Iterate through the provided mod folders to find the file.
         // This loop respects asset overrides: the last one found wins.
-        foreach (var modFolder in folderToSearch)
+        foreach (string modFolder in folderToSearch)
         {
-            if (string.IsNullOrWhiteSpace(modFolder)) continue;
+            if (string.IsNullOrWhiteSpace(modFolder))
+            {
+                continue;
+            }
 
             string fullPath = Path.Combine(modFolder, relativeNifPath);
             if (!isVanillaScope && File.Exists(fullPath))
@@ -189,15 +190,18 @@ public class PortraitCreator
                 // FaceGen — a folder-blind lookup would serve that variant's
                 // BSA. Fall back to the broadcast for archives outside this
                 // folder (e.g. base-game BSAs consulted via the Data folder).
-                if (!_bsaHandler.FileExistsInArchiveAtFolder(relativeNifPath, modKey, modFolder, out var bsaPath))
+                if (!_bsaHandler.FileExistsInArchiveAtFolder(relativeNifPath, modKey, modFolder, out string? bsaPath))
                 {
                     _bsaHandler.FileExists(relativeNifPath, modKey, out bsaPath);
                 }
 
                 if (bsaPath != null)
                 {
-                    if (string.IsNullOrWhiteSpace(bsaPath)) continue;
-                    
+                    if (string.IsNullOrWhiteSpace(bsaPath))
+                    {
+                        continue;
+                    }
+
                     // open the reader for the BSA
                     _bsaHandler.OpenBsaReadersFor(modSettingModel, gameRelease);
 
@@ -238,7 +242,7 @@ public class PortraitCreator
         try
         {
             string? metadataJson;
-            using (var fs = File.OpenRead(pngPath))
+            using (FileStream fs = File.OpenRead(pngPath))
             {
                 var pngr = new PngReader(fs);
                 // We only need the metadata, so we can skip loading the image rows for performance.
@@ -258,16 +262,19 @@ public class PortraitCreator
             return false;
         }
     }
-    
+
     // Checks if an existing auto-generated mugshot is outdated.s
     public bool NeedsRegeneration(string pngPath, string nifPath, IEnumerable<string> currentDataFolders, bool isAutoGenerated)
     {
-        if (!File.Exists(pngPath)) return true;
+        if (!File.Exists(pngPath))
+        {
+            return true;
+        }
 
         try
         {
             string? metadataJson = null;
-            using (var fs = File.OpenRead(pngPath))
+            using (FileStream fs = File.OpenRead(pngPath))
             {
                 var pngr = new PngReader(fs);
                 pngr.ChunkLoadBehaviour = ChunkLoadBehaviour.LOAD_CHUNK_ALWAYS;
@@ -283,7 +290,7 @@ public class PortraitCreator
             }
 
             using var doc = JsonDocument.Parse(metadataJson);
-            var root = doc.RootElement;
+            JsonElement root = doc.RootElement;
             const float EPS = 1e-3f;
             bool needsRegen = false;
 
@@ -297,7 +304,7 @@ public class PortraitCreator
             }
 
             // 2. Check NIF Hash
-            if (root.TryGetProperty("nif_sha256", out var hashEl) && hashEl.ValueKind == JsonValueKind.String)
+            if (root.TryGetProperty("nif_sha256", out JsonElement hashEl) && hashEl.ValueKind == JsonValueKind.String)
             {
                 string metadataHash = hashEl.GetString() ?? "";
                 if (!string.IsNullOrWhiteSpace(nifPath) && File.Exists(nifPath))
@@ -318,12 +325,12 @@ public class PortraitCreator
             }
 
             // 3. Check Background Color
-            if (root.TryGetProperty("background_color", out var bgEl) && bgEl.ValueKind == JsonValueKind.Array &&
+            if (root.TryGetProperty("background_color", out JsonElement bgEl) && bgEl.ValueKind == JsonValueKind.Array &&
                 bgEl.GetArrayLength() == 3)
             {
-                var currentColor = _settings.MugshotBackgroundColor;
-                var pngColor = (R: bgEl[0].GetSingle(), G: bgEl[1].GetSingle(), B: bgEl[2].GetSingle());
-                var currColorFloat = (R: currentColor.R / 255.0f, G: currentColor.G / 255.0f,
+                RgbaColor currentColor = _settings.MugshotBackgroundColor;
+                (float R, float G, float B) pngColor = (R: bgEl[0].GetSingle(), G: bgEl[1].GetSingle(), B: bgEl[2].GetSingle());
+                (float R, float G, float B) currColorFloat = (R: currentColor.R / 255.0f, G: currentColor.G / 255.0f,
                     B: currentColor.B / 255.0f);
 
                 if (Math.Abs(pngColor.R - currColorFloat.R) > EPS ||
@@ -342,12 +349,12 @@ public class PortraitCreator
             }
 
             // 4. Check Lighting Profile
-            if (root.TryGetProperty("lighting_profile", out var lightingEl))
+            if (root.TryGetProperty("lighting_profile", out JsonElement lightingEl))
             {
                 try
                 {
-                    JToken metaLighting = JToken.Parse(lightingEl.GetRawText());
-                    JToken currentLighting = JToken.Parse(_settings.DefaultLightingJsonString);
+                    var metaLighting = JToken.Parse(lightingEl.GetRawText());
+                    var currentLighting = JToken.Parse(_settings.DefaultLightingJsonString);
                     if (!JToken.DeepEquals(metaLighting, currentLighting))
                     {
                         // Convert JSON tokens to compact strings for easy comparison in the debug output
@@ -372,7 +379,7 @@ public class PortraitCreator
             }
 
             // 4B: Check normal map hack
-            if (root.TryGetProperty("normal_hack", out var normalHackEl) &&
+            if (root.TryGetProperty("normal_hack", out JsonElement normalHackEl) &&
                 (normalHackEl.ValueKind == JsonValueKind.True || normalHackEl.ValueKind == JsonValueKind.False))
             {
                 bool metaNormalHack = normalHackEl.GetBoolean();
@@ -388,9 +395,9 @@ public class PortraitCreator
                 Debug.WriteLine("[Regen Trigger] Normal hack setting missing from PNG metadata.");
                 needsRegen = true;
             }
-            
+
             // 4C: Check Use Modded Fallback Textures setting
-            if (root.TryGetProperty("use_modded_fallback_textures", out var fallbackEl) &&
+            if (root.TryGetProperty("use_modded_fallback_textures", out JsonElement fallbackEl) &&
                 (fallbackEl.ValueKind == JsonValueKind.True || fallbackEl.ValueKind == JsonValueKind.False))
             {
                 bool metaFallback = fallbackEl.GetBoolean();
@@ -408,8 +415,8 @@ public class PortraitCreator
             }
 
             // 5. Check Camera Mode and Parameters
-            bool hasCamera = root.TryGetProperty("camera", out var camEl);
-            bool hasOffsets = root.TryGetProperty("mugshot_offsets", out var offsetEl);
+            bool hasCamera = root.TryGetProperty("camera", out JsonElement camEl);
+            bool hasOffsets = root.TryGetProperty("mugshot_offsets", out JsonElement offsetEl);
 
             if (_settings.SelectedCameraMode == PortraitCameraMode.Fixed)
             {
@@ -421,11 +428,11 @@ public class PortraitCreator
                 else
                 {
                     // Check fixed camera parameters
-                    camEl.TryGetProperty("yaw", out var mYawEl);
-                    camEl.TryGetProperty("pitch", out var mPitchEl);
-                    camEl.TryGetProperty("pos_x", out var mXEl);
-                    camEl.TryGetProperty("pos_y", out var mYEl);
-                    camEl.TryGetProperty("pos_z", out var mZEl);
+                    camEl.TryGetProperty("yaw", out JsonElement mYawEl);
+                    camEl.TryGetProperty("pitch", out JsonElement mPitchEl);
+                    camEl.TryGetProperty("pos_x", out JsonElement mXEl);
+                    camEl.TryGetProperty("pos_y", out JsonElement mYEl);
+                    camEl.TryGetProperty("pos_z", out JsonElement mZEl);
 
                     float mYaw = mYawEl.GetSingle(),
                         mPitch = mPitchEl.GetSingle(),
@@ -513,7 +520,7 @@ public class PortraitCreator
             // 7. Check Data Folders
             if (!isAutoGenerated)
             {
-                if (root.TryGetProperty("data_folders", out var dfEl) && dfEl.ValueKind == JsonValueKind.Array)
+                if (root.TryGetProperty("data_folders", out JsonElement dfEl) && dfEl.ValueKind == JsonValueKind.Array)
                 {
                     var pngDataFolders = dfEl.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
                     if (!pngDataFolders.SequenceEqual(currentDataFolders))
@@ -549,10 +556,21 @@ public class PortraitCreator
 
     private static bool IsOlderVersion(string? pngVersion, string exeVersion)
     {
-        if (string.IsNullOrWhiteSpace(pngVersion)) return false; // treat missing current to avoid overwriting non-autogen mugshots
+        if (string.IsNullOrWhiteSpace(pngVersion))
+        {
+            return false; // treat missing current to avoid overwriting non-autogen mugshots
+        }
         // System.Version handles a.b.c cleanly
-        if (!Version.TryParse(pngVersion.Trim(), out var vPng)) return true;
-        if (!Version.TryParse(exeVersion.Trim(), out var vExe)) return true;
+        if (!Version.TryParse(pngVersion.Trim(), out Version? vPng))
+        {
+            return true;
+        }
+
+        if (!Version.TryParse(exeVersion.Trim(), out Version? vExe))
+        {
+            return true;
+        }
+
         return vPng.CompareTo(vExe) < 0;
     }
 
@@ -562,12 +580,12 @@ public class PortraitCreator
     /// </summary>
     public Task<bool> GeneratePortraitAsync(string nifPath, IEnumerable<string> dataFolderPaths, string outputPath, CancellationToken token)
     {
-        var renderKey = (nifPath, outputPath);
+        (string nifPath, string outputPath) renderKey = (nifPath, outputPath);
 
         return _renderTasks.GetOrAdd(renderKey, key =>
         {
             // 1. Create the task to process the render request.
-            var renderTask = ProcessRenderRequestAsync(key.Item1, dataFolderPaths, key.Item2, token);
+            Task<bool> renderTask = ProcessRenderRequestAsync(key.Item1, dataFolderPaths, key.Item2, token);
 
             // 2. Attach a continuation. This tells the task to perform an action
             //    (removing itself from the dictionary) as soon as it's finished,
@@ -613,15 +631,15 @@ public class PortraitCreator
             return false;
         }
 
-        var gameDataDirectory = _environmentProvider.DataFolderPath;
+        Noggog.DirectoryPath gameDataDirectory = _environmentProvider.DataFolderPath;
 
-        bool redirectOutput = true; 
+        bool redirectOutput = true;
 
         var args = new StringBuilder();
         args.Append("--headless ");
         args.Append($"-f \"{nifPath}\" ");
         args.Append($"-o \"{outputPath}\" ");
-        
+
         // --- Add Game and Mod Data Paths ---
         // The base game "Data" folder (lowest priority)
         if (!string.IsNullOrWhiteSpace(gameDataDirectory))
@@ -629,27 +647,27 @@ public class PortraitCreator
             args.Append($"--gamedata \"{gameDataDirectory}\" ");
         }
         // Each individual mod folder (higher priority)
-        foreach (var dataFolder in dataFolderPaths.Where(p => !string.IsNullOrWhiteSpace(p)))
+        foreach (string? dataFolder in dataFolderPaths.Where(p => !string.IsNullOrWhiteSpace(p)))
         {
             args.Append($"--data \"{dataFolder}\" ");
         }
-        
+
         // Pass the FOV setting
         args.Append($"--fov {_settings.VerticalFOV} ");
-        
+
         // --- Add Image and Scene Settings ---
         args.Append($"--imgX {_settings.ImageXRes} ");
         args.Append($"--imgY {_settings.ImageYRes} ");
 
         // Format the background color from 0-255 bytes to 0.0-1.0 floats.
         // Use InvariantCulture to ensure '.' is used as the decimal separator, regardless of system locale.
-        var color = _settings.MugshotBackgroundColor;
-        string bgColorString = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2}", 
+        RgbaColor color = _settings.MugshotBackgroundColor;
+        string bgColorString = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2}",
             color.R / 255.0f, color.G / 255.0f, color.B / 255.0f);
         args.Append($"--bgcolor \"{bgColorString}\" ");
-        
+
         args.Append($"--normal-hack {(_settings.EnableNormalMapHack ? "true" : "false")} ");
-        
+
         args.Append($"--mod-fallback-textures {(_settings.UseModdedFallbackTextures ? "true" : "false")} ");
 
         // Pass the lighting profile as a direct JSON string.
@@ -683,20 +701,20 @@ public class PortraitCreator
         }
 
         string executableDir = Path.GetDirectoryName(_executablePath);
-        
+
         var startInfo = new ProcessStartInfo(_executablePath, args.ToString())
         {
             WorkingDirectory = executableDir,
             CreateNoWindow = true,
             UseShellExecute = false, // Must be false to redirect I/O
         };
-        
+
         if (redirectOutput)
         {
             startInfo.RedirectStandardOutput = true;
             startInfo.RedirectStandardError = true;
         }
-        
+
         var processOutput = new StringBuilder();
         processOutput.AppendLine($"--- Log for process started at {DateTime.Now:O} with args: {args.ToString()}");
 
@@ -705,7 +723,7 @@ public class PortraitCreator
         if (redirectOutput)
         {
             // Capture standard output
-            process.OutputDataReceived += (sender, e) => 
+            process.OutputDataReceived += (sender, e) =>
             {
                 if (e.Data != null)
                 {
@@ -714,7 +732,7 @@ public class PortraitCreator
                 }
             };
             // Capture standard error
-            process.ErrorDataReceived += (sender, e) => 
+            process.ErrorDataReceived += (sender, e) =>
             {
                 if (e.Data != null)
                 {
@@ -770,25 +788,25 @@ public class PortraitCreator
                 Debug.WriteLine($"[NPC Creator]: Successfully generated and cached: {outputPath}");
             }
         }
-        
+
         processOutput.AppendLine($"--- Process exited with code {process.ExitCode} ---");
         _outputBuffer.Enqueue(processOutput.ToString());
         while (_outputBuffer.Count > MaxBufferedRuns)
         {
             _outputBuffer.TryDequeue(out _);
         }
-            
+
         return process.ExitCode == 0;
     }
-    
+
     private static string CalculateSha256(string filePath)
     {
         using var sha256 = SHA256.Create();
-        using var stream = File.OpenRead(filePath);
+        using FileStream stream = File.OpenRead(filePath);
         byte[] hash = sha256.ComputeHash(stream);
         return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
     }
-    
+
     public void SaveOutputLog()
     {
         if (_outputBuffer.IsEmpty)
@@ -810,7 +828,7 @@ public class PortraitCreator
             logContent.AppendLine($"Log saved at {DateTime.Now:O}");
             logContent.AppendLine("=====================================================");
 
-            while (_outputBuffer.TryDequeue(out var runOutput))
+            while (_outputBuffer.TryDequeue(out string? runOutput))
             {
                 logContent.AppendLine(runOutput);
                 logContent.AppendLine("-----------------------------------------------------");

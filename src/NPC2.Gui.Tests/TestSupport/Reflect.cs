@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Text.RegularExpressions;
 
 namespace NPC2.Gui.Tests.TestSupport;
 
@@ -20,7 +21,7 @@ public static class Reflect
     /// <summary>Sets a private/internal instance field by name.</summary>
     public static void SetField(object target, string name, object? value)
     {
-        var f = FindField(target.GetType(), name)
+        FieldInfo f = FindField(target.GetType(), name)
                 ?? throw new MissingFieldException(target.GetType().FullName, name);
         f.SetValue(target, value);
     }
@@ -28,7 +29,7 @@ public static class Reflect
     /// <summary>Gets a private/internal instance field by name.</summary>
     public static T GetField<T>(object target, string name)
     {
-        var f = FindField(target.GetType(), name)
+        FieldInfo f = FindField(target.GetType(), name)
                 ?? throw new MissingFieldException(target.GetType().FullName, name);
         return (T)f.GetValue(target)!;
     }
@@ -36,7 +37,7 @@ public static class Reflect
     /// <summary>Invokes a private/internal instance method by name.</summary>
     public static T? Invoke<T>(object target, string name, params object?[] args)
     {
-        var m = FindMethod(target.GetType(), name, args.Length)
+        MethodInfo m = FindMethod(target.GetType(), name, args.Length)
                 ?? throw new MissingMethodException(target.GetType().FullName, name);
         return (T?)m.Invoke(target, args);
     }
@@ -44,7 +45,7 @@ public static class Reflect
     /// <summary>Invokes a private/internal instance method by name, ignoring the return value.</summary>
     public static void InvokeVoid(object target, string name, params object?[] args)
     {
-        var m = FindMethod(target.GetType(), name, args.Length)
+        MethodInfo m = FindMethod(target.GetType(), name, args.Length)
                 ?? throw new MissingMethodException(target.GetType().FullName, name);
         m.Invoke(target, args);
     }
@@ -52,7 +53,7 @@ public static class Reflect
     /// <summary>Invokes a private/internal static method on <typeparamref name="TOwner"/>.</summary>
     public static T? InvokeStatic<TOwner, T>(string name, params object?[] args)
     {
-        var m = FindMethod(typeof(TOwner), name, args.Length)
+        MethodInfo m = FindMethod(typeof(TOwner), name, args.Length)
                 ?? throw new MissingMethodException(typeof(TOwner).FullName, name);
         return (T?)m.Invoke(null, args);
     }
@@ -63,7 +64,7 @@ public static class Reflect
     /// </summary>
     public static T? InvokeStatic<T>(Type owner, string name, params object?[] args)
     {
-        var m = FindMethod(owner, name, args.Length)
+        MethodInfo m = FindMethod(owner, name, args.Length)
                 ?? throw new MissingMethodException(owner.FullName, name);
         return (T?)m.Invoke(null, args);
     }
@@ -71,27 +72,39 @@ public static class Reflect
     private static FieldInfo? FindField(Type? t, string name)
     {
         // Exact name first.
-        for (var ty = t; ty != null; ty = ty.BaseType)
+        for (Type? ty = t; ty != null; ty = ty.BaseType)
         {
-            var f = ty.GetField(name, All);
-            if (f != null) return f;
+            FieldInfo? f = ty.GetField(name, All);
+            if (f != null)
+            {
+                return f;
+            }
         }
 
         // Resolve the logical property name from a mangled/decorated name, then try the
         // common backing-field spellings — including ReactiveUI.Fody's "$Prop" form (which
         // [Reactive] auto-properties use) and the C# auto-property "<Prop>k__BackingField" form.
-        var core = name;
-        var m = System.Text.RegularExpressions.Regex.Match(name, @"^<(.+)>k__BackingField$");
-        if (m.Success) core = m.Groups[1].Value;
-        else if (name.Length > 1 && (name[0] == '$' || name[0] == '_')) core = name.Substring(1);
-
-        var candidates = new[] { "$" + core, "_" + core, core, "<" + core + ">k__BackingField" };
-        for (var ty = t; ty != null; ty = ty.BaseType)
+        string core = name;
+        Match m = System.Text.RegularExpressions.Regex.Match(name, @"^<(.+)>k__BackingField$");
+        if (m.Success)
         {
-            foreach (var c in candidates)
+            core = m.Groups[1].Value;
+        }
+        else if (name.Length > 1 && (name[0] == '$' || name[0] == '_'))
+        {
+            core = name.Substring(1);
+        }
+
+        string[] candidates = new[] { "$" + core, "_" + core, core, "<" + core + ">k__BackingField" };
+        for (Type? ty = t; ty != null; ty = ty.BaseType)
+        {
+            foreach (string? c in candidates)
             {
-                var f = ty.GetField(c, All);
-                if (f != null) return f;
+                FieldInfo? f = ty.GetField(c, All);
+                if (f != null)
+                {
+                    return f;
+                }
             }
         }
         return null;
@@ -102,7 +115,10 @@ public static class Reflect
         for (; t != null; t = t.BaseType)
         {
             var candidates = t.GetMethods(All).Where(m => m.Name == name && m.GetParameters().Length == argCount).ToList();
-            if (candidates.Count > 0) return candidates[0];
+            if (candidates.Count > 0)
+            {
+                return candidates[0];
+            }
         }
         return null;
     }

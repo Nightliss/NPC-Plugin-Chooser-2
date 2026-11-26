@@ -1,82 +1,81 @@
-﻿using System.ComponentModel; // Required for Description attribute
+using System.ComponentModel; // Required for Description attribute
 
-namespace NPC2.Gui.ViewModels
+namespace NPC2.Gui.ViewModels;
+
+public enum NpcSearchType
 {
-    public enum NpcSearchType
-    {
-        [Description("Name")]
-        Name,
+    [Description("Name")]
+    Name,
 
-        [Description("EditorID")]
-        EditorID,
+    [Description("EditorID")]
+    EditorID,
 
-        [Description("In Appearance Mod")]
-        InAppearanceMod,
-        
-        [Description("Chosen In Mod")]
-        ChosenInMod,
+    [Description("In Appearance Mod")]
+    InAppearanceMod,
 
-        [Description("From Plugin")]
-        FromPlugin,
+    [Description("Chosen In Mod")]
+    ChosenInMod,
 
-        [Description("FormKey")]
-        FormKey,
+    [Description("From Plugin")]
+    FromPlugin,
 
-        [Description("Selection State")]
-        SelectionState,
-        
-        [Description("Shared/Guest Appearance")]
-        ShareStatus,
-        
-        [Description("Uniqueness")]
-        Uniqueness,
+    [Description("FormKey")]
+    FormKey,
 
-        [Description("Race")]
-        Race,
+    [Description("Selection State")]
+    SelectionState,
 
-        [Description("Gender")]
-        Gender,
+    [Description("Shared/Guest Appearance")]
+    ShareStatus,
 
-        [Description("Group")]
-        Group,
-        
-        [Description("Template")]
-        Template
-    }
-    
-    /// <summary>
-    /// Whether a filter row keeps the items its criterion matches (<see cref="Is"/>) or keeps
-    /// everything the criterion does *not* match (<see cref="IsNot"/>). A row that contributes no
-    /// criterion at all (e.g. an empty text box, or Group left on "All ...") stays
-    /// inactive either way — inverting "no filter" is still "no filter".
-    /// <para>
-    /// The UI surfaces this as a "Not" checkbox in front of the field dropdown rather than an
-    /// Is/Is Not dropdown after it (see <c>FilterInversionToBooleanConverter</c>): a leading
-    /// "Not" negates any field label, whereas a copula only reads correctly for the fields
-    /// that name an attribute ("Name Is …") and not for those that name a relation
-    /// ("In Appearance Mod Is …").
-    /// </para>
-    /// </summary>
-    public enum FilterInversionType
-    {
-        [Description("Is")]
-        Is,
+    [Description("Uniqueness")]
+    Uniqueness,
 
-        [Description("Is Not")]
-        IsNot
-    }
+    [Description("Race")]
+    Race,
 
-    public enum UniquenessFilterType
-    {
-        Any,
-        Unique,
-        Generic
-    }
+    [Description("Gender")]
+    Gender,
 
-    public enum GenderFilterType
-    {
-        Any,
-        Male,
-        Female
-    }
+    [Description("Group")]
+    Group,
+
+    [Description("Template")]
+    Template
+}
+
+/// <summary>
+/// Whether a filter row keeps the items its criterion matches (<see cref="Is"/>) or keeps
+/// everything the criterion does *not* match (<see cref="IsNot"/>). A row that contributes no
+/// criterion at all (e.g. an empty text box, or Group left on "All ...") stays
+/// inactive either way — inverting "no filter" is still "no filter".
+/// <para>
+/// The UI surfaces this as a "Not" checkbox in front of the field dropdown rather than an
+/// Is/Is Not dropdown after it (see <c>FilterInversionToBooleanConverter</c>): a leading
+/// "Not" negates any field label, whereas a copula only reads correctly for the fields
+/// that name an attribute ("Name Is …") and not for those that name a relation
+/// ("In Appearance Mod Is …").
+/// </para>
+/// </summary>
+public enum FilterInversionType
+{
+    [Description("Is")]
+    Is,
+
+    [Description("Is Not")]
+    IsNot
+}
+
+public enum UniquenessFilterType
+{
+    Any,
+    Unique,
+    Generic
+}
+
+public enum GenderFilterType
+{
+    Any,
+    Male,
+    Female
 }

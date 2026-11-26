@@ -4,8 +4,8 @@ using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -24,9 +24,9 @@ public class OutputValidatorRecastTests
 
     private static OutputValidator Validator(Settings settings)
     {
-        var env = NpcChooserTestEnvironment.Invalid();
+        EnvironmentStateProvider env = NpcChooserTestEnvironment.Invalid();
         Reflect.SetField(env, "<OutputPluginName>k__BackingField", "NPCTest");
-        var v = Reflect.Uninitialized<OutputValidator>();
+        OutputValidator v = Reflect.Uninitialized<OutputValidator>();
         Reflect.SetField(v, "_settings", settings);
         Reflect.SetField(v, "_environmentStateProvider", env);
         return v;
@@ -34,7 +34,7 @@ public class OutputValidatorRecastTests
 
     private static void WritePatch(string dataFolder, string relPath, int priority, string body)
     {
-        var path = Path.Combine(RecastPatchReader.GetPatchesDir(dataFolder), relPath);
+        string path = Path.Combine(RecastPatchReader.GetPatchesDir(dataFolder), relPath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, $"[manifest]\nname = \"x\"\npriority = {priority}\napi_version = 1\n" + body);
     }
@@ -43,9 +43,9 @@ public class OutputValidatorRecastTests
 
     private static List<ValidationIssue> Check(Settings settings, string dataFolder, string? editorId = null)
     {
-        var v = Validator(settings);
+        OutputValidator v = Validator(settings);
         var log = new StringBuilder();
-        var index = Reflect.Invoke<object>(v, "BuildRecastIndex", dataFolder, log)!;
+        object index = Reflect.Invoke<object>(v, "BuildRecastIndex", dataFolder, log)!;
         var result = new ValidationRunResult();
         Reflect.InvokeVoid(v, "CheckRecast", Lydia, "Lydia", "Some Mod", editorId == null ? null : MakeNpc(editorId), index, result);
         return result.Issues;
@@ -62,7 +62,7 @@ public class OutputValidatorRecastTests
         using var tmp = new TempDir("recastval");
         WritePatch(tmp.Path, "Pack\\pack.toml", 100, LydiaFace);
 
-        var issues = Check(new Settings { OutputBackend = backend }, tmp.Path);
+        List<ValidationIssue> issues = Check(new Settings { OutputBackend = backend }, tmp.Path);
 
         issues.Should().ContainSingle();
         issues[0].Severity.Should().Be(ValidationSeverity.Error);
@@ -81,7 +81,7 @@ public class OutputValidatorRecastTests
         WritePatch(tmp.Path, "NPC Plugin Chooser\\NPCTest.toml", 1000, LydiaFace.Replace("0x801~Pack", "0x801~NPCTest"));
         WritePatch(tmp.Path, "Pack\\Apack.toml", thirdPartyPriority, LydiaFace);
 
-        var issues = Check(new Settings { OutputBackend = OutputBackend.Recast }, tmp.Path);
+        List<ValidationIssue> issues = Check(new Settings { OutputBackend = OutputBackend.Recast }, tmp.Path);
 
         issues.Should().ContainSingle("this app's own patch is never flagged")
             .Which.Severity.Should().Be(expected);
@@ -113,12 +113,12 @@ public class OutputValidatorRecastTests
     public void SkippedFile_IsNotIndexedButIsCounted()
     {
         using var tmp = new TempDir("recastval");
-        var path = Path.Combine(RecastPatchReader.GetPatchesDir(tmp.Path), "broken.toml");
+        string path = Path.Combine(RecastPatchReader.GetPatchesDir(tmp.Path), "broken.toml");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, LydiaFace); // no [manifest]
 
-        var v = Validator(new Settings());
-        var index = Reflect.Invoke<object>(v, "BuildRecastIndex", tmp.Path, new StringBuilder())!;
+        OutputValidator v = Validator(new Settings());
+        object index = Reflect.Invoke<object>(v, "BuildRecastIndex", tmp.Path, new StringBuilder())!;
         var skipped = (System.Collections.IList)index.GetType().GetProperty("SkippedFiles")!.GetValue(index)!;
         skipped.Count.Should().Be(1);
 
@@ -129,11 +129,11 @@ public class OutputValidatorRecastTests
 
     private static List<ValidationIssue> ValidateRecast(string dataFolder)
     {
-        var v = Validator(new Settings { OutputBackend = OutputBackend.Recast });
+        OutputValidator v = Validator(new Settings { OutputBackend = OutputBackend.Recast });
         var log = new StringBuilder();
-        var recastIndex = Reflect.Invoke<object>(v, "BuildRecastIndex", dataFolder, log)!;
+        object recastIndex = Reflect.Invoke<object>(v, "BuildRecastIndex", dataFolder, log)!;
         string skyRoot = Path.Combine(dataFolder, "SKSE", "Plugins", "SkyPatcher", "npc");
-        var skyIndex = Reflect.Invoke<object>(v, "BuildSkyPatcherIndex",
+        object skyIndex = Reflect.Invoke<object>(v, "BuildSkyPatcherIndex",
             skyRoot, Path.Combine(skyRoot, "NPC Plugin Chooser", "NPCTest.ini"), log)!;
         var result = new ValidationRunResult();
         Reflect.InvokeVoid(v, "ValidateNpcRecast", Lydia, Lydia, false, "Some Mod", "Lydia", null,
@@ -157,11 +157,11 @@ public class OutputValidatorRecastTests
     public void RecastBackend_SkyPatcherVisualStyleOnTheSameNpc_IsTheFlipError()
     {
         using var tmp = new TempDir("recastval");
-        var ini = Path.Combine(tmp.Path, "SKSE", "Plugins", "SkyPatcher", "npc", "Other", "other.ini");
+        string ini = Path.Combine(tmp.Path, "SKSE", "Plugins", "SkyPatcher", "npc", "Other", "other.ini");
         Directory.CreateDirectory(Path.GetDirectoryName(ini)!);
         File.WriteAllText(ini, "filterByNPCs=Skyrim.esm|A2C8E:copyVisualStyle=Other.esp|801\n");
 
-        var issues = ValidateRecast(tmp.Path); // no own patch either: one Recast row, one flip row
+        List<ValidationIssue> issues = ValidateRecast(tmp.Path); // no own patch either: one Recast row, one flip row
         issues.Should().Contain(i => i.Check == ValidationCheckKind.SkyPatcher
                                      && i.Severity == ValidationSeverity.Error
                                      && i.Issue.Contains("between a new game and a loaded save"));
@@ -186,7 +186,7 @@ public class OutputValidatorRecastTests
             new ModListing<ISkyrimModGetter>(ModKey.FromFileName("NPCTest.esp"), MutagenFixtures.NewMod("NPCTest.esp"), enabled: true)
         };
 
-        var block = Reflect.Invoke<string?>(Validator(new Settings { OutputBackend = backend }), "EvaluateDeployGate",
+        string? block = Reflect.Invoke<string?>(Validator(new Settings { OutputBackend = backend }), "EvaluateDeployGate",
             listings, Path.Combine(tmp.Path, "none.ini"), toml, null);
 
         (block != null).Should().Be(blocked, block);

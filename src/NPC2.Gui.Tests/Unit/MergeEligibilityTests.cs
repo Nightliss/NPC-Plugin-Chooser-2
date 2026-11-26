@@ -1,9 +1,7 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -36,14 +34,14 @@ public class MergeEligibilityTests
     private static ModSetting Mod(string name, bool mergeIn, IEnumerable<ModKey> plugins,
         IEnumerable<ModKey>? resourceOnly = null, IEnumerable<FormKey>? npcs = null,
         Dictionary<ModKey, bool>? overrides = null) => new()
-    {
-        DisplayName = name,
-        MergeInDependencyRecords = mergeIn,
-        CorrespondingModKeys = plugins.ToList(),
-        ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? Enumerable.Empty<ModKey>()),
-        NpcFormKeys = new HashSet<FormKey>(npcs ?? Enumerable.Empty<FormKey>()),
-        PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
-    };
+        {
+            DisplayName = name,
+            MergeInDependencyRecords = mergeIn,
+            CorrespondingModKeys = plugins.ToList(),
+            ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? Enumerable.Empty<ModKey>()),
+            NpcFormKeys = new HashSet<FormKey>(npcs ?? Enumerable.Empty<FormKey>()),
+            PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
+        };
 
     // ── Back-compat: no resource-only plugins means the old behaviour, unchanged ──────────
 
@@ -52,12 +50,18 @@ public class MergeEligibilityTests
     [InlineData(false)]
     public void ModWithNoResourcePlugins_ResolvesAllOrNothing(bool mergeIn)
     {
-        var mod = Mod("Plain", mergeIn, new[] { NpcPlugin, PatchPlugin }, npcs: new[] { SomeNpc });
+        ModSetting mod = Mod("Plain", mergeIn, new[] { NpcPlugin, PatchPlugin }, npcs: new[] { SomeNpc });
 
-        var eligible = MergeEligibility.GetMergeEligiblePlugins(mod, null);
+        HashSet<ModKey> eligible = MergeEligibility.GetMergeEligiblePlugins(mod, null);
 
-        if (mergeIn) eligible.Should().BeEquivalentTo(new[] { NpcPlugin, PatchPlugin });
-        else eligible.Should().BeEmpty();
+        if (mergeIn)
+        {
+            eligible.Should().BeEquivalentTo(new[] { NpcPlugin, PatchPlugin });
+        }
+        else
+        {
+            eligible.Should().BeEmpty();
+        }
     }
 
     // ── Rule 2: plugins that provide NPCs mirror their own mod's toggle ───────────────────
@@ -65,7 +69,7 @@ public class MergeEligibilityTests
     [Fact]
     public void NonResourcePlugin_MirrorsItsOwnModsToggle_EvenWhenAResourceSiblingMerges()
     {
-        var mod = Mod("Lawless", mergeIn: false,
+        ModSetting mod = Mod("Lawless", mergeIn: false,
             new[] { NpcPlugin, PatchPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc });
@@ -84,15 +88,15 @@ public class MergeEligibilityTests
     [InlineData(false)]
     public void ResourcePlugin_InheritsFromTheModEntryThatProvidesIt(bool ownerMergesIn)
     {
-        var consumer = Mod("Lawless", mergeIn: false,
+        ModSetting consumer = Mod("Lawless", mergeIn: false,
             new[] { NpcPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc });
 
-        var owner = Mod("Project ja-Kha'jay", ownerMergesIn, new[] { ResourcePlugin },
+        ModSetting owner = Mod("Project ja-Kha'jay", ownerMergesIn, new[] { ResourcePlugin },
             npcs: new[] { FormKey.Factory("0008C4:ProjectJaKhaJay.esp") });
 
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer, owner });
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer, owner });
 
         MergeEligibility.IsPluginMergeEligible(consumer, ResourcePlugin, index).Should().Be(ownerMergesIn);
     }
@@ -100,13 +104,13 @@ public class MergeEligibilityTests
     [Fact]
     public void OwnerIndex_IgnoresEntriesThatProvideNoNpcs()
     {
-        var consumer = Mod("Lawless", mergeIn: false, new[] { ResourcePlugin },
+        ModSetting consumer = Mod("Lawless", mergeIn: false, new[] { ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin }, npcs: new[] { SomeNpc });
 
         // An owner with merge OFF but no NPCs has no authority; rule 4 applies instead.
-        var npcLessOwner = Mod("Textures Only", mergeIn: false, new[] { ResourcePlugin });
+        ModSetting npcLessOwner = Mod("Textures Only", mergeIn: false, new[] { ResourcePlugin });
 
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer, npcLessOwner });
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer, npcLessOwner });
 
         index.Should().NotContainKey(ResourcePlugin);
         MergeEligibility.IsPluginMergeEligible(consumer, ResourcePlugin, index).Should().BeTrue();
@@ -117,12 +121,12 @@ public class MergeEligibilityTests
     {
         // The consumer provides NPCs and lists the plugin, but classifies it as a resource.
         // Deferring to itself would just re-apply rule 2 and re-create the original bug.
-        var consumer = Mod("Lawless", mergeIn: false,
+        ModSetting consumer = Mod("Lawless", mergeIn: false,
             new[] { NpcPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc });
 
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer });
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer });
 
         index.Should().NotContainKey(ResourcePlugin, "a plugin its own entry calls a resource doesn't own itself");
         MergeEligibility.IsPluginMergeEligible(consumer, ResourcePlugin, index).Should().BeTrue();
@@ -131,13 +135,13 @@ public class MergeEligibilityTests
     [Fact]
     public void OwnerIdentityIsByDisplayName_SoSnapshotsBehaveLikePersistedInstances()
     {
-        var consumer = Mod("Lawless", mergeIn: false,
+        ModSetting consumer = Mod("Lawless", mergeIn: false,
             new[] { NpcPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc });
 
         // A distinct instance with the same DisplayName — what the dialog builds from live VMs.
-        var consumerSnapshot = Mod("Lawless", mergeIn: false,
+        ModSetting consumerSnapshot = Mod("Lawless", mergeIn: false,
             new[] { NpcPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc });
@@ -154,7 +158,7 @@ public class MergeEligibilityTests
     [Fact]
     public void UnclaimedResourcePlugin_DefaultsToMerging()
     {
-        var mod = Mod("Standalone", mergeIn: false, new[] { NpcPlugin, ResourcePlugin },
+        ModSetting mod = Mod("Standalone", mergeIn: false, new[] { NpcPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin }, npcs: new[] { SomeNpc });
 
         MergeEligibility.IsPluginMergeEligible(mod, ResourcePlugin, null).Should().BeTrue();
@@ -165,10 +169,10 @@ public class MergeEligibilityTests
     [Fact]
     public void ExplicitOverride_BeatsEveryDefault()
     {
-        var owner = Mod("Project ja-Kha'jay", mergeIn: true, new[] { ResourcePlugin },
+        ModSetting owner = Mod("Project ja-Kha'jay", mergeIn: true, new[] { ResourcePlugin },
             npcs: new[] { FormKey.Factory("0008C4:ProjectJaKhaJay.esp") });
 
-        var consumer = Mod("Lawless", mergeIn: true,
+        ModSetting consumer = Mod("Lawless", mergeIn: true,
             new[] { NpcPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc },
@@ -178,7 +182,7 @@ public class MergeEligibilityTests
                 [NpcPlugin] = false,      // against this mod's own ON toggle
             });
 
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer, owner });
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { consumer, owner });
 
         MergeEligibility.IsPluginMergeEligible(consumer, ResourcePlugin, index).Should().BeFalse();
         MergeEligibility.IsPluginMergeEligible(consumer, NpcPlugin, index).Should().BeFalse();
@@ -190,16 +194,16 @@ public class MergeEligibilityTests
     [Fact]
     public void MotivatingCase_ReferencesLoadOrderPluginsButMergesTheMissingResource()
     {
-        var jaKhajay = Mod("Project ja-Kha'jay- Khajiit Diversity Overhaul", mergeIn: true,
+        ModSetting jaKhajay = Mod("Project ja-Kha'jay- Khajiit Diversity Overhaul", mergeIn: true,
             new[] { ResourcePlugin }, npcs: new[] { FormKey.Factory("0008C4:ProjectJaKhaJay.esp") });
 
-        var lawless = Mod("Lawless - A Bandit Overhaul", mergeIn: false,
+        ModSetting lawless = Mod("Lawless - A Bandit Overhaul", mergeIn: false,
             new[] { NpcPlugin, PatchPlugin, ResourcePlugin },
             resourceOnly: new[] { ResourcePlugin },
             npcs: new[] { SomeNpc });
 
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { lawless, jaKhajay });
-        var eligible = MergeEligibility.GetMergeEligiblePlugins(lawless, index);
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { lawless, jaKhajay });
+        HashSet<ModKey> eligible = MergeEligibility.GetMergeEligiblePlugins(lawless, index);
 
         eligible.Should().BeEquivalentTo(new[] { ResourcePlugin },
             "the resource plugin isn't in the load order so its records must be copied, while the " +
@@ -220,7 +224,7 @@ public class MergeEligibilityTests
     [Fact]
     public void DuplicatePluginEntries_AreCollapsed()
     {
-        var mod = Mod("Dupes", mergeIn: true, new[] { NpcPlugin, NpcPlugin, PatchPlugin },
+        ModSetting mod = Mod("Dupes", mergeIn: true, new[] { NpcPlugin, NpcPlugin, PatchPlugin },
             npcs: new[] { SomeNpc });
 
         MergeEligibility.GetMergeEligiblePlugins(mod, null)

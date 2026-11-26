@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using NPC2.Core.Services;
 using Xunit;
@@ -24,7 +21,10 @@ public class NifHandlerTextureRewriteTests
     [Fact]
     public void RewriteTexturePaths_RewritesMatchedSlots_AndLeavesTheRest()
     {
-        if (!File.Exists(SpecimenNif)) return; // specimen not installed on this machine
+        if (!File.Exists(SpecimenNif))
+        {
+            return; // specimen not installed on this machine
+        }
 
         string temp = Path.Combine(Path.GetTempPath(), "npc2-texrewrite-" + Guid.NewGuid().ToString("N") + ".nif");
         File.Copy(SpecimenNif, temp);
@@ -54,7 +54,7 @@ public class NifHandlerTextureRewriteTests
 
             after.Should().Contain(p => string.Equals(p, isolated, StringComparison.OrdinalIgnoreCase));
             after.Should().NotContain(p => string.Equals(p, victim, StringComparison.OrdinalIgnoreCase));
-            foreach (var untouched in before.Skip(1))
+            foreach (string? untouched in before.Skip(1))
             {
                 after.Should().Contain(p => string.Equals(p, untouched, StringComparison.OrdinalIgnoreCase),
                     "slots not named in the map must survive the rewrite verbatim");
@@ -81,7 +81,10 @@ public class NifHandlerTextureRewriteTests
     [Fact]
     public void RewriteCopiedFaceTintPath_RepointsDonorTintToTargetNpc()
     {
-        if (!File.Exists(SpecimenNif)) return; // specimen not installed on this machine
+        if (!File.Exists(SpecimenNif))
+        {
+            return; // specimen not installed on this machine
+        }
 
         string temp = Path.Combine(Path.GetTempPath(), "npc2-facetintrewrite-" + Guid.NewGuid().ToString("N") + ".nif");
         File.Copy(SpecimenNif, temp);
@@ -93,7 +96,10 @@ public class NifHandlerTextureRewriteTests
                 .ToList();
             string? donorTint = before.FirstOrDefault(p =>
                 p.Replace('/', '\\').Contains(@"\facegendata\facetint\", StringComparison.OrdinalIgnoreCase));
-            if (donorTint == null) return; // specimen has no baked tint slot; nothing to exercise
+            if (donorTint == null)
+            {
+                return; // specimen has no baked tint slot; nothing to exercise
+            }
 
             // Bake a forward-slash spelling into the NIF so the match below has to go through
             // regularization rather than exact string equality.
@@ -118,7 +124,7 @@ public class NifHandlerTextureRewriteTests
                 .ToList();
             after.Should().Contain(p => string.Equals(p, targetTint, StringComparison.OrdinalIgnoreCase));
             after.Should().NotContain(p => string.Equals(p, storedDonorTint, StringComparison.OrdinalIgnoreCase));
-            foreach (var untouched in before.Where(p => !string.Equals(p, donorTint, StringComparison.OrdinalIgnoreCase)))
+            foreach (string? untouched in before.Where(p => !string.Equals(p, donorTint, StringComparison.OrdinalIgnoreCase)))
             {
                 after.Should().Contain(p => string.Equals(p, untouched, StringComparison.OrdinalIgnoreCase),
                     "only the tint slot may change; every other texture must survive verbatim");

@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reactive;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
@@ -133,9 +130,12 @@ public class ModIssueEntryViewModel : ReactiveObject
         IReadOnlyDictionary<FormKey, List<ModKey>> availablePluginsForNpcs,
         FormKey npcKey)
     {
-        if (npcPluginDisambiguation.TryGetValue(npcKey, out var pin))
+        if (npcPluginDisambiguation.TryGetValue(npcKey, out ModKey pin))
+        {
             return pin.FileName.String;
-        return availablePluginsForNpcs.TryGetValue(npcKey, out var sources) && sources.Count == 1
+        }
+
+        return availablePluginsForNpcs.TryGetValue(npcKey, out List<ModKey>? sources) && sources.Count == 1
             ? sources[0].FileName.String
             : null;
     }
@@ -151,8 +151,15 @@ public class ModIssueEntryViewModel : ReactiveObject
         IReadOnlyList<string>? recordPlugins, IReadOnlyList<string> currentPinFileNames)
     {
         string baseText = BuildRepinRemedyText(cleanSiblingPlugins);
-        if (baseText.Length == 0) return baseText;
-        if (currentPinFileNames.Count == 0 || recordPlugins is not { Count: > 0 }) return baseText;
+        if (baseText.Length == 0)
+        {
+            return baseText;
+        }
+
+        if (currentPinFileNames.Count == 0 || recordPlugins is not { Count: > 0 })
+        {
+            return baseText;
+        }
 
         int brokenPinned = currentPinFileNames.Count(p =>
             recordPlugins.Contains(p, StringComparer.OrdinalIgnoreCase));
@@ -196,19 +203,29 @@ public class ModIssueEntryViewModel : ReactiveObject
         // Empty return = the overlay setters treat it as "no scan text" and
         // leave the badge alone, so an NPC whose only findings are out-of-scope
         // shows just the blue badge.
-        var listed = BadgeListedIssues(issues);
-        if (listed.Count == 0) return string.Empty;
+        IReadOnlyList<ModIssue> listed = BadgeListedIssues(issues);
+        if (listed.Count == 0)
+        {
+            return string.Empty;
+        }
 
         var sb = new System.Text.StringBuilder();
         sb.Append("Issues found by the mod scan:");
-        foreach (var group in listed.GroupBy(i => i.Type).OrderBy(g => g.Key))
+        foreach (IGrouping<ModIssueType, ModIssue>? group in listed.GroupBy(i => i.Type).OrderBy(g => g.Key))
         {
             sb.Append('\n').Append(GetIssueTypeDisplayName(group.Key)).Append(':');
-            foreach (var issue in group)
+            foreach (ModIssue? issue in group)
             {
                 sb.Append("\n - ").Append(issue.AffectedPath);
-                if (issue.Severity == ModIssueSeverity.Warning) sb.Append(" (warning)");
-                else if (issue.Severity == ModIssueSeverity.Note) sb.Append(" (note)");
+                if (issue.Severity == ModIssueSeverity.Warning)
+                {
+                    sb.Append(" (warning)");
+                }
+                else if (issue.Severity == ModIssueSeverity.Note)
+                {
+                    sb.Append(" (note)");
+                }
+
                 if (!string.IsNullOrEmpty(issue.ShapeName))
                 {
                     sb.Append(" (shape '").Append(issue.ShapeName).Append('\'');
@@ -234,7 +251,7 @@ public class ModIssueEntryViewModel : ReactiveObject
                 {
                     sb.Append("\n   ").Append(issue.Detail.Replace("\n", "\n   "));
                 }
-                var remedy = BuildRepinRemedyText(issue.CleanSiblingPlugins);
+                string remedy = BuildRepinRemedyText(issue.CleanSiblingPlugins);
                 if (remedy.Length > 0)
                 {
                     sb.Append("\n   ").Append(remedy);

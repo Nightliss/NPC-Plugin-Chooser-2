@@ -1,8 +1,8 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -44,7 +44,7 @@ public class MissingOutfitAssetsMetadataTests
             "Outfit:10C5FF:Skyrim.esm:24: mesh not found (meshes\\USKP\\Armor\\Steel\\F\\gauntletskha_1.nif)",
             "Outfit texture not found: textures\\armor\\steel\\gauntlets_d.dds",
         };
-        var json = BuildJson(assets);
+        string json = BuildJson(assets);
 
         InternalMugshotMetadata.TryReadMissingOutfitAssets(json)
             .Should().BeEquivalentTo(assets);
@@ -55,9 +55,9 @@ public class MissingOutfitAssetsMetadataTests
     {
         // The whole point of the split: an outfit mesh/texture problem must NOT
         // surface on the base NPC missing-asset icon.
-        var json = BuildJson(new[] { "Outfit:10C5FF:Skyrim.esm:24: mesh not found (x.nif)" });
+        string json = BuildJson(new[] { "Outfit:10C5FF:Skyrim.esm:24: mesh not found (x.nif)" });
 
-        InternalMugshotMetadata.TryReadMissingAssets(json, out var meshes, out var textures);
+        InternalMugshotMetadata.TryReadMissingAssets(json, out List<string>? meshes, out List<string>? textures);
         meshes.Should().BeEmpty();
         textures.Should().BeEmpty();
     }
@@ -67,7 +67,7 @@ public class MissingOutfitAssetsMetadataTests
     {
         // Both live on the same icon but under distinct keys with distinct
         // staleness semantics — they must not bleed into each other.
-        var json = BuildJson(
+        string json = BuildJson(
             outfitAssets: new[] { "Outfit texture not found: t.dds" },
             physicsNotices: new[] { "some stale physics link notice" });
 
@@ -80,12 +80,12 @@ public class MissingOutfitAssetsMetadataTests
     [Fact]
     public void BaseAndOutfit_Coexist_WithoutCrossContamination()
     {
-        var json = BuildJson(
+        string json = BuildJson(
             outfitAssets: new[] { "Outfit texture not found: outfit.dds" },
             baseMeshes: new[] { "meshes\\actors\\character\\head.nif" },
             baseTextures: new[] { "textures\\face_d.dds" });
 
-        InternalMugshotMetadata.TryReadMissingAssets(json, out var meshes, out var textures);
+        InternalMugshotMetadata.TryReadMissingAssets(json, out List<string>? meshes, out List<string>? textures);
         meshes.Should().ContainSingle().Which.Should().Be("meshes\\actors\\character\\head.nif");
         textures.Should().ContainSingle().Which.Should().Be("textures\\face_d.dds");
         InternalMugshotMetadata.TryReadMissingOutfitAssets(json)

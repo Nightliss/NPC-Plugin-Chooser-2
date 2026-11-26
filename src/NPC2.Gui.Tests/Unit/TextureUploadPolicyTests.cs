@@ -1,9 +1,8 @@
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
+using NPC2.Core.Models;
 using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
+using SkyRender;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;

@@ -58,10 +58,10 @@ public class MainWindowStartupUnderlineTests
             using var guard = new StaticStateGuard(immediateSchedulers: false);
             FrontendVmHarness.InstallStaMainThreadScheduler();
 
-            var settings = BuildSettings(); // Settings.TabStyle defaults to "Underline"
+            Settings settings = BuildSettings(); // Settings.TabStyle defaults to "Underline"
             using var harness = new FrontendVmHarness(NpcChooserTestEnvironment.Invalid(), settings);
 
-            var vmMain = harness.Container.Resolve<MainWindowViewModel>();
+            MainWindowViewModel vmMain = harness.Container.Resolve<MainWindowViewModel>();
 
             // The real MainWindow ctor resolves its VM + Settings through Splat.
             Locator.CurrentMutable.Register(() => vmMain, typeof(MainWindowViewModel));
@@ -89,7 +89,7 @@ public class MainWindowStartupUnderlineTests
                         "SummaryRadioButton", "SettingsRadioButton", "RunRadioButton",
                         "ValidateRadioButton",
                     };
-                    foreach (var name in names)
+                    foreach (string name in names)
                     {
                         var rb = (RadioButton)window.FindName(name)!;
                         var underline = rb.Template?.FindName("Underline", rb) as FrameworkElement;

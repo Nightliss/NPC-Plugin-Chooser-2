@@ -45,8 +45,8 @@ public class OutputValidatorParsersTests
     {
         // Out-param: Reflect.InvokeStatic forwards the same args array to MethodInfo.Invoke,
         // which writes the resolved out value back into args[1] after the call.
-        var args = new object?[] { token, default(FormKey) };
-        var ok = Reflect.InvokeStatic<OutputValidator, bool>("TryParseSkyPatcherFormKey", args);
+        object?[] args = new object?[] { token, default(FormKey) };
+        bool ok = Reflect.InvokeStatic<OutputValidator, bool>("TryParseSkyPatcherFormKey", args);
         fk = (FormKey)args[1]!;
         return ok;
     }
@@ -74,15 +74,15 @@ public class OutputValidatorParsersTests
 
     private static bool TryParseBroadFilterRule(string line, out object? rule)
     {
-        var args = new object?[] { line, "rel.ini", "rel.ini", false, null };
-        var ok = Reflect.InvokeStatic<OutputValidator, bool>("TryParseBroadFilterRule", args);
+        object?[] args = new object?[] { line, "rel.ini", "rel.ini", false, null };
+        bool ok = Reflect.InvokeStatic<OutputValidator, bool>("TryParseBroadFilterRule", args);
         rule = args[4];
         return ok;
     }
 
     private static T FieldOf<T>(object target, string name)
     {
-        var f = target.GetType().GetField(name,
+        FieldInfo? f = target.GetType().GetField(name,
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         f.Should().NotBeNull($"the private nested type should expose field '{name}'");
         return (T)f!.GetValue(target)!;
@@ -95,14 +95,14 @@ public class OutputValidatorParsersTests
     [Fact]
     public void TryParseFormKey_WellFormed_PadsHexAndBuildsFormKey()
     {
-        TryParseSkyPatcherFormKey("Mod.esp|1234", out var fk).Should().BeTrue();
+        TryParseSkyPatcherFormKey("Mod.esp|1234", out FormKey fk).Should().BeTrue();
         fk.Should().Be(FormKey.Factory("001234:Mod.esp"));
     }
 
     [Fact]
     public void TryParseFormKey_FullSixDigitHex_Preserved()
     {
-        TryParseSkyPatcherFormKey("Mod.esp|0A0F12", out var fk).Should().BeTrue();
+        TryParseSkyPatcherFormKey("Mod.esp|0A0F12", out FormKey fk).Should().BeTrue();
         fk.Should().Be(FormKey.Factory("0A0F12:Mod.esp"));
     }
 
@@ -110,14 +110,14 @@ public class OutputValidatorParsersTests
     public void TryParseFormKey_OverlongHex_KeepsLastSixChars()
     {
         // A load-order-prefixed FormID (e.g. "FE001234...") is trimmed to its last 6 hex chars.
-        TryParseSkyPatcherFormKey("Mod.esp|01000ABC", out var fk).Should().BeTrue();
+        TryParseSkyPatcherFormKey("Mod.esp|01000ABC", out FormKey fk).Should().BeTrue();
         fk.Should().Be(FormKey.Factory("000ABC:Mod.esp"));
     }
 
     [Fact]
     public void TryParseFormKey_TrimsWhitespaceAroundParts()
     {
-        TryParseSkyPatcherFormKey("  Mod.esp  |  001234  ", out var fk).Should().BeTrue();
+        TryParseSkyPatcherFormKey("  Mod.esp  |  001234  ", out FormKey fk).Should().BeTrue();
         fk.Should().Be(FormKey.Factory("001234:Mod.esp"));
     }
 
@@ -131,7 +131,7 @@ public class OutputValidatorParsersTests
     [InlineData("Mod.esp|ZZZZ")]     // non-hex id → FormKey.Factory throws → false
     public void TryParseFormKey_Malformed_ReturnsFalse(string token)
     {
-        TryParseSkyPatcherFormKey(token, out var fk).Should().BeFalse();
+        TryParseSkyPatcherFormKey(token, out FormKey fk).Should().BeFalse();
         fk.Should().Be(default(FormKey));
     }
 
@@ -199,7 +199,7 @@ public class OutputValidatorParsersTests
         var fk = FormKey.Factory(fkText);
         // The canonical key produced from a FormKey must equal the normalization of the
         // SkyPatcher form token for that same FormKey ("Plugin.esp|HEXID").
-        var token = $"{fk.ModKey.FileName}|{fk.ID:X6}";
+        string token = $"{fk.ModKey.FileName}|{fk.ID:X6}";
         FormKeyToSkyPatcherKey(fk).Should().Be(NormalizeSkyPatcherFormId(token));
     }
 
@@ -210,10 +210,10 @@ public class OutputValidatorParsersTests
     [Fact]
     public void MakeSortKey_RelativeToRoot_LowercasedBackslashNormalized()
     {
-        var root = Path.Combine("C:", "Data", "SkyPatcher", "npc");
-        var ini = Path.Combine(root, "ZZZ Author", "MyConfig.INI");
+        string root = Path.Combine("C:", "Data", "SkyPatcher", "npc");
+        string ini = Path.Combine(root, "ZZZ Author", "MyConfig.INI");
 
-        var key = MakeSortKey(root, ini);
+        string key = MakeSortKey(root, ini);
 
         key.Should().Be(@"zzz author\myconfig.ini");
     }
@@ -221,8 +221,8 @@ public class OutputValidatorParsersTests
     [Fact]
     public void MakeSortKey_FileDirectlyInRoot_IsJustTheFileName()
     {
-        var root = Path.Combine("C:", "Data", "SkyPatcher", "npc");
-        var ini = Path.Combine(root, "Foo.ini");
+        string root = Path.Combine("C:", "Data", "SkyPatcher", "npc");
+        string ini = Path.Combine(root, "Foo.ini");
 
         MakeSortKey(root, ini).Should().Be("foo.ini");
     }
@@ -230,9 +230,9 @@ public class OutputValidatorParsersTests
     [Fact]
     public void MakeSortKey_ApproximatesAlphanumericLoadOrder()
     {
-        var root = Path.Combine("C:", "npc");
-        var a = MakeSortKey(root, Path.Combine(root, "AAA", "x.ini"));
-        var z = MakeSortKey(root, Path.Combine(root, "ZZZ", "x.ini"));
+        string root = Path.Combine("C:", "npc");
+        string a = MakeSortKey(root, Path.Combine(root, "AAA", "x.ini"));
+        string z = MakeSortKey(root, Path.Combine(root, "ZZZ", "x.ini"));
 
         string.Compare(a, z, StringComparison.OrdinalIgnoreCase).Should().BeNegative(
             "earlier-loading configs sort before later-loading ones");
@@ -268,8 +268,8 @@ public class OutputValidatorParsersTests
     public void FilesEqual_IdenticalContent_True()
     {
         using var tmp = new TempDir();
-        var a = tmp.WriteText("a.bin", "hello world");
-        var b = tmp.WriteText("b.bin", "hello world");
+        string a = tmp.WriteText("a.bin", "hello world");
+        string b = tmp.WriteText("b.bin", "hello world");
         FilesEqual(a, b).Should().BeTrue();
     }
 
@@ -277,8 +277,8 @@ public class OutputValidatorParsersTests
     public void FilesEqual_SingleByteDifference_SameLength_False()
     {
         using var tmp = new TempDir();
-        var a = tmp.Combine("a.bin");
-        var b = tmp.Combine("b.bin");
+        string a = tmp.Combine("a.bin");
+        string b = tmp.Combine("b.bin");
         File.WriteAllBytes(a, new byte[] { 1, 2, 3, 4 });
         File.WriteAllBytes(b, new byte[] { 1, 2, 9, 4 });
         FilesEqual(a, b).Should().BeFalse();
@@ -288,8 +288,8 @@ public class OutputValidatorParsersTests
     public void FilesEqual_DifferentLength_False()
     {
         using var tmp = new TempDir();
-        var a = tmp.Combine("a.bin");
-        var b = tmp.Combine("b.bin");
+        string a = tmp.Combine("a.bin");
+        string b = tmp.Combine("b.bin");
         File.WriteAllBytes(a, new byte[] { 1, 2, 3, 4 });
         File.WriteAllBytes(b, new byte[] { 1, 2, 3 });
         FilesEqual(a, b).Should().BeFalse();
@@ -299,8 +299,8 @@ public class OutputValidatorParsersTests
     public void FilesEqual_FirstExists_SecondMissing_False()
     {
         using var tmp = new TempDir();
-        var a = tmp.WriteText("a.bin", "x");
-        var missing = tmp.Combine("nope.bin"); // parents created, but file not written
+        string a = tmp.WriteText("a.bin", "x");
+        string missing = tmp.Combine("nope.bin"); // parents created, but file not written
         File.Exists(missing).Should().BeFalse();
         FilesEqual(a, missing).Should().BeFalse();
     }
@@ -316,8 +316,8 @@ public class OutputValidatorParsersTests
     public void FilesEqual_BothEmpty_True()
     {
         using var tmp = new TempDir();
-        var a = tmp.Combine("a.bin");
-        var b = tmp.Combine("b.bin");
+        string a = tmp.Combine("a.bin");
+        string b = tmp.Combine("b.bin");
         File.WriteAllBytes(a, Array.Empty<byte>());
         File.WriteAllBytes(b, Array.Empty<byte>());
         // Equal length (0) and the read loop never executes → trivially equal.
@@ -328,10 +328,14 @@ public class OutputValidatorParsersTests
     public void FilesEqual_LargerThanBuffer_IdenticalAcrossChunks_True()
     {
         using var tmp = new TempDir();
-        var data = new byte[64 * 1024 + 777]; // spans more than one 64KB read
-        for (int i = 0; i < data.Length; i++) data[i] = (byte)(i * 31 + 7);
-        var a = tmp.Combine("a.bin");
-        var b = tmp.Combine("b.bin");
+        byte[] data = new byte[64 * 1024 + 777]; // spans more than one 64KB read
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = (byte)(i * 31 + 7);
+        }
+
+        string a = tmp.Combine("a.bin");
+        string b = tmp.Combine("b.bin");
         File.WriteAllBytes(a, data);
         File.WriteAllBytes(b, data);
         FilesEqual(a, b).Should().BeTrue();
@@ -341,12 +345,16 @@ public class OutputValidatorParsersTests
     public void FilesEqual_LargerThanBuffer_DiffInSecondChunk_False()
     {
         using var tmp = new TempDir();
-        var data = new byte[64 * 1024 + 777];
-        for (int i = 0; i < data.Length; i++) data[i] = (byte)(i * 31 + 7);
-        var other = (byte[])data.Clone();
+        byte[] data = new byte[64 * 1024 + 777];
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = (byte)(i * 31 + 7);
+        }
+
+        byte[] other = (byte[])data.Clone();
         other[64 * 1024 + 100] ^= 0xFF; // flip a byte past the first buffer boundary
-        var a = tmp.Combine("a.bin");
-        var b = tmp.Combine("b.bin");
+        string a = tmp.Combine("a.bin");
+        string b = tmp.Combine("b.bin");
         File.WriteAllBytes(a, data);
         File.WriteAllBytes(b, other);
         FilesEqual(a, b).Should().BeFalse();
@@ -360,7 +368,7 @@ public class OutputValidatorParsersTests
     public void SafeFileLength_ExistingFile_ReturnsByteLength()
     {
         using var tmp = new TempDir();
-        var p = tmp.Combine("a.bin");
+        string p = tmp.Combine("a.bin");
         File.WriteAllBytes(p, new byte[] { 1, 2, 3, 4, 5 });
         SafeFileLength(p).Should().Be(5);
     }
@@ -369,7 +377,7 @@ public class OutputValidatorParsersTests
     public void SafeFileLength_EmptyFile_ReturnsZero()
     {
         using var tmp = new TempDir();
-        var p = tmp.Combine("a.bin");
+        string p = tmp.Combine("a.bin");
         File.WriteAllBytes(p, Array.Empty<byte>());
         SafeFileLength(p).Should().Be(0);
     }
@@ -396,15 +404,15 @@ public class OutputValidatorParsersTests
     public void ParseIni_VisualTransferLine_MapsRecipientToSurrogate()
     {
         using var tmp = new TempDir();
-        var ini = tmp.WriteText("npc2.ini",
+        string ini = tmp.WriteText("npc2.ini",
             "filterByNpcs=Skyrim.esm|013BB9:copyVisualStyle=MyOutput.esp|000801,height=1.0");
 
-        var map = ParseNpc2SkyPatcherIni(ini);
+        IDictionary map = ParseNpc2SkyPatcherIni(ini);
 
         map.Count.Should().Be(1);
         // The recipient key is the normalized form of the filter token.
         map.Contains("skyrim.esm|13bb9").Should().BeTrue();
-        var entry = map["skyrim.esm|13bb9"]!;
+        object entry = map["skyrim.esm|13bb9"]!;
         FieldOf<bool>(entry, "HasSurrogate").Should().BeTrue();
         FieldOf<FormKey>(entry, "Surrogate").Should().Be(FormKey.Factory("000801:MyOutput.esp"));
         FieldOf<string>(entry, "RawLine").Should().Contain("copyVisualStyle");
@@ -414,12 +422,12 @@ public class OutputValidatorParsersTests
     public void ParseIni_LineWithoutCopyVisualStyle_HasNoSurrogate()
     {
         using var tmp = new TempDir();
-        var ini = tmp.WriteText("npc2.ini",
+        string ini = tmp.WriteText("npc2.ini",
             "filterByNpcs=Skyrim.esm|013BB9:skin=MyOutput.esp|000801,height=1.0");
 
-        var map = ParseNpc2SkyPatcherIni(ini);
+        IDictionary map = ParseNpc2SkyPatcherIni(ini);
 
-        var entry = map["skyrim.esm|13bb9"]!;
+        object entry = map["skyrim.esm|13bb9"]!;
         FieldOf<bool>(entry, "HasSurrogate").Should().BeFalse();
         FieldOf<FormKey>(entry, "Surrogate").Should().Be(default(FormKey));
     }
@@ -428,17 +436,17 @@ public class OutputValidatorParsersTests
     public void ParseIni_MultipleRecipients_AllMapToSameEntry()
     {
         using var tmp = new TempDir();
-        var ini = tmp.WriteText("npc2.ini",
+        string ini = tmp.WriteText("npc2.ini",
             "filterByNpcs=Skyrim.esm|013BB9,Skyrim.esm|000ABC:copyVisualStyle=Out.esp|000801");
 
-        var map = ParseNpc2SkyPatcherIni(ini);
+        IDictionary map = ParseNpc2SkyPatcherIni(ini);
 
         map.Count.Should().Be(2);
         map.Contains("skyrim.esm|13bb9").Should().BeTrue();
         map.Contains("skyrim.esm|abc").Should().BeTrue();
         // Both recipient keys point at the one parsed line (same surrogate).
-        var a = map["skyrim.esm|13bb9"]!;
-        var b = map["skyrim.esm|abc"]!;
+        object a = map["skyrim.esm|13bb9"]!;
+        object b = map["skyrim.esm|abc"]!;
         FieldOf<FormKey>(a, "Surrogate").Should().Be(FieldOf<FormKey>(b, "Surrogate"));
     }
 
@@ -446,10 +454,10 @@ public class OutputValidatorParsersTests
     public void ParseIni_FilterByNpcsFormIdAlias_IsAccepted()
     {
         using var tmp = new TempDir();
-        var ini = tmp.WriteText("npc2.ini",
+        string ini = tmp.WriteText("npc2.ini",
             "filterByNpcsFormID=Skyrim.esm|013BB9:copyVisualStyle=Out.esp|000801");
 
-        var map = ParseNpc2SkyPatcherIni(ini);
+        IDictionary map = ParseNpc2SkyPatcherIni(ini);
 
         map.Contains("skyrim.esm|13bb9").Should().BeTrue();
     }
@@ -458,7 +466,7 @@ public class OutputValidatorParsersTests
     public void ParseIni_CommentsBlankLinesAndNonNpcFilters_AreIgnored()
     {
         using var tmp = new TempDir();
-        var ini = tmp.WriteText("npc2.ini", string.Join("\n", new[]
+        string ini = tmp.WriteText("npc2.ini", string.Join("\n", new[]
         {
             "; a comment line",
             "",
@@ -468,7 +476,7 @@ public class OutputValidatorParsersTests
             "filterByNpcs=Skyrim.esm|013BB9:copyVisualStyle=Out.esp|000801",      // the only mapped line
         }));
 
-        var map = ParseNpc2SkyPatcherIni(ini);
+        IDictionary map = ParseNpc2SkyPatcherIni(ini);
 
         map.Count.Should().Be(1);
         map.Contains("skyrim.esm|13bb9").Should().BeTrue();
@@ -478,10 +486,10 @@ public class OutputValidatorParsersTests
     public void ParseIni_CaseInsensitiveKeyLookup()
     {
         using var tmp = new TempDir();
-        var ini = tmp.WriteText("npc2.ini",
+        string ini = tmp.WriteText("npc2.ini",
             "filterByNpcs=Skyrim.esm|013BB9:copyVisualStyle=Out.esp|000801");
 
-        var map = ParseNpc2SkyPatcherIni(ini);
+        IDictionary map = ParseNpc2SkyPatcherIni(ini);
 
         // The map is built with an OrdinalIgnoreCase comparer.
         map.Contains("SKYRIM.ESM|13BB9").Should().BeTrue();
@@ -494,10 +502,10 @@ public class OutputValidatorParsersTests
     [Fact]
     public void BroadFilterRule_GenderFemaleVisualLine_ParsesOneClause()
     {
-        TryParseBroadFilterRule("filterByGender=Female:skin=Out.esp|000801", out var rule)
+        TryParseBroadFilterRule("filterByGender=Female:skin=Out.esp|000801", out object? rule)
             .Should().BeTrue();
         rule.Should().NotBeNull();
-        var clauses = FieldOf<IList>(rule!, "Clauses");
+        IList clauses = FieldOf<IList>(rule!, "Clauses");
         clauses.Count.Should().Be(1);
     }
 
@@ -506,9 +514,9 @@ public class OutputValidatorParsersTests
     {
         TryParseBroadFilterRule(
                 "filterByRaces=Skyrim.esm|013746:filterByFactions=Skyrim.esm|0AAAAA:race=Out.esp|000801",
-                out var rule)
+                out object? rule)
             .Should().BeTrue();
-        var clauses = FieldOf<IList>(rule!, "Clauses");
+        IList clauses = FieldOf<IList>(rule!, "Clauses");
         clauses.Count.Should().Be(2);
     }
 
@@ -517,7 +525,7 @@ public class OutputValidatorParsersTests
     {
         TryParseBroadFilterRule(
                 "filterByRacesExcluded=Skyrim.esm|013746:headparts=Out.esp|000801",
-                out var rule)
+                out object? rule)
             .Should().BeTrue();
         FieldOf<IList>(rule!, "Clauses").Count.Should().Be(1);
     }
@@ -557,7 +565,7 @@ public class OutputValidatorParsersTests
     public void BroadFilterRule_ModNameClause_ParsesWithoutFormToken()
     {
         // filterByModNames takes bare plugin names (not Plugin|hexid), so it must parse cleanly.
-        TryParseBroadFilterRule("filterByModNames=3DNPC.esp:skin=Out.esp|000801", out var rule)
+        TryParseBroadFilterRule("filterByModNames=3DNPC.esp:skin=Out.esp|000801", out object? rule)
             .Should().BeTrue();
         FieldOf<IList>(rule!, "Clauses").Count.Should().Be(1);
     }

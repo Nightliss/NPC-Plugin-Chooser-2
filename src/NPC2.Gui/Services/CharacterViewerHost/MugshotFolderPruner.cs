@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -31,7 +28,10 @@ public static class MugshotFolderPruner
     public static IReadOnlyList<string> Prune(string? startDir, string? root)
     {
         var deleted = new List<string>();
-        if (string.IsNullOrWhiteSpace(startDir) || string.IsNullOrWhiteSpace(root)) return deleted;
+        if (string.IsNullOrWhiteSpace(startDir) || string.IsNullOrWhiteSpace(root))
+        {
+            return deleted;
+        }
 
         string normalizedRoot;
         try
@@ -43,7 +43,7 @@ public static class MugshotFolderPruner
             return deleted;
         }
 
-        var current = startDir;
+        string? current = startDir;
         while (!string.IsNullOrWhiteSpace(current))
         {
             string normalized;
@@ -56,12 +56,23 @@ public static class MugshotFolderPruner
                 return deleted;
             }
 
-            if (!IsStrictlyUnder(normalized, normalizedRoot)) return deleted;
+            if (!IsStrictlyUnder(normalized, normalizedRoot))
+            {
+                return deleted;
+            }
 
             try
             {
-                if (!Directory.Exists(normalized)) return deleted;
-                if (Directory.EnumerateFileSystemEntries(normalized).Any()) return deleted;
+                if (!Directory.Exists(normalized))
+                {
+                    return deleted;
+                }
+
+                if (Directory.EnumerateFileSystemEntries(normalized).Any())
+                {
+                    return deleted;
+                }
+
                 Directory.Delete(normalized);
             }
             catch
@@ -82,7 +93,11 @@ public static class MugshotFolderPruner
     /// already be absolute and free of a trailing separator.</summary>
     public static bool IsStrictlyUnder(string candidate, string folder)
     {
-        if (string.IsNullOrWhiteSpace(candidate) || string.IsNullOrWhiteSpace(folder)) return false;
+        if (string.IsNullOrWhiteSpace(candidate) || string.IsNullOrWhiteSpace(folder))
+        {
+            return false;
+        }
+
         return candidate.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -92,7 +107,11 @@ public static class MugshotFolderPruner
     /// path.</summary>
     public static bool Contains(string? folder, string? candidatePath)
     {
-        if (string.IsNullOrWhiteSpace(folder) || string.IsNullOrWhiteSpace(candidatePath)) return false;
+        if (string.IsNullOrWhiteSpace(folder) || string.IsNullOrWhiteSpace(candidatePath))
+        {
+            return false;
+        }
+
         try
         {
             return IsStrictlyUnder(

@@ -1,9 +1,9 @@
 using Autofac;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Services.CharacterViewerHost.Adapters;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
 using SkyRender;
 
 namespace NPC2.Cli;
@@ -47,16 +47,16 @@ public static class CliComposition
         builder.RegisterType<RenderLogGate>().AsSelf().SingleInstance();
         builder.Register(c =>
             {
-                var mode = BsaAssetMode.Read(c.Resolve<Settings>().InternalMugshot);
-                var dataFolder = c.Resolve<IDataFolderProvider>();
-                var bsaProvider = c.Resolve<IBsaArchiveProvider>();
-                var logGate = c.Resolve<RenderLogGate>();
-                var logger = c.Resolve<IRenderLogger>();
+                BsaAssetMode.Options mode = BsaAssetMode.Read(c.Resolve<Settings>().InternalMugshot);
+                IDataFolderProvider dataFolder = c.Resolve<IDataFolderProvider>();
+                IBsaArchiveProvider bsaProvider = c.Resolve<IBsaArchiveProvider>();
+                RenderLogGate logGate = c.Resolve<RenderLogGate>();
+                IRenderLogger logger = c.Resolve<IRenderLogger>();
                 return mode.BudgetBytes is { } budget
                     ? new GameAssetResolver(dataFolder, bsaProvider, logGate, logger)
-                        { ExtractBsaAssetsToDisk = mode.ExtractToDisk, InMemoryAssetBudgetBytes = budget }
+                    { ExtractBsaAssetsToDisk = mode.ExtractToDisk, InMemoryAssetBudgetBytes = budget }
                     : new GameAssetResolver(dataFolder, bsaProvider, logGate, logger)
-                        { ExtractBsaAssetsToDisk = mode.ExtractToDisk };
+                    { ExtractBsaAssetsToDisk = mode.ExtractToDisk };
             })
             .AsSelf().SingleInstance();
         builder.RegisterType<NifMeshBuilder>().AsSelf().SingleInstance();

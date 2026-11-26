@@ -1,8 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using NPC2.Core.Services.Logging;
 using NPC2.Core.Models;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
 
@@ -54,11 +51,18 @@ public class EventLogger
 
     public void Log(string message, string category = "INFO")
     {
-        if (!_settings.LogActivity) return;
+        if (!_settings.LogActivity)
+        {
+            return;
+        }
 
         lock (_logLock)
         {
-            if (!_initialized) return;
+            if (!_initialized)
+            {
+                return;
+            }
+
             try
             {
                 File.AppendAllText(_logPath, HtmlLog.Row(
@@ -76,11 +80,18 @@ public class EventLogger
 
     public void LogHeader(string title)
     {
-        if (!_settings.LogActivity) return;
+        if (!_settings.LogActivity)
+        {
+            return;
+        }
 
         lock (_logLock)
         {
-            if (!_initialized) return;
+            if (!_initialized)
+            {
+                return;
+            }
+
             try
             {
                 string markup = (_sectionOpen ? HtmlLog.SectionClose : string.Empty)

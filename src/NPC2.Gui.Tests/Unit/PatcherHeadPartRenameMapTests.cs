@@ -1,11 +1,10 @@
-using System.Collections.Generic;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -47,17 +46,19 @@ public class PatcherHeadPartRenameMapTests
 
         var recordHandler = new RecordHandler(null!, null!, new Settings());
 
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "OutputMod", outputMod);
 
-        var patcher = Reflect.Uninitialized<Patcher>();
+        Patcher patcher = Reflect.Uninitialized<Patcher>();
         Reflect.SetField(patcher, "_environmentStateProvider", env);
         Reflect.SetField(patcher, "_recordHandler", recordHandler);
 
         return new Fixture
         {
-            Patcher = patcher, RecordHandler = recordHandler,
-            OutputMod = outputMod, SourceMod = sourceMod,
+            Patcher = patcher,
+            RecordHandler = recordHandler,
+            OutputMod = outputMod,
+            SourceMod = sourceMod,
         };
     }
 
@@ -65,10 +66,10 @@ public class PatcherHeadPartRenameMapTests
     /// record, EditorID suffixed — and registers its provenance.</summary>
     private static HeadPart MintDuplicate(Fixture fx, string originalEditorId)
     {
-        var source = fx.SourceMod.HeadParts.AddNew();
+        HeadPart source = fx.SourceMod.HeadParts.AddNew();
         source.EditorID = originalEditorId;
 
-        var duplicate = fx.OutputMod.HeadParts.AddNew();
+        HeadPart duplicate = fx.OutputMod.HeadParts.AddNew();
         fx.RecordHandler.RecordMergedRecordOrigin(source.FormKey, duplicate.FormKey, source.EditorID);
         duplicate.EditorID = originalEditorId + "_" + SourceKey.FileName;
         return duplicate;
@@ -84,11 +85,11 @@ public class PatcherHeadPartRenameMapTests
     [Fact]
     public void RenamedDuplicate_MapsOldShapeNameToNew()
     {
-        var fx = Build();
-        var hair = MintDuplicate(fx, "HairMaleImperialChild01");
-        var hairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
+        Fixture fx = Build();
+        HeadPart hair = MintDuplicate(fx, "HairMaleImperialChild01");
+        HeadPart hairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(hair.FormKey);
         npc.HeadParts.Add(hairLine.FormKey);
 
@@ -106,11 +107,11 @@ public class PatcherHeadPartRenameMapTests
     {
         // An unduplicated head part still points at its original record, whose EditorID the mesh
         // already matches. Renaming its shape would CREATE the mismatch.
-        var fx = Build();
-        var vanilla = fx.SourceMod.HeadParts.AddNew();
+        Fixture fx = Build();
+        HeadPart vanilla = fx.SourceMod.HeadParts.AddNew();
         vanilla.EditorID = "HairMaleNord01";
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(vanilla.FormKey);
 
         Collect(fx, npc).Should().BeEmpty();
@@ -122,11 +123,11 @@ public class PatcherHeadPartRenameMapTests
         // Records the wig pipeline mints itself land here: it creates them outside the merge
         // walker and bakes shapes already carrying the new names, so there is nothing to rename
         // and no old name to rename FROM.
-        var fx = Build();
-        var minted = fx.OutputMod.HeadParts.AddNew();
+        Fixture fx = Build();
+        HeadPart minted = fx.OutputMod.HeadParts.AddNew();
         minted.EditorID = "NPC2Wig_FoxGlove_F_Hair";
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(minted.FormKey);
 
         Collect(fx, npc).Should().BeEmpty();
@@ -136,15 +137,15 @@ public class PatcherHeadPartRenameMapTests
     public void DuplicateThatKeptItsEditorId_IsIgnored()
     {
         // Plain "Include" duplicates without renaming; the mesh already matches.
-        var fx = Build();
-        var source = fx.SourceMod.HeadParts.AddNew();
+        Fixture fx = Build();
+        HeadPart source = fx.SourceMod.HeadParts.AddNew();
         source.EditorID = "HairMaleImperialChild01";
 
-        var duplicate = fx.OutputMod.HeadParts.AddNew();
+        HeadPart duplicate = fx.OutputMod.HeadParts.AddNew();
         duplicate.EditorID = "HairMaleImperialChild01"; // no suffix
         fx.RecordHandler.RecordMergedRecordOrigin(source.FormKey, duplicate.FormKey, source.EditorID);
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(duplicate.FormKey);
 
         Collect(fx, npc).Should().BeEmpty();
@@ -155,15 +156,15 @@ public class PatcherHeadPartRenameMapTests
     {
         // "NoEditorID_<plugin>" is what the mint produces here; there is no old shape name to
         // match against, so there is nothing safe to do.
-        var fx = Build();
-        var source = fx.SourceMod.HeadParts.AddNew();
+        Fixture fx = Build();
+        HeadPart source = fx.SourceMod.HeadParts.AddNew();
         source.EditorID = null;
 
-        var duplicate = fx.OutputMod.HeadParts.AddNew();
+        HeadPart duplicate = fx.OutputMod.HeadParts.AddNew();
         fx.RecordHandler.RecordMergedRecordOrigin(source.FormKey, duplicate.FormKey, source.EditorID);
         duplicate.EditorID = "NoEditorID_" + SourceKey.FileName;
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(duplicate.FormKey);
 
         Collect(fx, npc).Should().BeEmpty();
@@ -172,7 +173,7 @@ public class PatcherHeadPartRenameMapTests
     [Fact]
     public void NpcWithNoHeadParts_YieldsAnEmptyMap()
     {
-        var fx = Build();
+        Fixture fx = Build();
         Collect(fx, NewNpc(fx)).Should().BeEmpty();
     }
 
@@ -184,12 +185,12 @@ public class PatcherHeadPartRenameMapTests
         // The regression this pins: a hairline is an EXTRA PART of its hair head part, and gets
         // its own baked shape and its own duplicate. Reading only the NPC's own list renamed
         // Assur's hair and left his hairline behind — still dark-faced, just for one part.
-        var fx = Build();
-        var hair = MintDuplicate(fx, "HairMaleImperialChild01");
-        var hairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
+        Fixture fx = Build();
+        HeadPart hair = MintDuplicate(fx, "HairMaleImperialChild01");
+        HeadPart hairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
         hair.ExtraParts.Add(hairLine.FormKey);
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(hair.FormKey); // hairline is NOT on the NPC
 
         Collect(fx, npc).Should().BeEquivalentTo(new Dictionary<string, string>
@@ -203,13 +204,13 @@ public class PatcherHeadPartRenameMapTests
     public void ExtraPartOfAnUnrenamedPart_IsStillFound()
     {
         // Descent must not be gated on the parent having been renamed.
-        var fx = Build();
-        var parent = fx.OutputMod.HeadParts.AddNew();
+        Fixture fx = Build();
+        HeadPart parent = fx.OutputMod.HeadParts.AddNew();
         parent.EditorID = "SomeHair"; // in the output but with no recorded provenance
-        var hairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
+        HeadPart hairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
         parent.ExtraParts.Add(hairLine.FormKey);
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(parent.FormKey);
 
         Collect(fx, npc).Should().ContainKey("HairLineMaleImperialChild01");
@@ -218,13 +219,13 @@ public class PatcherHeadPartRenameMapTests
     [Fact]
     public void CyclicExtraParts_Terminate()
     {
-        var fx = Build();
-        var a = MintDuplicate(fx, "PartA");
-        var b = MintDuplicate(fx, "PartB");
+        Fixture fx = Build();
+        HeadPart a = MintDuplicate(fx, "PartA");
+        HeadPart b = MintDuplicate(fx, "PartB");
         a.ExtraParts.Add(b.FormKey);
         b.ExtraParts.Add(a.FormKey);
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(a.FormKey);
 
         Collect(fx, npc).Should().HaveCount(2);
@@ -237,7 +238,7 @@ public class PatcherHeadPartRenameMapTests
     /// remapped its head-part links to the duplicates.</summary>
     private static void GiveMintedRace(Fixture fx, Npc npc, params IHeadPartGetter[] defaults)
     {
-        var race = fx.OutputMod.Races.AddNew();
+        Race race = fx.OutputMod.Races.AddNew();
         race.HeadData = new GenderedItem<HeadData?>(MaleHeadData(defaults), null);
         npc.Race.SetTo(race.FormKey);
     }
@@ -245,7 +246,7 @@ public class PatcherHeadPartRenameMapTests
     private static HeadData MaleHeadData(params IHeadPartGetter[] parts)
     {
         var headData = new HeadData();
-        foreach (var part in parts)
+        foreach (IHeadPartGetter part in parts)
         {
             var hpRef = new HeadPartReference();
             hpRef.Head.SetTo(part.FormKey);
@@ -262,11 +263,11 @@ public class PatcherHeadPartRenameMapTests
         // take their hair from the race, so walking the NPC's own list alone left the minted race
         // naming 'HairMaleRedguardChild01_RSkyrimChildren.esm' over a mesh still carrying
         // 'HairMaleRedguardChild01'. All three dark-faced in game.
-        var fx = Build();
-        var brows = MintDuplicate(fx, "0RCOChildBrows09");
-        var raceHair = MintDuplicate(fx, "HairMaleRedguardChild01");
+        Fixture fx = Build();
+        HeadPart brows = MintDuplicate(fx, "0RCOChildBrows09");
+        HeadPart raceHair = MintDuplicate(fx, "HairMaleRedguardChild01");
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(brows.FormKey); // no hair of his own
         GiveMintedRace(fx, npc, raceHair);
 
@@ -282,12 +283,12 @@ public class PatcherHeadPartRenameMapTests
     {
         // Francois' half of the specimen: the race default hair owns the hairline, and both were
         // minted. Same rule as the NPC-owned case — the hairline is never a top-level entry.
-        var fx = Build();
-        var raceHair = MintDuplicate(fx, "HairMaleImperialChild01");
-        var raceHairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
+        Fixture fx = Build();
+        HeadPart raceHair = MintDuplicate(fx, "HairMaleImperialChild01");
+        HeadPart raceHairLine = MintDuplicate(fx, "HairLineMaleImperialChild01");
         raceHair.ExtraParts.Add(raceHairLine.FormKey);
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         GiveMintedRace(fx, npc, raceHair);
 
         Collect(fx, npc).Should().BeEquivalentTo(new Dictionary<string, string>
@@ -302,13 +303,13 @@ public class PatcherHeadPartRenameMapTests
     {
         // A race this run did not mint still names the records the mesh was baked against —
         // RemapLinks only rewrites records the run wrote. Renaming off it would CREATE a mismatch.
-        var fx = Build();
-        var vanillaRace = fx.SourceMod.Races.AddNew();
-        var sourceHair = fx.SourceMod.HeadParts.AddNew();
+        Fixture fx = Build();
+        Race vanillaRace = fx.SourceMod.Races.AddNew();
+        HeadPart sourceHair = fx.SourceMod.HeadParts.AddNew();
         sourceHair.EditorID = "HairMaleRedguardChild01";
         vanillaRace.HeadData = new GenderedItem<HeadData?>(MaleHeadData(sourceHair), null);
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.Race.SetTo(vanillaRace.FormKey);
 
         Collect(fx, npc).Should().BeEmpty();
@@ -319,10 +320,10 @@ public class PatcherHeadPartRenameMapTests
     {
         // Mirrors FaceGenConsistencyAnalyzer, which grades the result: the wrong gender's defaults
         // are parts this NPC never wears.
-        var fx = Build();
-        var maleOnly = MintDuplicate(fx, "HairMaleRedguardChild01");
+        Fixture fx = Build();
+        HeadPart maleOnly = MintDuplicate(fx, "HairMaleRedguardChild01");
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.Configuration.Flags |= NpcConfiguration.Flag.Female;
         GiveMintedRace(fx, npc, maleOnly); // male head data only
 
@@ -334,10 +335,10 @@ public class PatcherHeadPartRenameMapTests
     {
         // Include As New remaps every link to a given source, so an NPC and its race can arrive at
         // the same duplicate. The FormKey visit guard has to hold across both walks.
-        var fx = Build();
-        var hair = MintDuplicate(fx, "HairMaleImperialChild01");
+        Fixture fx = Build();
+        HeadPart hair = MintDuplicate(fx, "HairMaleImperialChild01");
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(hair.FormKey);
         GiveMintedRace(fx, npc, hair);
 
@@ -347,17 +348,17 @@ public class PatcherHeadPartRenameMapTests
     [Fact]
     public void MixedNpc_MapsOnlyTheRenamedOnes()
     {
-        var fx = Build();
-        var renamed = MintDuplicate(fx, "HairMaleImperialChild01");
+        Fixture fx = Build();
+        HeadPart renamed = MintDuplicate(fx, "HairMaleImperialChild01");
 
-        var vanillaEyes = fx.SourceMod.HeadParts.AddNew();
+        HeadPart vanillaEyes = fx.SourceMod.HeadParts.AddNew();
         vanillaEyes.EditorID = "MaleEyesHumanBrown";
 
-        var npc = NewNpc(fx);
+        Npc npc = NewNpc(fx);
         npc.HeadParts.Add(renamed.FormKey);
         npc.HeadParts.Add(vanillaEyes.FormKey);
 
-        var map = Collect(fx, npc);
+        Dictionary<string, string> map = Collect(fx, npc);
 
         map.Should().ContainKey("HairMaleImperialChild01");
         map.Should().NotContainKey("MaleEyesHumanBrown");

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 
@@ -82,19 +82,19 @@ public class ModSetting
     public bool HandleInjectedRecords { get; set; } = false;
     public bool HasAlteredHandleInjectedRecordsLogic { get; set; } = false;
     public HashSet<string> Keywords { get; set; } = new();
-    
+
     [JsonIgnore]
     public static string DefaultRecordInjectionToolTip =
         "If checked, the patcher will search for and merge in records that are injected. This can potentially make patching take longer.";
     public string HandleInjectedOverridesToolTip { get; set; } = DefaultRecordInjectionToolTip;
 
-    [JsonIgnore] 
+    [JsonIgnore]
     public static string DefaultMergeInTooltip =
         "If checked, all records needed by the mod will be merged into the output." +
         Environment.NewLine + "The output plugin will no longer depend on them as masters." +
         Environment.NewLine + "Only masters found within this mod's Mod Folders will be merged in." +
         Environment.NewLine + "Do not merge in records from plugins that are going to be kept in your load order.";
-    
+
     public string MergeInToolTip { get; set; } = DefaultMergeInTooltip;
 
     public RecordOverrideHandlingMode? ModRecordOverrideHandlingMode { get; set; } = RecordOverrideHandlingMode.Ignore;
@@ -220,7 +220,7 @@ public class ModSetting
     public bool HasTemplatedNpcs =>
         NpcFormKeysToNotifications.Values.Any(n => n.IssueType == NpcIssueType.Template);
 
-    public Dictionary<FormKey, (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey)> 
+    public Dictionary<FormKey, (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey)>
         NpcFormKeysToNotifications
     {
         get;

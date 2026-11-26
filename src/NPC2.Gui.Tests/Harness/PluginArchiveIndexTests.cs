@@ -56,7 +56,7 @@ public class PluginArchiveIndexTests
     [Fact]
     public void GetOwnedBsaFiles_MissingDirectory_ReturnsEmpty()
     {
-        var missing = Path.Combine(Path.GetTempPath(), "NPC2.Tests", "does_not_exist_" + Guid.NewGuid().ToString("N"));
+        string missing = Path.Combine(Path.GetTempPath(), "NPC2.Tests", "does_not_exist_" + Guid.NewGuid().ToString("N"));
         Directory.Exists(missing).Should().BeFalse();
 
         PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), missing).Should().BeEmpty();
@@ -73,7 +73,7 @@ public class PluginArchiveIndexTests
         Plugin(tmp, "MyMod.esp");
         Bsa(tmp, "MyMod.bsa");
 
-        var owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
+        HashSet<string> owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
 
         owned.Should().ContainSingle();
         owned.Should().Contain(p => Path.GetFileName(p).Equals("MyMod.bsa", StringComparison.OrdinalIgnoreCase));
@@ -88,7 +88,7 @@ public class PluginArchiveIndexTests
         Bsa(tmp, "MyMod - Textures.bsa");
         Bsa(tmp, "MyMod - Voices.bsa");
 
-        var owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
+        HashSet<string> owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
 
         owned.Select(Path.GetFileName).Should().BeEquivalentTo(
             new[] { "MyMod.bsa", "MyMod - Textures.bsa", "MyMod - Voices.bsa" });
@@ -105,7 +105,7 @@ public class PluginArchiveIndexTests
         Bsa(tmp, "MyMod.bsa");
         Bsa(tmp, "MyModExtra.bsa");
 
-        var owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
+        HashSet<string> owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
 
         owned.Select(Path.GetFileName).Should().BeEquivalentTo(new[] { "MyMod.bsa" });
         owned.Should().NotContain(p => Path.GetFileName(p).Equals("MyModExtra.bsa", StringComparison.OrdinalIgnoreCase));
@@ -119,7 +119,7 @@ public class PluginArchiveIndexTests
         Bsa(tmp, "MyMod.bsa");
         Bsa(tmp, "OtherMod.bsa"); // no plugin prefix matches -> orphan
 
-        var owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
+        HashSet<string> owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
 
         owned.Select(Path.GetFileName).Should().BeEquivalentTo(new[] { "MyMod.bsa" });
     }
@@ -202,7 +202,7 @@ public class PluginArchiveIndexTests
         Bsa(tmp, "mymod.bsa");                 // lower-case base
         Bsa(tmp, "MYMOD - TEXTURES.bsa");      // upper-case sub-archive
 
-        var owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
+        HashSet<string> owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
 
         owned.Select(Path.GetFileName).Should().BeEquivalentTo(
             new[] { "mymod.bsa", "MYMOD - TEXTURES.bsa" });
@@ -243,9 +243,9 @@ public class PluginArchiveIndexTests
     {
         using var tmp = new TempDir();
         Plugin(tmp, "MyMod.esp");
-        var bsaPath = tmp.WriteText("MyMod.bsa", "");
+        string bsaPath = tmp.WriteText("MyMod.bsa", "");
 
-        var owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
+        HashSet<string> owned = PluginArchiveIndex.GetOwnedBsaFiles(Mk("MyMod.esp"), tmp.Path);
 
         owned.Should().Contain(bsaPath, "the index stores the full enumerated path");
         owned.Should().Contain(bsaPath.ToUpperInvariant(), "the set compares OrdinalIgnoreCase");
@@ -292,7 +292,7 @@ public class PluginArchiveIndexTests
     [Fact]
     public void Invalidate_UnknownDirectory_DoesNotThrow()
     {
-        var act = () => PluginArchiveIndex.Invalidate(
+        Action act = () => PluginArchiveIndex.Invalidate(
             Path.Combine(Path.GetTempPath(), "NPC2.Tests", "never_indexed_" + Guid.NewGuid().ToString("N")));
         act.Should().NotThrow();
     }

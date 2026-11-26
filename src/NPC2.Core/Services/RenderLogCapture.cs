@@ -1,7 +1,3 @@
-using System;
-using System.IO;
-using System.Threading;
-
 namespace NPC2.Core.Services.CharacterViewerHost;
 
 /// <summary>
@@ -40,7 +36,7 @@ public static class RenderLogCapture
     /// session — call from a <c>using</c> or finally.</summary>
     public static IDisposable BeginCapture(string filePath, string headerLine)
     {
-        var writer = TryOpen(filePath, headerLine);
+        StreamWriter? writer = TryOpen(filePath, headerLine);
         lock (_globalLock)
         {
             EndGlobalLocked();
@@ -56,9 +52,13 @@ public static class RenderLogCapture
     /// outer flow-scoped writer (sessions can nest).</summary>
     public static IDisposable BeginScopedCapture(string filePath, string headerLine)
     {
-        var writer = TryOpen(filePath, headerLine);
-        if (writer == null) return EmptyDisposable.Instance;
-        var prev = _flowWriter.Value;
+        StreamWriter? writer = TryOpen(filePath, headerLine);
+        if (writer == null)
+        {
+            return EmptyDisposable.Instance;
+        }
+
+        StreamWriter? prev = _flowWriter.Value;
         _flowWriter.Value = writer;
         return new FlowScope(writer, prev);
     }
@@ -68,16 +68,26 @@ public static class RenderLogCapture
     /// session. No-op when neither is active. Thread-safe.</summary>
     public static void Write(string message)
     {
-        var flow = _flowWriter.Value;
+        StreamWriter? flow = _flowWriter.Value;
         if (flow != null)
         {
-            try { lock (flow) flow.WriteLine(message); }
+            try
+            {
+                lock (flow)
+                {
+                    flow.WriteLine(message);
+                }
+            }
             catch { /* writer may be closing */ }
             return;
         }
         lock (_globalLock)
         {
-            if (_globalWriter == null) return;
+            if (_globalWriter == null)
+            {
+                return;
+            }
+
             try { _globalWriter.WriteLine(message); }
             catch { /* writer may be closing */ }
         }
@@ -90,8 +100,15 @@ public static class RenderLogCapture
     {
         get
         {
-            if (_flowWriter.Value != null) return true;
-            lock (_globalLock) return _globalWriter != null;
+            if (_flowWriter.Value != null)
+            {
+                return true;
+            }
+
+            lock (_globalLock)
+            {
+                return _globalWriter != null;
+            }
         }
     }
 
@@ -110,22 +127,32 @@ public static class RenderLogCapture
     /// keep around.</para></summary>
     public static Action<string>? SnapshotWriter()
     {
-        var flow = _flowWriter.Value;
+        StreamWriter? flow = _flowWriter.Value;
         if (flow != null)
         {
             return msg =>
             {
-                try { lock (flow) flow.WriteLine(msg); }
+                try
+                {
+                    lock (flow)
+                    {
+                        flow.WriteLine(msg);
+                    }
+                }
                 catch { /* writer may be closing */ }
             };
         }
         StreamWriter? global;
-        lock (_globalLock) global = _globalWriter;
+        lock (_globalLock)
+        {
+            global = _globalWriter;
+        }
+
         if (global != null)
         {
             return msg =>
             {
-                try { lock (_globalLock) { if (_globalWriter == global) global.WriteLine(msg); } }
+                try { lock (_globalLock) { if (_globalWriter == global) { global.WriteLine(msg); } } }
                 catch { /* writer may be closing */ }
             };
         }
@@ -152,7 +179,11 @@ public static class RenderLogCapture
 
     private static void EndGlobalLocked()
     {
-        if (_globalWriter == null) return;
+        if (_globalWriter == null)
+        {
+            return;
+        }
+
         CloseWriter(_globalWriter);
         _globalWriter = null;
     }
@@ -177,9 +208,16 @@ public static class RenderLogCapture
         private bool _disposed;
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
-            lock (_globalLock) EndGlobalLocked();
+            lock (_globalLock)
+            {
+                EndGlobalLocked();
+            }
         }
     }
 
@@ -195,7 +233,11 @@ public static class RenderLogCapture
         }
         public void Dispose()
         {
-            if (_disposed) return;
+            if (_disposed)
+            {
+                return;
+            }
+
             _disposed = true;
             CloseWriter(_writer);
             // Restore outer flow's writer (or null). Setting AsyncLocal here

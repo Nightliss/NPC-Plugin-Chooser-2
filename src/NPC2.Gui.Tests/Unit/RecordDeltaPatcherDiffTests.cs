@@ -4,8 +4,8 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -43,16 +43,16 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_IdenticalScalars_ProducesNoDiffForThatProperty()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Hero");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Hero");
         a.Height = 1.0f;
         b.Height = 1.0f;
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
 
         DiffFor(diffs, nameof(Npc.Height)).Should().BeNull("equal scalars are not a difference");
         DiffFor(diffs, nameof(Npc.Name)).Should().BeNull("equal translated strings compare equal");
@@ -61,18 +61,18 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_ScalarDiffers_ProducesValueDiffCarryingSourceValue()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Height = 1.25f;
         b.Height = 0.5f;
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
 
-        var heightDiff = DiffFor(diffs, nameof(Npc.Height));
+        RecordDeltaPatcher.PropertyDiff? heightDiff = DiffFor(diffs, nameof(Npc.Height));
         heightDiff.Should().NotBeNull();
         heightDiff.Should().BeOfType<RecordDeltaPatcher.ValueDiff>();
         // The ValueDiff carries the SOURCE value (the override we want to splice in).
@@ -83,14 +83,14 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_NameDiffers_ProducesValueDiff()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Aldric");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Bjorn");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Aldric");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Bjorn");
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
 
         DiffFor(diffs, nameof(Npc.Name)).Should().BeOfType<RecordDeltaPatcher.ValueDiff>();
     }
@@ -98,10 +98,10 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_NullSource_ThrowsArgumentNullException()
     {
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
-        var target = MutagenFixtures.NewNpc(mod, editorId: "Target");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
+        Npc target = MutagenFixtures.NewNpc(mod, editorId: "Target");
 
         Action act = () => patcher.GetPropertyDiffs(null!, target, ctxNpc, mod.ModKey);
         act.Should().Throw<ArgumentNullException>();
@@ -110,10 +110,10 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_NullTarget_ThrowsArgumentNullException()
     {
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
-        var source = MutagenFixtures.NewNpc(mod, editorId: "Source");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
+        Npc source = MutagenFixtures.NewNpc(mod, editorId: "Source");
 
         Action act = () => patcher.GetPropertyDiffs(source, null!, ctxNpc, mod.ModKey);
         act.Should().Throw<ArgumentNullException>();
@@ -126,18 +126,18 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_EqualKeywordLists_ProducesNoListDiff()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var kw = modA.Keywords.AddNew("KW_Shared");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Keyword kw = modA.Keywords.AddNew("KW_Shared");
 
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Keywords = new() { kw };
         b.Keywords = new() { kw };
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
 
         DiffFor(diffs, nameof(Npc.Keywords))
             .Should().BeNull("ListDiff with no additions/removals is suppressed");
@@ -146,21 +146,21 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_ExtraKeywordInSource_ProducesListDiffWithAddedItem()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var shared = modA.Keywords.AddNew("KW_Shared");
-        var extra = modA.Keywords.AddNew("KW_Extra");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Keyword shared = modA.Keywords.AddNew("KW_Shared");
+        Keyword extra = modA.Keywords.AddNew("KW_Extra");
 
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Keywords = new() { shared, extra };
         b.Keywords = new() { shared };
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
 
-        var kwDiff = DiffFor(diffs, nameof(Npc.Keywords));
+        RecordDeltaPatcher.PropertyDiff? kwDiff = DiffFor(diffs, nameof(Npc.Keywords));
         kwDiff.Should().BeOfType<RecordDeltaPatcher.ListDiff>();
         var listDiff = (RecordDeltaPatcher.ListDiff)kwDiff!;
         listDiff.HasChanges.Should().BeTrue();
@@ -173,19 +173,19 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void GetPropertyDiffs_MissingKeywordInSource_ProducesListDiffWithRemovedItem()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var shared = modA.Keywords.AddNew("KW_Shared");
-        var only = modA.Keywords.AddNew("KW_OnlyInBase");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Keyword shared = modA.Keywords.AddNew("KW_Shared");
+        Keyword only = modA.Keywords.AddNew("KW_OnlyInBase");
 
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Keywords = new() { shared };
         b.Keywords = new() { shared, only };
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
 
         var listDiff = (RecordDeltaPatcher.ListDiff)DiffFor(diffs, nameof(Npc.Keywords))!;
         listDiff.AddedItems.Should().BeEmpty();
@@ -200,9 +200,9 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ListDiff_NullTargetList_TreatsEverythingAsAdded()
     {
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var kw1 = mod.Keywords.AddNew("KW_1");
-        var kw2 = mod.Keywords.AddNew("KW_2");
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Keyword kw1 = mod.Keywords.AddNew("KW_1");
+        Keyword kw2 = mod.Keywords.AddNew("KW_2");
         var source = new Noggog.ExtendedList<IFormLinkGetter<IKeywordGetter>> { kw1.ToLink(), kw2.ToLink() };
 
         var diff = new RecordDeltaPatcher.ListDiff(nameof(Npc.Keywords), source, null);
@@ -215,8 +215,8 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ListDiff_DeduplicatesByFormKey_AcrossLinkInstances()
     {
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var kw = mod.Keywords.AddNew("KW_Same");
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Keyword kw = mod.Keywords.AddNew("KW_Same");
 
         // Two DISTINCT FormLink instances pointing at the same FormKey must be treated as equivalent.
         var source = new Noggog.ExtendedList<IFormLinkGetter<IKeywordGetter>> { kw.ToLink() };
@@ -232,8 +232,8 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ListDiff_GetValue_ReturnsAddedItems()
     {
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var kw = mod.Keywords.AddNew("KW_New");
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Keyword kw = mod.Keywords.AddNew("KW_New");
         var source = new Noggog.ExtendedList<IFormLinkGetter<IKeywordGetter>> { kw.ToLink() };
 
         var diff = new RecordDeltaPatcher.ListDiff(nameof(Npc.Keywords), source, null);
@@ -257,16 +257,16 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_ScalarValueDiff_SetsDestinationToSourceValue()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Height = 1.5f;
         b.Height = 0.25f;
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
         var heightOnly = diffs.Where(d => d.PropertyName == nameof(Npc.Height)).ToList();
         heightOnly.Should().ContainSingle();
 
@@ -278,14 +278,14 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_NameValueDiff_SetsDestinationName()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Aldric");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Bjorn");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Aldric");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Bjorn");
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
         var nameOnly = diffs.Where(d => d.PropertyName == nameof(Npc.Name)).ToList();
         nameOnly.Should().ContainSingle();
 
@@ -297,20 +297,20 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_KeywordListDiff_AppendsMissingAndRemovesExtra()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var shared = modA.Keywords.AddNew("KW_Shared");
-        var addInA = modA.Keywords.AddNew("KW_AddInA");
-        var onlyInB = modA.Keywords.AddNew("KW_OnlyInB");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Keyword shared = modA.Keywords.AddNew("KW_Shared");
+        Keyword addInA = modA.Keywords.AddNew("KW_AddInA");
+        Keyword onlyInB = modA.Keywords.AddNew("KW_OnlyInB");
 
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Keywords = new() { shared, addInA };
         b.Keywords = new() { shared, onlyInB };
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
         var kwOnly = diffs.Where(d => d.PropertyName == nameof(Npc.Keywords)).ToList();
         kwOnly.Should().ContainSingle();
 
@@ -327,19 +327,19 @@ public class RecordDeltaPatcherDiffTests
     {
         // The diff's AddedItems are computed against B's base list, so re-applying must not
         // create duplicates even if the destination already contains a "shared" entry.
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var shared = modA.Keywords.AddNew("KW_Shared");
-        var extra = modA.Keywords.AddNew("KW_Extra");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Keyword shared = modA.Keywords.AddNew("KW_Shared");
+        Keyword extra = modA.Keywords.AddNew("KW_Extra");
 
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Keywords = new() { shared, extra };
         b.Keywords = new() { shared };
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
         patcher.ApplyPropertyDiffs(b, diffs.Where(d => d.PropertyName == nameof(Npc.Keywords)).ToList(), ctx, mk);
 
         b.Keywords!.Count(l => l.FormKey == shared.FormKey).Should().Be(1, "shared keyword not duplicated");
@@ -349,16 +349,16 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_FullRoundTrip_HeightAndName_TogetherMakeBMatchA()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Aldric");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Bjorn");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero", name: "Aldric");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero", name: "Bjorn");
         a.Height = 1.1f;
         b.Height = 0.9f;
 
-        var (ctx, mk) = Ctx(a, modA);
-        var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
+        IReadOnlyList<RecordDeltaPatcher.PropertyDiff> diffs = patcher.GetPropertyDiffs(a, b, ctx, mk);
         var targeted = diffs
             .Where(d => d.PropertyName is nameof(Npc.Height) or nameof(Npc.Name))
             .ToList();
@@ -376,9 +376,9 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_NullDestination_ThrowsArgumentNullException()
     {
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
         var diffs = new List<RecordDeltaPatcher.PropertyDiff>();
 
         Action act = () => patcher.ApplyPropertyDiffs(null!, diffs, ctxNpc, mod.ModKey);
@@ -388,9 +388,9 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_NullDiffs_ThrowsArgumentNullException()
     {
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var dest = MutagenFixtures.NewNpc(mod, editorId: "Dest");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc dest = MutagenFixtures.NewNpc(mod, editorId: "Dest");
 
         Action act = () => patcher.ApplyPropertyDiffs(dest, null!, dest, mod.ModKey);
         act.Should().Throw<ArgumentNullException>();
@@ -401,9 +401,9 @@ public class RecordDeltaPatcherDiffTests
     {
         // ApplyPropertyDiffs requires the destination to be a MajorRecord; anything else is
         // logged and skipped (returns) rather than throwing.
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc ctxNpc = MutagenFixtures.NewNpc(mod, editorId: "Ctx");
         var diffs = new List<RecordDeltaPatcher.PropertyDiff>
         {
             new RecordDeltaPatcher.ValueDiff(nameof(Npc.Height), 1.0f)
@@ -416,12 +416,12 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_EmptyDiffs_LeavesDestinationUnchanged()
     {
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var dest = MutagenFixtures.NewNpc(mod, editorId: "Dest", name: "Same");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc dest = MutagenFixtures.NewNpc(mod, editorId: "Dest", name: "Same");
         dest.Height = 0.7f;
 
-        var (ctx, mk) = Ctx(dest, mod);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(dest, mod);
         patcher.ApplyPropertyDiffs(dest, new List<RecordDeltaPatcher.PropertyDiff>(), ctx, mk);
 
         dest.Height.Should().Be(0.7f);
@@ -431,15 +431,15 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void ApplyPropertyDiffs_UnknownPropertyName_IsSkippedWithoutThrowing()
     {
-        var patcher = MakePatcher();
-        var mod = MutagenFixtures.NewMod("A.esp");
-        var dest = MutagenFixtures.NewNpc(mod, editorId: "Dest");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod mod = MutagenFixtures.NewMod("A.esp");
+        Npc dest = MutagenFixtures.NewNpc(mod, editorId: "Dest");
         var diffs = new List<RecordDeltaPatcher.PropertyDiff>
         {
             new RecordDeltaPatcher.ValueDiff("ThisPropertyDoesNotExistOnNpc", 5)
         };
 
-        var (ctx, mk) = Ctx(dest, mod);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(dest, mod);
         Action act = () => patcher.ApplyPropertyDiffs(dest, diffs, ctx, mk);
         act.Should().NotThrow();
     }
@@ -459,21 +459,21 @@ public class RecordDeltaPatcherDiffTests
     [InlineData(typeof(Guid))]
     public void IsSimpleType_PrimitivesAndCommonValueTypes_AreSimple(Type t)
     {
-        var patcher = MakePatcher();
+        RecordDeltaPatcher patcher = MakePatcher();
         Reflect.Invoke<bool>(patcher, "IsSimpleType", t).Should().BeTrue();
     }
 
     [Fact]
     public void IsSimpleType_Enum_IsSimple()
     {
-        var patcher = MakePatcher();
+        RecordDeltaPatcher patcher = MakePatcher();
         Reflect.Invoke<bool>(patcher, "IsSimpleType", typeof(NpcConfiguration.Flag)).Should().BeTrue();
     }
 
     [Fact]
     public void IsSimpleType_FormLinkVariants_AreSimple()
     {
-        var patcher = MakePatcher();
+        RecordDeltaPatcher patcher = MakePatcher();
         // The getter/setter FormLink INTERFACES are treated as simple (copied by value).
         Reflect.Invoke<bool>(patcher, "IsSimpleType", typeof(IFormLinkGetter<IKeywordGetter>))
             .Should().BeTrue();
@@ -488,7 +488,7 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void IsSimpleType_ComplexMutagenSubObject_IsNotSimple()
     {
-        var patcher = MakePatcher();
+        RecordDeltaPatcher patcher = MakePatcher();
         // NpcConfiguration is a sub-record class that requires recursive property copying.
         Reflect.Invoke<bool>(patcher, "IsSimpleType", typeof(NpcConfiguration)).Should().BeFalse();
     }
@@ -496,7 +496,7 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void IsSimpleType_RecordClass_IsNotSimple()
     {
-        var patcher = MakePatcher();
+        RecordDeltaPatcher patcher = MakePatcher();
         Reflect.Invoke<bool>(patcher, "IsSimpleType", typeof(Npc)).Should().BeFalse();
     }
 
@@ -504,7 +504,7 @@ public class RecordDeltaPatcherDiffTests
     public void IsSimpleType_SystemType_IsSimple()
     {
         // The classifier short-circuits System.Type (and subclasses) to simple.
-        var patcher = MakePatcher();
+        RecordDeltaPatcher patcher = MakePatcher();
         Reflect.Invoke<bool>(patcher, "IsSimpleType", typeof(Type)).Should().BeTrue();
     }
 
@@ -515,15 +515,15 @@ public class RecordDeltaPatcherDiffTests
     [Fact]
     public void Reinitialize_ClearsInternalState_WithoutThrowing()
     {
-        var patcher = MakePatcher();
-        var modA = MutagenFixtures.NewMod("A.esp");
-        var modB = MutagenFixtures.NewMod("B.esp");
-        var a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
-        var b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
+        RecordDeltaPatcher patcher = MakePatcher();
+        SkyrimMod modA = MutagenFixtures.NewMod("A.esp");
+        SkyrimMod modB = MutagenFixtures.NewMod("B.esp");
+        Npc a = MutagenFixtures.NewNpc(modA, editorId: "Hero");
+        Npc b = MutagenFixtures.NewNpc(modB, editorId: "Hero");
         a.Height = 2.0f;
         b.Height = 1.0f;
 
-        var (ctx, mk) = Ctx(a, modA);
+        (IMajorRecordGetter? ctx, ModKey mk) = Ctx(a, modA);
         var diffs = patcher.GetPropertyDiffs(a, b, ctx, mk)
             .Where(d => d.PropertyName == nameof(Npc.Height)).ToList();
         patcher.ApplyPropertyDiffs(b, diffs, ctx, mk);
@@ -533,7 +533,7 @@ public class RecordDeltaPatcherDiffTests
         Action act = () => patcher.Reinitialize(clearLog: true);
         act.Should().NotThrow();
 
-        var patched = Reflect.GetField<IDictionary>(patcher, "_patchedValues");
+        IDictionary patched = Reflect.GetField<IDictionary>(patcher, "_patchedValues");
         patched.Count.Should().Be(0);
     }
 }

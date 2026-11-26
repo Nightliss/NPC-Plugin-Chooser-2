@@ -1,6 +1,5 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
@@ -13,8 +12,8 @@ namespace NPC2.Gui.Views;
 public partial class KeywordSelectionWindow : Window, INotifyPropertyChanged
 {
     private ObservableCollection<string> _currentKeywords = new();
-    private ObservableCollection<string> _otherKeywords = new();
-    private ObservableCollection<string> _filteredOtherKeywords = new();
+    private readonly ObservableCollection<string> _otherKeywords = new();
+    private readonly ObservableCollection<string> _filteredOtherKeywords = new();
     private HashSet<string> _originalOtherKeywords = new();
 
     /// <summary>
@@ -76,14 +75,14 @@ public partial class KeywordSelectionWindow : Window, INotifyPropertyChanged
         ModNameTextBlock.Text = modName;
 
         _currentKeywords.Clear();
-        foreach (var keyword in currentKeywords.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+        foreach (string? keyword in currentKeywords.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
         {
             _currentKeywords.Add(keyword);
         }
 
         // Store unique keywords from other mods, excluding ones already in current
         _originalOtherKeywords = new HashSet<string>(otherKeywords, StringComparer.OrdinalIgnoreCase);
-        
+
         RefreshOtherKeywordsList();
         UpdateStatus();
     }
@@ -91,17 +90,17 @@ public partial class KeywordSelectionWindow : Window, INotifyPropertyChanged
     private void RefreshOtherKeywordsList()
     {
         var currentKeywordsSet = new HashSet<string>(_currentKeywords, StringComparer.OrdinalIgnoreCase);
-        var filterText = FilterTextBox.Text?.Trim() ?? string.Empty;
+        string filterText = FilterTextBox.Text?.Trim() ?? string.Empty;
 
         _filteredOtherKeywords.Clear();
-        
-        var filtered = _originalOtherKeywords
+
+        IOrderedEnumerable<string> filtered = _originalOtherKeywords
             .Where(k => !currentKeywordsSet.Contains(k))
-            .Where(k => string.IsNullOrEmpty(filterText) || 
+            .Where(k => string.IsNullOrEmpty(filterText) ||
                        k.Contains(filterText, StringComparison.OrdinalIgnoreCase))
             .OrderBy(k => k, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var keyword in filtered)
+        foreach (string? keyword in filtered)
         {
             _filteredOtherKeywords.Add(keyword);
         }
@@ -115,7 +114,7 @@ public partial class KeywordSelectionWindow : Window, INotifyPropertyChanged
 
     private void AddNewKeyword()
     {
-        var newKeyword = NewKeywordTextBox.Text?.Trim();
+        string? newKeyword = NewKeywordTextBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(newKeyword))
         {
             return;
@@ -143,7 +142,7 @@ public partial class KeywordSelectionWindow : Window, INotifyPropertyChanged
     {
         var sorted = _currentKeywords.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
         _currentKeywords.Clear();
-        foreach (var keyword in sorted)
+        foreach (string? keyword in sorted)
         {
             _currentKeywords.Add(keyword);
         }
@@ -187,7 +186,7 @@ public partial class KeywordSelectionWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        var result = MessageBox.Show("Are you sure you want to remove all keywords from this mod?",
+        MessageBoxResult result = MessageBox.Show("Are you sure you want to remove all keywords from this mod?",
             "Clear All Keywords",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);

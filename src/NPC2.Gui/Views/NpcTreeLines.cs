@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -99,20 +97,27 @@ public sealed class NpcTreeLines : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        var guides = Guides;
+        IReadOnlyList<bool>? guides = Guides;
         int depth = guides?.Count ?? 0;
         bool ownLane = HasChildren && IsExpanded;
-        if (depth == 0 && !ownLane) return;
+        if (depth == 0 && !ownLane)
+        {
+            return;
+        }
 
         double shift = RowInset.Left + RowBorder.Left;
         double cy = Math.Round(ActualHeight / 2);
-        var (top, bottom) = VerticalExtent();
+        (double top, double bottom) = VerticalExtent();
         double LaneX(int lane) => lane * LaneWidth + LaneWidth / 2 - shift;
 
         // Ancestor lanes passing straight through this row.
         for (int k = 0; k < depth - 1; k++)
         {
-            if (!guides![k]) continue;
+            if (!guides![k])
+            {
+                continue;
+            }
+
             dc.DrawLine(PenFor(k), new Point(LaneX(k), top), new Point(LaneX(k), bottom));
         }
 
@@ -120,15 +125,18 @@ public sealed class NpcTreeLines : FrameworkElement
         {
             // Elbow from the parent's lane into this row, rounded like a git graph branch-off.
             int lane = depth - 1;
-            var pen = PenFor(lane);
+            Pen pen = PenFor(lane);
             double x = LaneX(lane);
             double ownX = depth * LaneWidth + LaneWidth / 2; // this row's arrow / dot (not shifted)
             double endX = HasChildren ? ownX - 5 : ownX;
 
-            if (guides![lane]) dc.DrawLine(pen, new Point(x, top), new Point(x, bottom));
+            if (guides![lane])
+            {
+                dc.DrawLine(pen, new Point(x, top), new Point(x, bottom));
+            }
 
             var elbow = new StreamGeometry();
-            using (var ctx = elbow.Open())
+            using (StreamGeometryContext ctx = elbow.Open())
             {
                 ctx.BeginFigure(new Point(x, top), false, false);
                 ctx.LineTo(new Point(x, cy - CornerRadius), true, false);
@@ -139,7 +147,10 @@ public sealed class NpcTreeLines : FrameworkElement
             elbow.Freeze();
             dc.DrawGeometry(null, pen, elbow);
 
-            if (!HasChildren) dc.DrawEllipse(pen.Brush, null, new Point(ownX, cy), DotRadius, DotRadius);
+            if (!HasChildren)
+            {
+                dc.DrawEllipse(pen.Brush, null, new Point(ownX, cy), DotRadius, DotRadius);
+            }
         }
 
         if (ownLane)
@@ -156,8 +167,15 @@ public sealed class NpcTreeLines : FrameworkElement
     private (double Top, double Bottom) VerticalExtent()
     {
         DependencyObject? cur = this;
-        while (cur != null && cur is not ListBoxItem) cur = VisualTreeHelper.GetParent(cur);
-        if (cur is not ListBoxItem item || !item.IsAncestorOf(this)) return (0, ActualHeight);
+        while (cur != null && cur is not ListBoxItem)
+        {
+            cur = VisualTreeHelper.GetParent(cur);
+        }
+
+        if (cur is not ListBoxItem item || !item.IsAncestorOf(this))
+        {
+            return (0, ActualHeight);
+        }
 
         double offset = TranslatePoint(new Point(0, 0), item).Y;
         return (-offset, item.ActualHeight - offset);

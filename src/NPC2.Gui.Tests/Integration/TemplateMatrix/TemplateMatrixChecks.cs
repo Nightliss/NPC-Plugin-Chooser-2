@@ -1,5 +1,5 @@
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 
 namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
@@ -21,14 +21,17 @@ internal static class TemplateMatrixChecks
     public static List<MatrixCheck> Evaluate(TemplateFixture fx, IReadOnlyList<CellResult> cells)
     {
         var checks = new List<MatrixCheck>();
-        foreach (var cell in cells)
+        foreach (CellResult cell in cells)
         {
             EvaluatePresence(fx, cell, checks);
             EvaluateLadder(fx, cell, checks);
             EvaluateFaceGen(cell, checks);
             EvaluateOrphanTerminus(fx, cell, checks);
             EvaluateRecords(cell, checks);
-            if (cell.Cell.UseSkyPatcher) EvaluateSkyPatcher(cell, checks);
+            if (cell.Cell.UseSkyPatcher)
+            {
+                EvaluateSkyPatcher(cell, checks);
+            }
         }
 
         EvaluateControls(cells, checks);
@@ -66,9 +69,9 @@ internal static class TemplateMatrixChecks
         // SkyPatcher performs the swap at runtime, so it is permitted there regardless of patching mode.
         bool swapsRejected = cell.Cell.PatchingMode != PatchingMode.CreateAndPatch && !cell.Cell.UseSkyPatcher;
 
-        foreach (var role in TemplateMatrixSettingsBuilder.SpecimenRoles)
+        foreach (string role in TemplateMatrixSettingsBuilder.SpecimenRoles)
         {
-            var o = cell[role];
+            SpecimenObservation o = cell[role];
 
             if (role == SpecimenRole.TemplatedUnfollowable)
             {
@@ -126,18 +129,22 @@ internal static class TemplateMatrixChecks
 
         bool flattenExpected = cell.Cell.TemplateMode == TemplateHandlingMode.GiveEachNpcOwnCopy;
 
-        foreach (var (role, status, subjectRole, abort) in expected)
+        foreach ((string? role, FaceGenChainStatus status, string? subjectRole, bool abort) in expected)
         {
-            var o = cell[role];
+            SpecimenObservation o = cell[role];
             if (o.Ladder == null)
             {
                 // No decision is recorded for a selection the validator rejected before the patch loop.
-                if (o.InvalidReason != null) continue;
+                if (o.InvalidReason != null)
+                {
+                    continue;
+                }
+
                 Add(checks, Ladder, cell, role, false, "no ladder decision was recorded for a processed NPC.");
                 continue;
             }
 
-            var i = o.Ladder.Inputs;
+            FaceGenLadderInputs i = o.Ladder.Inputs;
             bool ok = i.ChainStatus == status
                       && i.SubjectFormKey == fx.Npc(subjectRole)
                       && i.FlattenTemplateChain == flattenExpected
@@ -149,10 +156,14 @@ internal static class TemplateMatrixChecks
         }
 
         // The carve-outs: even with the toggle on, these must not be flattened.
-        foreach (var role in new[] { SpecimenRole.TemplatedLeveled, SpecimenRole.TemplatedUnfollowable })
+        foreach (string? role in new[] { SpecimenRole.TemplatedLeveled, SpecimenRole.TemplatedUnfollowable })
         {
-            var o = cell[role];
-            if (o.Ladder == null) continue;
+            SpecimenObservation o = cell[role];
+            if (o.Ladder == null)
+            {
+                continue;
+            }
+
             Add(checks, Ladder, cell, role + " carve-out",
                 o.Ladder.NifChoice == FaceGenSourceChoice.None && o.Ladder.DdsChoice == FaceGenSourceChoice.None,
                 $"no FaceGen source is chosen for it (nif={o.Ladder.NifChoice}, dds={o.Ladder.DdsChoice}).");
@@ -163,9 +174,9 @@ internal static class TemplateMatrixChecks
 
     private static void EvaluateFaceGen(CellResult cell, List<MatrixCheck> checks)
     {
-        var a = cell[SpecimenRole.TemplatedA];
-        var b = cell[SpecimenRole.TemplatedB];
-        var terminus = cell[SpecimenRole.Terminus];
+        SpecimenObservation a = cell[SpecimenRole.TemplatedA];
+        SpecimenObservation b = cell[SpecimenRole.TemplatedB];
+        SpecimenObservation terminus = cell[SpecimenRole.Terminus];
         bool ownCopy = cell.Cell.TemplateMode == TemplateHandlingMode.GiveEachNpcOwnCopy;
 
         if (cell.Cell.UseSkyPatcher)
@@ -243,9 +254,9 @@ internal static class TemplateMatrixChecks
         // #9's terminus (a direct selection, as in the in-game repro) and #6's donor terminus (the
         // same shape reached through an appearance swap). Mod X ships a face for both and edits
         // neither's record.
-        foreach (var role in new[] { SpecimenRole.OrphanTerminus, SpecimenRole.TemplatedSharedDonorTerminus })
+        foreach (string? role in new[] { SpecimenRole.OrphanTerminus, SpecimenRole.TemplatedSharedDonorTerminus })
         {
-            var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(fx.Npc(role), regularized: true);
+            (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(fx.Npc(role), regularized: true);
 
             var written = new[] { meshRel, texRel }
                 .Where(rel => cell.FaceGenFiles.ContainsKey(Normalize(rel)))
@@ -261,7 +272,7 @@ internal static class TemplateMatrixChecks
                       " — a mod's mesh judged against an unpatched record is the dark-face bug.");
         }
 
-        var orphan = cell[SpecimenRole.TemplatedOrphan];
+        SpecimenObservation orphan = cell[SpecimenRole.TemplatedOrphan];
         if (cell.Cell.TemplateMode == TemplateHandlingMode.GiveEachNpcOwnCopy)
         {
             Add(checks, FaceGen, cell, "#9 owns the terminus's face under own-copy",
@@ -285,10 +296,13 @@ internal static class TemplateMatrixChecks
     {
         bool ownCopy = cell.Cell.TemplateMode == TemplateHandlingMode.GiveEachNpcOwnCopy;
 
-        foreach (var role in new[] { SpecimenRole.TemplatedA, SpecimenRole.TemplatedB })
+        foreach (string? role in new[] { SpecimenRole.TemplatedA, SpecimenRole.TemplatedB })
         {
-            var o = cell[role];
-            if (!o.RecordPresent) continue;
+            SpecimenObservation o = cell[role];
+            if (!o.RecordPresent)
+            {
+                continue;
+            }
 
             if (ownCopy)
             {
@@ -319,7 +333,7 @@ internal static class TemplateMatrixChecks
         // carry the BASE game's head part — not Mod X's, which is what the mod put on #9's own
         // (inert) record. That is the same "record and mesh must come from one place" property the
         // FaceGen assertions make on disk, read off the plugin instead.
-        var orphan = cell[SpecimenRole.TemplatedOrphan];
+        SpecimenObservation orphan = cell[SpecimenRole.TemplatedOrphan];
         if (orphan.RecordPresent)
         {
             Add(checks, Record, cell, SpecimenRole.TemplatedOrphan + (ownCopy ? " is flattened" : " still inherits"),
@@ -333,7 +347,7 @@ internal static class TemplateMatrixChecks
         }
 
         // The carve-out records must not be flattened whatever the setting says.
-        var leveled = cell[SpecimenRole.TemplatedLeveled];
+        SpecimenObservation leveled = cell[SpecimenRole.TemplatedLeveled];
         if (leveled.RecordPresent)
         {
             Add(checks, Record, cell, "#7 (levelled terminus) still inherits",
@@ -347,10 +361,13 @@ internal static class TemplateMatrixChecks
 
     private static void EvaluateSkyPatcher(CellResult cell, List<MatrixCheck> checks)
     {
-        foreach (var role in TemplateMatrixSettingsBuilder.SpecimenRoles)
+        foreach (string role in TemplateMatrixSettingsBuilder.SpecimenRoles)
         {
-            var o = cell[role];
-            if (!o.Processed) continue;
+            SpecimenObservation o = cell[role];
+            if (!o.Processed)
+            {
+                continue;
+            }
 
             Add(checks, SkyPatcher, cell, role + " has an .ini directive",
                 o.HasIniLine && o.SurrogateFormKey.HasValue,
@@ -373,21 +390,21 @@ internal static class TemplateMatrixChecks
     {
         var byIndex = cells.ToDictionary(c => c.Cell.Index);
 
-        foreach (var (modeName, inherit, ownCopy) in TemplateMatrixCells.Pairs)
+        foreach ((string? modeName, TemplateMatrixCell? inherit, TemplateMatrixCell? ownCopy) in TemplateMatrixCells.Pairs)
         {
-            if (!byIndex.TryGetValue(inherit.Index, out var a) || !byIndex.TryGetValue(ownCopy.Index, out var b))
+            if (!byIndex.TryGetValue(inherit.Index, out CellResult? a) || !byIndex.TryGetValue(ownCopy.Index, out CellResult? b))
             {
                 continue;
             }
 
-            foreach (var role in new[]
+            foreach (string? role in new[]
                      {
                          SpecimenRole.PlainSelf, SpecimenRole.PlainShared,
                          SpecimenRole.TemplatedLeveled, SpecimenRole.TemplatedUnfollowable,
                      })
             {
-                var x = a[role];
-                var y = b[role];
+                SpecimenObservation x = a[role];
+                SpecimenObservation y = b[role];
                 bool same = x.AppearanceSignature == y.AppearanceSignature && x.OwnFaceGenHash == y.OwnFaceGenHash;
                 checks.Add(new MatrixCheck(
                     $"[{Control}] {modeName} / {role}",

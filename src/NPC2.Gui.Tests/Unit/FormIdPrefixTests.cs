@@ -1,12 +1,9 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -28,7 +25,11 @@ public class FormIdPrefixTests
     private static IModListingGetter<ISkyrimModGetter> Listing(string name, bool esl = false)
     {
         var mod = new SkyrimMod(ModKey.FromFileName(name), SkyrimRelease.SkyrimSE);
-        if (esl) mod.ModHeader.Flags |= SkyrimModHeader.HeaderFlag.Small;
+        if (esl)
+        {
+            mod.ModHeader.Flags |= SkyrimModHeader.HeaderFlag.Small;
+        }
+
         return new ModListing<ISkyrimModGetter>(mod, enabled: true);
     }
 
@@ -38,7 +39,7 @@ public class FormIdPrefixTests
     [Fact]
     public void FullMasters_AreNumberedSequentiallyInHex()
     {
-        var p = Prefixes(Listing("Skyrim.esm"), Listing("Update.esm"), Listing("Dawnguard.esm"));
+        Dictionary<ModKey, string> p = Prefixes(Listing("Skyrim.esm"), Listing("Update.esm"), Listing("Dawnguard.esm"));
 
         p[ModKey.FromFileName("Skyrim.esm")].Should().Be("00");
         p[ModKey.FromFileName("Update.esm")].Should().Be("01");
@@ -49,7 +50,7 @@ public class FormIdPrefixTests
     public void LightMasters_UseTheirOwnCounterAndDoNotConsumeAFullIndex()
     {
         // The whole point: Light.esl sits between two full masters and must not shift Third.esp.
-        var p = Prefixes(
+        Dictionary<ModKey, string> p = Prefixes(
             Listing("Skyrim.esm"),
             Listing("Light.esl", esl: true),
             Listing("Third.esp"));
@@ -62,7 +63,7 @@ public class FormIdPrefixTests
     [Fact]
     public void SeveralLightMasters_CountUpIndependently()
     {
-        var p = Prefixes(
+        Dictionary<ModKey, string> p = Prefixes(
             Listing("Skyrim.esm"),
             Listing("A.esl", esl: true),
             Listing("B.esp"),
@@ -76,7 +77,7 @@ public class FormIdPrefixTests
     [Fact]
     public void FullMasterFormId_IsPrefixPlusTheLowSixHexDigits()
     {
-        var p = Prefixes(Listing("Skyrim.esm"), Listing("RSChildren.esp"));
+        Dictionary<ModKey, string> p = Prefixes(Listing("Skyrim.esm"), Listing("RSChildren.esp"));
 
         Auxilliary.FormatFormId(FormKey.Factory("01C18A:Skyrim.esm"), p).Should().Be("0001C18A");
         Auxilliary.FormatFormId(FormKey.Factory("000801:RSChildren.esp"), p).Should().Be("01000801");
@@ -86,7 +87,7 @@ public class FormIdPrefixTests
     public void LightMasterFormId_KeepsOnlyTheLowTwelveBits()
     {
         // An ESL's local ID is 3 hex digits; the rest of the FormKey's ID is not addressable.
-        var p = Prefixes(Listing("Skyrim.esm"), Listing("Light.esl", esl: true));
+        Dictionary<ModKey, string> p = Prefixes(Listing("Skyrim.esm"), Listing("Light.esl", esl: true));
 
         Auxilliary.FormatFormId(FormKey.Factory("000ABC:Light.esl"), p).Should().Be("FE000ABC");
         Auxilliary.FormatFormId(FormKey.Factory("123ABC:Light.esl"), p).Should().Be("FE000ABC");
@@ -97,7 +98,7 @@ public class FormIdPrefixTests
     {
         // Better blank than a wrong number: the report says nothing rather than pointing the user
         // at an address that resolves to some other record.
-        var p = Prefixes(Listing("Skyrim.esm"));
+        Dictionary<ModKey, string> p = Prefixes(Listing("Skyrim.esm"));
 
         Auxilliary.FormatFormId(FormKey.Factory("000801:NotInstalled.esp"), p).Should().BeEmpty();
     }

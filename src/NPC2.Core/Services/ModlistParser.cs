@@ -6,7 +6,7 @@ public static class ModlistParser
     public static HashSet<string> ParseEnabledModNames(IEnumerable<string> modlistLines)
     {
         var enabledMods = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in modlistLines)
+        foreach (string line in modlistLines)
         {
             if (line.StartsWith('+'))
             {

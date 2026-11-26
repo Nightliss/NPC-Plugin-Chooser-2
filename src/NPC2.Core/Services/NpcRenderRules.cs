@@ -23,16 +23,29 @@ public static class NpcRenderRules
         INpcGetter npcGetter, ModSetting? modSetting, Settings settings,
         Func<IFormLinkGetter<IHeadPartGetter>, IHeadPartGetter?> resolveHeadPart)
     {
-        if (modSetting == null) return Empty;
-        if (settings.GetEffectiveRenderAntlerMode(modSetting) != AntlerHandlingMode.Remove)
+        if (modSetting == null)
+        {
             return Empty;
+        }
+
+        if (settings.GetEffectiveRenderAntlerMode(modSetting) != AntlerHandlingMode.Remove)
+        {
+            return Empty;
+        }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var hpLink in npcGetter.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in npcGetter.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = resolveHeadPart(hpLink);
-            if (hpRec == null) continue;
+            if (hpLink == null || hpLink.IsNull)
+            {
+                continue;
+            }
+
+            IHeadPartGetter? hpRec = resolveHeadPart(hpLink);
+            if (hpRec == null)
+            {
+                continue;
+            }
 
             // Mirror WigForwarder.CollectAntlerHeadPartRemoval: the whole head part is
             // an antler (keyword-detected OR its own EditorID designated = "remove the
@@ -42,17 +55,31 @@ public static class NpcRenderRules
             bool mainRemoved = groupAuto ||
                 settings.IsManualAntlerHeadPart(hpRec.EditorID, modSetting.DisplayName, npcGetter.FormKey);
 
-            if (mainRemoved && !string.IsNullOrEmpty(hpRec.EditorID)) names.Add(hpRec.EditorID);
+            if (mainRemoved && !string.IsNullOrEmpty(hpRec.EditorID))
+            {
+                names.Add(hpRec.EditorID);
+            }
+
             if (hpRec.ExtraParts != null)
             {
-                foreach (var extraLink in hpRec.ExtraParts)
+                foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hpRec.ExtraParts)
                 {
-                    if (extraLink == null || extraLink.IsNull) continue;
-                    var extraRec = resolveHeadPart(extraLink);
-                    if (string.IsNullOrEmpty(extraRec?.EditorID)) continue;
+                    if (extraLink == null || extraLink.IsNull)
+                    {
+                        continue;
+                    }
+
+                    IHeadPartGetter? extraRec = resolveHeadPart(extraLink);
+                    if (string.IsNullOrEmpty(extraRec?.EditorID))
+                    {
+                        continue;
+                    }
+
                     if (mainRemoved ||
                         settings.IsManualAntlerHeadPart(extraRec.EditorID, modSetting.DisplayName, npcGetter.FormKey))
+                    {
                         names.Add(extraRec.EditorID);
+                    }
                 }
             }
         }
@@ -65,15 +92,29 @@ public static class NpcRenderRules
         IEnumerable<ModKey>? creationClubPlugins)
     {
         var keys = new HashSet<ModKey>();
-        if (loadOrder == null) return keys;
-
-        foreach (var (key, enabled) in loadOrder)
+        if (loadOrder == null)
         {
-            if (enabled) keys.Add(key);
+            return keys;
         }
 
-        if (baseGamePlugins != null) keys.ExceptWith(baseGamePlugins);
-        if (creationClubPlugins != null) keys.ExceptWith(creationClubPlugins);
+        foreach ((ModKey key, bool enabled) in loadOrder)
+        {
+            if (enabled)
+            {
+                keys.Add(key);
+            }
+        }
+
+        if (baseGamePlugins != null)
+        {
+            keys.ExceptWith(baseGamePlugins);
+        }
+
+        if (creationClubPlugins != null)
+        {
+            keys.ExceptWith(creationClubPlugins);
+        }
+
         keys.Remove(ModKey.Null);
         return keys;
     }

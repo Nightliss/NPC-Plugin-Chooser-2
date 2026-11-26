@@ -1,5 +1,3 @@
-using System;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
@@ -56,8 +54,8 @@ public class OutputValidatorDuplicateSuffixTests
     public void BothSidesNormalise_ToTheSameKey()
     {
         // The property that actually matters: the comparison equates them.
-        var donorSide = Strip("NordRaceChild", RsChildren, RsKyrim);
-        var outputSide = Strip("NordRaceChild_RSChildren.esp", RsChildren, RsKyrim);
+        string donorSide = Strip("NordRaceChild", RsChildren, RsKyrim);
+        string outputSide = Strip("NordRaceChild_RSChildren.esp", RsChildren, RsKyrim);
 
         outputSide.Should().Be(donorSide);
     }

@@ -1,23 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using SkyRender;
-using SkyRender.Character;
+using System.Windows.Threading;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SkyRender;
+using SkyRender.Character;
 using Splat;
 
 namespace NPC2.Gui.ViewModels;
@@ -109,7 +106,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         get => _showModOutfit;
         set
         {
-            if (_showModOutfit == value) return;
+            if (_showModOutfit == value)
+            {
+                return;
+            }
+
             _showModOutfit = value;
             this.RaisePropertyChanged();
             ReapplyAttireAfterToggle();
@@ -128,7 +129,8 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     [Reactive] public bool IsAntlerSelectorAvailable { get; private set; }
     [Reactive] public bool ShowAntlerSelector { get; set; }
     public System.Collections.ObjectModel.ObservableCollection<AntlerHeadPartGroupViewModel>
-        AntlerHeadPartCandidates { get; } = new();
+        AntlerHeadPartCandidates
+    { get; } = new();
     public ReactiveCommand<Unit, Unit> ToggleAntlerSelectorCommand { get; }
 
     private ModSetting? _antlerSelectorModSetting;
@@ -144,7 +146,8 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     [Reactive] public bool IsWigSelectorAvailable { get; private set; }
     [Reactive] public bool ShowWigSelector { get; set; }
     public System.Collections.ObjectModel.ObservableCollection<WigArmatureCandidateViewModel>
-        WigArmatureCandidates { get; } = new();
+        WigArmatureCandidates
+    { get; } = new();
     public ReactiveCommand<Unit, Unit> ToggleWigSelectorCommand { get; }
 
     private ModSetting? _wigSelectorModSetting;
@@ -172,13 +175,21 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         get => PersistAttireToggles ? _settings.InternalMugshot.IncludeDefaultOutfit : _localIncludeDefaultOutfit;
         set
         {
-            if (IncludeDefaultOutfit == value) return;
+            if (IncludeDefaultOutfit == value)
+            {
+                return;
+            }
+
             if (PersistAttireToggles)
             {
                 _settings.InternalMugshot.IncludeDefaultOutfit = value;
                 PersistThrottled();
             }
-            else _localIncludeDefaultOutfit = value;
+            else
+            {
+                _localIncludeDefaultOutfit = value;
+            }
+
             this.RaisePropertyChanged();
             ReapplyAttireAfterToggle();
         }
@@ -191,13 +202,21 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         get => PersistAttireToggles ? _settings.InternalMugshot.IncludeHeadgear : _localIncludeHeadgear;
         set
         {
-            if (IncludeHeadgear == value) return;
+            if (IncludeHeadgear == value)
+            {
+                return;
+            }
+
             if (PersistAttireToggles)
             {
                 _settings.InternalMugshot.IncludeHeadgear = value;
                 PersistThrottled();
             }
-            else _localIncludeHeadgear = value;
+            else
+            {
+                _localIncludeHeadgear = value;
+            }
+
             this.RaisePropertyChanged();
             ReapplyAttireAfterToggle();
         }
@@ -262,7 +281,8 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// mugshot framing.
     /// </summary>
     public (float Azimuth, float Elevation, float Distance,
-        float TargetX, float TargetY, float TargetZ)? InitialCameraPose { get; set; }
+        float TargetX, float TargetY, float TargetZ)? InitialCameraPose
+    { get; set; }
 
     /// <summary>
     /// Asks the hosting view (if any) to run its GL teardown, which disposes
@@ -272,8 +292,12 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// </summary>
     public bool RequestViewShutdown()
     {
-        var handler = ViewShutdownRequested;
-        if (handler == null) return false;
+        Action? handler = ViewShutdownRequested;
+        if (handler == null)
+        {
+            return false;
+        }
+
         handler.Invoke();
         return true;
     }
@@ -402,7 +426,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// after a Reset so the panel updates without reloading the UC.</summary>
     public void SyncSettingsToViewer()
     {
-        var c = _settings.InternalMugshot;
+        InternalMugshotSettings c = _settings.InternalMugshot;
         Viewer.RenderMissingTextureAsWireframe = c.RenderMissingTextureAsWireframe;
         Viewer.EnableToneMapping = c.EnableToneMapping;
         Viewer.EnableShadows = c.EnableShadows;
@@ -439,7 +463,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// a constructor parameter keeps the cycle implicit.</summary>
     private void PersistThrottled()
     {
-        var vmSettings = Locator.Current.GetService<SettingsViewModel>();
+        SettingsViewModel? vmSettings = Locator.Current.GetService<SettingsViewModel>();
         vmSettings?.RequestThrottledSave();
     }
 
@@ -463,13 +487,17 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// commit.</summary>
     private void UpdateMeshOverrideWarning()
     {
-        var warnings = Viewer.MeshOverrideWarningDetails;
+        IReadOnlyList<MeshOverrideWarning> warnings = Viewer.MeshOverrideWarningDetails;
         var assetWarnings = new List<string>();
         var physicsNotices = new List<string>();
         if (warnings != null)
-            foreach (var w in warnings)
+        {
+            foreach (MeshOverrideWarning w in warnings)
+            {
                 (w.Kind == MeshOverrideWarningKind.StalePhysicsConfig
                     ? physicsNotices : assetWarnings).Add(w.Message);
+            }
+        }
 
         // All mesh-override warnings are attire (outfit/headgear); the preview has
         // no base-NPC missing-asset surface, so everything routes to the outfit
@@ -495,7 +523,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         }
         if (physicsNotices.Count > 0)
         {
-            if (assetWarnings.Count > 0) sb.Append(Environment.NewLine).Append(Environment.NewLine);
+            if (assetWarnings.Count > 0)
+            {
+                sb.Append(Environment.NewLine).Append(Environment.NewLine);
+            }
+
             sb.Append("An attire mesh references an SMP/HDT physics config that doesn't exist ")
               .Append("(a stale link inside the mod). The preview is rendered correctly; ")
               .Append("in game the piece's physics likely won't load:")
@@ -511,11 +543,15 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// badges. Marshalled because the event is raised from the render callback.</summary>
     private void OnViewerMeshOverridesApplied()
     {
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        Dispatcher? dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher != null && !dispatcher.CheckAccess())
+        {
             dispatcher.BeginInvoke(new Action(UpdateMeshOverrideWarning));
+        }
         else
+        {
             UpdateMeshOverrideWarning();
+        }
     }
 
     private void OnViewerSceneCommitted()
@@ -533,11 +569,15 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             // full apply trace has been captured.
             EndRenderLogSession(captureGeneration);
         }
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        Dispatcher? dispatcher = System.Windows.Application.Current?.Dispatcher;
         if (dispatcher != null && !dispatcher.CheckAccess())
+        {
             dispatcher.BeginInvoke(new Action(Handle));
+        }
         else
+        {
             Handle();
+        }
     }
 
     /// <summary>Re-applies the attire/headgear overrides after a toggle flip.
@@ -568,7 +608,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// with (explicit per-tile mod, else the active selection).</summary>
     private Task ReloadCurrentAsync()
     {
-        if (CurrentNpcFormKey.IsNull) return Task.CompletedTask;
+        if (CurrentNpcFormKey.IsNull)
+        {
+            return Task.CompletedTask;
+        }
+
         return _lastExplicitModSetting != null
             ? LoadAsync(CurrentNpcFormKey, _lastExplicitModSetting, _lastExplicitTargetNpcFormKey)
             : LoadAsync(CurrentNpcFormKey);
@@ -576,13 +620,21 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     private async void OnViewerReloadRequested()
     {
-        if (CurrentNpcFormKey.IsNull) return;
+        if (CurrentNpcFormKey.IsNull)
+        {
+            return;
+        }
+
         try
         {
             if (_lastExplicitModSetting != null)
+            {
                 await LoadAsync(CurrentNpcFormKey, _lastExplicitModSetting, _lastExplicitTargetNpcFormKey).ConfigureAwait(false);
+            }
             else
+            {
                 await LoadAsync(CurrentNpcFormKey).ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {
@@ -593,7 +645,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     private async void OnViewerGlContextReset()
     {
-        if (CurrentNpcFormKey.IsNull) return;
+        if (CurrentNpcFormKey.IsNull)
+        {
+            return;
+        }
+
         try
         {
             // If the last load came through the per-tile popup path, re-fire
@@ -619,7 +675,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// <summary>Loads the NPC currently highlighted in the NPC list (if any).</summary>
     private async Task LoadSelectedNpcAsync()
     {
-        var fk = _npcSelectionBar.Value?.SelectedNpc?.NpcFormKey ?? _settings.LastSelectedNpcFormKey;
+        FormKey fk = _npcSelectionBar.Value?.SelectedNpc?.NpcFormKey ?? _settings.LastSelectedNpcFormKey;
         if (fk.IsNull)
         {
             StatusText = "No NPC selected — pick one from the NPCs tab first.";
@@ -630,7 +686,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     public async Task LoadAsync(FormKey formKey)
     {
-        if (formKey.IsNull) return;
+        if (formKey.IsNull)
+        {
+            return;
+        }
+
         if (_env.LinkCache == null)
         {
             StatusText = "Environment not ready yet.";
@@ -659,7 +719,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             // environment rebuild, so the memo served the PREVIOUS selection's
             // record resolution (head parts / worn armor / TXST) after a switch.
             // Resolution is a cheap record walk; skipping the memo is correct.
-            var paths = _resolver.ResolveForActiveSelection(formKey);
+            ResolvedNpcMeshPaths? paths = _resolver.ResolveForActiveSelection(formKey);
             if (paths == null)
             {
                 StatusText = $"Could not resolve mesh paths for {formKey}";
@@ -677,8 +737,8 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             // to the user's active appearance selection, matching the mesh load.
             // "Show This Mod's Outfit" is a 3D-popup feature (explicit-mod path below);
             // this Settings-tab preview hides its attire overlay, so it isn't offered here.
-            var attire = _resolver.ResolveAttireMeshOverridesForActiveSelection(
-                formKey, IncludeDefaultOutfit, IncludeHeadgear, out var outfitDisplay);
+            IReadOnlyList<MeshOverride> attire = _resolver.ResolveAttireMeshOverridesForActiveSelection(
+                formKey, IncludeDefaultOutfit, IncludeHeadgear, out OutfitDisplayResult? outfitDisplay);
             ApplyAttireOverrides(attire);
             SetModOutfitState(null);
             ApplyOutfitNotice(outfitDisplay);
@@ -713,7 +773,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// </summary>
     public async Task LoadAsync(FormKey formKey, ModSetting? modSetting, FormKey? targetNpcFormKey = null)
     {
-        if (formKey.IsNull) return;
+        if (formKey.IsNull)
+        {
+            return;
+        }
+
         if (_env.LinkCache == null)
         {
             StatusText = "Environment not ready yet.";
@@ -731,7 +795,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             // path resolved against vanilla + the tile's mod only.
             Viewer.AdditionalScopes = _resolver.BuildResolutionScopes(modSetting, formKey);
             ApplyAdvancedResolutionToggles();
-            var paths = _resolver.Resolve(formKey, modSetting);
+            ResolvedNpcMeshPaths? paths = _resolver.Resolve(formKey, modSetting);
             if (paths == null)
             {
                 StatusText = $"Could not resolve mesh paths for {formKey}";
@@ -749,9 +813,9 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             // resolved through this tile's explicit mod scope. targetNpcFormKey
             // (the patch target; differs from formKey for guest appearances)
             // keys the runtime-distribution simulation.
-            var attire = _resolver.ResolveAttireMeshOverrides(
+            IReadOnlyList<MeshOverride> attire = _resolver.ResolveAttireMeshOverrides(
                 formKey, modSetting, IncludeDefaultOutfit, IncludeHeadgear,
-                targetNpcFormKey, out var outfitDisplay, showModOutfit: ShowModOutfit);
+                targetNpcFormKey, out OutfitDisplayResult? outfitDisplay, showModOutfit: ShowModOutfit);
             ApplyAttireOverrides(attire);
             SetModOutfitState(_resolver.CompareModOutfit(formKey, modSetting, targetNpcFormKey));
             ApplyOutfitNotice(outfitDisplay);
@@ -783,7 +847,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         if (!string.IsNullOrEmpty(outfitDisplay.WarningText))
         {
             var sb = new StringBuilder(outfitDisplay.WarningText);
-            foreach (var approx in outfitDisplay.Approximations)
+            foreach (string approx in outfitDisplay.Approximations)
             {
                 sb.Append("\nNote: approximated — ").Append(approx);
             }
@@ -846,7 +910,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// them.</summary>
     private void PopulateAntlerSelector(ModSetting? modSetting, FormKey formKey)
     {
-        if (_suppressAntlerRepopulate) return;
+        if (_suppressAntlerRepopulate)
+        {
+            return;
+        }
+
         ClearAntlerSelectorItems();
         _antlerSelectorModSetting = modSetting;
         _antlerSelectorNpcFormKey = formKey;
@@ -857,17 +925,23 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             return;
         }
 
-        foreach (var g in _resolver.GetAntlerHeadPartCandidates(formKey, modSetting))
+        foreach (NpcMeshResolver.AntlerHeadPartGroup g in _resolver.GetAntlerHeadPartCandidates(formKey, modSetting))
         {
             var group = new AntlerHeadPartGroupViewModel(g);
             group.DesignationsChanged += OnGroupDesignationsChanged;
             group.HoverChanged += OnCandidateHoverChanged;
-            foreach (var shape in group.ExtraShapes)
+            foreach (AntlerShapeCandidateViewModel shape in group.ExtraShapes)
+            {
                 shape.HoverChanged += OnCandidateHoverChanged;
+            }
+
             AntlerHeadPartCandidates.Add(group);
         }
         IsAntlerSelectorAvailable = AntlerHeadPartCandidates.Count > 0;
-        if (!IsAntlerSelectorAvailable) ShowAntlerSelector = false;
+        if (!IsAntlerSelectorAvailable)
+        {
+            ShowAntlerSelector = false;
+        }
     }
 
     private void ClearAntlerSelector()
@@ -880,12 +954,15 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     private void ClearAntlerSelectorItems()
     {
-        foreach (var group in AntlerHeadPartCandidates)
+        foreach (AntlerHeadPartGroupViewModel group in AntlerHeadPartCandidates)
         {
             group.DesignationsChanged -= OnGroupDesignationsChanged;
             group.HoverChanged -= OnCandidateHoverChanged;
-            foreach (var shape in group.ExtraShapes)
+            foreach (AntlerShapeCandidateViewModel shape in group.ExtraShapes)
+            {
                 shape.HoverChanged -= OnCandidateHoverChanged;
+            }
+
             group.Detach();
         }
         AntlerHeadPartCandidates.Clear();
@@ -911,27 +988,43 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// update.</summary>
     private async void OnGroupDesignationsChanged(AntlerHeadPartGroupViewModel group)
     {
-        var mod = _antlerSelectorModSetting;
-        if (mod == null) return;
+        ModSetting? mod = _antlerSelectorModSetting;
+        if (mod == null)
+        {
+            return;
+        }
+
         string modName = mod.DisplayName;
 
         // Parent = "remove whole head part", keyed on the head part's own EditorID.
         if (group.CanToggle && !string.IsNullOrEmpty(group.MainShapeName))
         {
             if (group.IsMainDesignated)
+            {
                 _settings.AddManualAntlerHeadPart(group.MainShapeName, modName, _antlerSelectorNpcFormKey);
+            }
             else
+            {
                 _settings.RemoveManualAntlerHeadPart(group.MainShapeName, modName, _antlerSelectorNpcFormKey);
+            }
         }
 
         // ExtraPart children, keyed on each ExtraPart's EditorID.
-        foreach (var shape in group.ExtraShapes)
+        foreach (AntlerShapeCandidateViewModel shape in group.ExtraShapes)
         {
-            if (!shape.CanToggle || string.IsNullOrEmpty(shape.ShapeName)) continue; // auto shapes owned by the scan
+            if (!shape.CanToggle || string.IsNullOrEmpty(shape.ShapeName))
+            {
+                continue; // auto shapes owned by the scan
+            }
+
             if (shape.IsDesignated)
+            {
                 _settings.AddManualAntlerHeadPart(shape.ShapeName, modName, _antlerSelectorNpcFormKey);
+            }
             else
+            {
                 _settings.RemoveManualAntlerHeadPart(shape.ShapeName, modName, _antlerSelectorNpcFormKey);
+            }
         }
         PersistThrottled();
 
@@ -962,7 +1055,11 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// them.</summary>
     private void PopulateWigSelector(ModSetting? modSetting, FormKey formKey)
     {
-        if (_suppressWigRepopulate) return;
+        if (_suppressWigRepopulate)
+        {
+            return;
+        }
+
         ClearWigSelectorItems();
         _wigSelectorModSetting = modSetting;
         _wigSelectorNpcFormKey = formKey;
@@ -973,7 +1070,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             return;
         }
 
-        foreach (var c in _resolver.GetWigArmatureCandidates(formKey, modSetting))
+        foreach (NpcMeshResolver.WigArmatureCandidate c in _resolver.GetWigArmatureCandidates(formKey, modSetting))
         {
             var row = new WigArmatureCandidateViewModel(c);
             row.UserToggled += OnWigCandidateToggled;
@@ -981,7 +1078,10 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             WigArmatureCandidates.Add(row);
         }
         IsWigSelectorAvailable = WigArmatureCandidates.Count > 0;
-        if (!IsWigSelectorAvailable) ShowWigSelector = false;
+        if (!IsWigSelectorAvailable)
+        {
+            ShowWigSelector = false;
+        }
     }
 
     private void ClearWigSelector()
@@ -994,7 +1094,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     private void ClearWigSelectorItems()
     {
-        foreach (var row in WigArmatureCandidates)
+        foreach (WigArmatureCandidateViewModel row in WigArmatureCandidates)
         {
             row.UserToggled -= OnWigCandidateToggled;
             row.HoverChanged -= OnCandidateHoverChanged;
@@ -1009,25 +1109,37 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// reflects the new effective wig set.</summary>
     private async void OnWigCandidateToggled(WigArmatureCandidateViewModel row)
     {
-        var mod = _wigSelectorModSetting;
-        if (mod == null || string.IsNullOrEmpty(row.EditorId)) return;
+        ModSetting? mod = _wigSelectorModSetting;
+        if (mod == null || string.IsNullOrEmpty(row.EditorId))
+        {
+            return;
+        }
+
         string modName = mod.DisplayName;
 
         if (row.IsAutoDetected)
         {
             // Scan says wig: unchecking records a veto, re-checking clears it.
             if (row.IsChecked)
+            {
                 _settings.RemoveManualWigArmature(row.EditorId, modName, _wigSelectorNpcFormKey, isWig: false);
+            }
             else
+            {
                 _settings.AddManualWigArmature(row.EditorId, modName, _wigSelectorNpcFormKey, isWig: false);
+            }
         }
         else
         {
             // Scan missed it: checking promotes, unchecking withdraws.
             if (row.IsChecked)
+            {
                 _settings.AddManualWigArmature(row.EditorId, modName, _wigSelectorNpcFormKey, isWig: true);
+            }
             else
+            {
                 _settings.RemoveManualWigArmature(row.EditorId, modName, _wigSelectorNpcFormKey, isWig: true);
+            }
         }
         PersistThrottled();
 
@@ -1071,8 +1183,12 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// no locking is needed.</summary>
     private void EndRenderLogSession(int generation)
     {
-        if (generation != _renderLogCaptureGeneration) return;
-        var scope = _renderLogCaptureScope;
+        if (generation != _renderLogCaptureGeneration)
+        {
+            return;
+        }
+
+        IDisposable? scope = _renderLogCaptureScope;
         _renderLogCaptureScope = null;
         scope?.Dispose();
     }
@@ -1087,7 +1203,10 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     /// <see cref="BeginRenderLogSession"/>/<see cref="EndRenderLogSession"/>.</summary>
     private IDisposable MaybeStartRenderLogCapture(FormKey formKey, string modName)
     {
-        if (!_settings.InternalMugshot.LogRenderLogic) return EmptyDisposable.Instance;
+        if (!_settings.InternalMugshot.LogRenderLogic)
+        {
+            return EmptyDisposable.Instance;
+        }
 
         // Sanitize all fields — FormKey.ToString() is "xxxxxxxx:Plugin.esp",
         // the colon is illegal in Windows filenames; mod display names and
@@ -1105,7 +1224,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
         bool prevVerbose = _logGate.Verbose;
         _logGate.Verbose = true;
-        var capture = RenderLogCapture.BeginCapture(filePath,
+        IDisposable capture = RenderLogCapture.BeginCapture(filePath,
             $"NPC2 Preview Render Log — Mod=[{modName}] NPC=[{formKey}]");
 
         return new ActionDisposable(() =>
@@ -1117,12 +1236,19 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     private static string SanitizeForFileName(string s)
     {
-        if (string.IsNullOrWhiteSpace(s)) return "_";
-        var invalid = Path.GetInvalidFileNameChars();
-        var chars = s.ToCharArray();
+        if (string.IsNullOrWhiteSpace(s))
+        {
+            return "_";
+        }
+
+        char[] invalid = Path.GetInvalidFileNameChars();
+        char[] chars = s.ToCharArray();
         for (int i = 0; i < chars.Length; i++)
         {
-            if (Array.IndexOf(invalid, chars[i]) >= 0) chars[i] = '_';
+            if (Array.IndexOf(invalid, chars[i]) >= 0)
+            {
+                chars[i] = '_';
+            }
         }
         return new string(chars);
     }
@@ -1131,7 +1257,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     {
         private Action? _action;
         public ActionDisposable(Action action) { _action = action; }
-        public void Dispose() { var a = _action; _action = null; a?.Invoke(); }
+        public void Dispose() { Action? a = _action; _action = null; a?.Invoke(); }
     }
 
     private sealed class EmptyDisposable : IDisposable
@@ -1163,7 +1289,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
     private void ResetSettingsToDefaults()
     {
         var defaults = new InternalMugshotSettings();
-        var current = _settings.InternalMugshot;
+        InternalMugshotSettings current = _settings.InternalMugshot;
         // Preserve the user's persisted lighting presets — those aren't tunable
         // via the Reset button, only via the lighting dropdown's Save/Delete.
         defaults.UserLightingLayouts = current.UserLightingLayouts;

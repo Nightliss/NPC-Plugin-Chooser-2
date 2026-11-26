@@ -64,7 +64,7 @@ public class ImagePackerTests
         packer.PackingCompleted += Handler;
         try
         {
-            var scale = packer.FitOriginalImagesToContainer(
+            double scale = packer.FitOriginalImagesToContainer(
                 images, availableHeight, availableWidth, margin,
                 normalizeAndCropImages: false, maxMugshotsToFit: maxToFit, token: token);
             return (scale, captured);
@@ -81,7 +81,7 @@ public class ImagePackerTests
     public void Empty_Collection_ReturnsScaleOne_AndFiresZeroResult()
     {
         var packer = new ImagePacker();
-        var (scale, result) = Pack(packer, Coll(), availableHeight: 1000, availableWidth: 1000, margin: 0);
+        (double scale, PackingResult? result) = Pack(packer, Coll(), availableHeight: 1000, availableWidth: 1000, margin: 0);
 
         scale.Should().Be(1.0);
         result.Should().Be(new PackingResult(0, 0));
@@ -91,11 +91,11 @@ public class ImagePackerTests
     public void AllInvisible_TreatedAsEmpty_ZeroesSizesAndReturnsOne()
     {
         var packer = new ImagePacker();
-        var a = Img(100, 100, visible: false);
-        var b = Img(200, 200, visible: false);
+        FakeImage a = Img(100, 100, visible: false);
+        FakeImage b = Img(200, 200, visible: false);
         a.ImageWidth = 42; a.ImageHeight = 42; // pre-existing values must be cleared
 
-        var (scale, result) = Pack(packer, Coll(a, b), 1000, 1000, margin: 0);
+        (double scale, PackingResult? result) = Pack(packer, Coll(a, b), 1000, 1000, margin: 0);
 
         scale.Should().Be(1.0);
         result.Should().Be(new PackingResult(0, 0));
@@ -109,10 +109,10 @@ public class ImagePackerTests
     public void ZeroOriginalDip_ImagesAreExcludedFromVisibleSet()
     {
         var packer = new ImagePacker();
-        var zeroW = Img(0, 100);   // width 0 -> excluded
-        var zeroH = Img(100, 0);   // height 0 -> excluded
+        FakeImage zeroW = Img(0, 100);   // width 0 -> excluded
+        FakeImage zeroH = Img(100, 0);   // height 0 -> excluded
 
-        var (scale, result) = Pack(packer, Coll(zeroW, zeroH), 1000, 1000, margin: 0);
+        (double scale, PackingResult? result) = Pack(packer, Coll(zeroW, zeroH), 1000, 1000, margin: 0);
 
         // No qualifying visible images -> empty-set path.
         scale.Should().Be(1.0);
@@ -125,11 +125,11 @@ public class ImagePackerTests
     public void MixedVisibility_OnlyVisiblePositiveImagesCount()
     {
         var packer = new ImagePacker();
-        var visible = Img(100, 100, visible: true);
-        var hidden = Img(100, 100, visible: false);
+        FakeImage visible = Img(100, 100, visible: true);
+        FakeImage hidden = Img(100, 100, visible: false);
         hidden.ImageWidth = 99; hidden.ImageHeight = 99;
 
-        var (scale, _) = Pack(packer, Coll(visible, hidden), 1000, 1000, margin: 0);
+        (double scale, PackingResult _) = Pack(packer, Coll(visible, hidden), 1000, 1000, margin: 0);
 
         scale.Should().BeGreaterThan(0);
         // Hidden image is zeroed; visible image is scaled.
@@ -145,10 +145,10 @@ public class ImagePackerTests
     public void SingleImage_FitsContainer_ScalesToFitAndReportsFinalSize()
     {
         var packer = new ImagePacker();
-        var img = Img(100, 100);
+        FakeImage img = Img(100, 100);
 
         // Container 1000x1000, no margin: one 100x100 image can grow to the high cap (min(10, 10, 10)=10).
-        var (scale, result) = Pack(packer, Coll(img), 1000, 1000, margin: 0);
+        (double scale, PackingResult? result) = Pack(packer, Coll(img), 1000, 1000, margin: 0);
 
         scale.Should().BeApproximately(10.0, 0.01); // high cap is 10.0
         img.ImageWidth.Should().BeApproximately(100 * scale, 1e-6);
@@ -161,11 +161,11 @@ public class ImagePackerTests
     public void SingleImage_NonSquareContainer_LimitedByTighterAxis()
     {
         var packer = new ImagePacker();
-        var img = Img(100, 50); // wide aspect
+        FakeImage img = Img(100, 50); // wide aspect
 
         // height 100, width 1000, no margin. effectiveH=50 -> high<=100/50=2; effectiveW=100 -> high<=1000/100=10.
         // Tighter axis (height) caps scale at 2.0.
-        var (scale, _) = Pack(packer, Coll(img), availableHeight: 100, availableWidth: 1000, margin: 0);
+        (double scale, PackingResult _) = Pack(packer, Coll(img), availableHeight: 100, availableWidth: 1000, margin: 0);
 
         scale.Should().BeApproximately(2.0, 0.01);
     }
@@ -176,11 +176,11 @@ public class ImagePackerTests
     public void OversizedByMargin_CannotPack_CollapsesToZeroScale()
     {
         var packer = new ImagePacker();
-        var img = Img(10, 10);
+        FakeImage img = Img(10, 10);
 
         // Margin alone (2*600 = 1200) exceeds the 1000-wide container regardless of scale,
         // so CanPackAll never succeeds and the search collapses low to 0.
-        var (scale, _) = Pack(packer, Coll(img), availableHeight: 1000, availableWidth: 1000, margin: 600);
+        (double scale, PackingResult _) = Pack(packer, Coll(img), availableHeight: 1000, availableWidth: 1000, margin: 600);
 
         scale.Should().Be(0.0);
         img.ImageWidth.Should().Be(0);
@@ -195,14 +195,14 @@ public class ImagePackerTests
         var packer = new ImagePacker();
         // Many 100x100 images in a small container; capping the count to 1 lets the single
         // considered image scale large, whereas considering all of them would force a tiny scale.
-        var images = Coll(Enumerable.Range(0, 20).Select(_ => (IHasMugshotImage)Img(100, 100)).ToArray());
+        ObservableCollection<IHasMugshotImage> images = Coll(Enumerable.Range(0, 20).Select(_ => (IHasMugshotImage)Img(100, 100)).ToArray());
 
-        var (scaleCapped, _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 1);
+        (double scaleCapped, PackingResult _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 1);
 
         // One 100x100 in 250x250 -> scale 2.5 (min(10, 2.5, 2.5)).
         scaleCapped.Should().BeApproximately(2.5, 0.01);
 
-        var (scaleAll, _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 50);
+        (double scaleAll, PackingResult _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 50);
         scaleAll.Should().BeLessThan(scaleCapped, "packing all 20 images into the same box forces a smaller scale");
     }
 
@@ -213,8 +213,8 @@ public class ImagePackerTests
     {
         var packer = new ImagePacker();
 
-        var (noMargin, _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 0);
-        var (withMargin, _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 50);
+        (double noMargin, PackingResult _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 0);
+        (double withMargin, PackingResult _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 50);
 
         // effective dim grows from 100 to 200, halving the cap from 3.0 to 1.5.
         noMargin.Should().BeApproximately(3.0, 0.01);
@@ -263,7 +263,7 @@ public class ImagePackerTests
 
         // No dimensions: high stays 10.0, CanPackAll over an empty list is vacuously true,
         // so the search converges up to the cap.
-        var scale = Reflect.Invoke<double>(packer, "CalculatePackerScale",
+        double scale = Reflect.Invoke<double>(packer, "CalculatePackerScale",
             dims, 1000.0, 1000.0, 0, CancellationToken.None);
 
         scale.Should().BeApproximately(10.0, 0.01);
@@ -275,7 +275,7 @@ public class ImagePackerTests
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)> { (100, 100) };
 
-        var scale = Reflect.Invoke<double>(packer, "CalculatePackerScale",
+        double scale = Reflect.Invoke<double>(packer, "CalculatePackerScale",
             dims, 400.0, 400.0, 0, CancellationToken.None);
 
         // 100 -> fits 400 at scale 4.0.
@@ -306,7 +306,7 @@ public class ImagePackerTests
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)>();
 
-        var ok = Reflect.Invoke<bool>(packer, "CanPackAll",
+        bool ok = Reflect.Invoke<bool>(packer, "CanPackAll",
             dims, 1.0, 100.0, 100.0, 0, CancellationToken.None);
 
         ok.Should().BeTrue();
@@ -319,7 +319,7 @@ public class ImagePackerTests
         var dims = new List<(double Width, double Height)> { (50, 50) };
 
         // 50*1 + 0 margin = 50 <= 100 on both axes.
-        var ok = Reflect.Invoke<bool>(packer, "CanPackAll",
+        bool ok = Reflect.Invoke<bool>(packer, "CanPackAll",
             dims, 1.0, 100.0, 100.0, 0, CancellationToken.None);
 
         ok.Should().BeTrue();
@@ -332,7 +332,7 @@ public class ImagePackerTests
         var dims = new List<(double Width, double Height)> { (200, 50) };
 
         // itemW = 200 > container width 100 -> immediately false.
-        var ok = Reflect.Invoke<bool>(packer, "CanPackAll",
+        bool ok = Reflect.Invoke<bool>(packer, "CanPackAll",
             dims, 1.0, 100.0, 100.0, 0, CancellationToken.None);
 
         ok.Should().BeFalse();
@@ -346,12 +346,12 @@ public class ImagePackerTests
         var dims = new List<(double Width, double Height)> { (40, 40), (40, 40), (40, 40) };
 
         // Container 100x100: rows hold 2 tiles (height 40 each). Third wraps to row 2 (y 40..80) -> fits.
-        var fits = Reflect.Invoke<bool>(packer, "CanPackAll",
+        bool fits = Reflect.Invoke<bool>(packer, "CanPackAll",
             dims, 1.0, 100.0, 100.0, 0, CancellationToken.None);
         fits.Should().BeTrue();
 
         // Same tiles in a 100x60 container: second row would land at y=40..80 > 60 -> cannot pack.
-        var tooShort = Reflect.Invoke<bool>(packer, "CanPackAll",
+        bool tooShort = Reflect.Invoke<bool>(packer, "CanPackAll",
             dims, 1.0, 100.0, 60.0, 0, CancellationToken.None);
         tooShort.Should().BeFalse();
     }
@@ -363,7 +363,7 @@ public class ImagePackerTests
         var dims = new List<(double Width, double Height)> { (80, 80) };
 
         // 80 + 2*15 = 110 > 100 width -> false once margin is added.
-        var ok = Reflect.Invoke<bool>(packer, "CanPackAll",
+        bool ok = Reflect.Invoke<bool>(packer, "CanPackAll",
             dims, 1.0, 100.0, 100.0, 15, CancellationToken.None);
 
         ok.Should().BeFalse();
@@ -376,7 +376,7 @@ public class ImagePackerTests
     [InlineData("")]
     public void GetImageDimensions_NullOrEmptyPath_ReturnsZeros(string? path)
     {
-        var dims = ImagePacker.GetImageDimensions(path!);
+        (int PixelWidth, int PixelHeight, double DipWidth, double DipHeight) dims = ImagePacker.GetImageDimensions(path!);
         dims.Should().Be((0, 0, 0.0, 0.0));
     }
 
@@ -384,7 +384,7 @@ public class ImagePackerTests
     public void GetImageDimensions_MissingFile_ReturnsZeros()
     {
         using var tmp = new TempDir();
-        var missing = System.IO.Path.Combine(tmp.Path, "does-not-exist.png");
+        string missing = System.IO.Path.Combine(tmp.Path, "does-not-exist.png");
 
         ImagePacker.GetImageDimensions(missing).Should().Be((0, 0, 0.0, 0.0));
     }
@@ -393,7 +393,7 @@ public class ImagePackerTests
     public void GetImageDimensions_EmptyFile_ReturnsZeros()
     {
         using var tmp = new TempDir();
-        var empty = tmp.WriteText("empty.png", string.Empty); // zero-length file
+        string empty = tmp.WriteText("empty.png", string.Empty); // zero-length file
 
         ImagePacker.GetImageDimensions(empty).Should().Be((0, 0, 0.0, 0.0));
     }
@@ -403,7 +403,7 @@ public class ImagePackerTests
     {
         using var tmp = new TempDir();
         // Non-empty but not a decodable image: header parse and WIC fallback both fail -> zeros.
-        var notAnImage = tmp.WriteText("notanimage.png", "this is plain text, not a PNG");
+        string notAnImage = tmp.WriteText("notanimage.png", "this is plain text, not a PNG");
 
         ImagePacker.GetImageDimensions(notAnImage).Should().Be((0, 0, 0.0, 0.0));
     }
@@ -417,8 +417,8 @@ public class ImagePackerTests
         var results = new List<PackingResult>();
         packer.PackingCompleted += (_, e) => results.Add(e.Result);
 
-        var img = Img(100, 100);
-        var scale = packer.FitOriginalImagesToContainer(
+        FakeImage img = Img(100, 100);
+        double scale = packer.FitOriginalImagesToContainer(
             Coll(img), 1000, 1000, 0, normalizeAndCropImages: false);
 
         results.Should().ContainSingle();
@@ -450,21 +450,23 @@ public class ImagePackerTests
         const double height = 800;
         const int margin = 2;
 
-        foreach (var width in SplitterPaneWidths)
+        foreach (double width in SplitterPaneWidths)
         {
-            var images = Coll(Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384));
-            var (scale, _) = Pack(packer, images, height, width, margin);
+            ObservableCollection<IHasMugshotImage> images = Coll(Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384));
+            (double scale, PackingResult _) = Pack(packer, images, height, width, margin);
 
             // The chosen scale must genuinely fit — re-run the packer's own feasibility check.
             var dims = images.Select(i => (i.OriginalDipWidth, i.OriginalDipHeight)).ToList();
-            var fits = Reflect.Invoke<bool>(packer, "CanPackAll",
+            bool fits = Reflect.Invoke<bool>(packer, "CanPackAll",
                 dims, scale, width, height, margin, CancellationToken.None);
 
             fits.Should().BeTrue($"the packed layout must fit a {width}px pane");
 
             // And no single item may overflow the pane horizontally.
-            foreach (var img in images.Where(i => i.IsVisible))
+            foreach (IHasMugshotImage? img in images.Where(i => i.IsVisible))
+            {
                 (img.ImageWidth + 2 * margin).Should().BeLessThanOrEqualTo(width + 1e-6);
+            }
         }
     }
 
@@ -475,10 +477,10 @@ public class ImagePackerTests
         const double height = 800;
         double previousScale = -1;
 
-        foreach (var width in SplitterPaneWidths)
+        foreach (double width in SplitterPaneWidths)
         {
-            var images = Coll(Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384));
-            var (scale, _) = Pack(packer, images, height, width, margin: 2);
+            ObservableCollection<IHasMugshotImage> images = Coll(Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384));
+            (double scale, PackingResult _) = Pack(packer, images, height, width, margin: 2);
 
             // Widening the pane can only add room, so the achievable scale is monotonic.
             // Tolerance covers the binary search's 0.001 convergence epsilon.
@@ -498,15 +500,17 @@ public class ImagePackerTests
         const double height = 800;
         const double originalWidth = 550;
 
-        var images = Coll(Img(256, 384), Img(300, 300), Img(256, 384), Img(512, 512));
-        var (baseline, baselineResult) = Pack(packer, images, height, originalWidth, margin: 2);
+        ObservableCollection<IHasMugshotImage> images = Coll(Img(256, 384), Img(300, 300), Img(256, 384), Img(512, 512));
+        (double baseline, PackingResult? baselineResult) = Pack(packer, images, height, originalWidth, margin: 2);
         var baselineSizes = images.Select(i => (i.ImageWidth, i.ImageHeight)).ToList();
 
         // Drag all over the range, then come back.
-        foreach (var width in SplitterPaneWidths)
+        foreach (double width in SplitterPaneWidths)
+        {
             Pack(packer, images, height, width, margin: 2);
+        }
 
-        var (returned, returnedResult) = Pack(packer, images, height, originalWidth, margin: 2);
+        (double returned, PackingResult? returnedResult) = Pack(packer, images, height, originalWidth, margin: 2);
 
         returned.Should().Be(baseline);
         returnedResult.Should().Be(baselineResult);

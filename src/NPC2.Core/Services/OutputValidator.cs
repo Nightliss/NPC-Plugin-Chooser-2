@@ -1,4 +1,3 @@
-﻿using System.IO;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
@@ -9,8 +8,8 @@ using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC2.Core.Services.Logging;
 using NPC2.Core.Models;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
 
@@ -75,7 +74,7 @@ public class OutputValidator
         // Opt-in performance breakdown: phase timings go to the validation log, and a
         // hierarchical per-check report (aggregated across NPCs) is appended at the end.
         ContextualPerformanceTracer.Reset();
-        using var _perfCtx = ContextualPerformanceTracer.BeginContext("OutputValidator");
+        using IDisposable _perfCtx = ContextualPerformanceTracer.BeginContext("OutputValidator");
         var swPhase = System.Diagnostics.Stopwatch.StartNew();
 
         if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)
@@ -88,7 +87,7 @@ public class OutputValidator
 
         progress?.Report((0, 0, "Building untrimmed load order..."));
         log.AppendLine("Building untrimmed environment...");
-        using var env = _environmentStateProvider.TryBuildUntrimmedEnvironment(out var envError);
+        using IGameEnvironment<ISkyrimMod, ISkyrimModGetter>? env = _environmentStateProvider.TryBuildUntrimmedEnvironment(out string? envError);
         if (env == null)
         {
             result.Blocked = true;
@@ -97,9 +96,9 @@ public class OutputValidator
             return result;
         }
 
-        var linkCache = env.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache = env.LinkCache;
         var listings = env.LoadOrder.ListedOrder.ToList();
-        var dataFolder = env.DataFolderPath.Path;
+        string dataFolder = env.DataFolderPath.Path;
         AppendPerfLine(log, $"[perf] Untrimmed environment built in {swPhase.ElapsedMilliseconds} ms ({listings.Count} plugins).");
         swPhase.Restart();
 
@@ -110,7 +109,7 @@ public class OutputValidator
         string npc2IniPath = Path.Combine(skyPatcherNpcRoot, "NPC Plugin Chooser", outputModName + ".ini");
         string npc2TomlPath = Path.Combine(RecastInterface.GetOutputDir(dataFolder), outputModName + ".toml");
 
-        var gateBlock = EvaluateDeployGate(listings, npc2IniPath, npc2TomlPath, log);
+        string? gateBlock = EvaluateDeployGate(listings, npc2IniPath, npc2TomlPath, log);
         if (gateBlock != null)
         {
             result.Blocked = true;
@@ -121,7 +120,7 @@ public class OutputValidator
 
         // --- SkyPatcher index (parse all npc configs once) ---
         progress?.Report((0, 0, "Scanning SkyPatcher configs..."));
-        var skyIndex = BuildSkyPatcherIndex(skyPatcherNpcRoot, npc2IniPath, log);
+        SkyPatcherIndex skyIndex = BuildSkyPatcherIndex(skyPatcherNpcRoot, npc2IniPath, log);
         AppendPerfLine(log, $"[perf] SkyPatcher index built in {swPhase.ElapsedMilliseconds} ms.");
         swPhase.Restart();
         if (skyIndex.UnevaluableBroadFilterLineCount > 0)
@@ -137,7 +136,7 @@ public class OutputValidator
         // --- Recast index (parse all patch TOMLs once) ---
         // A third-party Recast face replaces this app's appearance at runtime whatever backend wrote it.
         progress?.Report((0, 0, "Scanning Recast patches..."));
-        var recastIndex = BuildRecastIndex(dataFolder, log);
+        RecastIndex recastIndex = BuildRecastIndex(dataFolder, log);
         AppendPerfLine(log, $"[perf] Recast index built in {swPhase.ElapsedMilliseconds} ms.");
         swPhase.Restart();
         if (recastIndex.SkippedFiles.Count > 0)
@@ -150,12 +149,12 @@ public class OutputValidator
 
         // In SkyPatcher mode, parse this app's own .ini once to map each recipient NPC to its
         // surrogate template (for the .ini-line and surrogate record/FaceGen checks).
-        var npc2IniMap = _settings.UsesSkyPatcherAppearance ? ParseNpc2SkyPatcherIni(npc2IniPath) : null;
+        Dictionary<string, Npc2SkyPatcherLine>? npc2IniMap = _settings.UsesSkyPatcherAppearance ? ParseNpc2SkyPatcherIni(npc2IniPath) : null;
 
         // --- What the last run actually patched ---
         // Read from the DEPLOYED Data folder rather than the configured output directory, so it
         // describes the output the game (and everything below) is actually seeing.
-        var lastRun = LoadDeployedRunLedger(dataFolder, log);
+        NpcToken? lastRun = LoadDeployedRunLedger(dataFolder, log);
 
         if (DescribeModeMismatch(lastRun, _settings) is { } modeMismatch)
         {
@@ -196,13 +195,17 @@ public class OutputValidator
             Release = _settings.SkyrimRelease.ToGameRelease(),
             TempDir = CreateValidationTempDir()
         };
-        if (lastRun != null) run.EditedFaceGen.UnionWith(lastRun.EditedFaceGen);
+        if (lastRun != null)
+        {
+            run.EditedFaceGen.UnionWith(lastRun.EditedFaceGen);
+        }
+
         try
         {
             for (int i = 0; i < total; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                var npcFk = npcsToValidate[i];
+                FormKey npcFk = npcsToValidate[i];
 
                 if (i % 10 == 0 || i == total - 1)
                 {
@@ -212,7 +215,9 @@ public class OutputValidator
                 try
                 {
                     using (ContextualPerformanceTracer.Trace("ValidateNpc"))
+                    {
                         ValidateNpc(npcFk, linkCache, listings, modSettingsByName, skyIndex, recastIndex, npc2IniMap, dataFolder, scopedNpcs, lastRun, run, result, log);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -260,16 +265,19 @@ public class OutputValidator
         IEnumerable<ValidationIssue> issues,
         IEnumerable<IModListingGetter<ISkyrimModGetter>> listings)
     {
-        var prefixes = Auxilliary.BuildFormIdPrefixes(listings);
+        Dictionary<ModKey, string> prefixes = Auxilliary.BuildFormIdPrefixes(listings);
         var cache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var issue in issues)
+        foreach (ValidationIssue issue in issues)
         {
-            if (string.IsNullOrEmpty(issue.NpcFormKey)) continue;
-
-            if (!cache.TryGetValue(issue.NpcFormKey, out var formId))
+            if (string.IsNullOrEmpty(issue.NpcFormKey))
             {
-                formId = FormKey.TryFactory(issue.NpcFormKey, out var fk)
+                continue;
+            }
+
+            if (!cache.TryGetValue(issue.NpcFormKey, out string? formId))
+            {
+                formId = FormKey.TryFactory(issue.NpcFormKey, out FormKey fk)
                     ? Auxilliary.FormatFormId(fk, prefixes)
                     : string.Empty;
                 cache[issue.NpcFormKey] = formId;
@@ -293,20 +301,24 @@ public class OutputValidator
     public DeployReadiness CheckDeployReadiness()
     {
         if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)
+        {
             return new DeployReadiness(false,
                 "The game environment is not valid. Resolve it on the Settings page (a valid load order and data folder are required) and try again.");
+        }
 
-        using var env = _environmentStateProvider.TryBuildUntrimmedEnvironment(out var envError);
+        using IGameEnvironment<ISkyrimMod, ISkyrimModGetter>? env = _environmentStateProvider.TryBuildUntrimmedEnvironment(out string? envError);
         if (env == null)
+        {
             return new DeployReadiness(false, "Could not build a load order to validate against:\n" + envError);
+        }
 
         var listings = env.LoadOrder.ListedOrder.ToList();
-        var dataFolder = env.DataFolderPath.Path;
+        string dataFolder = env.DataFolderPath.Path;
         string outputModName = Path.GetFileNameWithoutExtension(_environmentStateProvider.OutputPluginName ?? EnvironmentStateProvider.DefaultPluginName);
         string npc2IniPath = Path.Combine(dataFolder, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser", outputModName + ".ini");
         string npc2TomlPath = Path.Combine(RecastInterface.GetOutputDir(dataFolder), outputModName + ".toml");
 
-        var block = EvaluateDeployGate(listings, npc2IniPath, npc2TomlPath, log: null);
+        string? block = EvaluateDeployGate(listings, npc2IniPath, npc2TomlPath, log: null);
         return new DeployReadiness(block == null, block);
     }
 
@@ -327,8 +339,12 @@ public class OutputValidator
         string outputPluginFileName = _environmentStateProvider.OutputPluginFileName;
         bool outputPluginActive = listings.Any(l =>
         {
-            var desc = l.Mod?.ModHeader.Description;
-            if (desc != null && desc.Equals(Patcher.PluginDescriptionSignature, StringComparison.Ordinal)) return true;
+            string? desc = l.Mod?.ModHeader.Description;
+            if (desc != null && desc.Equals(Patcher.PluginDescriptionSignature, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
             return l.ModKey.FileName.String.Equals(outputPluginFileName, StringComparison.OrdinalIgnoreCase);
         });
         log?.AppendLine($"Output plugin '{outputPluginFileName}' active in load order: {outputPluginActive}");
@@ -371,7 +387,7 @@ public class OutputValidator
         ValidationRunResult result,
         StringBuilder log)
     {
-        if (!_settings.SelectedAppearanceMods.TryGetValue(npcFk, out var selection))
+        if (!_settings.SelectedAppearanceMods.TryGetValue(npcFk, out (string ModName, FormKey NpcFormKey) selection))
         {
             return; // Caller only passes NPCs with selections; defensive.
         }
@@ -381,7 +397,7 @@ public class OutputValidator
 
         // Resolve the recipient's conflict winner (winner-first) — for display, its EditorID, and the
         // record-mode comparison.
-        var winningCtx = linkCache.ResolveAllContexts<INpc, INpcGetter>(npcFk).FirstOrDefault();
+        IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? winningCtx = linkCache.ResolveAllContexts<INpc, INpcGetter>(npcFk).FirstOrDefault();
         INpcGetter? recipientRecord = winningCtx?.Record;
         ModKey winningModKey = winningCtx?.ModKey ?? npcFk.ModKey;
 
@@ -403,7 +419,7 @@ public class OutputValidator
             return;
         }
 
-        if (!modSettingsByName.TryGetValue(selectedModName, out var modSetting))
+        if (!modSettingsByName.TryGetValue(selectedModName, out ModSetting? modSetting))
         {
             ReportUnconfiguredMod(npcFk, displayName, selectedModName, result);
             return;
@@ -411,7 +427,9 @@ public class OutputValidator
 
         // Recast patches name the RECIPIENT, never its template, and apply in every backend.
         using (ContextualPerformanceTracer.Trace("CheckRecast"))
+        {
             CheckRecast(npcFk, displayName, selectedModName, recipientRecord, recastIndex, result);
+        }
 
         // --- Traits template --------------------------------------------------------------
         // An NPC with the Traits flag renders the TEMPLATE's appearance: the game never loads
@@ -527,20 +545,26 @@ public class OutputValidator
         else
         {
             using (ContextualPerformanceTracer.Trace("CheckRecord"))
+            {
                 CheckRecord(npcFk, displayName, selectedModName, donorFk, modSetting, winningRecord, winningModKey, listings, linkCache, result, log);
+            }
         }
 
         // Check 2: the deployed FaceGen should match the selected mod's. subjectFk is the NPC whose
         // FaceGen the game actually loads — the recipient, or its Traits template. It only leaves
         // npcFk when TryRedirectToTemplate above re-pointed it, so equality IS "no redirect".
         using (ContextualPerformanceTracer.Trace("CheckFaceGen"))
+        {
             CheckFaceGen(npcFk, subjectFk, subjectFk.Equals(npcFk), donorInheritsFace, donorFk, displayName,
                 selectedModName, modSetting, dataFolder, linkCache, run, result, log);
+        }
 
         // Check 3: any SkyPatcher mod that would override this NPC at runtime. Filters (race,
         // faction, keyword...) match on the RECIPIENT's own record, not the template's.
         using (ContextualPerformanceTracer.Trace("CheckSkyPatcher"))
+        {
             CheckSkyPatcher(npcFk, displayName, selectedModName, recipientRecord, linkCache, skyIndex, result);
+        }
     }
 
     // ----------------------------------------------------------------------------------
@@ -565,7 +589,11 @@ public class OutputValidator
     /// </summary>
     internal static string? DescribeModeMismatch(NpcToken? lastRun, Settings settings)
     {
-        if (lastRun?.PatchingMode == null) return null;
+        if (lastRun?.PatchingMode == null)
+        {
+            return null;
+        }
+
         string tokenBackend = lastRun.GetEffectiveOutputBackend() ?? nameof(OutputBackend.ESP);
         // Tokens from before RecastMode existed can only be Recast-free, so a null mode never mismatches.
         string? tokenRecastMode = string.Equals(tokenBackend, nameof(OutputBackend.Recast), StringComparison.OrdinalIgnoreCase)
@@ -626,19 +654,26 @@ public class OutputValidator
         StringBuilder log,
         ModsFolderAssetLocator? modsLocator = null)
     {
-        if (ledger == null) return;
-        if (ledger.ArchiveMasters.Count == 0 && ledger.LooseFiles.Count == 0) return;
+        if (ledger == null)
+        {
+            return;
+        }
+
+        if (ledger.ArchiveMasters.Count == 0 && ledger.LooseFiles.Count == 0)
+        {
+            return;
+        }
 
         var listed = new HashSet<ModKey>(listings.Select(l => l.ModKey));
         var enabled = new HashSet<ModKey>(listings.Where(l => l.Enabled).Select(l => l.ModKey));
         bool canAttribute = modsLocator?.IsAvailable == true;
 
-        foreach (var dep in ledger.ArchiveMasters)
+        foreach (ArchiveDependency dep in ledger.ArchiveMasters)
         {
             // Which installed mod folder(s) ship the archives: the loader plugin's
             // filename rarely matches the mod's name in the manager, so the report
             // names the folder the user would actually enable/disable.
-            var providers = canAttribute
+            List<string> providers = canAttribute
                 ? dep.Archives
                     .SelectMany(a => modsLocator!.FindArchiveProviders(a))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -703,12 +738,18 @@ public class OutputValidator
         {
             var missing = new List<string>();
             var present = new List<string>();
-            foreach (var rel in ledger.LooseFiles)
+            foreach (string rel in ledger.LooseFiles)
             {
                 try
                 {
-                    if (File.Exists(Path.Combine(dataFolder, rel))) present.Add(rel);
-                    else missing.Add(rel);
+                    if (File.Exists(Path.Combine(dataFolder, rel)))
+                    {
+                        present.Add(rel);
+                    }
+                    else
+                    {
+                        missing.Add(rel);
+                    }
                 }
                 catch
                 {
@@ -726,7 +767,7 @@ public class OutputValidator
             // still works — a hundred hair textures from one mod make one row.
             if (present.Count > 0)
             {
-                foreach (var group in GroupLooseFilesByProviders(present, modsLocator))
+                foreach ((IReadOnlyList<string> Providers, List<string> Files) group in GroupLooseFilesByProviders(present, modsLocator))
                 {
                     var groupSamples = group.Files.Take(3).ToList();
                     string issueText = group.Providers.Count > 0
@@ -753,9 +794,9 @@ public class OutputValidator
                     });
                 }
                 log.AppendLine($"OUT-OF-SCOPE ASSETS: {present.Count} loose runtime dependency(ies) still present:");
-                foreach (var rel in present)
+                foreach (string rel in present)
                 {
-                    var fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
+                    IReadOnlyList<string> fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
                     log.AppendLine($"  {rel}" +
                                    (fileProviders.Count > 0 ? $" [mods folder: {string.Join(", ", fileProviders)}]" : string.Empty));
                 }
@@ -767,11 +808,15 @@ public class OutputValidator
                 // the actionable case: that mod is installed but not active — name it.
                 var inactiveByProvider = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 int unattributed = 0;
-                foreach (var rel in missing)
+                foreach (string rel in missing)
                 {
-                    var fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
-                    if (fileProviders.Count == 0) unattributed++;
-                    foreach (var p in fileProviders)
+                    IReadOnlyList<string> fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
+                    if (fileProviders.Count == 0)
+                    {
+                        unattributed++;
+                    }
+
+                    foreach (string p in fileProviders)
                     {
                         inactiveByProvider[p] = inactiveByProvider.TryGetValue(p, out int n) ? n + 1 : 1;
                     }
@@ -784,7 +829,11 @@ public class OutputValidator
                         .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
                         .Take(4)
                         .Select(kv => $"'{kv.Key}' ({kv.Value} file(s))"));
-                    if (inactiveByProvider.Count > 4) providerSummary += $", … +{inactiveByProvider.Count - 4} more";
+                    if (inactiveByProvider.Count > 4)
+                    {
+                        providerSummary += $", … +{inactiveByProvider.Count - 4} more";
+                    }
+
                     attribution = $" The missing file(s) exist in mod folder(s) {providerSummary} in your mods " +
                                   "folder, so those mods are installed but not active — re-enable them.";
                 }
@@ -810,9 +859,9 @@ public class OutputValidator
                               "the patcher against the current setup."
                 });
                 log.AppendLine($"ASSET DEPENDENCY: {missing.Count} recorded loose file(s) no longer present:");
-                foreach (var rel in missing)
+                foreach (string rel in missing)
                 {
-                    var fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
+                    IReadOnlyList<string> fileProviders = canAttribute ? modsLocator!.FindLooseProviders(rel) : Array.Empty<string>();
                     log.AppendLine($"  {rel}" +
                                    (fileProviders.Count > 0 ? $" [inactive in mods folder: {string.Join(", ", fileProviders)}]" : string.Empty));
                 }
@@ -832,14 +881,20 @@ public class OutputValidator
         var buckets = new Dictionary<string, (IReadOnlyList<string> Providers, List<string> Files)>(
             StringComparer.OrdinalIgnoreCase);
         bool canAttribute = locator?.IsAvailable == true;
-        foreach (var rel in files)
+        foreach (string rel in files)
         {
             IReadOnlyList<string> providers = canAttribute
                 ? locator!.FindLooseProviders(rel)
                 : Array.Empty<string>();
             string key = string.Join("|", providers);
-            if (buckets.TryGetValue(key, out var bucket)) bucket.Files.Add(rel);
-            else buckets[key] = (providers, new List<string> { rel });
+            if (buckets.TryGetValue(key, out (IReadOnlyList<string> Providers, List<string> Files) bucket))
+            {
+                bucket.Files.Add(rel);
+            }
+            else
+            {
+                buckets[key] = (providers, new List<string> { rel });
+            }
         }
         return buckets.Values
             .OrderBy(b => b.Providers.Count == 0 ? 1 : 0)
@@ -849,14 +904,14 @@ public class OutputValidator
 
     private static NpcToken? LoadDeployedRunLedger(string dataFolder, StringBuilder log)
     {
-        var tokenPath = Path.Combine(dataFolder, "NPC_Token.json");
+        string tokenPath = Path.Combine(dataFolder, "NPC_Token.json");
         if (!File.Exists(tokenPath))
         {
             log.AppendLine($"No NPC_Token.json in the data folder ({tokenPath}); last-run coverage unknown.");
             return null;
         }
 
-        var token = JSONhandler<NpcToken>.LoadJSONFile(tokenPath, out bool success, out string exception);
+        NpcToken? token = JSONhandler<NpcToken>.LoadJSONFile(tokenPath, out bool success, out string exception);
         if (!success || token == null)
         {
             log.AppendLine($"Could not read NPC_Token.json: {exception}");
@@ -899,7 +954,7 @@ public class OutputValidator
     internal static LastRunCoverage ClassifyLastRunCoverage(
         FormKey npcFk, string selectedModName, NpcToken lastRun, out string? detail)
     {
-        if (lastRun.ProcessedNpcs.TryGetValue(npcFk, out var processed))
+        if (lastRun.ProcessedNpcs.TryGetValue(npcFk, out NpcAppearanceData? processed))
         {
             if (string.Equals(processed.ModName, selectedModName, StringComparison.OrdinalIgnoreCase))
             {
@@ -914,7 +969,7 @@ public class OutputValidator
         // Absent from the processed set. The skipped map names the reason when the run recorded
         // one; tokens written before that map existed simply have nothing to say, which is why
         // a missing reason is not itself treated as "covered".
-        detail = lastRun.SkippedNpcs.TryGetValue(npcFk, out var reason) ? reason : null;
+        detail = lastRun.SkippedNpcs.TryGetValue(npcFk, out string? reason) ? reason : null;
         return LastRunCoverage.NotPatched;
     }
 
@@ -942,12 +997,15 @@ public class OutputValidator
         ValidationRunResult result,
         StringBuilder log)
     {
-        var coverage = ClassifyLastRunCoverage(npcFk, selectedModName, lastRun, out var detail);
-        if (coverage == LastRunCoverage.Covered) return true;
+        LastRunCoverage coverage = ClassifyLastRunCoverage(npcFk, selectedModName, lastRun, out string? detail);
+        if (coverage == LastRunCoverage.Covered)
+        {
+            return true;
+        }
 
         if (coverage == LastRunCoverage.SelectionChanged)
         {
-            var processed = lastRun.ProcessedNpcs[npcFk];
+            NpcAppearanceData processed = lastRun.ProcessedNpcs[npcFk];
             log.AppendLine($"  STALE: last run patched this NPC with '{detail}', now selected '{selectedModName}'.");
             result.Issues.Add(new ValidationIssue
             {
@@ -1010,7 +1068,7 @@ public class OutputValidator
         ValidationRunResult result,
         StringBuilder log)
     {
-        var (templateRecord, templateModKey, chain, failure) = ResolveTraitsAppearanceSource(recipientRecord, linkCache);
+        (INpcGetter? templateRecord, ModKey templateModKey, List<FormKey>? chain, string? failure) = ResolveTraitsAppearanceSource(recipientRecord, linkCache);
         string chainText = "Template chain: " + string.Join(" -> ", chain.Prepend(npcFk));
 
         const string preamble =
@@ -1036,7 +1094,7 @@ public class OutputValidator
         FormKey templateFk = templateRecord.FormKey;
         string templateName = DescribeNpc(templateRecord);
         bool templateInReport = scopedNpcs.Contains(templateFk);
-        bool templateHasSelection = _settings.SelectedAppearanceMods.TryGetValue(templateFk, out var templateSelection)
+        bool templateHasSelection = _settings.SelectedAppearanceMods.TryGetValue(templateFk, out (string ModName, FormKey NpcFormKey) templateSelection)
                                     && !string.IsNullOrEmpty(templateSelection.ModName);
 
         // The inheritance only matters to the user when it changes what they get. If the template
@@ -1073,7 +1131,10 @@ public class OutputValidator
         }
         log.AppendLine($"  TEMPLATE -> {templateName} [{templateFk}] (inReport={templateInReport}, hasSelection={templateHasSelection}, honoured={selectionHonoured})");
 
-        if (templateInReport) return false;
+        if (templateInReport)
+        {
+            return false;
+        }
 
         subjectFk = templateFk;
         winningRecord = templateRecord;
@@ -1083,15 +1144,17 @@ public class OutputValidator
         {
             // Nothing to compare the template against, but the head-part scan needs no selection
             // and is exactly the check that would otherwise have run against the wrong .nif.
-            var (relMesh, _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
+            (string? relMesh, string _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
             string nifPath = Path.Combine(dataFolder, relMesh);
             if (File.Exists(nifPath))
             {
                 // subjectFk is the TEMPLATE here, whose FaceGen renders on this NPC — a preset in
                 // that seat keeps the full warning, so the stand-in flag is false.
                 using (ContextualPerformanceTracer.Trace("FaceGenConsistency"))
+                {
                     CheckFaceGenHeadPartConsistency(npcFk, subjectFk, subjectStandsInForNpc: false, nifPath,
                         relMesh, displayName, selectedModName, linkCache, result);
+                }
             }
             return false;
         }
@@ -1125,7 +1188,7 @@ public class OutputValidator
     /// its still-templated plugin record does not describe what the game renders.</summary>
     private static bool SkyPatcherClearsTraits(Dictionary<string, Npc2SkyPatcherLine>? npc2IniMap, FormKey npcFk) =>
         npc2IniMap != null &&
-        npc2IniMap.TryGetValue(FormKeyToSkyPatcherKey(npcFk), out var line) &&
+        npc2IniMap.TryGetValue(FormKeyToSkyPatcherKey(npcFk), out Npc2SkyPatcherLine? line) &&
         line.ClearsTraitsTemplate;
 
     /// <summary>
@@ -1142,7 +1205,7 @@ public class OutputValidator
         ValidationRunResult result,
         StringBuilder log)
     {
-        var (templateRecord, _, chain, failure) = ResolveTraitsAppearanceSource(record, linkCache);
+        (INpcGetter? templateRecord, ModKey _, List<FormKey>? chain, string? failure) = ResolveTraitsAppearanceSource(record, linkCache);
         string chainText = "Template chain: " + string.Join(" -> ", chain.Prepend(npcFk));
 
         if (templateRecord == null)
@@ -1163,7 +1226,7 @@ public class OutputValidator
         }
 
         string templateName = DescribeNpc(templateRecord);
-        bool hasSelection = _settings.SelectedAppearanceMods.TryGetValue(templateRecord.FormKey, out var templateSelection)
+        bool hasSelection = _settings.SelectedAppearanceMods.TryGetValue(templateRecord.FormKey, out (string ModName, FormKey NpcFormKey) templateSelection)
                             && !string.IsNullOrEmpty(templateSelection.ModName);
         if (hasSelection && string.Equals(templateSelection.ModName, selectedModName, StringComparison.OrdinalIgnoreCase))
         {
@@ -1231,9 +1294,12 @@ public class OutputValidator
         ValidationRunResult result,
         StringBuilder log)
     {
-        if (!Auxilliary.IsValidTemplatedNpc(surrogateRec)) return SurrogateRedirect.None;
+        if (!Auxilliary.IsValidTemplatedNpc(surrogateRec))
+        {
+            return SurrogateRedirect.None;
+        }
 
-        var (rootRec, rootModKey, chain, failure) = ResolveTraitsAppearanceSource(surrogateRec, linkCache);
+        (INpcGetter? rootRec, ModKey rootModKey, List<FormKey>? chain, string? failure) = ResolveTraitsAppearanceSource(surrogateRec, linkCache);
         string chainText = "Surrogate template chain: " + string.Join(" -> ", chain.Prepend(surrogateRec.FormKey));
 
         string preamble =
@@ -1265,7 +1331,7 @@ public class OutputValidator
         subjectFk = rootRec.FormKey;
 
         // Donor side: the mod's own version of the face that renders.
-        var donorRootFk = ResolveDonorAppearanceRoot(modSetting, subjectDonorFk, linkCache);
+        FormKey donorRootFk = ResolveDonorAppearanceRoot(modSetting, subjectDonorFk, linkCache);
         if (donorRootFk.IsNull || TryResolveSelectedSourceNpc(modSetting, donorRootFk) == null)
         {
             AddRow($"The face it shows comes from '{rootName}', but '{selectedModName}' supplies no record for that NPC, " +
@@ -1297,17 +1363,29 @@ public class OutputValidator
         var visited = new HashSet<FormKey> { donorFk };
         FormKey currentFk = donorFk;
         INpcGetter? current = TryResolveSelectedSourceNpc(modSetting, donorFk);
-        if (current == null) linkCache.TryResolve<INpcGetter>(donorFk, out current);
+        if (current == null)
+        {
+            linkCache.TryResolve<INpcGetter>(donorFk, out current);
+        }
 
         for (int depth = 0; depth < maxDepth && current != null; depth++)
         {
-            if (!Auxilliary.IsValidTemplatedNpc(current)) return currentFk;
+            if (!Auxilliary.IsValidTemplatedNpc(current))
+            {
+                return currentFk;
+            }
 
-            var nextFk = current.Template.FormKey;
-            if (!visited.Add(nextFk)) return FormKey.Null;
+            FormKey nextFk = current.Template.FormKey;
+            if (!visited.Add(nextFk))
+            {
+                return FormKey.Null;
+            }
 
-            var nextRec = TryResolveSelectedSourceNpc(modSetting, nextFk);
-            if (nextRec == null && !linkCache.TryResolve<INpcGetter>(nextFk, out nextRec)) return FormKey.Null;
+            INpcGetter? nextRec = TryResolveSelectedSourceNpc(modSetting, nextFk);
+            if (nextRec == null && !linkCache.TryResolve<INpcGetter>(nextFk, out nextRec))
+            {
+                return FormKey.Null;
+            }
 
             currentFk = nextFk;
             current = nextRec;
@@ -1338,15 +1416,19 @@ public class OutputValidator
         for (int depth = 0; depth < maxDepth; depth++)
         {
             if (!Auxilliary.IsValidTemplatedNpc(current))
+            {
                 return (current, currentModKey, chain, null);
+            }
 
-            var templateFk = current.Template.FormKey;
+            FormKey templateFk = current.Template.FormKey;
             chain.Add(templateFk);
 
             if (!visited.Add(templateFk))
+            {
                 return (null, default, chain, "its template chain loops back on itself");
+            }
 
-            var ctx = linkCache.ResolveAllContexts<INpc, INpcGetter>(templateFk).FirstOrDefault();
+            IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? ctx = linkCache.ResolveAllContexts<INpc, INpcGetter>(templateFk).FirstOrDefault();
             if (ctx == null)
             {
                 bool isLeveled = linkCache.TryResolve<ILeveledNpcGetter>(templateFk, out _);
@@ -1384,7 +1466,7 @@ public class OutputValidator
     {
         // ---- Check A: this app's own .ini must carry the visual-transfer line for this NPC ----
         string targetKey = FormKeyToSkyPatcherKey(npcFk);
-        npc2IniMap.TryGetValue(targetKey, out var iniLine);
+        npc2IniMap.TryGetValue(targetKey, out Npc2SkyPatcherLine? iniLine);
         if (iniLine == null || !iniLine.HasSurrogate)
         {
             result.Issues.Add(new ValidationIssue
@@ -1433,7 +1515,7 @@ public class OutputValidator
     {
         // ---- Check A: this app's own patch must carry a face entry for this NPC ----
         // The writer emits FormID selectors only, so the entry is keyed by the target FormKey.
-        var entry = recastIndex.Npc2File?.Faces.LastOrDefault(f => npcFk.Equals(f.Target.FormKey));
+        RecastFaceEntry? entry = recastIndex.Npc2File?.Faces.LastOrDefault(f => npcFk.Equals(f.Target.FormKey));
         if (entry?.Source.FormKey is not FormKey surrogateFk)
         {
             result.Issues.Add(new ValidationIssue
@@ -1492,10 +1574,10 @@ public class OutputValidator
         // surrogate carries the Traits flag (see RedirectSurrogateToTemplate).
         FormKey subjectFk = surrogateFk;
         FormKey subjectDonorFk = donorFk;
-        var redirect = SurrogateRedirect.None;
+        SurrogateRedirect redirect = SurrogateRedirect.None;
 
         // ---- Check B: the surrogate template's appearance must match the donor ----
-        var surrogateCtx = linkCache.ResolveAllContexts<INpc, INpcGetter>(surrogateFk).FirstOrDefault();
+        IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? surrogateCtx = linkCache.ResolveAllContexts<INpc, INpcGetter>(surrogateFk).FirstOrDefault();
         INpcGetter? surrogateRec = surrogateCtx?.Record;
         if (surrogateRec == null)
         {
@@ -1524,7 +1606,7 @@ public class OutputValidator
 
             if (redirect is SurrogateRedirect.None or SurrogateRedirect.Redirected)
             {
-                var donorRec = TryResolveSelectedSourceNpc(modSetting, subjectDonorFk);
+                INpcGetter? donorRec = TryResolveSelectedSourceNpc(modSetting, subjectDonorFk);
                 if (donorRec == null)
                 {
                     if (!modSetting.IsFaceGenOnlyEntry && !modSetting.FaceGenOnlyNpcFormKeys.Contains(subjectDonorFk))
@@ -1543,7 +1625,7 @@ public class OutputValidator
                 }
                 else
                 {
-                    var diffs = CompareAppearance(subjectRec, donorRec, linkCache, modSetting);
+                    List<string> diffs = CompareAppearance(subjectRec, donorRec, linkCache, modSetting);
                     if (diffs.Count > 0)
                     {
                         result.Issues.Add(new ValidationIssue
@@ -1574,13 +1656,15 @@ public class OutputValidator
             case SurrogateRedirect.ConsistencyOnly:
                 // No mod-side counterpart to compare against, but the head-part scan needs none.
                 // The subject is the surrogate's TEMPLATE root, so it does not stand in for npcFk.
-                var (relMesh, _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
+                (string? relMesh, string _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
                 string nifPath = Path.Combine(dataFolder, relMesh);
                 if (File.Exists(nifPath))
                 {
                     using (ContextualPerformanceTracer.Trace("FaceGenConsistency"))
+                    {
                         CheckFaceGenHeadPartConsistency(npcFk, subjectFk, subjectStandsInForNpc: false, nifPath,
                             relMesh, displayName, selectedModName, linkCache, result);
+                    }
                 }
                 break;
 
@@ -1618,10 +1702,15 @@ public class OutputValidator
         var swResolve = System.Diagnostics.Stopwatch.StartNew();
         INpcGetter? sourceRecord;
         using (ContextualPerformanceTracer.Trace("ResolveSourceNpc"))
+        {
             sourceRecord = TryResolveSelectedSourceNpc(modSetting, donorFk);
+        }
+
         long resolveMs = swResolve.ElapsedMilliseconds;
         if (resolveMs > 1000)
+        {
             log.AppendLine($"[perf] SLOW ResolveSourceNpc: {displayName} [{npcFk}] -> '{selectedModName}' (donor {donorFk}) took {resolveMs} ms.");
+        }
 
         if (sourceRecord == null)
         {
@@ -1646,10 +1735,15 @@ public class OutputValidator
         var swCompare = System.Diagnostics.Stopwatch.StartNew();
         List<string> diffs;
         using (ContextualPerformanceTracer.Trace("CompareAppearance"))
+        {
             diffs = CompareAppearance(winningRecord, sourceRecord, linkCache, modSetting);
+        }
+
         long compareMs = swCompare.ElapsedMilliseconds;
         if (compareMs > 1000)
+        {
             log.AppendLine($"[perf] SLOW CompareAppearance: {displayName} [{npcFk}] -> '{selectedModName}' took {compareMs} ms.");
+        }
 
         if (diffs.Count == 0)
         {
@@ -1697,14 +1791,17 @@ public class OutputValidator
         // grading has to follow the record it actually flattened from.
         bool isFaceGenOnly = modSetting.IsFaceGenOnlyEntry ||
                              modSetting.FaceGenOnlyNpcFormKeys.Contains(donorFk);
-        var folderPaths = modSetting.CorrespondingFolderPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase)
+        HashSet<string> folderPaths = modSetting.CorrespondingFolderPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase)
                           ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         INpcGetter? Resolve(FormKey fk) =>
             _recordHandler.ResolveNpcPreferringMod(fk, modSetting, folderPaths, isFaceGenOnly);
 
-        var donor = Resolve(donorFk);
-        if (donor == null || !Auxilliary.IsValidTemplatedNpc(donor)) return donorFk;
+        INpcGetter? donor = Resolve(donorFk);
+        if (donor == null || !Auxilliary.IsValidTemplatedNpc(donor))
+        {
+            return donorFk;
+        }
 
         donorInheritsFace = true;
 
@@ -1716,8 +1813,11 @@ public class OutputValidator
             return donorFk;
         }
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(donor, Resolve, out var terminusFk);
-        if (status != FaceGenChainStatus.Resolved || terminusFk.Equals(donorFk)) return donorFk;
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(donor, Resolve, out FormKey terminusFk);
+        if (status != FaceGenChainStatus.Resolved || terminusFk.Equals(donorFk))
+        {
+            return donorFk;
+        }
 
         log.AppendLine($"  FLATTENED donor {donorFk} -> terminus {terminusFk} (grading against the terminus)");
         return terminusFk;
@@ -1733,28 +1833,31 @@ public class OutputValidator
         // FaceGen-only "mods" (e.g. Base Game/vanilla FaceGen replacers, mugshot-only entries)
         // supply no plugin record, so there is nothing to compare the winning record against —
         // check 1 is N/A for them and the assets (check 2) carry the appearance.
-        if (modSetting.IsFaceGenOnlyEntry) return null;
+        if (modSetting.IsFaceGenOnlyEntry)
+        {
+            return null;
+        }
 
-        var donorLink = donorFk.ToLink<INpcGetter>();
-        var folders = modSetting.CorrespondingFolderPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        FormLink<INpcGetter> donorLink = donorFk.ToLink<INpcGetter>();
+        HashSet<string> folders = modSetting.CorrespondingFolderPaths?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (modSetting.NpcPluginDisambiguation != null &&
-            modSetting.NpcPluginDisambiguation.TryGetValue(donorFk, out var disambiguatedKey) &&
-            _recordHandler.TryGetRecordGetterFromMod(donorLink, disambiguatedKey, folders, RecordHandler.RecordLookupFallBack.None, out var disRec) &&
+            modSetting.NpcPluginDisambiguation.TryGetValue(donorFk, out ModKey disambiguatedKey) &&
+            _recordHandler.TryGetRecordGetterFromMod(donorLink, disambiguatedKey, folders, RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? disRec) &&
             disRec is INpcGetter disNpc)
         {
             return disNpc;
         }
 
         if (modSetting.CorrespondingModKeys != null && modSetting.CorrespondingModKeys.Any() &&
-            _recordHandler.TryGetRecordFromMods(donorLink, modSetting.CorrespondingModKeys, folders, RecordHandler.RecordLookupFallBack.None, out var modRec, reverseOrder: true) &&
+            _recordHandler.TryGetRecordFromMods(donorLink, modSetting.CorrespondingModKeys, folders, RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? modRec, reverseOrder: true) &&
             modRec is INpcGetter modNpc)
         {
             return modNpc;
         }
 
         // Unmatched donor in a real mod: fall back to the origin record so we still compare something.
-        if (_recordHandler.TryGetRecordGetterFromMod(donorLink, donorFk.ModKey, folders, RecordHandler.RecordLookupFallBack.None, out var originRec) &&
+        if (_recordHandler.TryGetRecordGetterFromMod(donorLink, donorFk.ModKey, folders, RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? originRec) &&
             originRec is INpcGetter originNpc)
         {
             return originNpc;
@@ -1797,32 +1900,49 @@ public class OutputValidator
         // off the output record — the patcher converts instead of forwarding when that record's
         // outfit field is inert, and the mode alone does not say so.
         bool excludeHair = WigHandlingRewritesHair(b, a, sourceMod, linkCache, src);
-        var antlerRemovals = AntlerRemovalHeadPartKeys(b, sourceMod, linkCache, src);
-        var aHead = HeadPartKeySet(a.HeadParts, linkCache, src, excludeHair, antlerRemovals);
-        var bHead = HeadPartKeySet(b.HeadParts, linkCache, src, excludeHair, antlerRemovals);
+        HashSet<FormKey>? antlerRemovals = AntlerRemovalHeadPartKeys(b, sourceMod, linkCache, src);
+        HashSet<string> aHead = HeadPartKeySet(a.HeadParts, linkCache, src, excludeHair, antlerRemovals);
+        HashSet<string> bHead = HeadPartKeySet(b.HeadParts, linkCache, src, excludeHair, antlerRemovals);
         if (!aHead.SetEquals(bHead))
         {
             var missing = bHead.Except(aHead).Select(StripHeadPartPrefix).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(); // expected but absent from output
             var extra = aHead.Except(bHead).Select(StripHeadPartPrefix).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();    // in output but not expected
             var parts = new List<string>();
-            if (missing.Count > 0) parts.Add("missing [" + string.Join(", ", missing) + "]");
-            if (extra.Count > 0) parts.Add("extra [" + string.Join(", ", extra) + "]");
+            if (missing.Count > 0)
+            {
+                parts.Add("missing [" + string.Join(", ", missing) + "]");
+            }
+
+            if (extra.Count > 0)
+            {
+                parts.Add("extra [" + string.Join(", ", extra) + "]");
+            }
+
             diffs.Add("HeadParts: " + string.Join("; ", parts));
         }
 
         if (Math.Abs(a.Height - b.Height) > FloatEpsilon)
+        {
             diffs.Add($"Height: expected {b.Height.ToString("0.###")}, got {a.Height.ToString("0.###")}");
+        }
+
         if (Math.Abs(a.Weight - b.Weight) > FloatEpsilon)
+        {
             diffs.Add($"Weight: expected {b.Weight.ToString("0.###")}, got {a.Weight.ToString("0.###")}");
+        }
 
         bool aFemale = a.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
         bool bFemale = b.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
         if (aFemale != bFemale)
+        {
             diffs.Add($"Gender: expected {(bFemale ? "Female" : "Male")}, got {(aFemale ? "Female" : "Male")}");
+        }
 
         int aTint = a.TintLayers?.Count ?? 0, bTint = b.TintLayers?.Count ?? 0;
         if (aTint != bTint)
+        {
             diffs.Add($"TintLayers(count): expected {bTint}, got {aTint}");
+        }
 
         return diffs;
     }
@@ -1846,15 +1966,27 @@ public class OutputValidator
     private string FormatLink<TGetter>(IFormLinkGetter<TGetter> link, ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache, SourceModRefs src)
         where TGetter : class, IMajorRecordGetter
     {
-        if (link.IsNull) return "(none)";
-        var eid = ResolveEditorId(link, linkCache, src);
+        if (link.IsNull)
+        {
+            return "(none)";
+        }
+
+        string? eid = ResolveEditorId(link, linkCache, src);
         return !string.IsNullOrEmpty(eid) ? eid : link.FormKey.ToString();
     }
 
     private static string StripHeadPartPrefix(string token)
     {
-        if (token.StartsWith("eid:", StringComparison.Ordinal)) return token.Substring(4);
-        if (token.StartsWith("fk:", StringComparison.Ordinal)) return token.Substring(3);
+        if (token.StartsWith("eid:", StringComparison.Ordinal))
+        {
+            return token.Substring(4);
+        }
+
+        if (token.StartsWith("fk:", StringComparison.Ordinal))
+        {
+            return token.Substring(3);
+        }
+
         return token;
     }
 
@@ -1878,17 +2010,30 @@ public class OutputValidator
     /// </summary>
     internal static string StripDuplicateSuffix(string? editorId, IEnumerable<ModKey> candidatePlugins)
     {
-        if (string.IsNullOrEmpty(editorId)) return editorId ?? string.Empty;
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return editorId ?? string.Empty;
+        }
 
         string best = editorId;
-        foreach (var plugin in candidatePlugins)
+        foreach (ModKey plugin in candidatePlugins)
         {
-            var suffix = "_" + plugin.FileName;
-            if (editorId.Length <= suffix.Length) continue;
-            if (!editorId.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            string suffix = "_" + plugin.FileName;
+            if (editorId.Length <= suffix.Length)
+            {
+                continue;
+            }
 
-            var stem = editorId.Substring(0, editorId.Length - suffix.Length);
-            if (stem.Length < best.Length) best = stem;
+            if (!editorId.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string stem = editorId.Substring(0, editorId.Length - suffix.Length);
+            if (stem.Length < best.Length)
+            {
+                best = stem;
+            }
         }
 
         return best;
@@ -1903,9 +2048,20 @@ public class OutputValidator
     private bool AppearanceLinkEquivalent<TGetter>(IFormLinkGetter<TGetter> a, IFormLinkGetter<TGetter> b, ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache, SourceModRefs src)
         where TGetter : class, IMajorRecordGetter
     {
-        if (a.IsNull && b.IsNull) return true;
-        if (a.IsNull != b.IsNull) return false;
-        if (a.FormKey.Equals(b.FormKey)) return true;
+        if (a.IsNull && b.IsNull)
+        {
+            return true;
+        }
+
+        if (a.IsNull != b.IsNull)
+        {
+            return false;
+        }
+
+        if (a.FormKey.Equals(b.FormKey))
+        {
+            return true;
+        }
 
         string? aEid = ResolveEditorId(a, linkCache, src);
         string? bEid = ResolveEditorId(b, linkCache, src);
@@ -1915,7 +2071,7 @@ public class OutputValidator
             // that rename is the mode working, not a mismatch. The candidates are the selected
             // mod's own plugins (two of RecordHandler's three mint sites) plus each side's own
             // defining plugin (the third).
-            var candidates = src.ModKeys.Append(a.FormKey.ModKey).Append(b.FormKey.ModKey);
+            IEnumerable<ModKey> candidates = src.ModKeys.Append(a.FormKey.ModKey).Append(b.FormKey.ModKey);
             return string.Equals(
                 StripDuplicateSuffix(aEid, candidates),
                 StripDuplicateSuffix(bEid, candidates),
@@ -1937,12 +2093,24 @@ public class OutputValidator
         HashSet<FormKey>? excludeKeys = null)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var hp in headParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in headParts)
         {
-            if (hp.IsNull) continue;
-            if (excludeKeys != null && excludeKeys.Contains(hp.FormKey)) continue;
-            if (excludeHair && IsHairHeadPart(hp, linkCache, src)) continue;
-            var eid = ResolveEditorId(hp, linkCache, src);
+            if (hp.IsNull)
+            {
+                continue;
+            }
+
+            if (excludeKeys != null && excludeKeys.Contains(hp.FormKey))
+            {
+                continue;
+            }
+
+            if (excludeHair && IsHairHeadPart(hp, linkCache, src))
+            {
+                continue;
+            }
+
+            string? eid = ResolveEditorId(hp, linkCache, src);
             // Same normalisation as AppearanceLinkEquivalent, so an "Include As New" copy of a head
             // part is the same set member as the part it was copied from. Each side is keyed
             // independently here, hence the candidates covering both the mod's plugins and this
@@ -1968,14 +2136,24 @@ public class OutputValidator
     private HashSet<FormKey>? AntlerRemovalHeadPartKeys(INpcGetter donor, ModSetting sourceMod,
         ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache, SourceModRefs src)
     {
-        if (_settings.GetEffectiveAntlerMode(sourceMod) != AntlerHandlingMode.Remove) return null;
-        var result = new HashSet<FormKey>();
-        foreach (var hp in donor.HeadParts)
+        if (_settings.GetEffectiveAntlerMode(sourceMod) != AntlerHandlingMode.Remove)
         {
-            if (hp.IsNull) continue;
-            var eid = ResolveEditorId(hp, linkCache, src);
+            return null;
+        }
+
+        var result = new HashSet<FormKey>();
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in donor.HeadParts)
+        {
+            if (hp.IsNull)
+            {
+                continue;
+            }
+
+            string? eid = ResolveEditorId(hp, linkCache, src);
             if (_settings.IsAntlerHeadPart(sourceMod, hp.FormKey, eid, donor.FormKey))
+            {
                 result.Add(hp.FormKey);
+            }
         }
         return result.Count > 0 ? result : null;
     }
@@ -1983,13 +2161,13 @@ public class OutputValidator
     private bool IsHairHeadPart(IFormLinkGetter<IHeadPartGetter> link,
         ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache, SourceModRefs src)
     {
-        if (linkCache.TryResolve<IHeadPartGetter>(link.FormKey, out var rec) && rec.Type != null)
+        if (linkCache.TryResolve<IHeadPartGetter>(link.FormKey, out IHeadPartGetter? rec) && rec.Type != null)
         {
             return rec.Type == HeadPart.TypeEnum.Hair;
         }
 
         if (_recordHandler.TryGetRecordFromMods(link, src.ModKeys, src.Folders,
-                RecordHandler.RecordLookupFallBack.Origin, out var modRec) && modRec is IHeadPartGetter hpRec)
+                RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? modRec) && modRec is IHeadPartGetter hpRec)
         {
             return hpRec.Type == HeadPart.TypeEnum.Hair;
         }
@@ -2011,9 +2189,9 @@ public class OutputValidator
         SourceModRefs src) =>
         DonorHasModeledHair(donor, link =>
             _recordHandler.TryGetRecordFromMods(link, src.ModKeys, src.Folders,
-                RecordHandler.RecordLookupFallBack.Origin, out var modRec) && modRec is IHeadPartGetter scoped
+                RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? modRec) && modRec is IHeadPartGetter scoped
                 ? scoped
-                : linkCache.TryResolve<IHeadPartGetter>(link.FormKey, out var winner)
+                : linkCache.TryResolve<IHeadPartGetter>(link.FormKey, out IHeadPartGetter? winner)
                     ? winner
                     : null);
 
@@ -2021,20 +2199,45 @@ public class OutputValidator
     internal static bool DonorHasModeledHair(INpcGetter donor,
         Func<IFormLinkGetter<IHeadPartGetter>, IHeadPartGetter?> resolveHeadPart)
     {
-        if (donor.HeadParts == null) return false;
-
-        foreach (var hpLink in donor.HeadParts)
+        if (donor.HeadParts == null)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = resolveHeadPart(hpLink);
-            if (hpRec?.Type != HeadPart.TypeEnum.Hair) continue;
-            if (FaceGenConsistencyAnalyzer.BearsBakedGeometry(hpRec)) return true;
+            return false;
+        }
 
-            if (hpRec.ExtraParts == null) continue;
-            foreach (var extraLink in hpRec.ExtraParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in donor.HeadParts)
+        {
+            if (hpLink == null || hpLink.IsNull)
             {
-                if (extraLink == null || extraLink.IsNull) continue;
-                if (FaceGenConsistencyAnalyzer.BearsBakedGeometry(resolveHeadPart(extraLink))) return true;
+                continue;
+            }
+
+            IHeadPartGetter? hpRec = resolveHeadPart(hpLink);
+            if (hpRec?.Type != HeadPart.TypeEnum.Hair)
+            {
+                continue;
+            }
+
+            if (FaceGenConsistencyAnalyzer.BearsBakedGeometry(hpRec))
+            {
+                return true;
+            }
+
+            if (hpRec.ExtraParts == null)
+            {
+                continue;
+            }
+
+            foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hpRec.ExtraParts)
+            {
+                if (extraLink == null || extraLink.IsNull)
+                {
+                    continue;
+                }
+
+                if (FaceGenConsistencyAnalyzer.BearsBakedGeometry(resolveHeadPart(extraLink)))
+                {
+                    return true;
+                }
             }
         }
 
@@ -2072,8 +2275,11 @@ public class OutputValidator
     private bool WigHandlingRewritesHair(INpcGetter donor, INpcGetter outputRecord, ModSetting sourceMod,
         ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache, SourceModRefs src)
     {
-        var wigMode = _settings.GetEffectiveWigModeForNpc(sourceMod, outputRecord);
-        if (wigMode != WigHandlingMode.ForwardToSkin && wigMode != WigHandlingMode.ConvertToHeadParts) return false;
+        WigHandlingMode wigMode = _settings.GetEffectiveWigModeForNpc(sourceMod, outputRecord);
+        if (wigMode != WigHandlingMode.ForwardToSkin && wigMode != WigHandlingMode.ConvertToHeadParts)
+        {
+            return false;
+        }
 
         // ForwardToSkin only ever REMOVES, and the collectors skip geometry-less Hair parts
         // outright — so a donor whose only Hair part is a bald placeholder keeps it and its head
@@ -2082,16 +2288,19 @@ public class OutputValidator
         // ADDS the minted wig parent whether or not the donor had hair (the WNAM source treats a
         // bald donor as legal and synthesizes the partition template instead of harvesting), so
         // the output's Hair parts differ from the donor's either way.
-        if (wigMode == WigHandlingMode.ForwardToSkin && !DonorHasModeledHair(donor, linkCache, src)) return false;
+        if (wigMode == WigHandlingMode.ForwardToSkin && !DonorHasModeledHair(donor, linkCache, src))
+        {
+            return false;
+        }
 
         // Skin-carried (WNAM) wig source.
         if (!donor.WornArmor.IsNull)
         {
             IArmorGetter? wnam =
                 _recordHandler.TryGetRecordFromMods(donor.WornArmor, src.ModKeys, src.Folders,
-                    RecordHandler.RecordLookupFallBack.Origin, out var wnamRec) && wnamRec is IArmorGetter scopedWnam
+                    RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? wnamRec) && wnamRec is IArmorGetter scopedWnam
                     ? scopedWnam
-                    : linkCache.TryResolve<IArmorGetter>(donor.WornArmor.FormKey, out var wnamWinner)
+                    : linkCache.TryResolve<IArmorGetter>(donor.WornArmor.FormKey, out IArmorGetter? wnamWinner)
                         ? wnamWinner
                         : null;
             // Shared walk. One deliberate alignment comes with it: this site used to test an
@@ -2102,10 +2311,10 @@ public class OutputValidator
             if (WigDetector.EffectiveWnamWigArmatures(
                     wnam,
                     link => _recordHandler.TryGetRecordFromMods(link, src.ModKeys, src.Folders,
-                                RecordHandler.RecordLookupFallBack.Origin, out var armaRec) &&
+                                RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? armaRec) &&
                             armaRec is IArmorAddonGetter scopedArma
                         ? scopedArma
-                        : linkCache.TryResolve<IArmorAddonGetter>(link.FormKey, out var armaWinner)
+                        : linkCache.TryResolve<IArmorAddonGetter>(link.FormKey, out IArmorAddonGetter? armaWinner)
                             ? armaWinner
                             : null,
                     arma => _settings.IsWigArmature(sourceMod, arma.FormKey, arma.EditorID, donor.FormKey),
@@ -2119,18 +2328,32 @@ public class OutputValidator
             }
         }
 
-        if (sourceMod.DetectedWigArmors.Count == 0) return false;
-        if (wigMode == WigHandlingMode.ForwardToSkin && donor.WornArmor.IsNull) return false;
-        if (donor.DefaultOutfit == null || donor.DefaultOutfit.IsNull) return false;
+        if (sourceMod.DetectedWigArmors.Count == 0)
+        {
+            return false;
+        }
+
+        if (wigMode == WigHandlingMode.ForwardToSkin && donor.WornArmor.IsNull)
+        {
+            return false;
+        }
+
+        if (donor.DefaultOutfit == null || donor.DefaultOutfit.IsNull)
+        {
+            return false;
+        }
 
         IOutfitGetter? outfit =
             _recordHandler.TryGetRecordFromMods(donor.DefaultOutfit, src.ModKeys, src.Folders,
-                RecordHandler.RecordLookupFallBack.Origin, out var modRec) && modRec is IOutfitGetter scoped
+                RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? modRec) && modRec is IOutfitGetter scoped
                 ? scoped
-                : linkCache.TryResolve<IOutfitGetter>(donor.DefaultOutfit.FormKey, out var winner)
+                : linkCache.TryResolve<IOutfitGetter>(donor.DefaultOutfit.FormKey, out IOutfitGetter? winner)
                     ? winner
                     : null;
-        if (outfit?.Items == null) return false;
+        if (outfit?.Items == null)
+        {
+            return false;
+        }
 
         return outfit.Items.Any(i => i != null && !i.IsNull && sourceMod.DetectedWigArmors.Contains(i.FormKey));
     }
@@ -2147,7 +2370,10 @@ public class OutputValidator
     private string? ResolveEditorId<TGetter>(IFormLinkGetter<TGetter> link, ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache, SourceModRefs src)
         where TGetter : class, IMajorRecordGetter
     {
-        if (link.IsNull) return null;
+        if (link.IsNull)
+        {
+            return null;
+        }
 
         // Resolve by the SPECIFIC record type, not IMajorRecordGetter. Resolving the universal base
         // forces Mutagen to build the load order's untyped/global record index (every record of every
@@ -2155,13 +2381,13 @@ public class OutputValidator
         // cost on a big load order, observed as ~9s on the first validated NPC. A typed resolve builds
         // only that type's (small) index. And since we only need the EditorID, resolve the identifier
         // rather than materializing the record (per Mutagen's overlay best practices).
-        if (linkCache.TryResolveIdentifier<TGetter>(link.FormKey, out var eid) && !string.IsNullOrEmpty(eid))
+        if (linkCache.TryResolveIdentifier<TGetter>(link.FormKey, out string? eid) && !string.IsNullOrEmpty(eid))
         {
             return eid;
         }
 
         if (_recordHandler.TryGetRecordFromMods(link, src.ModKeys, src.Folders,
-                RecordHandler.RecordLookupFallBack.Origin, out var modRec) && modRec != null && !string.IsNullOrEmpty(modRec.EditorID))
+                RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? modRec) && modRec != null && !string.IsNullOrEmpty(modRec.EditorID))
         {
             return modRec.EditorID;
         }
@@ -2171,7 +2397,7 @@ public class OutputValidator
 
     private string DescribeWinner(ModKey winningModKey, ModSetting modSetting, List<IModListingGetter<ISkyrimModGetter>> listings)
     {
-        var listing = listings.FirstOrDefault(l => l.ModKey.Equals(winningModKey));
+        IModListingGetter<ISkyrimModGetter>? listing = listings.FirstOrDefault(l => l.ModKey.Equals(winningModKey));
         bool isNpc2 = listing?.Mod?.ModHeader.Description != null &&
                       listing.Mod.ModHeader.Description.Equals(Patcher.PluginDescriptionSignature, StringComparison.Ordinal);
         if (!isNpc2 && winningModKey.FileName.String.Equals(_environmentStateProvider.OutputPluginFileName, StringComparison.OrdinalIgnoreCase))
@@ -2179,7 +2405,11 @@ public class OutputValidator
             isNpc2 = true;
         }
 
-        if (isNpc2) return $"{winningModKey.FileName} (this app's output)";
+        if (isNpc2)
+        {
+            return $"{winningModKey.FileName} (this app's output)";
+        }
+
         if (modSetting.CorrespondingModKeys != null && modSetting.CorrespondingModKeys.Contains(winningModKey))
         {
             return $"{winningModKey.FileName} (selected mod's own plugin)";
@@ -2208,8 +2438,8 @@ public class OutputValidator
         // The deployed/winning FaceGen lives under the SUBJECT's path (the recipient NPC in record
         // mode; the surrogate "_Template" NPC in SkyPatcher mode — this app always writes it loose).
         // The selected mod supplies it under the DONOR's path, loose OR packed in a BSA.
-        var (targetMeshRel, _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
-        var (donorMeshRel, _) = Auxilliary.GetFaceGenSubPathStrings(donorFk, regularized: true);
+        (string? targetMeshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(subjectFk, regularized: true);
+        (string? donorMeshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(donorFk, regularized: true);
 
         string subjectPath = Path.Combine(dataFolder, targetMeshRel);
         bool subjectExists = File.Exists(subjectPath);
@@ -2235,7 +2465,9 @@ public class OutputValidator
             if (subjectExists && sourcePath != null)
             {
                 using (ContextualPerformanceTracer.Trace("FaceGenFilesEqual"))
+                {
                     deployedMatchesSource = FilesEqual(subjectPath, sourcePath);
+                }
             }
 
             // ...unless the last run rewrote this very file on purpose (hair/antler strip, wig
@@ -2262,7 +2494,7 @@ public class OutputValidator
             // origin's record by design, or the mod's own record + mesh disagreeing.
             if (subjectExists)
             {
-                var fidelity = FaceGenConsistencyAnalyzer.DeliveryFidelity.Unknown;
+                FaceGenConsistencyAnalyzer.DeliveryFidelity fidelity = FaceGenConsistencyAnalyzer.DeliveryFidelity.Unknown;
                 if (deployedIsOurs)
                 {
                     bool faceGenOnly = modSetting.IsFaceGenOnlyEntry ||
@@ -2275,10 +2507,12 @@ public class OutputValidator
                 }
 
                 using (ContextualPerformanceTracer.Trace("FaceGenConsistency"))
+                {
                     CheckFaceGenHeadPartConsistency(npcFk, subjectFk, subjectStandsInForNpc, subjectPath,
                         targetMeshRel, displayName, selectedModName, linkCache, result, fidelity,
                         analyzeInSourceModContext: () =>
                             AnalyzeDonorInSourceModContext(donorFk, modSetting, sourcePath));
+                }
             }
 
             if (!subjectExists && sourcePath == null)
@@ -2337,7 +2571,7 @@ public class OutputValidator
                 // BSA-vs-BSA conflicts resolve by archive order (first-loaded wins, opposite of
                 // plugins/loose) — and the true order spans ini-listed vanilla archives too — so we
                 // classify honestly instead of asserting a single definitive winner.
-                var candidates = ResolveBsaFaceGenCandidates(subjectFk, targetMeshRel, linkCache, dataFolder, run);
+                List<(ModKey ModKey, string BsaPath, string TempPath)> candidates = ResolveBsaFaceGenCandidates(subjectFk, targetMeshRel, linkCache, dataFolder, run);
                 try
                 {
                     if (candidates.Count == 0)
@@ -2409,7 +2643,10 @@ public class OutputValidator
                 }
                 finally
                 {
-                    foreach (var c in candidates) TryDelete(c.TempPath);
+                    foreach ((ModKey ModKey, string BsaPath, string TempPath) c in candidates)
+                    {
+                        TryDelete(c.TempPath);
+                    }
                 }
                 return;
             }
@@ -2423,7 +2660,7 @@ public class OutputValidator
 
             // Mismatch — identify what is actually supplying the deployed file.
             // Step 2: other mods' loose FaceGen.
-            var looseCulprits = FindLooseFaceGenProviders(targetMeshRel, subjectPath, modSetting);
+            List<string> looseCulprits = FindLooseFaceGenProviders(targetMeshRel, subjectPath, modSetting);
             string winningSource;
             if (looseCulprits.Count > 0)
             {
@@ -2451,7 +2688,10 @@ public class OutputValidator
         }
         finally
         {
-            if (sourceTemp != null) TryDelete(sourceTemp);
+            if (sourceTemp != null)
+            {
+                TryDelete(sourceTemp);
+            }
         }
     }
 
@@ -2469,8 +2709,11 @@ public class OutputValidator
         string dataFolder,
         RunContext run)
     {
-        var loose = FindLooseFaceGenProviders(targetMeshRel, subjectPath, selectedMod);
-        if (loose.Count > 0) return string.Join("; ", loose);
+        List<string> loose = FindLooseFaceGenProviders(targetMeshRel, subjectPath, selectedMod);
+        if (loose.Count > 0)
+        {
+            return string.Join("; ", loose);
+        }
 
         return FindBsaFaceGenCulprit(subjectFk, targetMeshRel, subjectPath, linkCache, selectedMod, dataFolder, run)
                ?? "source not identified (no byte-identical copy among your mod folders or the BSAs of plugins providing this NPC)";
@@ -2513,12 +2756,18 @@ public class OutputValidator
     /// </summary>
     internal static bool SubjectShouldHaveOwnFaceGen(INpcGetter subject, Func<FormKey, IRaceGetter?> resolveRace)
     {
-        if (Auxilliary.IsValidTemplatedNpc(subject)) return false;
+        if (Auxilliary.IsValidTemplatedNpc(subject))
+        {
+            return false;
+        }
 
         if (!subject.Race.IsNull)
         {
-            var race = resolveRace(subject.Race.FormKey);
-            if (race != null && !race.Flags.HasFlag(Race.Flag.FaceGenHead)) return false;
+            IRaceGetter? race = resolveRace(subject.Race.FormKey);
+            if (race != null && !race.Flags.HasFlag(Race.Flag.FaceGenHead))
+            {
+                return false;
+            }
         }
 
         return subject.HeadParts != null && subject.HeadParts.Count > 0;
@@ -2536,18 +2785,18 @@ public class OutputValidator
         ValidationRunResult result,
         StringBuilder log)
     {
-        if (!linkCache.TryResolve<INpcGetter>(subjectFk, out var subjectRecord) || subjectRecord == null)
+        if (!linkCache.TryResolve<INpcGetter>(subjectFk, out INpcGetter? subjectRecord) || subjectRecord == null)
         {
             return; // Unresolvable subject is CheckRecord's business, not this check's.
         }
 
         if (!SubjectShouldHaveOwnFaceGen(subjectRecord,
-                fk => linkCache.TryResolve<IRaceGetter>(fk, out var r) ? r : null))
+                fk => linkCache.TryResolve<IRaceGetter>(fk, out IRaceGetter? r) ? r : null))
         {
             return;
         }
 
-        var candidates = ResolveBsaFaceGenCandidates(subjectFk, targetMeshRel, linkCache, dataFolder, run);
+        List<(ModKey ModKey, string BsaPath, string TempPath)> candidates = ResolveBsaFaceGenCandidates(subjectFk, targetMeshRel, linkCache, dataFolder, run);
         try
         {
             if (candidates.Count > 0)
@@ -2589,7 +2838,10 @@ public class OutputValidator
         }
         finally
         {
-            foreach (var c in candidates) TryDelete(c.TempPath);
+            foreach ((ModKey ModKey, string BsaPath, string TempPath) c in candidates)
+            {
+                TryDelete(c.TempPath);
+            }
         }
     }
 
@@ -2615,8 +2867,10 @@ public class OutputValidator
         FaceGenConsistencyAnalyzer.DeliveryFidelity fidelity = FaceGenConsistencyAnalyzer.DeliveryFidelity.Unknown,
         Func<FaceGenConsistencyAnalyzer.Result?>? analyzeInSourceModContext = null)
     {
-        if (!linkCache.TryResolve<INpcGetter>(subjectFk, out var npcGetter))
+        if (!linkCache.TryResolve<INpcGetter>(subjectFk, out INpcGetter? npcGetter))
+        {
             return;
+        }
 
         FaceGenConsistencyAnalyzer.Result analysis;
         try
@@ -2624,8 +2878,8 @@ public class OutputValidator
             // Resolve head parts + race against the live load order — exactly what the engine sees.
             analysis = _faceGenConsistency.Analyze(
                 npcGetter,
-                fk => linkCache.TryResolve<IHeadPartGetter>(fk, out var hp) ? hp : null,
-                fk => linkCache.TryResolve<IRaceGetter>(fk, out var r) ? r : null,
+                fk => linkCache.TryResolve<IHeadPartGetter>(fk, out IHeadPartGetter? hp) ? hp : null,
+                fk => linkCache.TryResolve<IRaceGetter>(fk, out IRaceGetter? r) ? r : null,
                 nifPath);
         }
         catch
@@ -2639,7 +2893,7 @@ public class OutputValidator
         // (user-observed in game, 2026-08-18), but a mod can alter the effect, so the
         // rows stay visible rather than being skipped. Mirrors the Mod Issues
         // scanner's Note demotion (cache v11).
-        bool ghostRow = linkCache.TryResolve<INpcGetter>(npcFk, out var rowNpcForGhost) &&
+        bool ghostRow = linkCache.TryResolve<INpcGetter>(npcFk, out INpcGetter? rowNpcForGhost) &&
                         NpcRenderRules.HasGhostKeyword(rowNpcForGhost);
         string ghostPrefix = ghostRow
             ? "This NPC carries the ActorTypeGhost keyword: the ghost visual effect usually hides " +
@@ -2671,7 +2925,10 @@ public class OutputValidator
             return;
         }
 
-        if (!analysis.HasMismatch) return;
+        if (!analysis.HasMismatch)
+        {
+            return;
+        }
 
         // A character-creation preset never renders as an actor: it has no placed references, and
         // the race menu builds preset faces from the record's morph data, not from FaceGen files.
@@ -2686,7 +2943,7 @@ public class OutputValidator
         // surrogate this app minted — testing subjectFk == npcFk there can never hold, which
         // silently killed the downgrade for every SkyPatcher run (all 78 came back as warnings).
         if (subjectStandsInForNpc &&
-            linkCache.TryResolve<INpcGetter>(npcFk, out var rowNpc) &&
+            linkCache.TryResolve<INpcGetter>(npcFk, out INpcGetter? rowNpc) &&
             rowNpc.Configuration.Flags.HasFlag(NpcConfiguration.Flag.IsCharGenFacePreset))
         {
             result.Issues.Add(new ValidationIssue
@@ -2708,10 +2965,10 @@ public class OutputValidator
         // Name the plugin whose NPC record is currently winning: the message's first remedy is
         // about the record conflict, and this is the single fact that tells the user whether the
         // appearance mod won it. Best-effort — a missing winner just leaves the column blank.
-        var winnerModKey = linkCache.ResolveAllContexts<INpc, INpcGetter>(subjectFk).FirstOrDefault()?.ModKey;
+        ModKey? winnerModKey = linkCache.ResolveAllContexts<INpc, INpcGetter>(subjectFk).FirstOrDefault()?.ModKey;
 
         // Cross-check the selected mod in ITS OWN context (see the parameter doc).
-        var sourceAnalysis = analyzeInSourceModContext?.Invoke();
+        FaceGenConsistencyAnalyzer.Result? sourceAnalysis = analyzeInSourceModContext?.Invoke();
         if (sourceAnalysis?.HasMismatch == true)
         {
             // The mod's own record/mesh pairing carries a mismatch by itself: an authoring
@@ -2781,36 +3038,43 @@ public class OutputValidator
     {
         // The synthetic Base Game / Creation Club entries have no "own context" distinct from
         // the load order; the VanillaOwnData fidelity path already covers them.
-        if (sourceNifPath == null || modSetting.IsAutoGenerated) return null;
+        if (sourceNifPath == null || modSetting.IsAutoGenerated)
+        {
+            return null;
+        }
+
         try
         {
             var folders = new HashSet<string>(
                 modSetting.CorrespondingFolderPaths ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
 
-            var donorLink = donorFk.ToLink<INpcGetter>();
+            FormLink<INpcGetter> donorLink = donorFk.ToLink<INpcGetter>();
             INpcGetter? donor = null;
-            if (modSetting.NpcPluginDisambiguation.TryGetValue(donorFk, out var disKey) &&
+            if (modSetting.NpcPluginDisambiguation.TryGetValue(donorFk, out ModKey disKey) &&
                 _recordHandler.TryGetRecordGetterFromMod(donorLink, disKey, folders,
-                    RecordHandler.RecordLookupFallBack.None, out var disRec) && disRec is INpcGetter pinned)
+                    RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? disRec) && disRec is INpcGetter pinned)
             {
                 donor = pinned;
             }
             else if (_recordHandler.TryGetRecordFromMods(donorLink, modSetting.CorrespondingModKeys, folders,
-                         RecordHandler.RecordLookupFallBack.Origin, out var rec, reverseOrder: true) &&
+                         RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? rec, reverseOrder: true) &&
                      rec is INpcGetter scoped)
             {
                 donor = scoped;
             }
-            if (donor == null) return null;
+            if (donor == null)
+            {
+                return null;
+            }
 
             IHeadPartGetter? ResolveHeadPart(FormKey fk) =>
                 _recordHandler.TryGetRecordFromMods(fk.ToLink<IHeadPartGetter>(), modSetting.CorrespondingModKeys,
-                    folders, RecordHandler.RecordLookupFallBack.Origin, out var r, reverseOrder: true) &&
+                    folders, RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? r, reverseOrder: true) &&
                 r is IHeadPartGetter hp ? hp : null;
 
             IRaceGetter? ResolveRace(FormKey fk) =>
                 _recordHandler.TryGetRecordFromMods(fk.ToLink<IRaceGetter>(), modSetting.CorrespondingModKeys,
-                    folders, RecordHandler.RecordLookupFallBack.Origin, out var r, reverseOrder: true) &&
+                    folders, RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? r, reverseOrder: true) &&
                 r is IRaceGetter race ? race : null;
 
             return _faceGenConsistency.Analyze(donor, ResolveHeadPart, ResolveRace, sourceNifPath);
@@ -2823,12 +3087,18 @@ public class OutputValidator
 
     private static string? FindLooseInModFolders(ModSetting modSetting, string regularizedRelPath)
     {
-        if (modSetting.CorrespondingFolderPaths == null) return null;
+        if (modSetting.CorrespondingFolderPaths == null)
+        {
+            return null;
+        }
         // Reverse so the last folder wins, matching AssetHandler's loose-file resolution.
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            var candidate = Path.Combine(modSetting.CorrespondingFolderPaths[i], regularizedRelPath);
-            if (File.Exists(candidate)) return candidate;
+            string candidate = Path.Combine(modSetting.CorrespondingFolderPaths[i], regularizedRelPath);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
         }
         return null;
     }
@@ -2841,21 +3111,31 @@ public class OutputValidator
     private List<string> FindLooseFaceGenProviders(string regularizedRelPath, string subjectPath, ModSetting selectedMod)
     {
         var matches = new List<string>();
-        var modsFolder = _settings.ModsFolder;
-        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder)) return matches;
+        string modsFolder = _settings.ModsFolder;
+        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder))
+        {
+            return matches;
+        }
 
         var selectedFolders = (selectedMod.CorrespondingFolderPaths ?? new List<string>())
             .Select(Auxilliary.NormalizeFolderForCompare)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var modDir in Directory.EnumerateDirectories(modsFolder))
+        foreach (string modDir in Directory.EnumerateDirectories(modsFolder))
         {
-            if (selectedFolders.Contains(Auxilliary.NormalizeFolderForCompare(modDir))) continue;
-            var candidate = Path.Combine(modDir, regularizedRelPath);
+            if (selectedFolders.Contains(Auxilliary.NormalizeFolderForCompare(modDir)))
+            {
+                continue;
+            }
+
+            string candidate = Path.Combine(modDir, regularizedRelPath);
             if (File.Exists(candidate) && FilesEqual(candidate, subjectPath))
             {
                 matches.Add(Path.GetFileName(modDir));
-                if (matches.Count >= 5) break; // Cap; one provider is the norm.
+                if (matches.Count >= 5)
+                {
+                    break; // Cap; one provider is the norm.
+                }
             }
         }
         return matches;
@@ -2875,7 +3155,7 @@ public class OutputValidator
         string dataFolder,
         RunContext run)
     {
-        var selectedKeys = selectedMod.CorrespondingModKeys != null
+        HashSet<ModKey> selectedKeys = selectedMod.CorrespondingModKeys != null
             ? new HashSet<ModKey>(selectedMod.CorrespondingModKeys)
             : new HashSet<ModKey>();
 
@@ -2885,17 +3165,21 @@ public class OutputValidator
             .Distinct()
             .ToList();
 
-        foreach (var modKey in candidateKeys)
+        foreach (ModKey modKey in candidateKeys)
         {
             // Through the mod manager the active plugin's BSAs are visible in the (virtual) Data folder.
             HashSet<string> bsaPaths;
             try { bsaPaths = _bsaHandler.GetBsaPathsForPluginInDir(modKey, dataFolder, run.Release); }
             catch { continue; }
 
-            foreach (var bsaPath in bsaPaths)
+            foreach (string bsaPath in bsaPaths)
             {
-                var temp = TryExtractFromBsa(bsaPath, targetMeshRel, run);
-                if (temp == null) continue;
+                string? temp = TryExtractFromBsa(bsaPath, targetMeshRel, run);
+                if (temp == null)
+                {
+                    continue;
+                }
+
                 try
                 {
                     if (FilesEqual(temp, subjectPath))
@@ -2926,16 +3210,19 @@ public class OutputValidator
             .Distinct()
             .ToList();
 
-        foreach (var modKey in candidateKeys)
+        foreach (ModKey modKey in candidateKeys)
         {
             HashSet<string> bsaPaths;
             try { bsaPaths = _bsaHandler.GetBsaPathsForPluginInDir(modKey, dataFolder, run.Release); }
             catch { continue; }
 
-            foreach (var bsaPath in bsaPaths)
+            foreach (string bsaPath in bsaPaths)
             {
-                var temp = TryExtractFromBsa(bsaPath, targetMeshRel, run);
-                if (temp != null) results.Add((modKey, bsaPath, temp));
+                string? temp = TryExtractFromBsa(bsaPath, targetMeshRel, run);
+                if (temp != null)
+                {
+                    results.Add((modKey, bsaPath, temp));
+                }
             }
         }
         return results;
@@ -2955,19 +3242,33 @@ public class OutputValidator
     /// </summary>
     private string? TryExtractSelectedModBsaFaceGen(ModSetting modSetting, string donorMeshRel, string dataFolder, RunContext run)
     {
-        if (modSetting.CorrespondingModKeys == null || modSetting.CorrespondingModKeys.Count == 0) return null;
+        if (modSetting.CorrespondingModKeys == null || modSetting.CorrespondingModKeys.Count == 0)
+        {
+            return null;
+        }
+
         var folders = new List<string>(modSetting.CorrespondingFolderPaths ?? new List<string>());
-        if (modSetting.IsAutoGenerated || folders.Count == 0) folders.Add(dataFolder);
-        if (folders.Count == 0) return null;
+        if (modSetting.IsAutoGenerated || folders.Count == 0)
+        {
+            folders.Add(dataFolder);
+        }
+
+        if (folders.Count == 0)
+        {
+            return null;
+        }
 
         Dictionary<ModKey, HashSet<string>> bsaByKey;
         try { bsaByKey = _bsaHandler.GetBsaPathsForPluginsInDirs(modSetting.CorrespondingModKeys, folders, run.Release); }
         catch { return null; }
 
-        foreach (var bsaPath in bsaByKey.Values.SelectMany(x => x).Distinct())
+        foreach (string? bsaPath in bsaByKey.Values.SelectMany(x => x).Distinct())
         {
-            var temp = TryExtractFromBsa(bsaPath, donorMeshRel, run);
-            if (temp != null) return temp;
+            string? temp = TryExtractFromBsa(bsaPath, donorMeshRel, run);
+            if (temp != null)
+            {
+                return temp;
+            }
         }
         return null;
     }
@@ -2979,17 +3280,26 @@ public class OutputValidator
     /// </summary>
     private string? TryExtractFromBsa(string bsaPath, string relPath, RunContext run)
     {
-        var index = EnsureBsaOpen(bsaPath, run);
-        if (index == null) return null;
+        HashSet<string>? index = EnsureBsaOpen(bsaPath, run);
+        if (index == null)
+        {
+            return null;
+        }
 
         string normalized = relPath.Replace('/', '\\');
-        if (!index.Contains(normalized)) return null;
+        if (!index.Contains(normalized))
+        {
+            return null;
+        }
 
         string temp = NewTempPath(run);
         try
         {
-            var (ok, _) = _bsaHandler.ExtractFileAsync(bsaPath, relPath, temp).GetAwaiter().GetResult();
-            if (ok && File.Exists(temp)) return temp;
+            (bool ok, string _) = _bsaHandler.ExtractFileAsync(bsaPath, relPath, temp).GetAwaiter().GetResult();
+            if (ok && File.Exists(temp))
+            {
+                return temp;
+            }
         }
         catch
         {
@@ -3006,19 +3316,22 @@ public class OutputValidator
     /// </summary>
     private HashSet<string>? EnsureBsaOpen(string bsaPath, RunContext run)
     {
-        if (run.BsaIndex.TryGetValue(bsaPath, out var existing)) return existing;
+        if (run.BsaIndex.TryGetValue(bsaPath, out HashSet<string>? existing))
+        {
+            return existing;
+        }
 
         HashSet<string>? index = null;
         if (File.Exists(bsaPath))
         {
             try
             {
-                var readers = _bsaHandler.OpenBsaArchiveReaders(new[] { bsaPath }, run.Release, cacheReaders: true);
-                if (readers.TryGetValue(bsaPath, out var reader) && reader != null)
+                Dictionary<string, IArchiveReader> readers = _bsaHandler.OpenBsaArchiveReaders(new[] { bsaPath }, run.Release, cacheReaders: true);
+                if (readers.TryGetValue(bsaPath, out IArchiveReader? reader) && reader != null)
                 {
                     run.OpenedBsaPaths.Add(bsaPath); // we hold one refcount; released in CleanupRun
                     index = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var f in reader.Files)
+                    foreach (IArchiveFile f in reader.Files)
                     {
                         index.Add(f.Path.Replace('/', '\\'));
                     }
@@ -3036,7 +3349,7 @@ public class OutputValidator
 
     private static string CreateValidationTempDir()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "NPC2_ValidateFaceGen_" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "NPC2_ValidateFaceGen_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         return dir;
     }
@@ -3046,7 +3359,7 @@ public class OutputValidator
 
     private static void TryDelete(string path)
     {
-        try { if (File.Exists(path)) File.Delete(path); } catch { /* best effort */ }
+        try { if (File.Exists(path)) { File.Delete(path); } } catch { /* best effort */ }
     }
 
     private void CleanupRun(RunContext run, StringBuilder log)
@@ -3107,24 +3420,34 @@ public class OutputValidator
         ValidationRunResult result)
     {
         // Exact hits: lines that name this NPC directly (filterByNpcs / EditorID).
-        var hits = skyIndex.Lookup(npcFk, npcRecord?.EditorID);
+        List<SkyPatcherHit> hits = skyIndex.Lookup(npcFk, npcRecord?.EditorID);
 
         // Broad-filter hits: lines gated only by race/faction/keyword/mod/gender/class/combat-style/voice.
         // Evaluate each against this NPC's resolved record to see whether it is actually captured.
-        foreach (var rule in skyIndex.BroadFilterRules)
+        foreach (BroadFilterRule rule in skyIndex.BroadFilterRules)
         {
-            if (rule.IsNpc2) continue; // This app never writes broad filters; defensive.
-            if (MatchesBroadFilter(rule, npcFk, npcRecord, linkCache, out var matchedBy))
+            if (rule.IsNpc2)
+            {
+                continue; // This app never writes broad filters; defensive.
+            }
+
+            if (MatchesBroadFilter(rule, npcFk, npcRecord, linkCache, out string? matchedBy))
             {
                 hits.Add(rule.ToHit(matchedBy));
             }
         }
 
-        if (hits.Count == 0) return;
-
-        foreach (var hit in hits)
+        if (hits.Count == 0)
         {
-            if (hit.IsNpc2) continue; // Don't flag this app's own ini.
+            return;
+        }
+
+        foreach (SkyPatcherHit hit in hits)
+        {
+            if (hit.IsNpc2)
+            {
+                continue; // Don't flag this app's own ini.
+            }
 
             // For broad-filter hits, spell out which filter dimension captured the NPC.
             string via = hit.MatchNote != null ? $" (captured by broad filter: {hit.MatchNote})" : string.Empty;
@@ -3213,9 +3536,12 @@ public class OutputValidator
         RecastIndex recastIndex,
         ValidationRunResult result)
     {
-        foreach (var hit in recastIndex.Lookup(npcFk, npcRecord?.EditorID))
+        foreach (RecastIndex.Hit hit in recastIndex.Lookup(npcFk, npcRecord?.EditorID))
         {
-            if (hit.IsNpc2) continue; // Don't flag this app's own patch.
+            if (hit.IsNpc2)
+            {
+                continue; // Don't flag this app's own patch.
+            }
 
             string where = $"{hit.RelPath} (priority {hit.File.Priority})";
             string fix = " Disable that patch file, or import the replacer's donor NPCs as appearance " +
@@ -3272,7 +3598,7 @@ public class OutputValidator
     {
         var index = new RecastIndex();
         string patchesDir = RecastPatchReader.GetPatchesDir(dataFolder);
-        var files = RecastPatchReader.EnumeratePatchFiles(dataFolder);
+        List<string> files = RecastPatchReader.EnumeratePatchFiles(dataFolder);
         if (files.Count == 0)
         {
             log.AppendLine("No Recast patch files found.");
@@ -3283,12 +3609,12 @@ public class OutputValidator
         string outputModName = Path.GetFileNameWithoutExtension(_environmentStateProvider.OutputPluginName ?? EnvironmentStateProvider.DefaultPluginName);
         string npc2Path = Path.Combine(npc2Dir, outputModName + ".toml");
 
-        foreach (var path in files)
+        foreach (string path in files)
         {
-            var file = RecastPatchReader.ReadFile(path);
+            RecastPatchFile file = RecastPatchReader.ReadFile(path);
             string relPath = Path.GetRelativePath(patchesDir, path);
             bool isNpc2 = path.StartsWith(npc2Dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-            foreach (var error in file.Errors)
+            foreach (string error in file.Errors)
             {
                 log.AppendLine($"Recast: {error}");
             }
@@ -3304,7 +3630,7 @@ public class OutputValidator
                 index.Npc2File = file;
             }
 
-            foreach (var entry in file.Faces)
+            foreach (RecastFaceEntry entry in file.Faces)
             {
                 index.Add(new RecastIndex.Hit(file, entry, relPath, isNpc2));
             }
@@ -3336,20 +3662,28 @@ public class OutputValidator
             Count++;
             if (hit.Entry.Target.FormKey is { } fk)
             {
-                (_byFormKey.TryGetValue(fk, out var list) ? list : _byFormKey[fk] = new()).Add(hit);
+                (_byFormKey.TryGetValue(fk, out List<Hit>? list) ? list : _byFormKey[fk] = new()).Add(hit);
             }
             else
             {
-                var editorId = hit.Entry.Target.EditorId!;
-                (_byEditorId.TryGetValue(editorId, out var list) ? list : _byEditorId[editorId] = new()).Add(hit);
+                string editorId = hit.Entry.Target.EditorId!;
+                (_byEditorId.TryGetValue(editorId, out List<Hit>? list) ? list : _byEditorId[editorId] = new()).Add(hit);
             }
         }
 
         public List<Hit> Lookup(FormKey npcFk, string? editorId)
         {
             var hits = new List<Hit>();
-            if (_byFormKey.TryGetValue(npcFk, out var byFk)) hits.AddRange(byFk);
-            if (!string.IsNullOrEmpty(editorId) && _byEditorId.TryGetValue(editorId, out var byEid)) hits.AddRange(byEid);
+            if (_byFormKey.TryGetValue(npcFk, out List<Hit>? byFk))
+            {
+                hits.AddRange(byFk);
+            }
+
+            if (!string.IsNullOrEmpty(editorId) && _byEditorId.TryGetValue(editorId, out List<Hit>? byEid))
+            {
+                hits.AddRange(byEid);
+            }
+
             return hits;
         }
     }
@@ -3376,16 +3710,23 @@ public class OutputValidator
         HashSet<FormKey>? keywordCache = null; // resolved lazily (NPC + race keywords)
         var matchedDims = new List<string>();
 
-        foreach (var clause in rule.Clauses)
+        foreach (FilterClause clause in rule.Clauses)
         {
             bool satisfies = EvaluateClause(clause, npcFk, npc, linkCache, ref keywordCache);
             if (clause.Excluded)
             {
-                if (satisfies) return false; // NPC is on this clause's exclusion set → rule skips it.
+                if (satisfies)
+                {
+                    return false; // NPC is on this clause's exclusion set → rule skips it.
+                }
             }
             else
             {
-                if (!satisfies) return false; // a required inclusion clause failed.
+                if (!satisfies)
+                {
+                    return false; // a required inclusion clause failed.
+                }
+
                 matchedDims.Add(clause.Label);
             }
         }
@@ -3428,26 +3769,37 @@ public class OutputValidator
                 return npc != null && !npc.Voice.IsNull && clause.FormKeys.Contains(npc.Voice.FormKey);
 
             case FilterDim.Gender:
-                if (npc == null) return false;
+                if (npc == null)
+                {
+                    return false;
+                }
+
                 bool female = npc.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
                 return clause.Female == female;
 
             case FilterDim.Faction:
-            {
-                if (npc == null) return false;
-                // Factions are AND-combined: the NPC must belong to every listed faction.
-                var npcFactions = npc.Factions.Select(f => f.Faction.FormKey).ToHashSet();
-                return clause.FormKeys.All(npcFactions.Contains);
-            }
+                {
+                    if (npc == null)
+                    {
+                        return false;
+                    }
+                    // Factions are AND-combined: the NPC must belong to every listed faction.
+                    var npcFactions = npc.Factions.Select(f => f.Faction.FormKey).ToHashSet();
+                    return clause.FormKeys.All(npcFactions.Contains);
+                }
 
             case FilterDim.Keyword:
-            {
-                if (npc == null) return false;
-                keywordCache ??= ResolveNpcKeywords(npc, linkCache);
-                return clause.OrWithin
-                    ? clause.FormKeys.Any(keywordCache.Contains)
-                    : clause.FormKeys.All(keywordCache.Contains);
-            }
+                {
+                    if (npc == null)
+                    {
+                        return false;
+                    }
+
+                    keywordCache ??= ResolveNpcKeywords(npc, linkCache);
+                    return clause.OrWithin
+                        ? clause.FormKeys.Any(keywordCache.Contains)
+                        : clause.FormKeys.All(keywordCache.Contains);
+                }
 
             default:
                 return false;
@@ -3461,11 +3813,17 @@ public class OutputValidator
         var set = new HashSet<FormKey>();
         if (npc.Keywords != null)
         {
-            foreach (var kw in npc.Keywords) set.Add(kw.FormKey);
+            foreach (IFormLinkGetter<IKeywordGetter> kw in npc.Keywords)
+            {
+                set.Add(kw.FormKey);
+            }
         }
-        if (!npc.Race.IsNull && linkCache.TryResolve<IRaceGetter>(npc.Race.FormKey, out var race) && race.Keywords != null)
+        if (!npc.Race.IsNull && linkCache.TryResolve<IRaceGetter>(npc.Race.FormKey, out IRaceGetter? race) && race.Keywords != null)
         {
-            foreach (var kw in race.Keywords) set.Add(kw.FormKey);
+            foreach (IFormLinkGetter<IKeywordGetter> kw in race.Keywords)
+            {
+                set.Add(kw.FormKey);
+            }
         }
         return set;
     }
@@ -3497,25 +3855,41 @@ public class OutputValidator
     private static Dictionary<string, Npc2SkyPatcherLine> ParseNpc2SkyPatcherIni(string npc2IniPath)
     {
         var map = new Dictionary<string, Npc2SkyPatcherLine>(StringComparer.OrdinalIgnoreCase);
-        if (!File.Exists(npc2IniPath)) return map;
+        if (!File.Exists(npc2IniPath))
+        {
+            return map;
+        }
 
         string[] lines;
         try { lines = File.ReadAllLines(npc2IniPath); }
         catch { return map; }
 
-        foreach (var raw in lines)
+        foreach (string raw in lines)
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith(";")) continue;
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith(";"))
+            {
+                continue;
+            }
 
             int colon = line.IndexOf(':');
-            if (colon < 0) continue;
+            if (colon < 0)
+            {
+                continue;
+            }
 
             // Filter part: filterByNPCs=<recipient>[,<recipient>...]
-            var filterParts = line.Substring(0, colon).Split('=', 2);
-            if (filterParts.Length != 2) continue;
-            var filterKey = filterParts[0].Trim().ToLowerInvariant();
-            if (filterKey != "filterbynpcs" && filterKey != "filterbynpcsformid") continue;
+            string[] filterParts = line.Substring(0, colon).Split('=', 2);
+            if (filterParts.Length != 2)
+            {
+                continue;
+            }
+
+            string filterKey = filterParts[0].Trim().ToLowerInvariant();
+            if (filterKey != "filterbynpcs" && filterKey != "filterbynpcsformid")
+            {
+                continue;
+            }
 
             // Actions part: copyVisualStyle=<surrogate>,skin=...,height=... (the surrogate FormKey
             // has no comma, so a simple per-segment scan is safe). SkyPatcherInterface.WriteIni
@@ -3524,9 +3898,9 @@ public class OutputValidator
             FormKey surrogate = default;
             bool hasSurrogate = false;
             bool clearsTraits = false;
-            foreach (var seg in line.Substring(colon + 1).Split(','))
+            foreach (string seg in line.Substring(colon + 1).Split(','))
             {
-                var trimmed = seg.Trim();
+                string trimmed = seg.Trim();
                 if (!hasSurrogate && trimmed.StartsWith("copyVisualStyle=", StringComparison.OrdinalIgnoreCase))
                 {
                     hasSurrogate = TryParseSkyPatcherFormKey(trimmed.Substring("copyVisualStyle=".Length).Trim(), out surrogate);
@@ -3549,10 +3923,13 @@ public class OutputValidator
                 RawLine = line.Length > 400 ? line.Substring(0, 400) + "..." : line
             };
 
-            foreach (var token in filterParts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (string token in filterParts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                var key = NormalizeSkyPatcherFormId(token);
-                if (key != null) map[key] = entry;
+                string? key = NormalizeSkyPatcherFormId(token);
+                if (key != null)
+                {
+                    map[key] = entry;
+                }
             }
         }
         return map;
@@ -3562,13 +3939,29 @@ public class OutputValidator
     private static bool TryParseSkyPatcherFormKey(string token, out FormKey fk)
     {
         fk = default;
-        if (string.IsNullOrWhiteSpace(token)) return false;
-        var parts = token.Split('|');
-        if (parts.Length != 2) return false;
-        var plugin = parts[0].Trim();
-        var idHex = parts[1].Trim();
-        if (plugin.Length == 0 || idHex.Length == 0) return false;
-        if (idHex.Length > 6) idHex = idHex.Substring(idHex.Length - 6);
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        string[] parts = token.Split('|');
+        if (parts.Length != 2)
+        {
+            return false;
+        }
+
+        string plugin = parts[0].Trim();
+        string idHex = parts[1].Trim();
+        if (plugin.Length == 0 || idHex.Length == 0)
+        {
+            return false;
+        }
+
+        if (idHex.Length > 6)
+        {
+            idHex = idHex.Substring(idHex.Length - 6);
+        }
+
         idHex = idHex.PadLeft(6, '0');
         try { fk = FormKey.Factory(idHex + ":" + plugin); return true; }
         catch { return false; }
@@ -3587,7 +3980,7 @@ public class OutputValidator
             return index;
         }
 
-        foreach (var iniPath in Directory.EnumerateFiles(skyPatcherNpcRoot, "*.ini", SearchOption.AllDirectories))
+        foreach (string iniPath in Directory.EnumerateFiles(skyPatcherNpcRoot, "*.ini", SearchOption.AllDirectories))
         {
             string sortKey = MakeSortKey(skyPatcherNpcRoot, iniPath);
             string relPath = Path.GetRelativePath(skyPatcherNpcRoot, iniPath);
@@ -3597,27 +3990,34 @@ public class OutputValidator
             try { lines = File.ReadAllLines(iniPath); }
             catch { continue; }
 
-            foreach (var raw in lines)
+            foreach (string raw in lines)
             {
-                var line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith(";")) continue;
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith(";"))
+                {
+                    continue;
+                }
 
                 var targets = new List<string>();
                 bool hasNpcFilter = false;
                 bool hasBroadFilter = false;
                 bool hasVisual = false;
 
-                foreach (var seg in line.Split(':'))
+                foreach (string seg in line.Split(':'))
                 {
-                    if (seg.Length == 0) continue;
-                    var eq = seg.IndexOf('=');
+                    if (seg.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    int eq = seg.IndexOf('=');
                     string key = (eq >= 0 ? seg.Substring(0, eq) : seg).Trim().ToLowerInvariant();
                     string val = eq >= 0 ? seg.Substring(eq + 1).Trim() : string.Empty;
 
                     if (key is "filterbynpcs" or "filterbynpcsformid")
                     {
                         hasNpcFilter = true;
-                        foreach (var t in val.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        foreach (string t in val.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                         {
                             targets.Add(t);
                         }
@@ -3632,7 +4032,10 @@ public class OutputValidator
                     }
                 }
 
-                if (!hasVisual) continue;
+                if (!hasVisual)
+                {
+                    continue;
+                }
 
                 if (hasNpcFilter && targets.Count > 0)
                 {
@@ -3644,12 +4047,15 @@ public class OutputValidator
                         RawLine = line.Length > 400 ? line.Substring(0, 400) + "..." : line
                     };
 
-                    foreach (var t in targets)
+                    foreach (string t in targets)
                     {
                         if (t.Contains('|'))
                         {
-                            var key = NormalizeSkyPatcherFormId(t);
-                            if (key != null) index.AddByFormKey(key, hit);
+                            string? key = NormalizeSkyPatcherFormId(t);
+                            if (key != null)
+                            {
+                                index.AddByFormKey(key, hit);
+                            }
                         }
                         else
                         {
@@ -3662,7 +4068,7 @@ public class OutputValidator
                     // Visual action gated only by broad filters (race/faction/keyword/etc.). Parse the
                     // filter criteria so we can evaluate per-NPC whether each validated NPC is captured.
                     // Lines that contain a filter we can't evaluate are counted toward the manual-review note.
-                    if (TryParseBroadFilterRule(line, relPath, sortKey, isNpc2, out var rule))
+                    if (TryParseBroadFilterRule(line, relPath, sortKey, isNpc2, out BroadFilterRule? rule))
                     {
                         index.BroadFilterRules.Add(rule);
                     }
@@ -3693,9 +4099,13 @@ public class OutputValidator
             RawLine = line.Length > 400 ? line.Substring(0, 400) + "..." : line
         };
 
-        foreach (var seg in line.Split(':'))
+        foreach (string seg in line.Split(':'))
         {
-            if (seg.Length == 0) continue;
+            if (seg.Length == 0)
+            {
+                continue;
+            }
+
             int eq = seg.IndexOf('=');
             string key = (eq >= 0 ? seg.Substring(0, eq) : seg).Trim().ToLowerInvariant();
             string val = eq >= 0 ? seg.Substring(eq + 1).Trim() : string.Empty;
@@ -3716,23 +4126,34 @@ public class OutputValidator
             var clause = new FilterClause { Excluded = excluded };
             switch (dimToken)
             {
-                case "npcs": case "npc": case "npcsformid":
+                case "npcs":
+                case "npc":
+                case "npcsformid":
                     clause.Dim = FilterDim.Npc; clause.Label = "npc"; break;
-                case "races": case "race":
+                case "races":
+                case "race":
                     clause.Dim = FilterDim.Race; clause.Label = "race"; break;
-                case "factions": case "faction":
+                case "factions":
+                case "faction":
                     clause.Dim = FilterDim.Faction; clause.Label = "faction"; break;
-                case "keywords": case "keyword":
+                case "keywords":
+                case "keyword":
                     clause.Dim = FilterDim.Keyword; clause.Label = "keyword"; clause.OrWithin = false; break;
                 case "keywordsor":
                     clause.Dim = FilterDim.Keyword; clause.Label = "keyword"; clause.OrWithin = true; break;
-                case "modnames": case "modname": case "mods": case "mod":
+                case "modnames":
+                case "modname":
+                case "mods":
+                case "mod":
                     clause.Dim = FilterDim.Mod; clause.Label = "mod"; break;
-                case "classes": case "class":
+                case "classes":
+                case "class":
                     clause.Dim = FilterDim.Class; clause.Label = "class"; break;
-                case "combatstyles": case "combatstyle":
+                case "combatstyles":
+                case "combatstyle":
                     clause.Dim = FilterDim.CombatStyle; clause.Label = "combat style"; break;
-                case "voicetypes": case "voicetype":
+                case "voicetypes":
+                case "voicetype":
                     clause.Dim = FilterDim.VoiceType; clause.Label = "voice type"; break;
                 case "gender":
                     clause.Dim = FilterDim.Gender; clause.Label = "gender"; break;
@@ -3740,7 +4161,11 @@ public class OutputValidator
                     return false; // unknown filter dimension → can't evaluate this line.
             }
 
-            if (!PopulateClauseValues(clause, val)) return false;
+            if (!PopulateClauseValues(clause, val))
+            {
+                return false;
+            }
+
             rule.Clauses.Add(clause);
         }
 
@@ -3762,19 +4187,30 @@ public class OutputValidator
             }
         }
 
-        var tokens = val.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (tokens.Length == 0) return false;
+        string[] tokens = val.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length == 0)
+        {
+            return false;
+        }
 
         if (clause.Dim == FilterDim.Mod)
         {
-            foreach (var t in tokens) clause.Names.Add(t.ToLowerInvariant());
+            foreach (string t in tokens)
+            {
+                clause.Names.Add(t.ToLowerInvariant());
+            }
+
             return clause.Names.Count > 0;
         }
 
         // All remaining dimensions are FormID-based (Plugin.esp|hexid).
-        foreach (var t in tokens)
+        foreach (string t in tokens)
         {
-            if (!TryParseSkyPatcherFormKey(t, out var fk)) return false;
+            if (!TryParseSkyPatcherFormKey(t, out FormKey fk))
+            {
+                return false;
+            }
+
             clause.FormKeys.Add(fk);
         }
         return clause.FormKeys.Count > 0;
@@ -3824,19 +4260,35 @@ public class OutputValidator
 
     private static string? NormalizeSkyPatcherFormId(string token)
     {
-        var parts = token.Split('|');
-        if (parts.Length != 2) return null;
+        string[] parts = token.Split('|');
+        if (parts.Length != 2)
+        {
+            return null;
+        }
+
         string plugin = parts[0].Trim().ToLowerInvariant();
         string id = parts[1].Trim().TrimStart('0').ToLowerInvariant();
-        if (id.Length == 0) id = "0";
-        if (plugin.Length == 0) return null;
+        if (id.Length == 0)
+        {
+            id = "0";
+        }
+
+        if (plugin.Length == 0)
+        {
+            return null;
+        }
+
         return plugin + "|" + id;
     }
 
     private static string FormKeyToSkyPatcherKey(FormKey fk)
     {
         string id = fk.ID.ToString("X").TrimStart('0').ToLowerInvariant();
-        if (id.Length == 0) id = "0";
+        if (id.Length == 0)
+        {
+            id = "0";
+        }
+
         return fk.ModKey.FileName.String.ToLowerInvariant() + "|" + id;
     }
 
@@ -3867,14 +4319,18 @@ public class OutputValidator
 
         public void AddByFormKey(string key, SkyPatcherHit hit)
         {
-            if (!_byFormKey.TryGetValue(key, out var list)) { list = new(); _byFormKey[key] = list; }
+            if (!_byFormKey.TryGetValue(key, out List<SkyPatcherHit>? list)) { list = new(); _byFormKey[key] = list; }
             list.Add(hit);
         }
 
         public void AddByEditorId(string editorId, SkyPatcherHit hit)
         {
-            if (editorId.Length == 0) return;
-            if (!_byEditorId.TryGetValue(editorId, out var list)) { list = new(); _byEditorId[editorId] = list; }
+            if (editorId.Length == 0)
+            {
+                return;
+            }
+
+            if (!_byEditorId.TryGetValue(editorId, out List<SkyPatcherHit>? list)) { list = new(); _byEditorId[editorId] = list; }
             list.Add(hit);
         }
 
@@ -3883,18 +4339,24 @@ public class OutputValidator
             var seen = new HashSet<(string, string)>();
             var results = new List<SkyPatcherHit>();
 
-            if (_byFormKey.TryGetValue(FormKeyToSkyPatcherKey(fk), out var byFk))
+            if (_byFormKey.TryGetValue(FormKeyToSkyPatcherKey(fk), out List<SkyPatcherHit>? byFk))
             {
-                foreach (var h in byFk)
+                foreach (SkyPatcherHit h in byFk)
                 {
-                    if (seen.Add((h.IniRelPath, h.RawLine))) results.Add(h);
+                    if (seen.Add((h.IniRelPath, h.RawLine)))
+                    {
+                        results.Add(h);
+                    }
                 }
             }
-            if (!string.IsNullOrEmpty(editorId) && _byEditorId.TryGetValue(editorId.ToLowerInvariant(), out var byEd))
+            if (!string.IsNullOrEmpty(editorId) && _byEditorId.TryGetValue(editorId.ToLowerInvariant(), out List<SkyPatcherHit>? byEd))
             {
-                foreach (var h in byEd)
+                foreach (SkyPatcherHit h in byEd)
                 {
-                    if (seen.Add((h.IniRelPath, h.RawLine))) results.Add(h);
+                    if (seen.Add((h.IniRelPath, h.RawLine)))
+                    {
+                        results.Add(h);
+                    }
                 }
             }
             return results;
@@ -3910,11 +4372,18 @@ public class OutputValidator
         {
             var a = new FileInfo(pathA);
             var b = new FileInfo(pathB);
-            if (!a.Exists || !b.Exists) return false;
-            if (a.Length != b.Length) return false;
+            if (!a.Exists || !b.Exists)
+            {
+                return false;
+            }
 
-            using var sa = a.OpenRead();
-            using var sb = b.OpenRead();
+            if (a.Length != b.Length)
+            {
+                return false;
+            }
+
+            using FileStream sa = a.OpenRead();
+            using FileStream sb = b.OpenRead();
             const int bufSize = 64 * 1024;
             byte[] ba = new byte[bufSize];
             byte[] bb = new byte[bufSize];
@@ -3925,12 +4394,19 @@ public class OutputValidator
                 while (offset < readA)
                 {
                     int readB = sb.Read(bb, offset, readA - offset);
-                    if (readB == 0) return false;
+                    if (readB == 0)
+                    {
+                        return false;
+                    }
+
                     offset += readB;
                 }
                 for (int i = 0; i < readA; i++)
                 {
-                    if (ba[i] != bb[i]) return false;
+                    if (ba[i] != bb[i])
+                    {
+                        return false;
+                    }
                 }
             }
             return true;
@@ -3955,12 +4431,19 @@ public class OutputValidator
     /// </summary>
     private void AppendPerfLine(StringBuilder log, string message)
     {
-        if (_settings.LogPerformance) log.AppendLine(message);
+        if (_settings.LogPerformance)
+        {
+            log.AppendLine(message);
+        }
     }
 
     private static void WriteLog(StringBuilder log, ValidationRunResult result)
     {
-        if (result.Blocked) log.AppendLine("BLOCKED: " + result.BlockReason);
+        if (result.Blocked)
+        {
+            log.AppendLine("BLOCKED: " + result.BlockReason);
+        }
+
         try
         {
             File.WriteAllText(
@@ -3983,9 +4466,12 @@ public class OutputValidator
     /// </summary>
     private static string RenderValidationHtml(StringBuilder log)
     {
-        var lines = log.ToString().Replace("\r\n", "\n").Split('\n').ToList();
+        List<string> lines = log.ToString().Replace("\r\n", "\n").Split('\n').ToList();
         // Drop the trailing empty entry the final AppendLine leaves behind.
-        if (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        if (lines.Count > 0 && lines[^1].Length == 0)
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
 
         // The banner and the two run parameters are the first lines Validate appends; lift
         // them into the document metadata before the prologue is rendered.
@@ -4019,27 +4505,31 @@ public class OutputValidator
 
         void FlushNpc()
         {
-            if (npcHeading == null) return;
+            if (npcHeading == null)
+            {
+                return;
+            }
+
             int flagged = npcRows.Count(r =>
                 r.Severity is HtmlLogSeverity.Warning or HtmlLogSeverity.Error);
-            var badgeSeverity = npcRows.Any(r => r.Severity == HtmlLogSeverity.Error)
+            HtmlLogSeverity badgeSeverity = npcRows.Any(r => r.Severity == HtmlLogSeverity.Error)
                 ? HtmlLogSeverity.Error
                 : HtmlLogSeverity.Warning;
-            var (title, headingFields) = DecomposeNpcHeading(npcHeading);
+            (string? title, List<KeyValuePair<string, string>>? headingFields) = DecomposeNpcHeading(npcHeading);
             doc.BeginSection(title,
                 badge: flagged > 0 ? flagged.ToString() : null, badgeSeverity: badgeSeverity);
             if (headingFields != null)
             {
                 doc.AddRow(HtmlLogSeverity.Muted, string.Empty, fields: headingFields);
             }
-            foreach (var (severity, text) in npcRows)
+            foreach ((HtmlLogSeverity severity, string? text) in npcRows)
             {
                 if (text.Length == 0)
                 {
                     doc.AddSpacer();
                     continue;
                 }
-                var (message, chip, fields) = DecomposeFinding(text);
+                (string? message, string? chip, List<KeyValuePair<string, string>>? fields) = DecomposeFinding(text);
                 doc.AddRow(severity, message, chip: chip, fields: fields);
             }
             doc.EndSection();
@@ -4047,7 +4537,7 @@ public class OutputValidator
             npcRows.Clear();
         }
 
-        foreach (var line in lines)
+        foreach (string? line in lines)
         {
             if (line.StartsWith("NPC ", StringComparison.Ordinal))
             {
@@ -4059,7 +4549,7 @@ public class OutputValidator
             if (npcHeading != null && (line.Length == 0 || line.StartsWith("  ", StringComparison.Ordinal)))
             {
                 string finding = line.TrimStart();
-                var severity =
+                HtmlLogSeverity severity =
                     finding.StartsWith("EXCEPTION", StringComparison.Ordinal) ? HtmlLogSeverity.Error :
                     finding.StartsWith("[perf] SLOW", StringComparison.Ordinal) ? HtmlLogSeverity.Warning :
                     finding.StartsWith("[perf]", StringComparison.Ordinal) ? HtmlLogSeverity.Muted :
@@ -4075,13 +4565,13 @@ public class OutputValidator
                 doc.AddSpacer();
                 continue;
             }
-            var topSeverity =
+            HtmlLogSeverity topSeverity =
                 line.StartsWith("BLOCKED:", StringComparison.Ordinal) ? HtmlLogSeverity.Error :
                 line.StartsWith("Done.", StringComparison.Ordinal) ? HtmlLogSeverity.Success :
                 line.StartsWith("[perf] SLOW", StringComparison.Ordinal) ? HtmlLogSeverity.Warning :
                 line.StartsWith("[perf]", StringComparison.Ordinal) ? HtmlLogSeverity.Muted :
                 HtmlLogSeverity.Info;
-            var (topMessage, topChip, topFields) = DecomposeFinding(line);
+            (string? topMessage, string? topChip, List<KeyValuePair<string, string>>? topFields) = DecomposeFinding(line);
             doc.AddRow(topSeverity, topMessage, chip: topChip, fields: topFields);
         }
 
@@ -4098,17 +4588,28 @@ public class OutputValidator
     private static (string Title, List<KeyValuePair<string, string>>? Fields) DecomposeNpcHeading(string heading)
     {
         int arrow = heading.LastIndexOf(" -> '", StringComparison.Ordinal);
-        if (arrow <= 0) return (heading, null);
+        if (arrow <= 0)
+        {
+            return (heading, null);
+        }
+
         string title = heading[..arrow];
         string rest = heading[(arrow + " -> '".Length)..];
 
         int donorSep = rest.LastIndexOf("' (donor ", StringComparison.Ordinal);
-        if (donorSep <= 0 || !rest.EndsWith(")", StringComparison.Ordinal)) return (heading, null);
+        if (donorSep <= 0 || !rest.EndsWith(")", StringComparison.Ordinal))
+        {
+            return (heading, null);
+        }
+
         string mod = rest[..donorSep];
         string tail = rest[(donorSep + "' (donor ".Length)..^1];
 
         int winnerSep = tail.LastIndexOf(", winner ", StringComparison.Ordinal);
-        if (winnerSep <= 0) return (heading, null);
+        if (winnerSep <= 0)
+        {
+            return (heading, null);
+        }
 
         return (title, new List<KeyValuePair<string, string>>
         {
@@ -4139,7 +4640,11 @@ public class OutputValidator
         else
         {
             int caps = 0;
-            while (caps < msg.Length && msg[caps] >= 'A' && msg[caps] <= 'Z') caps++;
+            while (caps < msg.Length && msg[caps] >= 'A' && msg[caps] <= 'Z')
+            {
+                caps++;
+            }
+
             if (caps >= 2 && (caps == msg.Length || msg[caps] == ' ' || msg[caps] == ':'))
             {
                 chip = msg[..caps];
@@ -4153,12 +4658,24 @@ public class OutputValidator
         while (true)
         {
             int sep = msg.LastIndexOf("; ", StringComparison.Ordinal);
-            if (sep < 0) break;
+            if (sep < 0)
+            {
+                break;
+            }
+
             string clause = msg[(sep + 2)..].TrimEnd('.');
             int eq = clause.IndexOf('=');
-            if (eq <= 0) break;
+            if (eq <= 0)
+            {
+                break;
+            }
+
             string key = clause[..eq];
-            if (key.Contains(' ') || key.Contains(':')) break;
+            if (key.Contains(' ') || key.Contains(':'))
+            {
+                break;
+            }
+
             fields.Insert(0, new KeyValuePair<string, string>(key, clause[(eq + 1)..]));
             msg = msg[..sep];
         }
@@ -4170,7 +4687,7 @@ public class OutputValidator
             if (open > 0)
             {
                 string content = msg[(open + 1)..^1];
-                if (HtmlLog.TryParseFieldList(content, out var parsed))
+                if (HtmlLog.TryParseFieldList(content, out List<KeyValuePair<string, string>>? parsed))
                 {
                     fields.InsertRange(0, parsed);
                     msg = msg[..open].TrimEnd();

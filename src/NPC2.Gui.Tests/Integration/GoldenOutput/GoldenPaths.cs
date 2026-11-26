@@ -31,7 +31,7 @@ internal static class GoldenPaths
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            var candidate = Path.Combine(dir.FullName, "TestData");
+            string candidate = Path.Combine(dir.FullName, "TestData");
             if (Directory.Exists(candidate))
             {
                 return candidate;

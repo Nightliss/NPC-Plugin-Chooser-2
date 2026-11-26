@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Reactive.Disposables;
 using System.Reflection;
@@ -59,14 +60,17 @@ public class NpcBrowseMemoryTests
     {
         var s = new Settings { SkyrimRelease = SkyrimRelease.SkyrimSE };
         if (Directory.Exists(CuratedMugshotsFolder))
+        {
             s.MugshotsFolder = CuratedMugshotsFolder;
+        }
+
         return s;
     }
 
     [Fact]
     public async Task Harness_ConstructsAndPopulatesNpcs()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _out.WriteLine("SKIP: " + skip);
             return;
@@ -89,7 +93,7 @@ public class NpcBrowseMemoryTests
     [Fact]
     public async Task BrowsingAway_DisposesPreviousNpcTiles()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _out.WriteLine("SKIP: " + skip);
             return;
@@ -101,7 +105,7 @@ public class NpcBrowseMemoryTests
             FrontendVmHarness.InstallStaMainThreadScheduler();
             using var harness = new FrontendVmHarness(env!.Provider, BuildSettings());
             await harness.DriveStartupPopulationAsync();
-            var bar = harness.NpcSelectionBar;
+            NpcSelectionBarViewModel bar = harness.NpcSelectionBar;
 
             const int browseAwayTarget = 3;
             const int maxScan = 250;
@@ -116,17 +120,24 @@ public class NpcBrowseMemoryTests
             NpcsMenuSelectionViewModel? richest = null;
             int richestCount = 0;
             int scanned = 0;
-            foreach (var npc in bar.AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npc in bar.AllNpcs)
             {
-                if (scanned++ >= maxScan) break;
-                var current = await harness.SelectAndWaitAsync(npc);
+                if (scanned++ >= maxScan)
+                {
+                    break;
+                }
+
+                ObservableCollection<NpcsMenuMugshotViewModel>? current = await harness.SelectAndWaitAsync(npc);
                 int count = current?.Count ?? 0;
                 if (count > richestCount)
                 {
                     richest = npc;
                     richestCount = count;
                 }
-                if (richestCount >= goodEnoughTiles) break;
+                if (richestCount >= goodEnoughTiles)
+                {
+                    break;
+                }
             }
 
             if (richest == null || richestCount == 0)
@@ -137,7 +148,7 @@ public class NpcBrowseMemoryTests
             }
 
             // Phase 2: go back to that NPC for a fresh tile set, then browse away from it.
-            var tiles = (await harness.SelectAndWaitAsync(richest))?.ToArray();
+            NpcsMenuMugshotViewModel[]? tiles = (await harness.SelectAndWaitAsync(richest))?.ToArray();
             if (tiles == null || tiles.Length == 0)
             {
                 _out.WriteLine("SKIP: re-selecting the richest NPC yielded no tiles.");
@@ -149,16 +160,23 @@ public class NpcBrowseMemoryTests
                 "the currently-displayed NPC's tiles must not be disposed");
 
             int browsedAway = 0;
-            foreach (var npc in bar.AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npc in bar.AllNpcs)
             {
-                if (ReferenceEquals(npc, richest)) continue;
+                if (ReferenceEquals(npc, richest))
+                {
+                    continue;
+                }
+
                 await harness.SelectAndWaitAsync(npc);
-                if (++browsedAway >= browseAwayTarget) break;
+                if (++browsedAway >= browseAwayTarget)
+                {
+                    break;
+                }
             }
 
             browsedAway.Should().BeGreaterThan(0, "the bar should hold more than one NPC to browse between");
 
-            var stillLive = tiles.Count(t => !IsTileDisposed(t));
+            int stillLive = tiles.Count(t => !IsTileDisposed(t));
             _out.WriteLine($"Richest of {scanned} scanned NPCs ('{richest.DisplayName}') had {tiles.Length} tiles; " +
                            $"after browsing {browsedAway} NPCs away, {tiles.Length - stillLive}/{tiles.Length} disposed.");
 

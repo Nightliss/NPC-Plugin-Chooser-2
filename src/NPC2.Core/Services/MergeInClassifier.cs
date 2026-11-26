@@ -1,4 +1,3 @@
-using System.IO;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 
@@ -90,10 +89,16 @@ public static class MergeInClassifier
     public static Counts CountPlugin(ISkyrimModGetter plugin, IReadOnlySet<ModKey> internalKeys)
     {
         int overrideNpcs = 0, newNpcs = 0;
-        foreach (var formKey in plugin.Npcs.FormKeys)
+        foreach (FormKey formKey in plugin.Npcs.FormKeys)
         {
-            if (internalKeys.Contains(formKey.ModKey)) newNpcs++;
-            else overrideNpcs++;
+            if (internalKeys.Contains(formKey.ModKey))
+            {
+                newNpcs++;
+            }
+            else
+            {
+                overrideNpcs++;
+            }
         }
 
         // Appearance-support records: the non-NPC members of Auxilliary.AppearanceRecordTypes.
@@ -123,14 +128,14 @@ public static class MergeInClassifier
     public static int CountSkyPatcherVisualTargets(IEnumerable<string> modFolderPaths)
     {
         var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var folder in modFolderPaths)
+        foreach (string folder in modFolderPaths)
         {
             string iniDir = Path.Combine(folder, "SKSE", "Plugins", "SkyPatcher", "npc");
-            var iniFiles = Directory.Exists(iniDir)
+            IEnumerable<string> iniFiles = Directory.Exists(iniDir)
                 ? Directory.EnumerateFiles(iniDir, "*.ini", SearchOption.AllDirectories)
                 : Enumerable.Empty<string>();
 
-            foreach (var iniFile in iniFiles)
+            foreach (string iniFile in iniFiles)
             {
                 string[] lines;
                 try
@@ -142,25 +147,35 @@ public static class MergeInClassifier
                     continue;
                 }
 
-                foreach (var line in lines)
+                foreach (string line in lines)
                 {
-                    var trimmed = line.Trim();
-                    if (!trimmed.StartsWith("filterByNpcs=", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!trimmed.Contains("copyVisualStyle=", StringComparison.OrdinalIgnoreCase)) continue;
-
-                    var filterValue = trimmed.Split(':', 2)[0].Substring("filterByNpcs=".Length);
-                    foreach (var token in filterValue.Split(','))
+                    string trimmed = line.Trim();
+                    if (!trimmed.StartsWith("filterByNpcs=", StringComparison.OrdinalIgnoreCase))
                     {
-                        var target = token.Trim();
-                        if (target.Length > 0) targets.Add(target);
+                        continue;
+                    }
+
+                    if (!trimmed.Contains("copyVisualStyle=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string filterValue = trimmed.Split(':', 2)[0].Substring("filterByNpcs=".Length);
+                    foreach (string token in filterValue.Split(','))
+                    {
+                        string target = token.Trim();
+                        if (target.Length > 0)
+                        {
+                            targets.Add(target);
+                        }
                     }
                 }
             }
 
             // Recast replacer packs are donor payloads for their targets in exactly the same way.
-            foreach (var tomlFile in RecastPatchReader.EnumeratePatchFiles(folder))
+            foreach (string tomlFile in RecastPatchReader.EnumeratePatchFiles(folder))
             {
-                foreach (var face in RecastPatchReader.ReadFile(tomlFile).Faces)
+                foreach (RecastFaceEntry face in RecastPatchReader.ReadFile(tomlFile).Faces)
                 {
                     targets.Add(face.Target.Identity);
                 }
@@ -182,11 +197,17 @@ public static class MergeInClassifier
 
         // Nothing is being replaced: the mod defines its content (item mods, followers,
         // quest mods, new-NPC variety adders with no overrides).
-        if (eff == 0) return Verdict.BaseMod;
+        if (eff == 0)
+        {
+            return Verdict.BaseMod;
+        }
 
         // Ratio test: when a mod's own new NPCs outnumber its overrides, it is a source mod
         // that happens to touch some vanilla NPCs (Lawless, DIVERSE SKYRIM), not a replacer.
-        if (skyPatcherTargets == 0 && totals.OverrideNpcs < totals.NewNpcs) return Verdict.BaseMod;
+        if (skyPatcherTargets == 0 && totals.OverrideNpcs < totals.NewNpcs)
+        {
+            return Verdict.BaseMod;
+        }
 
         // Volume guard: a mod with zero appearance-support records is a facegen-carrying
         // location/quest patch, not a replacer — it gets no small-replacer allowance.

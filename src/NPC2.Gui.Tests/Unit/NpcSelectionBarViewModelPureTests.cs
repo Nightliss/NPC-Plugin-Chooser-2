@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Windows.Media;
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
+using SkyRender;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -42,7 +41,7 @@ public class NpcSelectionBarViewModelPureTests
     /// — enough for the static metric/outlier helpers, which read nothing else.</summary>
     private static NpcsMenuMugshotViewModel Tile(long fileSizeBytes, int triangles = 0, int vertices = 0)
     {
-        var tile = Reflect.Uninitialized<NpcsMenuMugshotViewModel>();
+        NpcsMenuMugshotViewModel tile = Reflect.Uninitialized<NpcsMenuMugshotViewModel>();
         NifMeshBuilder.FaceGenStats? stats =
             new NifMeshBuilder.FaceGenStats(true, vertices, triangles, 0, fileSizeBytes);
         // Set the [Reactive] FaceGenStats backing field directly — bypassing RaiseAndSetIfChanged,
@@ -79,7 +78,7 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void NormalizeMetric_SpreadValues_ScaledToZeroToOneByMinMax()
     {
-        var t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(0), Tile(5), Tile(10) });
+        double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(0), Tile(5), Tile(10) });
         t.Should().Equal(0.0, 0.5, 1.0);
     }
 
@@ -87,28 +86,28 @@ public class NpcSelectionBarViewModelPureTests
     public void NormalizeMetric_UnsortedInput_NormalizesAgainstGlobalMinMax()
     {
         // min=2, max=10, range=8: (6-2)/8 = 0.5, (10-2)/8 = 1, (2-2)/8 = 0.
-        var t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(6), Tile(10), Tile(2) });
+        double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(6), Tile(10), Tile(2) });
         t.Should().Equal(0.5, 1.0, 0.0);
     }
 
     [Fact]
     public void NormalizeMetric_AllEqual_ReturnsHalfForEvery_ZeroRangeGuard()
     {
-        var t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(7), Tile(7), Tile(7) });
+        double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(7), Tile(7), Tile(7) });
         t.Should().Equal(0.5, 0.5, 0.5);
     }
 
     [Fact]
     public void NormalizeMetric_SingleTile_ReturnsHalf()
     {
-        var t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(123) });
+        double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(123) });
         t.Should().Equal(0.5);
     }
 
     [Fact]
     public void NormalizeMetric_EmptyList_ReturnsEmptyArray()
     {
-        var t = NormalizeBySize(new List<NpcsMenuMugshotViewModel>());
+        double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel>());
         t.Should().BeEmpty();
     }
 
@@ -120,7 +119,7 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_TZero_ReturnsLowColor()
     {
         var low = Color.FromRgb(10, 20, 30);
-        var brush = Spectrum(0.0, low, Color.FromRgb(100, 100, 100), Color.FromRgb(200, 210, 220));
+        SolidColorBrush brush = Spectrum(0.0, low, Color.FromRgb(100, 100, 100), Color.FromRgb(200, 210, 220));
         brush.Color.Should().Be(low);
     }
 
@@ -128,7 +127,7 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_THalf_ReturnsMidColorExactly()
     {
         var mid = Color.FromRgb(40, 80, 120);
-        var brush = Spectrum(0.5, Color.FromRgb(0, 0, 0), mid, Color.FromRgb(255, 255, 255));
+        SolidColorBrush brush = Spectrum(0.5, Color.FromRgb(0, 0, 0), mid, Color.FromRgb(255, 255, 255));
         brush.Color.Should().Be(mid);
     }
 
@@ -136,7 +135,7 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_TOne_ReturnsHighColor()
     {
         var high = Color.FromRgb(7, 8, 9);
-        var brush = Spectrum(1.0, Color.FromRgb(0, 0, 0), Color.FromRgb(50, 50, 50), high);
+        SolidColorBrush brush = Spectrum(1.0, Color.FromRgb(0, 0, 0), Color.FromRgb(50, 50, 50), high);
         brush.Color.Should().Be(high);
     }
 
@@ -144,7 +143,7 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_LowerQuarter_BlendsLowTowardMid()
     {
         // t=0.25 -> localT = 0.5 on the low..mid leg -> exact midpoint of the two endpoints.
-        var brush = Spectrum(0.25, Color.FromRgb(0, 0, 0), Color.FromRgb(100, 200, 40),
+        SolidColorBrush brush = Spectrum(0.25, Color.FromRgb(0, 0, 0), Color.FromRgb(100, 200, 40),
             Color.FromRgb(255, 255, 255));
         brush.Color.Should().Be(Color.FromRgb(50, 100, 20));
     }
@@ -153,7 +152,7 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_UpperQuarter_BlendsMidTowardHigh()
     {
         // t=0.75 -> localT = 0.5 on the mid..high leg -> midpoint of mid and high.
-        var brush = Spectrum(0.75, Color.FromRgb(0, 0, 0), Color.FromRgb(100, 100, 100),
+        SolidColorBrush brush = Spectrum(0.75, Color.FromRgb(0, 0, 0), Color.FromRgb(100, 100, 100),
             Color.FromRgb(200, 200, 200));
         brush.Color.Should().Be(Color.FromRgb(150, 150, 150));
     }
@@ -162,7 +161,7 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_TBelowZero_ClampsToLow()
     {
         var low = Color.FromRgb(11, 22, 33);
-        var brush = Spectrum(-5.0, low, Color.FromRgb(100, 100, 100), Color.FromRgb(200, 200, 200));
+        SolidColorBrush brush = Spectrum(-5.0, low, Color.FromRgb(100, 100, 100), Color.FromRgb(200, 200, 200));
         brush.Color.Should().Be(low);
     }
 
@@ -170,14 +169,14 @@ public class NpcSelectionBarViewModelPureTests
     public void InterpolateSpectrumColor_TAboveOne_ClampsToHigh()
     {
         var high = Color.FromRgb(44, 55, 66);
-        var brush = Spectrum(42.0, Color.FromRgb(0, 0, 0), Color.FromRgb(100, 100, 100), high);
+        SolidColorBrush brush = Spectrum(42.0, Color.FromRgb(0, 0, 0), Color.FromRgb(100, 100, 100), high);
         brush.Color.Should().Be(high);
     }
 
     [Fact]
     public void InterpolateSpectrumColor_ReturnsFrozenBrush()
     {
-        var brush = Spectrum(0.3, Colors.Black, Colors.Gray, Colors.White);
+        SolidColorBrush brush = Spectrum(0.3, Colors.Black, Colors.Gray, Colors.White);
         brush.IsFrozen.Should().BeTrue("the helper freezes the brush for cross-thread reuse");
     }
 
@@ -289,7 +288,7 @@ public class NpcSelectionBarViewModelPureTests
 
     private static ModKey? GetPluginKey(ModSettingViewModel? ms, FormKey npc)
     {
-        var bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
+        NpcSelectionBarViewModel bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
         return Reflect.Invoke<ModKey?>(bar, "GetPluginKeyForNpc", ms, npc);
     }
 
@@ -300,7 +299,7 @@ public class NpcSelectionBarViewModelPureTests
         Dictionary<FormKey, List<ModKey>>? available = null,
         IEnumerable<ModKey>? corresponding = null)
     {
-        var ms = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel ms = Reflect.Uninitialized<ModSettingViewModel>();
         Reflect.SetField(ms, "<NpcPluginDisambiguation>k__BackingField",
             disambig ?? new Dictionary<FormKey, ModKey>());
         Reflect.SetField(ms, "<AvailablePluginsForNpcs>k__BackingField",
@@ -326,7 +325,7 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void GetPluginKeyForNpc_DisambiguationEntry_WinsOverEverything()
     {
-        var ms = ModSettingWith(
+        ModSettingViewModel ms = ModSettingWith(
             disambig: new Dictionary<FormKey, ModKey> { [Npc] = Disambig },
             available: new Dictionary<FormKey, List<ModKey>> { [Npc] = new() { AvailA } },
             corresponding: new[] { Corr });
@@ -337,7 +336,7 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void GetPluginKeyForNpc_NoDisambiguation_UsesFirstAvailablePlugin()
     {
-        var ms = ModSettingWith(
+        ModSettingViewModel ms = ModSettingWith(
             available: new Dictionary<FormKey, List<ModKey>> { [Npc] = new() { AvailA, AvailB } },
             corresponding: new[] { Corr });
 
@@ -348,7 +347,7 @@ public class NpcSelectionBarViewModelPureTests
     public void GetPluginKeyForNpc_EmptyAvailableList_FallsThroughToCorrespondingModKeys()
     {
         // AvailablePluginsForNpcs has the key but an EMPTY list -> .Any() is false -> fall through.
-        var ms = ModSettingWith(
+        ModSettingViewModel ms = ModSettingWith(
             available: new Dictionary<FormKey, List<ModKey>> { [Npc] = new() },
             corresponding: new[] { Corr });
 
@@ -358,7 +357,7 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void GetPluginKeyForNpc_NoDisambigNoAvailable_UsesFirstCorrespondingModKey()
     {
-        var ms = ModSettingWith(corresponding: new[] { Corr, AvailB });
+        ModSettingViewModel ms = ModSettingWith(corresponding: new[] { Corr, AvailB });
         GetPluginKey(ms, Npc).Should().Be(Corr);
     }
 
@@ -367,7 +366,7 @@ public class NpcSelectionBarViewModelPureTests
     {
         // No disambiguation, no available entry, empty CorrespondingModKeys ->
         // FirstOrDefault() yields default(ModKey) (the null key), boxed as a non-null ModKey?.
-        var ms = ModSettingWith();
+        ModSettingViewModel ms = ModSettingWith();
         GetPluginKey(ms, Npc).Should().Be(default(ModKey));
     }
 
@@ -416,8 +415,10 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void NpcSearchType_RoundTripsThroughEnumParse()
     {
-        foreach (var v in Enum.GetValues<NpcSearchType>())
+        foreach (NpcSearchType v in Enum.GetValues<NpcSearchType>())
+        {
             Enum.Parse<NpcSearchType>(v.ToString()).Should().Be(v);
+        }
     }
 
     [Fact]
@@ -475,8 +476,10 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void ModNpcSearchType_RoundTripsThroughEnumParse()
     {
-        foreach (var v in Enum.GetValues<ModNpcSearchType>())
+        foreach (ModNpcSearchType v in Enum.GetValues<ModNpcSearchType>())
+        {
             Enum.Parse<ModNpcSearchType>(v.ToString()).Should().Be(v);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -548,8 +551,10 @@ public class NpcSelectionBarViewModelPureTests
     [Fact]
     public void TemplateFilterType_RoundTripsThroughEnumParse()
     {
-        foreach (var v in Enum.GetValues<TemplateFilterType>())
+        foreach (TemplateFilterType v in Enum.GetValues<TemplateFilterType>())
+        {
             Enum.Parse<TemplateFilterType>(v.ToString()).Should().Be(v);
+        }
     }
 
     // NOTE: SKIPPED — CheckSelectionState / CheckShareStatus / CheckTemplate / the FromPlugin

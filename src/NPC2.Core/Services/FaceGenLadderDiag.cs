@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.IO;
 using System.Text;
 
 namespace NPC2.Core.Services;
@@ -63,7 +62,11 @@ public static class FaceGenLadderDiag
 
     public static void Record(FaceGenLadderDecision decision)
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         _byNpc[decision.Inputs.TargetFormKey.ToString()] = decision;
     }
 
@@ -80,7 +83,10 @@ public static class FaceGenLadderDiag
     /// alongside its other artifacts; null writes next to the exe like the other diagnostics.</summary>
     public static string? Flush(string? outputDirectory = null)
     {
-        if (!IsEnabled || _byNpc.IsEmpty) return null;
+        if (!IsEnabled || _byNpc.IsEmpty)
+        {
+            return null;
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine("Npc,TargetFormKey,DonorFormKey,SubjectFormKey,ChainStatus,Mod,Mode,FlattenTemplateChain,Row," +
@@ -89,9 +95,9 @@ public static class FaceGenLadderDiag
                       "CompatibilityEvaluated,NifChoice,DdsChoice,ForwardOriginRecord," +
                       "PlannedAction,LegacyAction,Aborted,AbortReason,Explanation,ChainTrace");
 
-        foreach (var d in Decisions)
+        foreach (FaceGenLadderDecision d in Decisions)
         {
-            var i = d.Inputs;
+            FaceGenLadderInputs i = d.Inputs;
             sb.AppendLine(string.Join(",",
                 Csv(i.NpcIdentifier), Csv(i.TargetFormKey.ToString()), Csv(i.DonorFormKey.ToString()),
                 Csv(i.SubjectFormKey.ToString()), i.ChainStatus, Csv(i.ModName), i.Mode,
@@ -123,8 +129,16 @@ public static class FaceGenLadderDiag
 
     private static string Csv(string? field)
     {
-        if (string.IsNullOrEmpty(field)) return string.Empty;
-        if (field.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0) return field;
+        if (string.IsNullOrEmpty(field))
+        {
+            return string.Empty;
+        }
+
+        if (field.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
+        {
+            return field;
+        }
+
         return "\"" + field.Replace("\"", "\"\"") + "\"";
     }
 }

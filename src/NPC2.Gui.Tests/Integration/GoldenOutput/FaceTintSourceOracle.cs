@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
@@ -64,12 +63,12 @@ internal static class FaceTintSourceOracle
         IReadOnlyDictionary<FormKey, FormKey>? surrogateByTarget)
     {
         var verdicts = new List<Verdict>();
-        foreach (var (targetText, mod, donorText) in GoldenComboSettingsBuilder.Selections)
+        foreach ((string? targetText, string? mod, string? donorText) in GoldenComboSettingsBuilder.Selections)
         {
             var target = FormKey.Factory(targetText);
             var donor = FormKey.Factory(donorText);
 
-            var deliveredUnder = target;
+            FormKey deliveredUnder = target;
             if (surrogateByTarget != null && !surrogateByTarget.TryGetValue(target, out deliveredUnder))
             {
                 verdicts.Add(new Verdict(target, mod, donor, string.Empty, Outcome.NotDelivered,
@@ -77,8 +76,8 @@ internal static class FaceTintSourceOracle
                 continue;
             }
 
-            var freshRel = TintRelPath(deliveredUnder);
-            var freshPath = Path.Combine(outDir, freshRel.Replace('/', Path.DirectorySeparatorChar));
+            string freshRel = TintRelPath(deliveredUnder);
+            string freshPath = Path.Combine(outDir, freshRel.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(freshPath))
             {
                 verdicts.Add(new Verdict(target, mod, donor, freshRel, Outcome.NotDelivered,
@@ -86,7 +85,7 @@ internal static class FaceTintSourceOracle
                 continue;
             }
 
-            var (sourceHash, description) = ResolveSource(config, dataFolder, mod, donor);
+            (string? sourceHash, string? description) = ResolveSource(config, dataFolder, mod, donor);
             if (sourceHash == null)
             {
                 verdicts.Add(new Verdict(target, mod, donor, freshRel, Outcome.SourceUnresolved,
@@ -94,7 +93,7 @@ internal static class FaceTintSourceOracle
                 continue;
             }
 
-            var freshHash = HashFile(freshPath);
+            string freshHash = HashFile(freshPath);
             verdicts.Add(new Verdict(target, mod, donor, freshRel,
                 freshHash == sourceHash ? Outcome.Verified : Outcome.Mismatch,
                 description, freshHash, sourceHash));
@@ -108,14 +107,17 @@ internal static class FaceTintSourceOracle
     {
         // Keyed by where the mod lives as well as its name, so two configurations of one mod name
         // (the golden environment and a unit test's temp folders) never share an answer.
-        var roots = config.AppearanceMods.TryGetValue(mod, out var known) ? string.Join(";", known.Folders) : string.Empty;
-        var cacheKey = string.Join("|", dataFolder, roots, mod, donor.ToString());
+        string roots = config.AppearanceMods.TryGetValue(mod, out GoldenOutputConfig.AppearanceModEntry? known) ? string.Join(";", known.Folders) : string.Empty;
+        string cacheKey = string.Join("|", dataFolder, roots, mod, donor.ToString());
         lock (CacheLock)
         {
-            if (SourceCache.TryGetValue(cacheKey, out var cached)) return cached;
+            if (SourceCache.TryGetValue(cacheKey, out (string? Hash, string Description) cached))
+            {
+                return cached;
+            }
         }
 
-        var resolved = ResolveSourceUncached(config, dataFolder, mod, donor);
+        (string? Hash, string Description) resolved = ResolveSourceUncached(config, dataFolder, mod, donor);
         lock (CacheLock)
         {
             SourceCache[cacheKey] = resolved;
@@ -126,30 +128,39 @@ internal static class FaceTintSourceOracle
     private static (string? Hash, string Description) ResolveSourceUncached(
         GoldenOutputConfig config, string dataFolder, string mod, FormKey donor)
     {
-        var rel = TintRelPath(donor);
-        var archivePath = rel.Replace('/', '\\');
+        string rel = TintRelPath(donor);
+        string archivePath = rel.Replace('/', '\\');
 
         IReadOnlyList<string> archives;
         if (string.Equals(mod, BaseGameModName, StringComparison.OrdinalIgnoreCase))
         {
             // The base game ships everything in "Skyrim - *.bsa"; a loose copy in Data would win in
             // game and would be picked up here first, as it would by the patcher.
-            var loose = Path.Combine(dataFolder, rel.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(loose)) return (HashFile(loose), $"loose file {loose}");
+            string loose = Path.Combine(dataFolder, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(loose))
+            {
+                return (HashFile(loose), $"loose file {loose}");
+            }
+
             archives = Directory.Exists(dataFolder)
                 ? Directory.GetFiles(dataFolder, "Skyrim - *.bsa").OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList()
                 : new List<string>();
         }
         else
         {
-            if (!config.AppearanceMods.TryGetValue(mod, out var entry))
+            if (!config.AppearanceMods.TryGetValue(mod, out GoldenOutputConfig.AppearanceModEntry? entry))
+            {
                 return (null, $"mod '{mod}' is not in the environment map");
+            }
 
             // A mod's later folders override its earlier ones (ModSetting.CorrespondingFolderPaths).
-            foreach (var folder in Enumerable.Reverse(entry.Folders))
+            foreach (string? folder in Enumerable.Reverse(entry.Folders))
             {
-                var loose = Path.Combine(folder, rel.Replace('/', Path.DirectorySeparatorChar));
-                if (File.Exists(loose)) return (HashFile(loose), $"loose file {loose}");
+                string loose = Path.Combine(folder, rel.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(loose))
+                {
+                    return (HashFile(loose), $"loose file {loose}");
+                }
             }
             archives = entry.Folders
                 .Where(Directory.Exists)
@@ -159,14 +170,17 @@ internal static class FaceTintSourceOracle
         }
 
         var hits = new List<(string Archive, string Hash)>();
-        foreach (var archive in archives)
+        foreach (string archive in archives)
         {
-            var reader = Archive.CreateReader(GameRelease.SkyrimSE, archive);
-            var file = reader.Files.FirstOrDefault(f =>
+            IArchiveReader reader = Archive.CreateReader(GameRelease.SkyrimSE, archive);
+            IArchiveFile? file = reader.Files.FirstOrDefault(f =>
                 f.Path.Replace('/', '\\').Equals(archivePath, StringComparison.OrdinalIgnoreCase));
-            if (file == null) continue;
+            if (file == null)
+            {
+                continue;
+            }
 
-            using var stream = file.AsStream();
+            using Stream stream = file.AsStream();
             hits.Add((archive, Convert.ToHexString(SHA256.HashData(stream))));
         }
 
@@ -184,7 +198,7 @@ internal static class FaceTintSourceOracle
 
     public static string HashFile(string path)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream));
     }
 }

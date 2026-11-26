@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
@@ -31,7 +30,11 @@ public class GoldenEnvironmentTests
         env = null;
         temp = null;
         skip = string.Empty;
-        if (!GoldenOutputConfig.TryLoad(out var config, out skip)) return false;
+        if (!GoldenOutputConfig.TryLoad(out GoldenOutputConfig? config, out skip))
+        {
+            return false;
+        }
+
         temp = new TempDirGuard();
         if (!GoldenEnvironmentBuilder.TryBuild(config!, temp.Path, "NPC", out env, out skip))
         {
@@ -45,14 +48,14 @@ public class GoldenEnvironmentTests
     [Fact]
     public void Build_InjectsActiveExtras_AndResolvesValidEnvironment()
     {
-        if (!TryBuild(out var env, out var temp, out var skip))
+        if (!TryBuild(out GoldenEnvironment? env, out TempDirGuard? temp, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
         using (temp)
         {
-            var p = env!.Provider;
+            EnvironmentStateProvider p = env!.Provider;
             p.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Valid);
             p.LoadOrder!.ContainsKey(Skyrim).Should().BeTrue();
 
@@ -64,8 +67,10 @@ public class GoldenEnvironmentTests
 
             env.InjectedExtraKeys.Should().HaveCount(4);
             if (env.MissingKeys.Count > 0)
+            {
                 _output.WriteLine("Missing (non-fatal) vanilla/CC keys: " +
                     string.Join(", ", env.MissingKeys.Select(k => k.FileName.String)));
+            }
 
             _output.WriteLine($"Resolved load order has {p.LoadOrder.ListedOrder.Count()} plugins.");
         }
@@ -74,14 +79,14 @@ public class GoldenEnvironmentTests
     [Fact]
     public void PriorNpcEsp_IsTrimmed_FromTheEnvironment()
     {
-        if (!TryBuild(out var env, out var temp, out var skip))
+        if (!TryBuild(out GoldenEnvironment? env, out TempDirGuard? temp, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
         using (temp)
         {
-            var p = env!.Provider;
+            EnvironmentStateProvider p = env!.Provider;
             // The output mod is added by WithOutputMod; it must be the empty in-memory one, proving the
             // active on-disk NPC.esp (a prior output) was trimmed rather than mapped into the link cache.
             p.OutputMod.ModKey.Should().Be(env.OutputKey);
@@ -90,7 +95,7 @@ public class GoldenEnvironmentTests
             // The writable output is held in OutputMod (asserted above), not as a listing. Crucially the
             // prior on-disk NPC.esp contributes NO listing to the resolved order, so its stale records can
             // never win conflict resolution during patching.
-            var staleNpcEspListings = p.LoadOrder!.ListedOrder.Count(l => l.ModKey == env.OutputKey);
+            int staleNpcEspListings = p.LoadOrder!.ListedOrder.Count(l => l.ModKey == env.OutputKey);
             staleNpcEspListings.Should().Be(0, "the prior NPC.esp must be trimmed out of the resolved load order");
         }
     }
@@ -98,18 +103,18 @@ public class GoldenEnvironmentTests
     [Fact]
     public void Dorthe_WinningOverride_ComesFromTheLoadedOrder_NotAStaleOutput()
     {
-        if (!TryBuild(out var env, out var temp, out var skip))
+        if (!TryBuild(out GoldenEnvironment? env, out TempDirGuard? temp, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
         using (temp)
         {
-            var p = env!.Provider;
-            p.LinkCache!.TryResolveContext<INpc, INpcGetter>(Dorthe, out var ctx).Should().BeTrue(
+            EnvironmentStateProvider p = env!.Provider;
+            p.LinkCache!.TryResolveContext<INpc, INpcGetter>(Dorthe, out IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? ctx).Should().BeTrue(
                 "Dorthe is a vanilla NPC present in the resolved load order");
 
-            var winner = ctx!.ModKey;
+            ModKey winner = ctx!.ModKey;
             _output.WriteLine($"Dorthe winning override source: {winner.FileName}");
             winner.Should().NotBe(env.OutputKey, "the winner must not be a stale NPC.esp output");
 
@@ -129,7 +134,7 @@ public class GoldenEnvironmentTests
         }
         public void Dispose()
         {
-            try { if (Directory.Exists(Path)) Directory.Delete(Path, true); } catch { /* best effort */ }
+            try { if (Directory.Exists(Path)) { Directory.Delete(Path, true); } } catch { /* best effort */ }
         }
     }
 }

@@ -3,10 +3,9 @@ using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -63,10 +62,14 @@ public class RecordHandlerCacheProvenanceTests
     /// plugin, and (unless simulating a torn clear) the source-path record.</summary>
     private static ISkyrimModGetter Seed(RecordHandler handler, string? sourcePath)
     {
-        var mod = MakeMod();
+        SkyrimMod mod = MakeMod();
         Caches(handler)[Key] = MakeCache(mod);
         Plugins(handler)[Key] = mod;
-        if (sourcePath != null) Paths(handler)[Key] = Normalize(sourcePath);
+        if (sourcePath != null)
+        {
+            Paths(handler)[Key] = Normalize(sourcePath);
+        }
+
         return mod;
     }
 
@@ -80,9 +83,9 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void Evict_MatchingPath_KeepsEntry()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         Seed(handler, VariantAPath);
-        var originalCache = Caches(handler)[Key];
+        ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter> originalCache = Caches(handler)[Key];
 
         // Different casing + separators for the same file: NormalizePath must equate them.
         Evict(handler, VariantAPath.ToLowerInvariant().Replace('\\', '/'));
@@ -95,7 +98,7 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void Evict_DifferentPath_EvictsAllBookkeeping()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         Seed(handler, VariantAPath);
         Warmed(handler)[Key] = true;
 
@@ -112,7 +115,7 @@ public class RecordHandlerCacheProvenanceTests
     {
         // The "Auri wig" state: content-bearing entry, no path record. Before the
         // hardening this early-returned and the entry was immune to eviction forever.
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         Seed(handler, sourcePath: null);
 
         Evict(handler, VariantAPath);
@@ -124,9 +127,9 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void Evict_NoCacheEntry_IsNoOp()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
-        var act = () => Evict(handler, VariantAPath);
+        Action act = () => Evict(handler, VariantAPath);
 
         act.Should().NotThrow();
         Caches(handler).Should().BeEmpty();
@@ -139,7 +142,7 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void ClearLinkCachesFor_RemovesAllFourMaps()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         Seed(handler, VariantAPath);
         Warmed(handler)[Key] = true;
 
@@ -154,8 +157,8 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void ClearLinkCachesFor_UnknownKey_IsNoOp()
     {
-        var handler = MakeHandler();
-        var act = () => handler.ClearLinkCachesFor(new[] { Key });
+        RecordHandler handler = MakeHandler();
+        Action act = () => handler.ClearLinkCachesFor(new[] { Key });
         act.Should().NotThrow();
     }
 
@@ -166,11 +169,11 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void TryWarmPlugin_EntryStillCurrent_RebuildsCacheAndMemoizes()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         Seed(handler, VariantAPath);
-        var originalCache = Caches(handler)[Key];
+        ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter> originalCache = Caches(handler)[Key];
 
-        var warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
+        bool warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
 
         warmed.Should().BeTrue();
         Caches(handler)[Key].Should().NotBeSameAs(originalCache, "the cold cache is replaced by a fresh one around the primed plugin");
@@ -185,10 +188,10 @@ public class RecordHandlerCacheProvenanceTests
         // eviction lands while a warmup is in flight. Installing a cache around the
         // orphaned instance would recreate a content-bearing entry with no path
         // record (the un-evictable poison state), so the rebuild must be discarded.
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
         Plugins(handler)[Key] = MakeMod();
 
-        var warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
+        bool warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
 
         warmed.Should().BeFalse();
         Caches(handler).Should().NotContainKey(Key, "a warmup must never re-create an evicted cache entry");
@@ -198,12 +201,12 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void TryWarmPlugin_MemoizedOutcome_ShortCircuits()
     {
-        var handler = MakeHandler();
-        var mod = Seed(handler, VariantAPath);
+        RecordHandler handler = MakeHandler();
+        ISkyrimModGetter mod = Seed(handler, VariantAPath);
         Warmed(handler)[Key] = false;
-        var originalCache = Caches(handler)[Key];
+        ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter> originalCache = Caches(handler)[Key];
 
-        var warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
+        bool warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
 
         warmed.Should().BeFalse();
         Caches(handler)[Key].Should().BeSameAs(originalCache, "a memoized outcome must not rebuild anything");
@@ -213,9 +216,9 @@ public class RecordHandlerCacheProvenanceTests
     [Fact]
     public void TryWarmPlugin_NoPluginAnywhere_AbortsWithoutMemoizing()
     {
-        var handler = MakeHandler();
+        RecordHandler handler = MakeHandler();
 
-        var warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
+        bool warmed = Reflect.Invoke<bool>(handler, "TryWarmPlugin", Key);
 
         warmed.Should().BeFalse();
         Warmed(handler).Should().NotContainKey(Key, "an aborted warmup (no plugin reference) is not an outcome worth memoizing");

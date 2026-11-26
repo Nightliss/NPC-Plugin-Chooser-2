@@ -63,7 +63,7 @@ public static class MemoryProbe
 
         public MemoryReport(string label)
         {
-            var dir = System.IO.Path.Combine(AppContext.BaseDirectory, "MemoryReports");
+            string dir = System.IO.Path.Combine(AppContext.BaseDirectory, "MemoryReports");
             Directory.CreateDirectory(dir);
             // A stable name per label keeps the latest run easy to find and overwrites the prior one.
             _path = System.IO.Path.Combine(dir, SanitizeFileName(label) + ".log");
@@ -83,20 +83,31 @@ public static class MemoryProbe
         /// <summary>Managed-heap growth (MiB) from the first recorded row to the last — the trend that matters.</summary>
         public double GcGrowthMiB()
         {
-            if (_rows.Count < 2) return 0;
+            if (_rows.Count < 2)
+            {
+                return 0;
+            }
+
             return ToMiB(_rows[^1].Gc - _rows[0].Gc);
         }
 
         public double WorkingSetGrowthMiB()
         {
-            if (_rows.Count < 2) return 0;
+            if (_rows.Count < 2)
+            {
+                return 0;
+            }
+
             return ToMiB(_rows[^1].Ws - _rows[0].Ws);
         }
 
         private static string SanitizeFileName(string s)
         {
-            foreach (var c in System.IO.Path.GetInvalidFileNameChars())
+            foreach (char c in System.IO.Path.GetInvalidFileNameChars())
+            {
                 s = s.Replace(c, '_');
+            }
+
             return s;
         }
     }

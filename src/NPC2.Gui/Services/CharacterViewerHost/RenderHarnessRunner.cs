@@ -1,16 +1,13 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Text;
-using System.Threading.Tasks;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models;
 using NPC2.Core.Services.CharacterViewerHost;
+using SkyRender;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -205,8 +202,8 @@ public static class RenderHarnessRunner
             }
 
             string cacheDir = Path.Combine(AppContext.BaseDirectory, "SkyRenderCache");
-            var statsBefore = assetResolver.GetBsaAssetStats();
-            var (cacheFilesBefore, cacheBytesBefore) = CountFiles(cacheDir);
+            BsaAssetStats statsBefore = assetResolver.GetBsaAssetStats();
+            (int cacheFilesBefore, long cacheBytesBefore) = CountFiles(cacheDir);
             log.AppendLine($"BsaAssetMode: inMemory={assetResolver.ServesBsaAssetsFromMemory} " +
                            $"budget={assetResolver.InMemoryAssetBudgetBytes / (1024 * 1024)}MB");
             log.AppendLine($"SkyRenderCache before: files={cacheFilesBefore} bytes={cacheBytesBefore}");
@@ -230,7 +227,7 @@ public static class RenderHarnessRunner
             // on exit). PopulateObject restores into the same instance.
             string snapshot = JsonConvert.SerializeObject(settings.InternalMugshot);
 
-            var variants = config.Variants.Count > 0
+            List<HarnessVariant> variants = config.Variants.Count > 0
                 ? config.Variants
                 : new List<HarnessVariant> { new() { Name = "base" } };
 
@@ -252,7 +249,7 @@ public static class RenderHarnessRunner
 
             try
             {
-                foreach (var variant in variants)
+                foreach (HarnessVariant variant in variants)
                 {
                     string variantName = string.IsNullOrWhiteSpace(variant.Name) ? "unnamed" : variant.Name;
                     string variantDir = Path.Combine(outDir, Sanitize(variantName));
@@ -266,18 +263,22 @@ public static class RenderHarnessRunner
                     if (config.ParallelBatch)
                     {
                         var batchSw = Stopwatch.StartNew();
-                        var lines = await Task.WhenAll(config.Renders.Select(render => Task.Run(async () =>
+                        string[] lines = await Task.WhenAll(config.Renders.Select(render => Task.Run(async () =>
                         {
                             var renderLog = new StringBuilder();
                             await RunOneAsync(settings, generator, render, variantName, variantDir, renderLog);
                             return renderLog.ToString();
                         })));
-                        foreach (var line in lines) log.Append(line);
+                        foreach (string? line in lines)
+                        {
+                            log.Append(line);
+                        }
+
                         log.AppendLine($"[{variantName}] ParallelBatch: renders={config.Renders.Count} wallMs={batchSw.ElapsedMilliseconds}");
                     }
                     else
                     {
-                        foreach (var render in config.Renders)
+                        foreach (HarnessRender render in config.Renders)
                         {
                             await RunOneAsync(settings, generator, render, variantName, variantDir, log);
                         }
@@ -293,8 +294,8 @@ public static class RenderHarnessRunner
             runSw.Stop();
             log.Append(clickLog);
 
-            var statsAfter = assetResolver.GetBsaAssetStats();
-            var (cacheFilesAfter, cacheBytesAfter) = CountFiles(cacheDir);
+            BsaAssetStats statsAfter = assetResolver.GetBsaAssetStats();
+            (int cacheFilesAfter, long cacheBytesAfter) = CountFiles(cacheDir);
             using var process = Process.GetCurrentProcess();
             process.Refresh();
             log.AppendLine($"Run wallMs={runSw.ElapsedMilliseconds}");
@@ -367,22 +368,32 @@ public static class RenderHarnessRunner
             var targets = new List<FormKey>();
             if (cfg.NpcFormKeys is { Count: > 0 })
             {
-                foreach (var s in cfg.NpcFormKeys)
+                foreach (string s in cfg.NpcFormKeys)
                 {
-                    if (FormKey.TryFactory(s, out var fk)) targets.Add(fk);
-                    else log.AppendLine($"ClickSim: invalid FormKey '{s}' — skipped");
+                    if (FormKey.TryFactory(s, out FormKey fk))
+                    {
+                        targets.Add(fk);
+                    }
+                    else
+                    {
+                        log.AppendLine($"ClickSim: invalid FormKey '{s}' — skipped");
+                    }
                 }
             }
             else
             {
                 // Auto-pick: NPCs provided by the most renderable mods (deepest queues).
                 var counts = new Dictionary<FormKey, int>();
-                foreach (var ms in settings.ModSettings)
+                foreach (ModSetting ms in settings.ModSettings)
                 {
-                    if (!Renderable(ms)) continue;
-                    foreach (var fk in ms.NpcFormKeys)
+                    if (!Renderable(ms))
                     {
-                        counts[fk] = counts.TryGetValue(fk, out var c) ? c + 1 : 1;
+                        continue;
+                    }
+
+                    foreach (FormKey fk in ms.NpcFormKeys)
+                    {
+                        counts[fk] = counts.TryGetValue(fk, out int c) ? c + 1 : 1;
                     }
                 }
 
@@ -401,10 +412,17 @@ public static class RenderHarnessRunner
             }
 
             var bursts = new List<(string Label, FormKey Npc)>();
-            for (int i = 0; i < targets.Count; i++) bursts.Add(($"click{i + 1}", targets[i]));
-            if (cfg.RepeatFirstNpc) bursts.Add(("reclick1-warm", targets[0]));
+            for (int i = 0; i < targets.Count; i++)
+            {
+                bursts.Add(($"click{i + 1}", targets[i]));
+            }
 
-            foreach (var (label, npc) in bursts)
+            if (cfg.RepeatFirstNpc)
+            {
+                bursts.Add(("reclick1-warm", targets[0]));
+            }
+
+            foreach ((string? label, FormKey npc) in bursts)
             {
                 // Tile set in the UI's order: the mod natively defining the NPC
                 // first, then name — the same sort CreateMugShotViewModelsAsync
@@ -444,14 +462,14 @@ public static class RenderHarnessRunner
                         });
                     })
                     .ToList();
-                var results = await Task.WhenAll(tasks);
+                (bool Ok, long Ms, string Mod)[] results = await Task.WhenAll(tasks);
                 sw.Stop();
 
                 int okCount = results.Count(r => r.Ok);
                 var tileMs = results.Select(r => r.Ms).OrderBy(v => v).ToList();
                 long sumTileMs = tileMs.Sum();
                 long medTileMs = tileMs[tileMs.Count / 2];
-                var slowest = results.OrderByDescending(r => r.Ms).First();
+                (bool Ok, long Ms, string Mod) slowest = results.OrderByDescending(r => r.Ms).First();
                 log.AppendLine(
                     $"ClickSim {label}: npc={npc} tiles={tiles.Count} ok={okCount} fail={tiles.Count - okCount} " +
                     $"wallMs={sw.ElapsedMilliseconds} tileTotalMs sum={sumTileMs} med={medTileMs} " +
@@ -479,13 +497,13 @@ public static class RenderHarnessRunner
         string label = $"[{variantName}] {render.ModName} / {render.NpcFormKey}";
         try
         {
-            if (!FormKey.TryFactory(render.NpcFormKey, out var npcFormKey))
+            if (!FormKey.TryFactory(render.NpcFormKey, out FormKey npcFormKey))
             {
                 log.AppendLine($"{label}: FAIL — invalid FormKey string");
                 return;
             }
 
-            var modSetting = settings.ModSettings.FirstOrDefault(m =>
+            ModSetting? modSetting = settings.ModSettings.FirstOrDefault(m =>
                 string.Equals(m.DisplayName, render.ModName, StringComparison.OrdinalIgnoreCase));
             if (modSetting == null)
             {
@@ -524,9 +542,9 @@ public static class RenderHarnessRunner
         StringBuilder log,
         string variantName)
     {
-        foreach (var (name, token) in overrides)
+        foreach ((string? name, JToken? token) in overrides)
         {
-            var prop = typeof(InternalMugshotSettings).GetProperty(
+            PropertyInfo? prop = typeof(InternalMugshotSettings).GetProperty(
                 name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
             if (prop == null || !prop.CanWrite)
             {
@@ -558,11 +576,11 @@ public static class RenderHarnessRunner
                 .Where(ModIssueScanner.IsEligible)
                 .Select(m => new ModIssueScanner.ModScanTarget(m, null))
                 .ToList();
-            var statsBefore = assetResolver.GetBsaAssetStats();
+            BsaAssetStats statsBefore = assetResolver.GetBsaAssetStats();
             var sw = Stopwatch.StartNew();
-            var results = await scanner.RunAsync(targets, ignoreCache: true,
+            Dictionary<string, ModIssueScanResult> results = await scanner.RunAsync(targets, ignoreCache: true,
                 new Progress<ModIssueScanner.ProgressInfo>(_ => { }), System.Threading.CancellationToken.None);
-            var statsAfter = assetResolver.GetBsaAssetStats();
+            BsaAssetStats statsAfter = assetResolver.GetBsaAssetStats();
             log.AppendLine($"ModIssueScan: mods={targets.Count}/{modNames.Count} wallMs={sw.ElapsedMilliseconds} " +
                            string.Join(" ", results.Select(r => $"[{r.Key}: npcs={r.Value.ScannedNpcCount} failed={r.Value.FailedNpcCount} issues={r.Value.Issues.Count}]")) +
                            $" materialized+={statsAfter.Materialized - statsBefore.Materialized} " +
@@ -579,10 +597,14 @@ public static class RenderHarnessRunner
 
     private static (int Files, long Bytes) CountFiles(string dir)
     {
-        if (!Directory.Exists(dir)) return (0, 0);
+        if (!Directory.Exists(dir))
+        {
+            return (0, 0);
+        }
+
         int files = 0;
         long bytes = 0;
-        foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories))
+        foreach (FileInfo f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories))
         {
             files++;
             bytes += f.Length;
@@ -593,8 +615,11 @@ public static class RenderHarnessRunner
     private static string Sanitize(string name)
     {
         var sb = new StringBuilder(name.Length);
-        foreach (var c in name)
+        foreach (char c in name)
+        {
             sb.Append(Array.IndexOf(Path.GetInvalidFileNameChars(), c) >= 0 ? '_' : c);
+        }
+
         return sb.ToString();
     }
 }

@@ -1,31 +1,30 @@
-﻿// Add this record definition somewhere accessible, e.g., near RunViewModel or in a Models/Helpers folder
+// Add this record definition somewhere accessible, e.g., near RunViewModel or in a Models/Helpers folder
 
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 
-namespace NPC2.Core.Models // Or appropriate namespace
+namespace NPC2.Core.Models; // Or appropriate namespace
+
+// Located in a file like /Models/ScreeningResult.cs
+public class ScreeningResult
 {
-    // Located in a file like /Models/ScreeningResult.cs
-    public class ScreeningResult
+    // --- Keep These ---
+    public bool SelectionIsValid { get; }
+    public INpcGetter WinningNpcOverride { get; }
+    public ModSetting AppearanceModSetting { get; }
+    public FormKey AppearanceNpcFormKey { get; }
+
+    // --- Remove These ---
+    // public bool HasFaceGen { get; }
+    // public INpcGetter? AppearanceModRecord { get; }
+    // public ModKey? AppearanceModKey { get; }
+
+    // Update the constructor to match
+    public ScreeningResult(bool isValid, INpcGetter winningNpcOverride, ModSetting appearanceModSetting, FormKey appearanceNpcFormKey)
     {
-        // --- Keep These ---
-        public bool SelectionIsValid { get; }
-        public INpcGetter WinningNpcOverride { get; }
-        public ModSetting AppearanceModSetting { get; }
-        public FormKey AppearanceNpcFormKey { get; }
-
-        // --- Remove These ---
-        // public bool HasFaceGen { get; }
-        // public INpcGetter? AppearanceModRecord { get; }
-        // public ModKey? AppearanceModKey { get; }
-
-        // Update the constructor to match
-        public ScreeningResult(bool isValid, INpcGetter winningNpcOverride, ModSetting appearanceModSetting, FormKey appearanceNpcFormKey)
-        {
-            this.SelectionIsValid = isValid;
-            this.WinningNpcOverride = winningNpcOverride;
-            this.AppearanceModSetting = appearanceModSetting;
-            this.AppearanceNpcFormKey = appearanceNpcFormKey;
-        }
+        SelectionIsValid = isValid;
+        WinningNpcOverride = winningNpcOverride;
+        AppearanceModSetting = appearanceModSetting;
+        AppearanceNpcFormKey = appearanceNpcFormKey;
     }
 }

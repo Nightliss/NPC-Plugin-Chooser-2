@@ -5,8 +5,8 @@ using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -46,12 +46,14 @@ public class FaceGenDiscoveryArchiveTests
     private static HashSet<string> FullEnumeration(string path)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Open(path).Files)
+        foreach (IArchiveFile file in Open(path).Files)
         {
-            var p = file.Path.ToLowerInvariant().Replace('\\', '/');
+            string p = file.Path.ToLowerInvariant().Replace('\\', '/');
             if (p.StartsWith("meshes/actors/character/facegendata/") ||
                 p.StartsWith("textures/actors/character/facegendata/"))
+            {
                 result.Add(p);
+            }
         }
         return result;
     }
@@ -90,9 +92,9 @@ public class FaceGenDiscoveryArchiveTests
     private static (HashSet<string> Paths, List<SpyReader> Opened) Discover(string path, Func<IArchiveReader, SpyReader>? wrap = null)
     {
         var opened = new List<SpyReader>();
-        var paths = FaceGenDiscovery.GetArchiveFaceGenPaths(path, p =>
+        HashSet<string> paths = FaceGenDiscovery.GetArchiveFaceGenPaths(path, p =>
         {
-            var spy = wrap?.Invoke(Open(p)) ?? new SpyReader(Open(p));
+            SpyReader spy = wrap?.Invoke(Open(p)) ?? new SpyReader(Open(p));
             opened.Add(spy);
             return spy;
         });
@@ -103,7 +105,7 @@ public class FaceGenDiscoveryArchiveTests
     public void FixtureWriter_ProducesArchivesMutagenReads()
     {
         using var dir = new TempDir(nameof(FixtureWriter_ProducesArchivesMutagenReads));
-        var bsa = dir.Combine("Fixture.bsa");
+        string bsa = dir.Combine("Fixture.bsa");
         BsaFixtureWriter.WriteFiles(bsa, FaceGenEntries.Concat(UnrelatedEntries(3)));
 
         var files = Open(bsa).Files.ToList();
@@ -116,14 +118,14 @@ public class FaceGenDiscoveryArchiveTests
     public void ArchiveWithFaceGen_ReadsOnlyItsFaceGenFolders_AndMatchesFullEnumeration()
     {
         using var dir = new TempDir(nameof(ArchiveWithFaceGen_ReadsOnlyItsFaceGenFolders_AndMatchesFullEnumeration));
-        var bsa = dir.Combine("Mixed.bsa");
+        string bsa = dir.Combine("Mixed.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries().Concat(FaceGenEntries));
 
-        var probe = FaceGenDiscovery.ProbeArchiveFolders(bsa);
+        ArchiveFolderProbe probe = FaceGenDiscovery.ProbeArchiveFolders(bsa);
         probe.Outcome.Should().Be(ArchiveProbeOutcome.Present);
         probe.FaceGenFolders.Should().BeEquivalentTo(new[] { $@"{Geom}\Skyrim.esm", $@"{Geom}\MyMod.esp", $@"{Tint}\Skyrim.esm" });
 
-        var (paths, opened) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa);
         paths.Should().BeEquivalentTo(FullEnumeration(bsa));
         paths.Should().HaveCount(4);
         opened.Should().ContainSingle();
@@ -135,11 +137,11 @@ public class FaceGenDiscoveryArchiveTests
     public void ArchiveWithOnlyUnrelatedAssets_IsAbsent_WithoutOpeningTheDetailedReader()
     {
         using var dir = new TempDir(nameof(ArchiveWithOnlyUnrelatedAssets_IsAbsent_WithoutOpeningTheDetailedReader));
-        var bsa = dir.Combine("Armor.bsa");
+        string bsa = dir.Combine("Armor.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries());
 
         FaceGenDiscovery.ProbeArchiveFolders(bsa).Outcome.Should().Be(ArchiveProbeOutcome.Absent);
-        var (paths, opened) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa);
         paths.Should().BeEmpty();
         FullEnumeration(bsa).Should().BeEmpty();
         opened.Should().BeEmpty("a proven-absent archive is never opened for detail");
@@ -151,7 +153,7 @@ public class FaceGenDiscoveryArchiveTests
         // The original archive cache kept everything under facegendata, not just facegeom/facetint (consumers
         // filter further). Files directly in facegendata and in sibling folders must survive unchanged.
         using var dir = new TempDir(nameof(EveryFolderUnderFaceGenData_IsKept_LikeTheOriginalPrefixRule));
-        var bsa = dir.Combine("Odd.bsa");
+        string bsa = dir.Combine("Odd.bsa");
         BsaFixtureWriter.WriteFiles(bsa, new[]
         {
             @"meshes\actors\character\facegendata\readme.nif",
@@ -161,7 +163,7 @@ public class FaceGenDiscoveryArchiveTests
             @"meshes\actors\character\character assets\hair.nif",
         });
 
-        var (paths, _) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader> _) = Discover(bsa);
         paths.Should().BeEquivalentTo(FullEnumeration(bsa));
         paths.Should().HaveCount(3).And.NotContain(p => p.Contains("facegendatax"));
     }
@@ -170,11 +172,11 @@ public class FaceGenDiscoveryArchiveTests
     public void SkyrimLeArchive_IsProbedConclusively()
     {
         using var dir = new TempDir(nameof(SkyrimLeArchive_IsProbedConclusively));
-        var bsa = dir.Combine("Le.bsa");
+        string bsa = dir.Combine("Le.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(FaceGenEntries), new() { Version = 104 });
 
         FaceGenDiscovery.ProbeArchiveFolders(bsa).Outcome.Should().Be(ArchiveProbeOutcome.Present);
-        var (paths, opened) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa);
         paths.Should().BeEquivalentTo(FullEnumeration(bsa));
         opened.Single().FilesEnumerations.Should().Be(0);
     }
@@ -183,10 +185,10 @@ public class FaceGenDiscoveryArchiveTests
     public void NonAsciiFolderNames_DecodeAsMutagenDoes()
     {
         using var dir = new TempDir(nameof(NonAsciiFolderNames_DecodeAsMutagenDoes));
-        var bsa = dir.Combine("Accents.bsa");
+        string bsa = dir.Combine("Accents.bsa");
         BsaFixtureWriter.WriteFiles(bsa, new[] { $@"{Geom}\Café Société.esp\00000801.nif", @"meshes\x\y.nif" });
 
-        var (paths, opened) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa);
         paths.Should().BeEquivalentTo(FullEnumeration(bsa)).And.ContainSingle(p => p.Contains("café société.esp"));
         opened.Single().FilesEnumerations.Should().Be(0, "Mutagen found the folder by the probe's decoded name");
     }
@@ -204,7 +206,7 @@ public class FaceGenDiscoveryArchiveTests
     public void UnusualMetadata_IsInconclusive_AndFallsBackToTheFullReader(string label, BsaFixtureWriter.Options options)
     {
         using var dir = new TempDir("unusual_" + label.Replace(' ', '_'));
-        var bsa = dir.Combine("Unusual.bsa");
+        string bsa = dir.Combine("Unusual.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(FaceGenEntries), options);
 
         FaceGenDiscovery.ProbeArchiveFolders(bsa).Outcome.Should().Be(ArchiveProbeOutcome.Inconclusive, label);
@@ -216,11 +218,11 @@ public class FaceGenDiscoveryArchiveTests
 
         if (expectedError != null)
         {
-            var act = () => Discover(bsa);
+            Func<(HashSet<string> Paths, List<SpyReader> Opened)> act = () => Discover(bsa);
             act.Should().Throw<Exception>().Which.GetType().Should().Be(expectedError.GetType());
             return;
         }
-        var (paths, opened) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa);
         paths.Should().BeEquivalentTo(expected!);
         opened.Single().FilesEnumerations.Should().Be(1, "the inconclusive probe hands over to the full enumeration");
     }
@@ -229,7 +231,7 @@ public class FaceGenDiscoveryArchiveTests
     public void DuplicateFolderNames_AreInconclusive_AndResolvedByTheFullReader()
     {
         using var dir = new TempDir(nameof(DuplicateFolderNames_AreInconclusive_AndResolvedByTheFullReader));
-        var bsa = dir.Combine("Dupes.bsa");
+        string bsa = dir.Combine("Dupes.bsa");
         byte[] D(string s) => Encoding.ASCII.GetBytes(s);
         BsaFixtureWriter.Write(bsa, new List<(string, IReadOnlyList<(string, byte[])>)>
         {
@@ -238,7 +240,7 @@ public class FaceGenDiscoveryArchiveTests
         });
 
         FaceGenDiscovery.ProbeArchiveFolders(bsa).Outcome.Should().Be(ArchiveProbeOutcome.Inconclusive);
-        var (paths, opened) = Discover(bsa);
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa);
         paths.Should().BeEquivalentTo(FullEnumeration(bsa)).And.HaveCount(2);
         opened.Single().FilesEnumerations.Should().Be(1);
     }
@@ -250,9 +252,9 @@ public class FaceGenDiscoveryArchiveTests
     public void UnreadableArchives_AreInconclusive_AndKeepTheFullReadersOutcome(string kind)
     {
         using var dir = new TempDir("unreadable_" + kind.Replace(' ', '_'));
-        var bsa = dir.Combine("Broken.bsa");
+        string bsa = dir.Combine("Broken.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(10).Concat(FaceGenEntries));
-        var bytes = File.ReadAllBytes(bsa);
+        byte[] bytes = File.ReadAllBytes(bsa);
         File.WriteAllBytes(bsa, kind switch
         {
             "not a bsa" => Encoding.ASCII.GetBytes("PK\u0003\u0004 definitely a zip"),
@@ -265,21 +267,25 @@ public class FaceGenDiscoveryArchiveTests
         HashSet<string>? expected = null;
         try { expected = FullEnumeration(bsa); } catch (Exception ex) { expectedError = ex; }
 
-        var act = () => Discover(bsa).Paths;
+        Func<HashSet<string>> act = () => Discover(bsa).Paths;
         if (expectedError != null)
+        {
             act.Should().Throw<Exception>("an archive the full reader cannot read still surfaces as an error");
+        }
         else
+        {
             act().Should().BeEquivalentTo(expected!);
+        }
     }
 
     [Fact]
     public void ProbedFolderMutagenCannotAddress_FallsBackToTheFullReader()
     {
         using var dir = new TempDir(nameof(ProbedFolderMutagenCannotAddress_FallsBackToTheFullReader));
-        var bsa = dir.Combine("Refusing.bsa");
+        string bsa = dir.Combine("Refusing.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(FaceGenEntries));
 
-        var (paths, opened) = Discover(bsa, r => new SpyReader(r) { RefuseFolder = f => f.EndsWith("MyMod.esp") });
+        (HashSet<string>? paths, List<SpyReader>? opened) = Discover(bsa, r => new SpyReader(r) { RefuseFolder = f => f.EndsWith("MyMod.esp") });
         paths.Should().BeEquivalentTo(FullEnumeration(bsa));
         opened.Single().FilesEnumerations.Should().Be(1);
     }
@@ -288,23 +294,23 @@ public class FaceGenDiscoveryArchiveTests
     public void ChangedArchive_IsReadAgain_UnchangedArchive_IsServedFromTheListingCache()
     {
         using var dir = new TempDir(nameof(ChangedArchive_IsReadAgain_UnchangedArchive_IsServedFromTheListingCache));
-        var bsa = dir.Combine("Changing.bsa");
+        string bsa = dir.Combine("Changing.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5));
         Discover(bsa).Paths.Should().BeEmpty();
 
         // Unchanged (same size and timestamp): no probe, no reader.
-        var again = Discover(bsa);
+        (HashSet<string> Paths, List<SpyReader> Opened) again = Discover(bsa);
         again.Paths.Should().BeEmpty();
 
         // Replaced by an archive that now ships FaceGen.
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(FaceGenEntries));
         File.SetLastWriteTimeUtc(bsa, DateTime.UtcNow.AddMinutes(1));
-        var changed = Discover(bsa);
+        (HashSet<string> Paths, List<SpyReader> Opened) changed = Discover(bsa);
         changed.Paths.Should().BeEquivalentTo(FullEnumeration(bsa)).And.HaveCount(4);
         changed.Opened.Should().ContainSingle();
 
         // Same size, different content, new timestamp: still re-read (size alone does not hide a change).
-        var sameSize = FaceGenEntries.Select(p => p.Replace("00013BA1", "00013BA2")).ToArray();
+        string[] sameSize = FaceGenEntries.Select(p => p.Replace("00013BA1", "00013BA2")).ToArray();
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(sameSize));
         File.SetLastWriteTimeUtc(bsa, DateTime.UtcNow.AddMinutes(2));
         Discover(bsa).Paths.Should().Contain(p => p.Contains("00013ba2"));
@@ -314,12 +320,12 @@ public class FaceGenDiscoveryArchiveTests
     public void UnchangedArchive_SecondDiscovery_DoesNotOpenAReader()
     {
         using var dir = new TempDir(nameof(UnchangedArchive_SecondDiscovery_DoesNotOpenAReader));
-        var bsa = dir.Combine("Stable.bsa");
+        string bsa = dir.Combine("Stable.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(FaceGenEntries));
-        var first = Discover(bsa);
+        (HashSet<string> Paths, List<SpyReader> Opened) first = Discover(bsa);
         first.Opened.Should().ContainSingle();
 
-        var second = Discover(bsa);
+        (HashSet<string> Paths, List<SpyReader> Opened) second = Discover(bsa);
         second.Paths.Should().BeEquivalentTo(first.Paths);
         second.Opened.Should().BeEmpty();
     }
@@ -332,19 +338,19 @@ public class FaceGenDiscoveryArchiveTests
         // untouched by it.
         using var dir = new TempDir(nameof(NonFaceGenAssets_StayAvailableToRenderingAndPatching_AfterDiscovery));
         dir.WriteText("ResourceOnly.esp", "");
-        var bsa = dir.Combine("ResourceOnly.bsa");
+        string bsa = dir.Combine("ResourceOnly.bsa");
         BsaFixtureWriter.WriteFiles(bsa, UnrelatedEntries(5).Concat(FaceGenEntries));
         var handler = new BsaHandler(NpcChooserTestEnvironment.Invalid());
 
         // A long-lived consumer (the renderer adapter) holds a cached, ref-counted reader.
-        var held = handler.OpenBsaArchiveReaders(new[] { bsa }, GameRelease.SkyrimSE, cacheReaders: true)[bsa];
+        IArchiveReader held = handler.OpenBsaArchiveReaders(new[] { bsa }, GameRelease.SkyrimSE, cacheReaders: true)[bsa];
 
         // Discovery as production runs it: uncached open, which borrows the shared reader without a ref.
-        var paths = FaceGenDiscovery.GetArchiveFaceGenPaths(bsa, p =>
-            handler.OpenBsaArchiveReaders(new[] { p }, GameRelease.SkyrimSE, false).TryGetValue(p, out var r) ? r : null);
+        HashSet<string> paths = FaceGenDiscovery.GetArchiveFaceGenPaths(bsa, p =>
+            handler.OpenBsaArchiveReaders(new[] { p }, GameRelease.SkyrimSE, false).TryGetValue(p, out IArchiveReader? r) ? r : null);
         paths.Should().HaveCount(4);
 
-        handler.TryGetFileFromSingleReader(@"textures\armor\set3\cuirass.dds", held, out var file).Should().BeTrue();
+        handler.TryGetFileFromSingleReader(@"textures\armor\set3\cuirass.dds", held, out IArchiveFile? file).Should().BeTrue();
         Encoding.ASCII.GetString(file!.GetBytes()).Should().Be(@"data:textures\armor\set3\cuirass.dds");
 
         var modKey = ModKey.FromFileName("ResourceOnly.esp");
@@ -353,7 +359,7 @@ public class FaceGenDiscoveryArchiveTests
             new ModSetting { DisplayName = "Resource Mod", CorrespondingModKeys = new() { modKey },
                 CorrespondingFolderPaths = new() { dir.Path } },
         }, GameRelease.SkyrimSE);
-        handler.FileExists(@"meshes\armor\set1\cuirass.nif", modKey, out var foundIn).Should().BeTrue();
+        handler.FileExists(@"meshes\armor\set1\cuirass.nif", modKey, out string? foundIn).Should().BeTrue();
         foundIn.Should().Be(bsa);
 
         handler.ReleaseReaders(new[] { bsa });

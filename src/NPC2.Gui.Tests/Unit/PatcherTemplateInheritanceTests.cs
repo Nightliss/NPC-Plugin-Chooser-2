@@ -1,10 +1,9 @@
-﻿using FluentAssertions;
-using Mutagen.Bethesda;
+using System.Collections;
+using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -35,10 +34,10 @@ public class PatcherTemplateInheritanceTests
     public void DonorInheritsItsAppearance_FlagAndLinkAreBothWritten()
     {
         // The reported bug: recipient plain, donor templated -> output must carry BOTH.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TreasCorpseCommonerRedguardFemale");
-        var recipient = MutagenFixtures.NewNpc(mod, "RedguardWoman");
-        var donor = MutagenFixtures.NewNpc(mod, "RedguardWomanHighPoly", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TreasCorpseCommonerRedguardFemale");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "RedguardWoman");
+        Npc donor = MutagenFixtures.NewNpc(mod, "RedguardWomanHighPoly", traitsTemplate: true, template: template);
 
         Sync(recipient, donor);
 
@@ -51,11 +50,11 @@ public class PatcherTemplateInheritanceTests
     public void BothInherit_FromDifferentTemplates_LinkFollowsTheDonor()
     {
         // The flag does not change here, so a fix that only ran on flag transitions would miss it.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var oldTemplate = MutagenFixtures.NewNpc(mod, "OldTemplate");
-        var newTemplate = MutagenFixtures.NewNpc(mod, "NewTemplate");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: oldTemplate);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: newTemplate);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc oldTemplate = MutagenFixtures.NewNpc(mod, "OldTemplate");
+        Npc newTemplate = MutagenFixtures.NewNpc(mod, "NewTemplate");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: oldTemplate);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: newTemplate);
 
         Sync(recipient, donor);
 
@@ -66,10 +65,10 @@ public class PatcherTemplateInheritanceTests
     [Fact]
     public void BothInherit_FromTheSameTemplate_IsANoOp()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: template);
 
         Sync(recipient, donor);
 
@@ -82,10 +81,10 @@ public class PatcherTemplateInheritanceTests
     {
         // TPLT also drives inventory/AI/faction inheritance whose flags this app never touches,
         // so clearing the link along with the Traits bit would break unrelated behaviour.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor");
 
         Sync(recipient, donor);
 
@@ -96,10 +95,10 @@ public class PatcherTemplateInheritanceTests
     [Fact]
     public void MalformedDonor_TraitsWithNoTemplate_LeavesTheRecipientLinkAlone()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var existing = MutagenFixtures.NewNpc(mod, "ExistingTemplate");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: existing);
-        var donor = MutagenFixtures.NewNpc(mod, "BrokenDonor", traitsTemplate: true); // flag, no link
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc existing = MutagenFixtures.NewNpc(mod, "ExistingTemplate");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: existing);
+        Npc donor = MutagenFixtures.NewNpc(mod, "BrokenDonor", traitsTemplate: true); // flag, no link
 
         Sync(recipient, donor);
 
@@ -109,9 +108,9 @@ public class PatcherTemplateInheritanceTests
     [Fact]
     public void NeitherInherits_NothingIsWritten()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor");
 
         Sync(recipient, donor);
 
@@ -132,18 +131,18 @@ public class PatcherTemplateInheritanceTests
         // from one terminus resolves to that single shared path, so two NPCs given different
         // appearance mods would be forced to look identical. Flattening gives the surrogate the
         // terminus's appearance outright so its own path is authoritative.
-        var mod = MutagenFixtures.NewMod("Donor.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TreasCorpseCommonerRedguardFemale");
-        var donor = MutagenFixtures.NewNpc(mod, "RedguardWomanHighPoly", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Donor.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TreasCorpseCommonerRedguardFemale");
+        Npc donor = MutagenFixtures.NewNpc(mod, "RedguardWomanHighPoly", traitsTemplate: true, template: template);
 
-        var output = MutagenFixtures.NewMod("NPC.esp");
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        SkyrimMod output = MutagenFixtures.NewMod("NPC.esp");
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "OutputMod", output);
 
-        var recipientFk = MutagenFixtures.Fk("0B85AB:Skyrim.esm");
+        FormKey recipientFk = MutagenFixtures.Fk("0B85AB:Skyrim.esm");
         // appearanceOnly:false — these tests are about the traits/flattening overlay, not the
         // non-appearance strip (SurrogateAppearanceOnlyTests owns that), so keep it off.
-        var surrogate = new SurrogateNpcRegistry(env).CreateSurrogate(
+        Npc surrogate = new SurrogateNpcRegistry(env).CreateSurrogate(
             recipientFk, donor, template, appearanceOnly: false, includeOutfit: false);
 
         HasTraits(surrogate).Should().BeFalse("the surrogate must own its face, not inherit it");
@@ -154,10 +153,10 @@ public class PatcherTemplateInheritanceTests
     public void SkyPatcherSurrogate_WithNoTerminus_LeavesTheDonorCopyAlone()
     {
         // An untemplated donor has nothing to flatten; the surrogate is a straight copy.
-        var mod = MutagenFixtures.NewMod("Donor.esp");
-        var donor = MutagenFixtures.NewNpc(mod, "PlainDonor");
+        SkyrimMod mod = MutagenFixtures.NewMod("Donor.esp");
+        Npc donor = MutagenFixtures.NewNpc(mod, "PlainDonor");
 
-        var (_, surrogate) = NewSurrogate(MutagenFixtures.Fk("0B85AB:Skyrim.esm"), donor);
+        (SkyPatcherInterface _, Npc? surrogate) = NewSurrogate(MutagenFixtures.Fk("0B85AB:Skyrim.esm"), donor);
 
         HasTraits(surrogate).Should().BeFalse();
         surrogate.EditorID.Should().Be("PlainDonor_Template");
@@ -172,7 +171,7 @@ public class PatcherTemplateInheritanceTests
 
     private static (SkyPatcherInterface Sky, Npc Surrogate) NewSurrogate(FormKey recipientFk, INpcGetter donor)
     {
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "OutputMod", MutagenFixtures.NewMod("NPC.esp"));
 
         var surrogates = new SurrogateNpcRegistry(env);
@@ -181,7 +180,7 @@ public class PatcherTemplateInheritanceTests
         // Null terminus = "the donor does not inherit", which is what these traits-directive tests
         // are about; the flattening path has its own tests below. appearanceOnly:false for the same
         // reason as above — the strip is SurrogateAppearanceOnlyTests' subject, not this file's.
-        var surrogate = surrogates.CreateSurrogate(recipientFk, donor, null,
+        Npc surrogate = surrogates.CreateSurrogate(recipientFk, donor, null,
             appearanceOnly: false, includeOutfit: false);
         sky.AddNpc(recipientFk);
         return (sky, surrogate);
@@ -191,20 +190,23 @@ public class PatcherTemplateInheritanceTests
     /// are private nested types, so this goes through reflection).</summary>
     private static List<string> QueuedActions(SkyPatcherInterface sky, FormKey npcFk)
     {
-        var outputs = Reflect.GetField<System.Collections.IDictionary>(sky, "_outputs");
-        var container = outputs[npcFk]!;
+        IDictionary outputs = Reflect.GetField<System.Collections.IDictionary>(sky, "_outputs");
+        object container = outputs[npcFk]!;
         var actions = (System.Collections.IEnumerable)container.GetType().GetProperty("Actions")!.GetValue(container)!;
         var texts = new List<string>();
-        foreach (var action in actions)
+        foreach (object? action in actions)
+        {
             texts.Add((string)action.GetType().GetProperty("Text")!.GetValue(action)!);
+        }
+
         return texts;
     }
 
     private static List<string> EmitDirectives(INpcGetter recipient, FormKey recipientFk, INpcGetter donor,
         OutputBackend backend = OutputBackend.SkyPatcher)
     {
-        var (sky, surrogate) = NewSurrogate(recipientFk, donor);
-        var patcher = Reflect.Uninitialized<Patcher>();
+        (SkyPatcherInterface? sky, Npc? surrogate) = NewSurrogate(recipientFk, donor);
+        Patcher patcher = Reflect.Uninitialized<Patcher>();
         Reflect.SetField(patcher, "_skyPatcherInterface", sky);
         Reflect.SetField(patcher, "_settings", new Settings { OutputBackend = backend, RecastMode = RecastMode.Hybrid });
         Reflect.InvokeVoid(patcher, "ApplySkyPatcherDirectives", recipientFk, recipient, surrogate, false);
@@ -215,10 +217,10 @@ public class PatcherTemplateInheritanceTests
     public void SkyPatcher_RecipientInheritsButDonorDoesNot_ClearsTheFlag()
     {
         // Without this the recipient keeps showing its template's face instead of the chosen mod's.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor");
 
         EmitDirectives(recipient, recipient.FormKey, donor)
             .Should().Contain("removeTemplateFlags=traits");
@@ -229,10 +231,10 @@ public class PatcherTemplateInheritanceTests
     {
         // Setting the bit could only make the recipient inherit from its OWN template, never the
         // donor's; the inherited face reaches it through faceNPC = surrogate instead.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: template);
 
         EmitDirectives(recipient, recipient.FormKey, donor)
             .Should().NotContain(a => a.Contains("TemplateFlags"));
@@ -245,10 +247,10 @@ public class PatcherTemplateInheritanceTests
         // SkyPatcher appearance directive beside a Recast face flips winner between a new game and a
         // loaded save. Hybrid's ini therefore carries race= but never the gender or traits lines the
         // SkyPatcher backend emits for the same pair.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", female: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", female: true);
         donor.Race.SetTo(MutagenFixtures.Fk("013746:Skyrim.esm"));
 
         EmitDirectives(recipient, recipient.FormKey, donor)
@@ -261,10 +263,10 @@ public class PatcherTemplateInheritanceTests
     [Fact]
     public void SkyPatcher_TraitsStateMatches_EmitsNoTraitsDirective()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: template);
 
         EmitDirectives(recipient, recipient.FormKey, donor)
             .Should().NotContain(a => a.Contains("TemplateFlags"));
@@ -274,11 +276,11 @@ public class PatcherTemplateInheritanceTests
     public void TemplateFlagsOtherThanTraits_AreNotDisturbed()
     {
         // Only the Traits bit describes appearance; the rest belong to the recipient's own setup.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc recipient = MutagenFixtures.NewNpc(mod, "Recipient", traitsTemplate: true, template: template);
         recipient.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Inventory;
-        var donor = MutagenFixtures.NewNpc(mod, "Donor");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor");
 
         Sync(recipient, donor);
 

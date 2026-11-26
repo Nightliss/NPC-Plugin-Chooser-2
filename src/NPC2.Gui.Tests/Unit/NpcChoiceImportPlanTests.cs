@@ -1,8 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -19,7 +18,9 @@ public class NpcChoiceImportPlanTests
     {
         SelectedAppearanceMods = new()
         {
-            [A] = ("Old Mod", A), [B] = ("Old Mod", B), [C] = ("Shared Faces", Donor)
+            [A] = ("Old Mod", A),
+            [B] = ("Old Mod", B),
+            [C] = ("Shared Faces", Donor)
         }
     };
 
@@ -28,7 +29,7 @@ public class NpcChoiceImportPlanTests
 
     private static Dictionary<string, NpcChoiceDto?> Read(string json)
     {
-        NpcChoiceImport.TryParse(json, out var choices, out var error).Should().BeTrue(error);
+        NpcChoiceImport.TryParse(json, out Dictionary<string, NpcChoiceDto?>? choices, out string? error).Should().BeTrue(error);
         return choices;
     }
 
@@ -37,7 +38,7 @@ public class NpcChoiceImportPlanTests
     private static NpcChoiceImportPlan Plan(string json, Settings settings,
         Dictionary<FormKey, (string ModName, FormKey NpcFormKey)>? validSelections = null)
     {
-        var choices = Read(json);
+        Dictionary<string, NpcChoiceDto?> choices = Read(json);
         validSelections ??= choices.ToDictionary(kvp => FormKey.Factory(kvp.Key),
             kvp => (kvp.Value!.ModName!, FormKey.Factory(kvp.Value.SourceNpcFormKey!)));
         return NpcChoiceImport.CreatePlan(choices, validSelections, settings.SelectedAppearanceMods);
@@ -45,7 +46,7 @@ public class NpcChoiceImportPlanTests
 
     private static string PartialImport(bool token)
     {
-        var entries = $$"""
+        string entries = $$"""
             {
                 "{{A}}": { "ModName": "New Mod", "SourceNpcFormKey": "{{A}}" },
                 "{{D}}": { "ModName": "Shared Faces", "SourceNpcFormKey": "{{Donor}}" }
@@ -61,11 +62,11 @@ public class NpcChoiceImportPlanTests
     [InlineData(true, false)]
     public void PartialImport_OnlyClearsMissingChoicesWhenRequested(bool token, bool keepMissing)
     {
-        var settings = Current();
-        var provider = Provider(settings);
+        Settings settings = Current();
+        NpcConsistencyProvider provider = Provider(settings);
         var events = new List<NpcSelectionChangedEventArgs>();
-        using var subscription = provider.NpcSelectionChanged.Subscribe(events.Add);
-        var plan = Plan(PartialImport(token), settings);
+        using IDisposable subscription = provider.NpcSelectionChanged.Subscribe(events.Add);
+        NpcChoiceImportPlan plan = Plan(PartialImport(token), settings);
 
         plan.MissingNpcs.Should().BeEquivalentTo(new[] { B, C });
         NpcChoiceImport.Apply(plan, provider, keepMissing).Should().BeTrue();
@@ -96,17 +97,20 @@ public class NpcChoiceImportPlanTests
     [InlineData(true)]
     public void Cancel_DoesNotMutateSettingsCacheOrNotify(bool token)
     {
-        var settings = Current();
+        Settings settings = Current();
         var before = settings.SelectedAppearanceMods.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
-        var provider = Provider(settings);
+        NpcConsistencyProvider provider = Provider(settings);
         int events = 0;
-        using var subscription = provider.NpcSelectionChanged.Subscribe(_ => events++);
+        using IDisposable subscription = provider.NpcSelectionChanged.Subscribe(_ => events++);
 
         NpcChoiceImport.Apply(Plan(PartialImport(token), settings), provider, null).Should().BeFalse();
 
         settings.SelectedAppearanceMods.Should().BeEquivalentTo(before);
-        foreach (var (target, choice) in before)
+        foreach ((FormKey target, (string ModName, FormKey NpcFormKey) choice) in before)
+        {
             provider.GetSelectedMod(target).Should().Be(choice);
+        }
+
         events.Should().Be(0);
     }
 
@@ -115,11 +119,11 @@ public class NpcChoiceImportPlanTests
     [InlineData(4)]
     public void MissingNpcDetection_UsesMembershipEvenForEqualOrLargerImports(int importCount)
     {
-        var settings = Current();
+        Settings settings = Current();
         var choices = Enumerable.Range(4, importCount).ToDictionary(
             i => $"00080{i}:Skyrim.esm", i => (NpcChoiceDto?)new("New Mod", $"00080{i}:Skyrim.esm"));
 
-        var plan = NpcChoiceImport.CreatePlan(choices, new Dictionary<FormKey, (string, FormKey)>(),
+        NpcChoiceImportPlan plan = NpcChoiceImport.CreatePlan(choices, new Dictionary<FormKey, (string, FormKey)>(),
             settings.SelectedAppearanceMods);
 
         plan.MissingNpcs.Should().BeEquivalentTo(new[] { A, B, C });
@@ -130,12 +134,12 @@ public class NpcChoiceImportPlanTests
     [InlineData(true)]
     public void PresentButRejectedChoice_IsKeptEvenWhenClearingMissingNpcs(bool token)
     {
-        var settings = Current();
-        var provider = Provider(settings);
-        var entries = $$"""
+        Settings settings = Current();
+        NpcConsistencyProvider provider = Provider(settings);
+        string entries = $$"""
             { "{{A}}": { "ModName": "New Mod", "SourceNpcFormKey": "{{A}}" }, "{{B}}": null }
             """;
-        var plan = Plan(token ? "{\"ProcessedNpcs\":" + entries + "}" : entries, settings,
+        NpcChoiceImportPlan plan = Plan(token ? "{\"ProcessedNpcs\":" + entries + "}" : entries, settings,
             new() { [A] = ("New Mod", A) });
 
         plan.MissingNpcs.Should().BeEquivalentTo(new[] { C });
@@ -149,8 +153,8 @@ public class NpcChoiceImportPlanTests
     [Fact]
     public void EmptyImport_CannotClearCurrentChoices()
     {
-        var settings = Current();
-        var provider = Provider(settings);
+        Settings settings = Current();
+        NpcConsistencyProvider provider = Provider(settings);
 
         NpcChoiceImport.Apply(Plan("{}", settings), provider, false).Should().BeFalse();
 
@@ -163,10 +167,10 @@ public class NpcChoiceImportPlanTests
     [InlineData(false)]
     public void LegacyToken_ProtectsExistingSharedFaceEvenWithDifferentMod(bool keepMissing)
     {
-        var settings = Current();
+        Settings settings = Current();
         settings.SelectedAppearanceMods[A] = ("Existing Shared Face", Donor);
-        var provider = Provider(settings);
-        var plan = Plan($$"""
+        NpcConsistencyProvider provider = Provider(settings);
+        NpcChoiceImportPlan plan = Plan($$"""
             { "ProcessedNpcs": { "{{A}}": { "ModName": "Old Mod" }, "{{B}}": { "ModName": "New Mod" } } }
             """, settings);
 
@@ -182,10 +186,10 @@ public class NpcChoiceImportPlanTests
     [Fact]
     public void ModernToken_ExplicitOwnFaceCanReplaceExistingSharedFace()
     {
-        var settings = Current();
+        Settings settings = Current();
         settings.SelectedAppearanceMods[A] = ("Shared Faces", Donor);
-        var provider = Provider(settings);
-        var plan = Plan(PartialImport(true), settings);
+        NpcConsistencyProvider provider = Provider(settings);
+        NpcChoiceImportPlan plan = Plan(PartialImport(true), settings);
 
         plan.ProtectedSharedNpcs.Should().BeEmpty();
         plan.InferredSourceCount.Should().Be(0);

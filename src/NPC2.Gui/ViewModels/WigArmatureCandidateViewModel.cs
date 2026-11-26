@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Gui.Services.CharacterViewerHost;

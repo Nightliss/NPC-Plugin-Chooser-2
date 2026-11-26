@@ -16,31 +16,43 @@ internal static class FixtureMutations
 {
     public static JArray Apply(string mutationFile)
     {
-        var fixtureRoot = Environment.GetEnvironmentVariable("NPC2_BENCH_MODS_FOLDER");
-        var instance = Environment.GetEnvironmentVariable("NPC2_BENCH_INSTANCE") ?? @"S:\Skyrim NPC Selection";
+        string? fixtureRoot = Environment.GetEnvironmentVariable("NPC2_BENCH_MODS_FOLDER");
+        string instance = Environment.GetEnvironmentVariable("NPC2_BENCH_INSTANCE") ?? @"S:\Skyrim NPC Selection";
         if (string.IsNullOrWhiteSpace(fixtureRoot))
+        {
             throw new InvalidOperationException("Fixture mutations require NPC2_BENCH_MODS_FOLDER (the disposable subset).");
+        }
+
         fixtureRoot = Path.GetFullPath(fixtureRoot).TrimEnd('\\') + "\\";
         if (fixtureRoot.StartsWith(Path.GetFullPath(instance).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidOperationException($"Refusing to mutate '{fixtureRoot}': it is inside the real instance.");
+        }
 
         string Guard(string path)
         {
-            var full = Path.GetFullPath(path);
+            string full = Path.GetFullPath(path);
             if (!full.StartsWith(fixtureRoot, StringComparison.OrdinalIgnoreCase))
+            {
                 throw new InvalidOperationException($"Mutation target '{full}' is outside the fixture root '{fixtureRoot}'.");
+            }
+
             return full;
         }
 
         var applied = new JArray();
-        foreach (var raw in File.ReadAllLines(mutationFile))
+        foreach (string raw in File.ReadAllLines(mutationFile))
         {
-            if (string.IsNullOrWhiteSpace(raw) || raw.StartsWith('#')) continue;
-            var parts = raw.Split('\t');
+            if (string.IsNullOrWhiteSpace(raw) || raw.StartsWith('#'))
+            {
+                continue;
+            }
+
+            string[] parts = raw.Split('\t');
             switch (parts[0])
             {
                 case "copy":
-                    var dst = Guard(parts[2]);
+                    string dst = Guard(parts[2]);
                     Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
                     File.Copy(parts[1], dst, overwrite: true);
                     // A copied file keeps its source timestamp; stamp it so size+mtime snapshots see a change
@@ -48,9 +60,16 @@ internal static class FixtureMutations
                     File.SetLastWriteTimeUtc(dst, DateTime.UtcNow);
                     break;
                 case "delete":
-                    var del = Guard(parts[1]);
-                    if (File.Exists(del)) File.Delete(del);
-                    else if (Directory.Exists(del)) Directory.Delete(del, recursive: true);
+                    string del = Guard(parts[1]);
+                    if (File.Exists(del))
+                    {
+                        File.Delete(del);
+                    }
+                    else if (Directory.Exists(del))
+                    {
+                        Directory.Delete(del, recursive: true);
+                    }
+
                     break;
                 case "mkdir":
                     Directory.CreateDirectory(Guard(parts[1]));

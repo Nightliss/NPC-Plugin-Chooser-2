@@ -1,16 +1,16 @@
-﻿using System.Collections.Concurrent;
-using System.IO;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Core.Services.CharacterViewerHost;
 
 namespace NPC2.Core.Services;
 
@@ -57,15 +57,15 @@ public class RecordHandler
     // Value: FormKey of merged-in record in output plugin
     private Dictionary<FormKey, FormKey> _currentDuplicateInMappings = new();
     private HashSet<IFormLinkGetter> _currenTraversedFormLinks = new();
-    
+
     // For converting plugins into linkcaches and avoiding having to resolve all contexts to get mod-specific records
-    private ConcurrentDictionary<ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>> _modLinkCaches = new();
+    private readonly ConcurrentDictionary<ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>> _modLinkCaches = new();
 
     // Plugin instance backing each entry in _modLinkCaches. Held so the
     // deferred-warmup path can prime the SAME instance the link cache wraps
     // (PluginProvider.TryGetPlugin doesn't cache standalone, so a fresh
     // TryGetPlugin call would return a different — still cold — instance).
-    private ConcurrentDictionary<ModKey, ISkyrimModGetter> _modLinkCachePlugins = new();
+    private readonly ConcurrentDictionary<ModKey, ISkyrimModGetter> _modLinkCachePlugins = new();
 
     // Resolved source path each cache was built from. PluginProvider keys its
     // own cache by file path, but _modLinkCaches keys by ModKey alone — so
@@ -84,7 +84,7 @@ public class RecordHandler
     // (evicted as soon as a caller can resolve the file it actually wants) —
     // the 2026-07 "Auri wig" bug was a path-less entry serving one FoxGlove
     // variant's plugin to every sibling variant, immune to eviction.
-    private ConcurrentDictionary<ModKey, string> _modLinkCacheSourcePaths = new();
+    private readonly ConcurrentDictionary<ModKey, string> _modLinkCacheSourcePaths = new();
 
     // Per-ModKey gate serializing every WRITE to the map trio above plus
     // _warmedPlugins (reads stay lock-free). Without it, ClearLinkCachesFor
@@ -102,10 +102,10 @@ public class RecordHandler
     // Used by TryWarmPlugin to skip repeat work after either outcome.
     // Cleared by ClearLinkCachesFor so a re-loaded plugin instance is
     // re-evaluated.
-    private ConcurrentDictionary<ModKey, bool> _warmedPlugins = new();
+    private readonly ConcurrentDictionary<ModKey, bool> _warmedPlugins = new();
 
     private readonly EnvironmentStateProvider _environmentStateProvider;
-    private PluginProvider _pluginProvider;
+    private readonly PluginProvider _pluginProvider;
     private readonly Settings _settings;
 
     public RecordHandler(EnvironmentStateProvider environmentStateProvider, PluginProvider pluginProvider, Settings settings)
@@ -177,7 +177,11 @@ public class RecordHandler
     /// so the first (root) source seen is retained.</summary>
     public void RecordMergedRecordOrigin(FormKey sourceFormKey, FormKey outputFormKey, string? sourceEditorId)
     {
-        if (outputFormKey.IsNull || sourceFormKey.IsNull) return;
+        if (outputFormKey.IsNull || sourceFormKey.IsNull)
+        {
+            return;
+        }
+
         _mergedRecordOrigins.TryAdd(outputFormKey,
             new MergedRecordOrigin { SourceFormKey = sourceFormKey, SourceEditorId = sourceEditorId });
     }
@@ -201,7 +205,11 @@ public class RecordHandler
     /// </summary>
     public void ProtectRecordFromDuplication(FormKey formKey)
     {
-        if (formKey.IsNull) return;
+        if (formKey.IsNull)
+        {
+            return;
+        }
+
         if (!_currentDuplicateInMappings.ContainsKey(formKey))
         {
             _currentDuplicateInMappings[formKey] = formKey;
@@ -223,7 +231,11 @@ public class RecordHandler
     /// </summary>
     public void SeedDuplicateMapping(FormKey sourceFormKey, FormKey outputFormKey)
     {
-        if (sourceFormKey.IsNull || outputFormKey.IsNull) return;
+        if (sourceFormKey.IsNull || outputFormKey.IsNull)
+        {
+            return;
+        }
+
         _currentDuplicateInMappings[sourceFormKey] = outputFormKey;
     }
 
@@ -262,11 +274,11 @@ public class RecordHandler
     {
         if (appearanceModSetting != null)
         {
-            var link = npcFormKey.ToLink<INpcGetter>();
+            FormLink<INpcGetter> link = npcFormKey.ToLink<INpcGetter>();
 
-            if (appearanceModSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var disambiguationKey) &&
+            if (appearanceModSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey disambiguationKey) &&
                 TryGetRecordGetterFromMod(link, disambiguationKey, currentModFolderPaths,
-                    RecordLookupFallBack.None, out var disambiguated) &&
+                    RecordLookupFallBack.None, out IMajorRecordGetter? disambiguated) &&
                 disambiguated is INpcGetter disambiguatedNpc)
             {
                 return disambiguatedNpc;
@@ -275,11 +287,14 @@ public class RecordHandler
             // Iterate backwards; lowest in the list is the winner within the mod (as for the donor).
             for (int i = appearanceModSetting.CorrespondingModKeys.Count - 1; i >= 0; i--)
             {
-                var candidateKey = appearanceModSetting.CorrespondingModKeys[i];
-                if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidateKey)) continue;
+                ModKey candidateKey = appearanceModSetting.CorrespondingModKeys[i];
+                if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidateKey))
+                {
+                    continue;
+                }
 
                 if (TryGetRecordGetterFromMod(link, candidateKey, currentModFolderPaths,
-                        RecordLookupFallBack.None, out var record) &&
+                        RecordLookupFallBack.None, out IMajorRecordGetter? record) &&
                     record is INpcGetter modNpc)
                 {
                     return modNpc;
@@ -287,10 +302,13 @@ public class RecordHandler
             }
         }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
 
-        return linkCache.TryResolve<INpcGetter>(npcFormKey, out var fallback,
+        return linkCache.TryResolve<INpcGetter>(npcFormKey, out INpcGetter? fallback,
             isFaceGenOnly ? ResolveTarget.Origin : ResolveTarget.Winner)
             ? fallback
             : null;
@@ -315,15 +333,18 @@ public class RecordHandler
     {
         if (appearanceModSetting != null)
         {
-            var link = raceFormKey.ToLink<IRaceGetter>();
+            FormLink<IRaceGetter> link = raceFormKey.ToLink<IRaceGetter>();
 
             for (int i = appearanceModSetting.CorrespondingModKeys.Count - 1; i >= 0; i--)
             {
-                var candidateKey = appearanceModSetting.CorrespondingModKeys[i];
-                if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidateKey)) continue;
+                ModKey candidateKey = appearanceModSetting.CorrespondingModKeys[i];
+                if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidateKey))
+                {
+                    continue;
+                }
 
                 if (TryGetRecordGetterFromMod(link, candidateKey, currentModFolderPaths,
-                        RecordLookupFallBack.None, out var record) &&
+                        RecordLookupFallBack.None, out IMajorRecordGetter? record) &&
                     record is IRaceGetter modRace)
                 {
                     return modRace;
@@ -331,8 +352,11 @@ public class RecordHandler
             }
         }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
 
         // Winner-first walk, stopping at the first version supplied by the author baseline:
         // an implicitly-loaded base-game plugin, or the plugin that defines the race (covers
@@ -341,23 +365,26 @@ public class RecordHandler
         baseline.UnionWith(_environmentStateProvider.CreationClubPlugins);
         baseline.Add(raceFormKey.ModKey);
 
-        foreach (var ctx in linkCache.ResolveAllContexts<IRace, IRaceGetter>(raceFormKey))
+        foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IRace, IRaceGetter> ctx in linkCache.ResolveAllContexts<IRace, IRaceGetter>(raceFormKey))
         {
-            if (baseline.Contains(ctx.ModKey)) return ctx.Record;
+            if (baseline.Contains(ctx.ModKey))
+            {
+                return ctx.Record;
+            }
         }
 
         // The race resolves only through non-baseline overrides (defining plugin absent from the
         // load order). Origin is the best remaining approximation of the author's view.
-        return linkCache.TryResolve<IRaceGetter>(raceFormKey, out var originRace, ResolveTarget.Origin)
+        return linkCache.TryResolve<IRaceGetter>(raceFormKey, out IRaceGetter? originRace, ResolveTarget.Origin)
             ? originRace
             : null;
     }
 
     public void PrimeLinkCachesFor(IEnumerable<ModKey> modKeys, HashSet<string> fallBackModFolderNames)
     {
-        foreach (var modKey in modKeys)
+        foreach (ModKey modKey in modKeys)
         {
-            if (!_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out var plugin, out var sourcePath) ||
+            if (!_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out ISkyrimModGetter? plugin, out string? sourcePath) ||
                 plugin == null || sourcePath == null)
             {
                 continue;
@@ -369,7 +396,10 @@ public class RecordHandler
 
                 // Any entry that survived eviction was built from this same
                 // path — keep it.
-                if (_modLinkCaches.ContainsKey(modKey)) continue;
+                if (_modLinkCaches.ContainsKey(modKey))
+                {
+                    continue;
+                }
 
                 _modLinkCachePlugins[modKey] = plugin;
                 _modLinkCacheSourcePaths[modKey] = NormalizePath(sourcePath);
@@ -380,7 +410,7 @@ public class RecordHandler
 
     public void ClearLinkCachesFor(IEnumerable<ModKey> modKeys)
     {
-        foreach (var modKey in modKeys)
+        foreach (ModKey modKey in modKeys)
         {
             lock (GetModLinkCacheLock(modKey))
             {
@@ -421,12 +451,18 @@ public class RecordHandler
     {
         lock (GetModLinkCacheLock(modKey))
         {
-            if (!_modLinkCaches.ContainsKey(modKey)) return;
+            if (!_modLinkCaches.ContainsKey(modKey))
+            {
+                return;
+            }
 
-            if (_modLinkCacheSourcePaths.TryGetValue(modKey, out var existing))
+            if (_modLinkCacheSourcePaths.TryGetValue(modKey, out string? existing))
             {
                 string desired = NormalizePath(desiredSourcePath);
-                if (string.Equals(existing, desired, StringComparison.OrdinalIgnoreCase)) return;
+                if (string.Equals(existing, desired, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
 
                 if (RenderLogCapture.IsCapturing)
                 {
@@ -451,7 +487,11 @@ public class RecordHandler
     /// boolean return values alone can't pinpoint.</summary>
     private static void TraceLookup(string message)
     {
-        if (!RenderLogCapture.IsCapturing) return;
+        if (!RenderLogCapture.IsCapturing)
+        {
+            return;
+        }
+
         RenderLogCapture.Write("[RecordHandler] " + message);
     }
 
@@ -485,7 +525,11 @@ public class RecordHandler
     {
         try
         {
-            if (!plugin.ModHeader.Flags.HasFlag(SkyrimModHeader.HeaderFlag.Small)) return;
+            if (!plugin.ModHeader.Flags.HasFlag(SkyrimModHeader.HeaderFlag.Small))
+            {
+                return;
+            }
+
             _ = plugin.Npcs.Count;
         }
         catch (Exception ex)
@@ -538,9 +582,13 @@ public class RecordHandler
     {
         bool capturing = RenderLogCapture.IsCapturing;
 
-        if (_warmedPlugins.TryGetValue(modKey, out var prev))
+        if (_warmedPlugins.TryGetValue(modKey, out bool prev))
         {
-            if (capturing) TraceLookup($"  TryWarmPlugin {modKey.FileName}: memoized prev={prev}");
+            if (capturing)
+            {
+                TraceLookup($"  TryWarmPlugin {modKey.FileName}: memoized prev={prev}");
+            }
+
             return prev;
         }
 
@@ -562,7 +610,7 @@ public class RecordHandler
                 // we didn't update to mirror into _modLinkCachePlugins. For an
                 // ImmutableModLinkCache built from a single plugin, PriorityOrder
                 // returns that plugin in slot 0.
-                if (_modLinkCaches.TryGetValue(modKey, out var existingCache) && existingCache != null)
+                if (_modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? existingCache) && existingCache != null)
                 {
                     plugin = existingCache.PriorityOrder.FirstOrDefault() as ISkyrimModGetter;
                     if (capturing)
@@ -580,7 +628,11 @@ public class RecordHandler
         }
         if (plugin == null)
         {
-            if (capturing) TraceLookup($"  TryWarmPlugin {modKey.FileName}: no plugin reference available; aborting warmup");
+            if (capturing)
+            {
+                TraceLookup($"  TryWarmPlugin {modKey.FileName}: no plugin reference available; aborting warmup");
+            }
+
             return false;
         }
 
@@ -594,7 +646,10 @@ public class RecordHandler
         {
             int count = plugin.Npcs.Count;
             success = true;
-            if (capturing) TraceLookup($"  TryWarmPlugin {modKey.FileName}: Npcs.Count={count} (warmup ok)");
+            if (capturing)
+            {
+                TraceLookup($"  TryWarmPlugin {modKey.FileName}: Npcs.Count={count} (warmup ok)");
+            }
         }
         catch (Exception ex)
         {
@@ -621,7 +676,7 @@ public class RecordHandler
         lock (GetModLinkCacheLock(modKey))
         {
             stillCurrent = _modLinkCaches.ContainsKey(modKey) &&
-                           _modLinkCachePlugins.TryGetValue(modKey, out var current) &&
+                           _modLinkCachePlugins.TryGetValue(modKey, out ISkyrimModGetter? current) &&
                            ReferenceEquals(current, plugin);
             if (stillCurrent)
             {
@@ -634,8 +689,14 @@ public class RecordHandler
         }
         if (capturing)
         {
-            if (stillCurrent && success) TraceLookup($"  TryWarmPlugin {modKey.FileName}: rebuilt link cache around primed plugin");
-            else if (!stillCurrent) TraceLookup($"  TryWarmPlugin {modKey.FileName}: entry evicted/replaced during warmup; discarding result");
+            if (stillCurrent && success)
+            {
+                TraceLookup($"  TryWarmPlugin {modKey.FileName}: rebuilt link cache around primed plugin");
+            }
+            else if (!stillCurrent)
+            {
+                TraceLookup($"  TryWarmPlugin {modKey.FileName}: entry evicted/replaced during warmup; discarding result");
+            }
         }
 
         return success && stillCurrent;
@@ -653,7 +714,7 @@ public class RecordHandler
         // parsed LoadOrder instance (only when the desired path IS the data
         // folder path — otherwise the LO instance is the WRONG file).
         bool resolvedDesired = _pluginProvider.TryGetPlugin(
-            modKey, fallBackModFolderNames, out var providerPlugin, out var resolvedSourcePath);
+            modKey, fallBackModFolderNames, out ISkyrimModGetter? providerPlugin, out string? resolvedSourcePath);
 
         // Evict-check, get-or-build, and provenance recording form one atomic
         // unit per ModKey (see _modLinkCacheLocks) so a concurrent clear or a
@@ -700,7 +761,7 @@ public class RecordHandler
 
                 if (desiredIsDataFolder)
                 {
-                    var modListing = _environmentStateProvider.LoadOrder?.TryGetValue(key);
+                    IModListingGetter<ISkyrimModGetter>? modListing = _environmentStateProvider.LoadOrder?.TryGetValue(key);
                     if (modListing != null && modListing.Mod != null)
                     {
                         loBranch = true;
@@ -735,10 +796,22 @@ public class RecordHandler
             }
             else if (factoryRan)
             {
-                if (loBranch) outcome = "LOAD-FROM-LO";
-                else if (pluginProviderBranch) outcome = "LOAD-FROM-PROVIDER";
-                else if (pluginProviderFailed) outcome = "LOAD-FAILED (provider could not resolve path)";
-                else outcome = "LOAD-FACTORY-RAN-UNKNOWN";
+                if (loBranch)
+                {
+                    outcome = "LOAD-FROM-LO";
+                }
+                else if (pluginProviderBranch)
+                {
+                    outcome = "LOAD-FROM-PROVIDER";
+                }
+                else if (pluginProviderFailed)
+                {
+                    outcome = "LOAD-FAILED (provider could not resolve path)";
+                }
+                else
+                {
+                    outcome = "LOAD-FACTORY-RAN-UNKNOWN";
+                }
             }
             else
             {
@@ -778,7 +851,7 @@ public class RecordHandler
                 catch (Exception ex)
                 {
                     var exChain = new System.Text.StringBuilder();
-                    var cur = ex;
+                    Exception? cur = ex;
                     int depth = 0;
                     while (cur != null && depth < 4)
                     {
@@ -786,8 +859,8 @@ public class RecordHandler
                                .Append(": ").Append(cur.Message).Append('\n');
                         if (!string.IsNullOrEmpty(cur.StackTrace))
                         {
-                            var lines = cur.StackTrace.Split('\n');
-                            foreach (var line in lines.Take(6))
+                            string[] lines = cur.StackTrace.Split('\n');
+                            foreach (string? line in lines.Take(6))
                             {
                                 exChain.Append("        ").Append(line.Trim()).Append('\n');
                             }
@@ -805,7 +878,7 @@ public class RecordHandler
     }
 
     #region Merge In New Records
-    
+
     /// <summary>
     /// Tries to deep copy a FormLink into another FormLink, copying in records and remapping recursivley
     /// If the FormLink target is not contained in modKeysToDuplicateFrom, simply adds the FormLink
@@ -821,7 +894,7 @@ public class RecordHandler
         IFormLinkGetter<IMajorRecordGetter> formLinkToCopy,
         TMod modToDuplicateInto,
         IEnumerable<ModKey> modKeysToDuplicateFrom,
-        ModKey rootContextModKey, 
+        ModKey rootContextModKey,
         bool handleInjectedRecords,
         HashSet<string> fallBackModFolderNames,
         ref List<string> exceptionStrings,
@@ -834,50 +907,56 @@ public class RecordHandler
             targetFormLink.SetToNull();
             return mergedInRecords;
         }
-        
-        if (_currentDuplicateInMappings.TryGetValue(targetFormLink.FormKey, out var remappedFormKey))
+
+        if (_currentDuplicateInMappings.TryGetValue(targetFormLink.FormKey, out FormKey remappedFormKey))
         {
             targetFormLink.SetTo(remappedFormKey);
             return mergedInRecords;
         }
-        
+
         if (!modKeysToDuplicateFrom.Contains(formLinkToCopy.FormKey.ModKey) && !handleInjectedRecords)
         {
             if (NpcDiagnosticLogger.IsActive)
+            {
                 NpcDiagnosticLogger.Log($"  Merge skip: {formLinkToCopy.FormKey} not provided by appearance mod(s) [{string.Join(", ", modKeysToDuplicateFrom)}]; left FormLink unchanged.");
+            }
+
             targetFormLink.SetTo(formLinkToCopy);
             return mergedInRecords;
         }
 
-        if (!TryGetRecordFromMods(formLinkToCopy, modKeysToDuplicateFrom, fallBackModFolderNames, RecordLookupFallBack.None, out var record) || record == null)
+        if (!TryGetRecordFromMods(formLinkToCopy, modKeysToDuplicateFrom, fallBackModFolderNames, RecordLookupFallBack.None, out IMajorRecordGetter? record) || record == null)
         {
             if (NpcDiagnosticLogger.IsActive)
+            {
                 NpcDiagnosticLogger.Log($"  Merge abort: could not resolve {formLinkToCopy.FormKey} in appearance mod(s); left FormLink unchanged.");
+            }
+
             targetFormLink.SetTo(formLinkToCopy);
             return mergedInRecords;
         }
-        
-        mergedInRecords = DuplicateFromOnlyReferencedGetters(modToDuplicateInto, record, modKeysToDuplicateFrom, 
+
+        mergedInRecords = DuplicateFromOnlyReferencedGetters(modToDuplicateInto, record, modKeysToDuplicateFrom,
             rootContextModKey, false, handleInjectedRecords, fallBackModFolderNames, ref exceptionStrings, typesToInspect);
 
         if (_currentDuplicateInMappings.ContainsKey(formLinkToCopy.FormKey))
         {
-            var deepCopiedFormKey = _currentDuplicateInMappings[formLinkToCopy.FormKey];
+            FormKey deepCopiedFormKey = _currentDuplicateInMappings[formLinkToCopy.FormKey];
             targetFormLink.SetTo(deepCopiedFormKey);
         }
         else
         {
             targetFormLink.SetTo(formLinkToCopy.FormKey);
         }
-        
+
         return mergedInRecords;
     }
 
-    private bool ExplicitRecordCheck(IFormLinkGetter<IMajorRecordGetter> formLinkToCopy,IEnumerable<ModKey> modKeysToDuplicateFrom, HashSet<string> fallBackModFolderNames, out IMajorRecordGetter? recordGetter)
+    private bool ExplicitRecordCheck(IFormLinkGetter<IMajorRecordGetter> formLinkToCopy, IEnumerable<ModKey> modKeysToDuplicateFrom, HashSet<string> fallBackModFolderNames, out IMajorRecordGetter? recordGetter)
     {
         recordGetter = null;
         // extra check
-        foreach (var modKey in modKeysToDuplicateFrom)
+        foreach (ModKey modKey in modKeysToDuplicateFrom)
         {
             if (TryGetRecordGetterFromMod(formLinkToCopy, modKey, fallBackModFolderNames, RecordLookupFallBack.None,
                     out recordGetter))
@@ -894,14 +973,14 @@ public class RecordHandler
         IEnumerable<IMajorRecordGetter> recordsToDuplicate,
         IEnumerable<ModKey> modKeysToDuplicateFrom,
         ModKey rootContextModKey,
-        bool onlySubRecords, 
+        bool onlySubRecords,
         bool handleInjectedRecords,
         HashSet<string> fallBackModFolderNames,
         ref List<string> exceptionStrings,
         params Type[] typesToInspect)
         where TMod : class, IMod, ISkyrimMod, IModGetter
     {
-        using var _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateFromOnlyReferencedGetters");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateFromOnlyReferencedGetters");
 
         int exceptionCountBefore = exceptionStrings?.Count ?? 0;
         // Snapshot the remap table so we can report each newly-duplicated record's
@@ -910,7 +989,7 @@ public class RecordHandler
         Dictionary<FormKey, FormKey>? mappingBefore =
             NpcDiagnosticLogger.IsActive ? new Dictionary<FormKey, FormKey>(_currentDuplicateInMappings) : null;
 
-        var result = modToDuplicateInto.DuplicateFromOnlyReferencedGetters<TMod, ISkyrimModGetter>(
+        List<MajorRecord> result = modToDuplicateInto.DuplicateFromOnlyReferencedGetters<TMod, ISkyrimModGetter>(
             recordsToDuplicate,
             this,
             modKeysToDuplicateFrom,
@@ -918,7 +997,7 @@ public class RecordHandler
             handleInjectedRecords,
             fallBackModFolderNames,
             RecordLookupFallBack.None, // Don't fall back to winning override or origin - if the chain of new records breaks, don't search through overrides
-            // Override searching is the job of RecordHandler.DeepGetOverriddenDependencyRecords()
+                                       // Override searching is the job of RecordHandler.DeepGetOverriddenDependencyRecords()
             ref _currentDuplicateInMappings,
             ref _currenTraversedFormLinks,
             ref exceptionStrings,
@@ -932,7 +1011,7 @@ public class RecordHandler
             var newToOrig = new Dictionary<FormKey, FormKey>();
             if (mappingBefore != null)
             {
-                foreach (var kv in _currentDuplicateInMappings)
+                foreach (KeyValuePair<FormKey, FormKey> kv in _currentDuplicateInMappings)
                 {
                     if (!mappingBefore.ContainsKey(kv.Key))
                     {
@@ -942,14 +1021,14 @@ public class RecordHandler
             }
 
             NpcDiagnosticLogger.Log($"  Merge-in (DuplicateFromOnlyReferencedGetters): copied {result.Count} referenced record(s) from [{string.Join(", ", modKeysToDuplicateFrom)}] (onlySubRecords={onlySubRecords}, handleInjected={handleInjectedRecords}).");
-            foreach (var r in result)
+            foreach (MajorRecord r in result)
             {
-                string origin = newToOrig.TryGetValue(r.FormKey, out var orig) ? $" (was {orig})" : string.Empty;
+                string origin = newToOrig.TryGetValue(r.FormKey, out FormKey orig) ? $" (was {orig})" : string.Empty;
                 NpcDiagnosticLogger.Log($"      + [{r.GetType().Name}] {r.EditorID ?? "(no EditorID)"} {r.FormKey}{origin}");
             }
             if (exceptionStrings != null)
             {
-                foreach (var ex in exceptionStrings.Skip(exceptionCountBefore))
+                foreach (string? ex in exceptionStrings.Skip(exceptionCountBefore))
                 {
                     NpcDiagnosticLogger.Log($"      ! merge note: {ex}");
                 }
@@ -964,7 +1043,7 @@ public class RecordHandler
         TMod modToDuplicateInto,
         IEnumerable<IMajorRecordGetter> recordsToDuplicate,
         ModKey modKeyToDuplicateFrom,
-        bool onlySubRecords, 
+        bool onlySubRecords,
         bool handleInjectedRecords,
         HashSet<string> fallBackModFolderNames,
         ref List<string> exceptionStrings,
@@ -982,7 +1061,7 @@ public class RecordHandler
             ref exceptionStrings,
             typesToInspect);
     }
-    
+
     // convenience overload for a single Record
     public List<MajorRecord> DuplicateFromOnlyReferencedGetters<TMod>(
         TMod modToDuplicateInto,
@@ -1007,7 +1086,7 @@ public class RecordHandler
             ref exceptionStrings,
             typesToInspect);
     }
-    
+
     // convenience overload for a single Record and ModKey
     public List<MajorRecord> DuplicateFromOnlyReferencedGetters<TMod>(
         TMod modToDuplicateInto,
@@ -1051,8 +1130,8 @@ public class RecordHandler
     public HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>>
         DeepGetOverriddenDependencyRecords(IEnumerable<IFormLinkGetter> containedFormLinks, List<ModKey> relevantContextKeys, HashSet<FormKey> searchedFormKeys, HashSet<string> fallBackModFolderNames, int maxNestedIntervalDepth, CancellationToken ct)
     {
-        using var _ = ContextualPerformanceTracer.Trace("RecordHandler.DeepGetOverriddenDependencyRecords");
-        foreach (var modKey in relevantContextKeys)
+        using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.DeepGetOverriddenDependencyRecords");
+        foreach (ModKey modKey in relevantContextKeys)
         {
             TryAddPluginToCaches(modKey, fallBackModFolderNames);
         }
@@ -1062,7 +1141,7 @@ public class RecordHandler
         List<RecordProvenanceDiag.Node>? provenanceChain =
             RecordProvenanceDiag.IsEnabled ? new List<RecordProvenanceDiag.Node>() : null;
         HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> dependencyContexts = new();
-        foreach (var link in containedFormLinks)
+        foreach (IFormLinkGetter link in containedFormLinks)
         {
             ct.ThrowIfCancellationRequested();
             CollectOverriddenDependencyRecords(link, relevantContextKeys, dependencyContexts, maxNestedIntervalDepth, 0, searchedFormKeys, provenanceChain, ct);
@@ -1071,15 +1150,15 @@ public class RecordHandler
         if (NpcDiagnosticLogger.IsActive)
         {
             NpcDiagnosticLogger.Log($"  Override discovery (DeepGetOverriddenDependencyRecords): found {dependencyContexts.Count} overridden dependency record(s) across [{string.Join(", ", relevantContextKeys)}].");
-            foreach (var ctx in dependencyContexts)
+            foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> ctx in dependencyContexts)
             {
                 NpcDiagnosticLogger.Log($"      * [{ctx.Record.GetType().Name}] {ctx.Record.EditorID ?? "(no EditorID)"} {ctx.Record.FormKey} (override in {ctx.ModKey})");
             }
         }
 
-        return dependencyContexts.ToHashSet();;
+        return dependencyContexts.ToHashSet(); ;
     }
-    
+
     /// <summary>
     /// Gets ALL override records from the specified plugins, regardless of NPC traversal.
     /// This is a simpler but less targeted approach compared to DeepGetOverriddenDependencyRecords.
@@ -1090,38 +1169,38 @@ public class RecordHandler
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A HashSet of all override record contexts found in the specified plugins.</returns>
     public HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>>
-        GetAllOverriddenDependencyRecords(List<ModKey> relevantContextKeys, HashSet<FormKey> searchedFormKeys, 
+        GetAllOverriddenDependencyRecords(List<ModKey> relevantContextKeys, HashSet<FormKey> searchedFormKeys,
             HashSet<string> fallBackModFolderNames, CancellationToken ct)
     {
-        using var _ = ContextualPerformanceTracer.Trace("RecordHandler.GetAllOverriddenDependencyRecords");
-        
-        foreach (var modKey in relevantContextKeys)
+        using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.GetAllOverriddenDependencyRecords");
+
+        foreach (ModKey modKey in relevantContextKeys)
         {
             TryAddPluginToCaches(modKey, fallBackModFolderNames);
         }
-        
+
         HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> dependencyContexts = new();
-        
-        foreach (var modKey in relevantContextKeys)
+
+        foreach (ModKey modKey in relevantContextKeys)
         {
             ct.ThrowIfCancellationRequested();
-            
-            if (!_modLinkCaches.TryGetValue(modKey, out var linkCache) || linkCache == null)
+
+            if (!_modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache) || linkCache == null)
             {
                 continue;
             }
-            
+
             // Get the plugin to iterate through all its records
-            if (!_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out var plugin) || plugin == null)
+            if (!_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out ISkyrimModGetter? plugin) || plugin == null)
             {
                 continue;
             }
-            
+
             // Iterate through all major records in the plugin
-            foreach (var record in plugin.EnumerateMajorRecords())
+            foreach (IMajorRecordGetter record in plugin.EnumerateMajorRecords())
             {
                 ct.ThrowIfCancellationRequested();
-                
+
                 // Skip if already processed
                 if (searchedFormKeys.Contains(record.FormKey))
                 {
@@ -1132,16 +1211,16 @@ public class RecordHandler
                 {
                     continue; // patcher has explicit logic to manually handle NPCs
                 }
-                
+
                 // Check if this is an override (FormKey's ModKey is NOT one of the appearance mod's plugins)
                 if (!relevantContextKeys.Contains(record.FormKey.ModKey))
                 {
                     // This is an override record (originates from outside the mod's plugins)
                     searchedFormKeys.Add(record.FormKey);
-    
+
                     try
                     {
-                        var context = linkCache.ResolveContext(record.FormKey, record.Registration.GetterType);
+                        IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> context = linkCache.ResolveContext(record.FormKey, record.Registration.GetterType);
                         if (context != null)
                         {
                             dependencyContexts.Add(context);
@@ -1154,72 +1233,72 @@ public class RecordHandler
                 }
             }
         }
-    
-    return dependencyContexts;
-}
-    
+
+        return dependencyContexts;
+    }
+
     /// <summary>
     /// Duplicates ALL override records from the specified plugins as new records.
     /// This is a simpler but less targeted approach compared to DuplicateInOverrideRecords.
     /// </summary>
     public HashSet<IMajorRecord>
-        DuplicateAllOverrideRecordsAsNew(IMajorRecord rootRecord, List<ModKey> relevantContextKeys, 
+        DuplicateAllOverrideRecordsAsNew(IMajorRecord rootRecord, List<ModKey> relevantContextKeys,
             ModKey rootContextKey, ModKey npcSourceModKey, bool handleInjectedRecords,
-            HashSet<string> fallBackModFolderNames, ref List<string> exceptionStrings, 
+            HashSet<string> fallBackModFolderNames, ref List<string> exceptionStrings,
             HashSet<FormKey> searchedFormKeys, CancellationToken ct)
     {
-        using var _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateAllOverrideRecordsAsNew");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateAllOverrideRecordsAsNew");
         HashSet<IMajorRecord> mergedInRecords = new();
-        
-        foreach (var modKey in relevantContextKeys)
+
+        foreach (ModKey modKey in relevantContextKeys)
         {
             TryAddPluginToCaches(modKey, fallBackModFolderNames);
         }
 
         Dictionary<FormKey, FormKey> remappedOverrideMap = new();
-        
-        foreach (var modKey in relevantContextKeys)
+
+        foreach (ModKey modKey in relevantContextKeys)
         {
             ct.ThrowIfCancellationRequested();
-            
-            if (!_modLinkCaches.TryGetValue(modKey, out var linkCache) || linkCache == null)
+
+            if (!_modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache) || linkCache == null)
             {
                 continue;
             }
-            
-            if (!_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out var plugin) || plugin == null)
+
+            if (!_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out ISkyrimModGetter? plugin) || plugin == null)
             {
                 continue;
             }
-            
-            foreach (var record in plugin.EnumerateMajorRecords())
+
+            foreach (IMajorRecordGetter record in plugin.EnumerateMajorRecords())
             {
                 ct.ThrowIfCancellationRequested();
-                
+
                 // Skip if already processed
                 if (searchedFormKeys.Contains(record.FormKey))
                 {
                     continue;
                 }
-                
+
                 // Check if this is an override (FormKey's ModKey is NOT one of the appearance mod's plugins)
                 if (!relevantContextKeys.Contains(record.FormKey.ModKey))
                 {
                     searchedFormKeys.Add(record.FormKey);
-    
+
                     // Skip if already mapped
                     if (_currentDuplicateInMappings.ContainsKey(record.FormKey))
                     {
                         remappedOverrideMap.TryAdd(record.FormKey, _currentDuplicateInMappings[record.FormKey]);
                         continue;
                     }
-                    
+
                     try
                     {
-                        var context = linkCache.ResolveContext(record.FormKey, record.Registration.GetterType);
+                        IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> context = linkCache.ResolveContext(record.FormKey, record.Registration.GetterType);
                         if (context != null)
                         {
-                            var duplicate = context.DuplicateIntoAsNewRecord(_environmentStateProvider.OutputMod);
+                            IMajorRecord duplicate = context.DuplicateIntoAsNewRecord(_environmentStateProvider.OutputMod);
                             RecordProvenanceDiag.RecordBulkOverrideImport(record.FormKey, record.EditorID,
                                 record.Registration.Name, duplicate.FormKey, modKey);
                             // Origin recorded BEFORE the rename, so it keeps the source EditorID.
@@ -1240,27 +1319,27 @@ public class RecordHandler
                 }
             }
         }
-        
+
         // Remap links in all merged records and root record
-        foreach (var newRecord in mergedInRecords.And(rootRecord).ToArray())
+        foreach (IMajorRecord? newRecord in mergedInRecords.And(rootRecord).ToArray())
         {
             newRecord.RemapLinks(remappedOverrideMap);
         }
-        
+
         // Now merge in any new records that the overrides may reference
         var importSourceModKeys = relevantContextKeys
             .Distinct()
             .Where(k => k != npcSourceModKey)
             .ToHashSet();
-        var newMergedSubRecords = DuplicateFromOnlyReferencedGetters(_environmentStateProvider.OutputMod, 
-            mergedInRecords, importSourceModKeys, rootContextKey, true, handleInjectedRecords, 
+        List<MajorRecord> newMergedSubRecords = DuplicateFromOnlyReferencedGetters(_environmentStateProvider.OutputMod,
+            mergedInRecords, importSourceModKeys, rootContextKey, true, handleInjectedRecords,
             fallBackModFolderNames, ref exceptionStrings);
-        
+
         mergedInRecords.UnionWith(newMergedSubRecords);
-        
+
         return mergedInRecords;
     }
-    
+
     private void CollectOverriddenDependencyRecords(IFormLinkGetter formLinkGetter, List<ModKey> relevantContextKeys,
         HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>> collectedRecords, int maxNestedIntervalDepth, int currentDepth, HashSet<FormKey> searchedFormKeys, List<RecordProvenanceDiag.Node>? provenanceChain, CancellationToken ct)
     {
@@ -1282,7 +1361,7 @@ public class RecordHandler
         }
 
         currentDepth++;
-        if (currentDepth > maxNestedIntervalDepth) {return;}
+        if (currentDepth > maxNestedIntervalDepth) { return; }
 
         if (searchedFormKeys == null)
         {
@@ -1294,12 +1373,12 @@ public class RecordHandler
         IMajorRecordGetter? modRecord = null;
 
         // try to get the record version in the given mod plugin if possible
-        foreach (var modKey in relevantContextKeys)
+        foreach (ModKey modKey in relevantContextKeys)
         {
-            if (_modLinkCaches.TryGetValue(modKey, out var scopedCache) && scopedCache != null &&
+            if (_modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? scopedCache) && scopedCache != null &&
                 scopedCache.TryResolve(formLinkGetter, out modRecord) && modRecord != null)
             {
-                var context = scopedCache.ResolveContext(formLinkGetter);
+                IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> context = scopedCache.ResolveContext(formLinkGetter);
                 currentDepth = 0; // reset the interval search
                 if (!relevantContextKeys.Contains(formLinkGetter.FormKey.ModKey)) // this is an override rather than a new record
                 {
@@ -1309,16 +1388,16 @@ public class RecordHandler
                 break;
             }
         }
-        
+
         // otherwise, traverse the parent record
         if (modRecord is null)
         {
-            var parentmod = formLinkGetter.FormKey.ModKey;
+            ModKey parentmod = formLinkGetter.FormKey.ModKey;
             lock (GetModLinkCacheLock(parentmod))
             {
                 if (!_modLinkCaches.ContainsKey(parentmod))
                 {
-                    var parentListing = _environmentStateProvider.LoadOrder.TryGetValue(parentmod);
+                    IModListingGetter<ISkyrimModGetter>? parentListing = _environmentStateProvider.LoadOrder.TryGetValue(parentmod);
                     if (parentListing != null && parentListing.Mod != null)
                     {
                         _modLinkCachePlugins[parentListing.ModKey] = parentListing.Mod;
@@ -1329,7 +1408,7 @@ public class RecordHandler
                 }
             }
 
-            if (_modLinkCaches.TryGetValue(parentmod, out var parentCache) && parentCache != null)
+            if (_modLinkCaches.TryGetValue(parentmod, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? parentCache) && parentCache != null)
             {
                 parentCache.TryResolve(formLinkGetter, out modRecord);
             }
@@ -1339,8 +1418,8 @@ public class RecordHandler
         {
             // While descending into this record's links, it is the sub-records' provenance parent.
             provenanceChain?.Add(new RecordProvenanceDiag.Node(formLinkGetter.FormKey, modRecord.EditorID));
-            var sublinks = modRecord.EnumerateFormLinks();
-            foreach (var subLink in sublinks.Where(x => !searchedFormKeys.Contains(x.FormKey)).ToArray())
+            IEnumerable<IFormLinkGetter> sublinks = modRecord.EnumerateFormLinks();
+            foreach (IFormLinkGetter? subLink in sublinks.Where(x => !searchedFormKeys.Contains(x.FormKey)).ToArray())
             {
                 CollectOverriddenDependencyRecords(subLink, relevantContextKeys, collectedRecords, maxNestedIntervalDepth, currentDepth, searchedFormKeys, provenanceChain, ct);
             }
@@ -1358,7 +1437,7 @@ public class RecordHandler
         // Exclusions are applied to the traversed record's OWN links only — an additional root
         // naming the same FormKey (e.g. the recipient's outfit when it coincides with the donor's)
         // is deliberately appended afterwards and survives.
-        var rootLinks = majorRecordGetter.EnumerateFormLinks().AsEnumerable();
+        IEnumerable<IFormLinkGetter> rootLinks = majorRecordGetter.EnumerateFormLinks().AsEnumerable();
         if (excludedRootFormKeys is { Count: > 0 })
         {
             rootLinks = rootLinks.Where(l => !excludedRootFormKeys.Contains(l.FormKey));
@@ -1384,10 +1463,10 @@ public class RecordHandler
     public HashSet<IMajorRecord>
         DuplicateInOverrideRecordsFromLinks(IReadOnlyCollection<IFormLinkGetter> rootLinks, IMajorRecord rootRecord, List<ModKey> relevantContextKeys, ModKey rootContextKey, ModKey npcSourceModKey, bool handleInjectedRecords, int maxNestedIntervalDepth, HashSet<string> fallBackModFolderNames, ref List<string> exceptionStrings, HashSet<FormKey> searchedFormKeys, CancellationToken ct)
     {
-        using var _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateInOverrideRecords");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.DuplicateInOverrideRecords");
         HashSet<IMajorRecord> mergedInRecords = new();
-        var containedFormLinks = rootLinks;
-        foreach (var modKey in relevantContextKeys)
+        IReadOnlyCollection<IFormLinkGetter> containedFormLinks = rootLinks;
+        foreach (ModKey modKey in relevantContextKeys)
         {
             TryAddPluginToCaches(modKey, fallBackModFolderNames);
         }
@@ -1397,26 +1476,26 @@ public class RecordHandler
         // record's root -> ... -> parent chain. Null when disabled.
         List<RecordProvenanceDiag.Node>? provenanceChain =
             RecordProvenanceDiag.IsEnabled ? new List<RecordProvenanceDiag.Node>() : null;
-        foreach (var link in containedFormLinks)
+        foreach (IFormLinkGetter link in containedFormLinks)
         {
             ct.ThrowIfCancellationRequested();
             TraverseAndDuplicateInOverrideRecords(link, relevantContextKeys, _environmentStateProvider.OutputMod, remappedOverrideMap, mergedInRecords, maxNestedIntervalDepth, 0, ref exceptionStrings, searchedFormKeys, provenanceChain, ct);
         }
-        
-        foreach (var newRecord in mergedInRecords.And(rootRecord).ToArray())
+
+        foreach (IMajorRecord? newRecord in mergedInRecords.And(rootRecord).ToArray())
         {
             newRecord.RemapLinks(remappedOverrideMap);
         }
-        
+
         // Now go through all merged-in override records and also merge in any new records they may be pointing to
         var importSourceModKeys = relevantContextKeys
             .Distinct()
             .Where(k => k != npcSourceModKey) // don't copy from the mod that defines the NPC, since that is a base mod
             .ToHashSet();
-        var newMergedSubRecords = DuplicateFromOnlyReferencedGetters(_environmentStateProvider.OutputMod, mergedInRecords, importSourceModKeys, rootContextKey, true, handleInjectedRecords, fallBackModFolderNames, ref exceptionStrings);
-        
+        List<MajorRecord> newMergedSubRecords = DuplicateFromOnlyReferencedGetters(_environmentStateProvider.OutputMod, mergedInRecords, importSourceModKeys, rootContextKey, true, handleInjectedRecords, fallBackModFolderNames, ref exceptionStrings);
+
         mergedInRecords.UnionWith(newMergedSubRecords);
-        
+
         return mergedInRecords;
     }
 
@@ -1434,7 +1513,7 @@ public class RecordHandler
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
         {
             // A ref parameter can't be captured, so the hop works on a local and copies it back.
-            var hopExceptionStrings = exceptionStrings;
+            List<string> hopExceptionStrings = exceptionStrings;
             bool hopResult = ContinueOnFreshStack(() =>
                 TraverseAndDuplicateInOverrideRecords(formLinkGetter, relevantContextKeys, outputMod,
                     remappedSubLinks, mergedInRecords, maxNestedIntervalDepth, currentDepth,
@@ -1444,7 +1523,7 @@ public class RecordHandler
         }
 
         currentDepth++;
-        if (currentDepth > maxNestedIntervalDepth) {return false;}
+        if (currentDepth > maxNestedIntervalDepth) { return false; }
 
         searchedFormKeys.Add(formLinkGetter.FormKey);
 
@@ -1458,9 +1537,9 @@ public class RecordHandler
         IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? modContext = null;
 
         // try to get the record version in the given mod plugin if possible
-        foreach (var modKey in relevantContextKeys)
+        foreach (ModKey modKey in relevantContextKeys)
         {
-            if (_modLinkCaches.TryGetValue(modKey, out var scopedCache) && scopedCache != null &&
+            if (_modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? scopedCache) && scopedCache != null &&
                 scopedCache.TryResolve(formLinkGetter, out traversedModRecord) &&
                 traversedModRecord != null)
             {
@@ -1478,7 +1557,7 @@ public class RecordHandler
                         return true;
                     }
 
-                    var duplicate = modContext.DuplicateIntoAsNewRecord(outputMod);
+                    IMajorRecord duplicate = modContext.DuplicateIntoAsNewRecord(outputMod);
                     RecordMergedRecordOrigin(formLinkGetter.FormKey, duplicate.FormKey, traversedModRecord.EditorID);
                     if (provenanceChain != null)
                     {
@@ -1493,21 +1572,23 @@ public class RecordHandler
                     parentRecordShouldBeMergedIn = true;
                     currentRecordHasBeenMergedIn = true;
                     if (NpcDiagnosticLogger.IsActive)
+                    {
                         NpcDiagnosticLogger.Log($"  Override merged: {formLinkGetter.FormKey} ({modKey}) -> {duplicate.FormKey} [{duplicate.GetType().Name}] EditorID='{duplicate.EditorID}'.");
+                    }
                 }
                 break;
             }
         }
-        
+
         // otherwise, traverse the parent record
         if (traversedModRecord is null)
         {
-            var parentmod = formLinkGetter.FormKey.ModKey;
+            ModKey parentmod = formLinkGetter.FormKey.ModKey;
             lock (GetModLinkCacheLock(parentmod))
             {
                 if (!_modLinkCaches.ContainsKey(parentmod))
                 {
-                    var parentListing = _environmentStateProvider.LoadOrder.TryGetValue(parentmod);
+                    IModListingGetter<ISkyrimModGetter>? parentListing = _environmentStateProvider.LoadOrder.TryGetValue(parentmod);
                     if (parentListing != null && parentListing.Mod != null)
                     {
                         _modLinkCachePlugins[parentListing.ModKey] = parentListing.Mod;
@@ -1518,7 +1599,7 @@ public class RecordHandler
                 }
             }
 
-            if (_modLinkCaches.TryGetValue(parentmod, out var parentCache) && parentCache != null)
+            if (_modLinkCaches.TryGetValue(parentmod, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? parentCache) && parentCache != null)
             {
                 if (parentCache.TryResolve(formLinkGetter, out traversedModRecord) &&
                     traversedModRecord != null)
@@ -1533,8 +1614,8 @@ public class RecordHandler
             // While descending into this record's links, it is the sub-records' provenance parent
             // (source identity — captured before any duplication renamed it).
             provenanceChain?.Add(new RecordProvenanceDiag.Node(formLinkGetter.FormKey, sourceEditorId));
-            var sublinks = traversedModRecord.EnumerateFormLinks().Distinct();
-            foreach (var subLink in sublinks.Where(x => !searchedFormKeys.Contains(x.FormKey)).ToArray())
+            IEnumerable<IFormLinkGetter> sublinks = traversedModRecord.EnumerateFormLinks().Distinct();
+            foreach (IFormLinkGetter? subLink in sublinks.Where(x => !searchedFormKeys.Contains(x.FormKey)).ToArray())
             {
                 // don't repeat records that have already been processed
                 bool hasCachedSubLink = false;
@@ -1570,11 +1651,11 @@ public class RecordHandler
                 // like a direct override duplicate — the outfit-directive delivery looks the
                 // chain HEAD up there (Patcher.DeliverIncludeAsNewOutfitDirectives), and a later
                 // NPC in the batch must reuse this copy instead of minting another.
-                if (_currentDuplicateInMappings.TryGetValue(formLinkGetter.FormKey, out var existingBridge))
+                if (_currentDuplicateInMappings.TryGetValue(formLinkGetter.FormKey, out FormKey existingBridge))
                 {
                     remappedSubLinks.TryAdd(formLinkGetter.FormKey, existingBridge);
                 }
-                else if (Auxilliary.TryDuplicateGenericRecordAsNew(traversedModRecord, outputMod, out var duplicate, out string exceptionString))
+                else if (Auxilliary.TryDuplicateGenericRecordAsNew(traversedModRecord, outputMod, out dynamic? duplicate, out string exceptionString))
                 {
                     RecordMergedRecordOrigin(formLinkGetter.FormKey, duplicate.FormKey, traversedModRecord.EditorID);
                     if (provenanceChain != null)
@@ -1604,10 +1685,12 @@ public class RecordHandler
                     // CRITICAL) and is recorded in the per-NPC diagnostic instead.
                     parentRecordShouldBeMergedIn = false;
                     if (NpcDiagnosticLogger.IsActive)
+                    {
                         NpcDiagnosticLogger.Log($"  Bridge parent {formLinkGetter.FormKey} " +
                             $"({Auxilliary.GetLogString(traversedModRecord, _settings.LocalizationLanguage)}) " +
                             $"cannot be duplicated ({exceptionString}); its subtree is not " +
                             "deliverable, so no ancestor is bridged for it.");
+                    }
                 }
             }
         }
@@ -1615,17 +1698,17 @@ public class RecordHandler
         return parentRecordShouldBeMergedIn;
     }
     #endregion
-    
+
     #region Misc Functions
 
-    public bool TryGetRecordFromMod(FormKey formKey, Type type, ModKey modKey, HashSet<string> fallBackModFolderNames,  RecordLookupFallBack fallbackMode,
+    public bool TryGetRecordFromMod(FormKey formKey, Type type, ModKey modKey, HashSet<string> fallBackModFolderNames, RecordLookupFallBack fallbackMode,
         out dynamic? record)
     {
-        using var _ = ContextualPerformanceTracer.Trace("RecordHandler.TryGetRecordFromMod");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("RecordHandler.TryGetRecordFromMod");
         record = null;
-        if (_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out var plugin) && plugin != null)
+        if (_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out ISkyrimModGetter? plugin) && plugin != null)
         {
-            var group = plugin.TryGetTopLevelGroup(type);
+            IGroupGetter? group = plugin.TryGetTopLevelGroup(type);
             if (group != null && group.ContainsKey(formKey))
             {
                 record = group[formKey];
@@ -1634,7 +1717,7 @@ public class RecordHandler
         }
         return false;
     }
-    
+
     public bool TryGetRecordGetterFromMod(IFormLinkGetter formLink, ModKey modKey, HashSet<string> fallBackModFolderNames, RecordLookupFallBack fallbackMode, out IMajorRecordGetter? record)
     {
         bool capturing = RenderLogCapture.IsCapturing;
@@ -1643,7 +1726,7 @@ public class RecordHandler
             // TryGetValue (not the indexer): a sibling mod's eviction can
             // remove or null the entry between the build above and this read.
             IMajorRecordGetter? modRecord = null;
-            bool resolved = _modLinkCaches.TryGetValue(modKey, out var scopedCache) && scopedCache != null &&
+            bool resolved = _modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? scopedCache) && scopedCache != null &&
                             scopedCache.TryResolve(formLink, out modRecord) && modRecord is not null;
 
             // Cold-ESL recovery: if the lookup missed but the FormKey's
@@ -1657,13 +1740,21 @@ public class RecordHandler
             // (those misses are expected and shouldn't trigger work).
             if (!resolved && formLink.FormKey.ModKey == modKey)
             {
-                if (capturing) TraceLookup($"  triggering deferred warmup for {modKey.FileName} (suspicious miss)");
+                if (capturing)
+                {
+                    TraceLookup($"  triggering deferred warmup for {modKey.FileName} (suspicious miss)");
+                }
+
                 bool warmed = TryWarmPlugin(modKey);
                 if (warmed)
                 {
-                    bool retryResolved = _modLinkCaches.TryGetValue(modKey, out var warmedCache) && warmedCache != null &&
+                    bool retryResolved = _modLinkCaches.TryGetValue(modKey, out ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>? warmedCache) && warmedCache != null &&
                                          warmedCache.TryResolve(formLink, out modRecord) && modRecord is not null;
-                    if (capturing) TraceLookup($"  post-warmup retry on {modKey.FileName}: TryResolve={retryResolved}");
+                    if (capturing)
+                    {
+                        TraceLookup($"  post-warmup retry on {modKey.FileName}: TryResolve={retryResolved}");
+                    }
+
                     if (retryResolved && !resolved)
                     {
                         TraceLookup($"  recovered fk={formLink.FormKey} via post-warmup retry on {modKey.FileName}");
@@ -1692,7 +1783,7 @@ public class RecordHandler
                     // and look identical to a true "not present" miss otherwise.
                     // Sample a few FormKeys so we can detect ESL key-storage drift
                     // (the lookup FormKey vs. how Mutagen actually keyed the record).
-                    if (_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out var probe) && probe != null)
+                    if (_pluginProvider.TryGetPlugin(modKey, fallBackModFolderNames, out ISkyrimModGetter? probe) && probe != null)
                     {
                         recordCount = probe.Npcs.Count;
                         sampleNpcKeys = probe.Npcs.Take(8).Select(n => n.FormKey.ToString()).ToList();
@@ -1703,9 +1794,19 @@ public class RecordHandler
                     probeError = ex.GetType().Name + ": " + ex.Message;
                 }
                 string countLabel;
-                if (recordCount.HasValue) countLabel = recordCount.Value.ToString();
-                else if (probeError != null) countLabel = "THREW(" + probeError + ")";
-                else countLabel = "?";
+                if (recordCount.HasValue)
+                {
+                    countLabel = recordCount.Value.ToString();
+                }
+                else if (probeError != null)
+                {
+                    countLabel = "THREW(" + probeError + ")";
+                }
+                else
+                {
+                    countLabel = "?";
+                }
+
                 TraceLookup($"  TryGetRecordGetterFromMod mk={modKey.FileName} fk={formLink.FormKey} → TryResolve={resolved}, npcsInPlugin={countLabel}");
                 if (sampleNpcKeys != null && sampleNpcKeys.Count > 0)
                 {
@@ -1730,7 +1831,11 @@ public class RecordHandler
             case RecordLookupFallBack.Origin:
                 if (TryGetRecordViaOriginFamily(formLink, fallBackModFolderNames, out fallbackRecord))
                 {
-                    if (capturing) TraceLookup($"  TryGetRecordGetterFromMod[Origin] fk={formLink.FormKey} → resolved via origin family");
+                    if (capturing)
+                    {
+                        TraceLookup($"  TryGetRecordGetterFromMod[Origin] fk={formLink.FormKey} → resolved via origin family");
+                    }
+
                     record = fallbackRecord;
                     return true;
                 }
@@ -1739,16 +1844,24 @@ public class RecordHandler
             case RecordLookupFallBack.Winner:
                 if (_environmentStateProvider.LinkCache.TryResolve(formLink, out fallbackRecord) && fallbackRecord is not null)
                 {
-                    if (capturing) TraceLookup($"  TryGetRecordGetterFromMod[Winner] fk={formLink.FormKey} → resolved via global LinkCache");
+                    if (capturing)
+                    {
+                        TraceLookup($"  TryGetRecordGetterFromMod[Winner] fk={formLink.FormKey} → resolved via global LinkCache");
+                    }
+
                     record = fallbackRecord;
                     return true;
                 }
-                if (capturing) TraceLookup($"  TryGetRecordGetterFromMod[Winner] fk={formLink.FormKey} → global LinkCache miss");
+                if (capturing)
+                {
+                    TraceLookup($"  TryGetRecordGetterFromMod[Winner] fk={formLink.FormKey} → global LinkCache miss");
+                }
+
                 break;
 
             case RecordLookupFallBack.None:
-                default:
-                    break;
+            default:
+                break;
         }
 
         record = null;
@@ -1780,29 +1893,44 @@ public class RecordHandler
     /// </summary>
     private IEnumerable<ModKey> OriginFamilyWinnerFirst(ModKey originKey)
     {
-        var baseGame = _environmentStateProvider.BaseGamePlugins;
+        HashSet<ModKey> baseGame = _environmentStateProvider.BaseGamePlugins;
         if (!baseGame.Contains(originKey))
         {
             yield return originKey;
             yield break;
         }
         var ordered = new List<ModKey>(baseGame.Count);
-        foreach (var mk in VanillaMasterOrder)
-            if (baseGame.Contains(mk)) ordered.Add(mk);
-        foreach (var mk in baseGame)
-            if (!ordered.Contains(mk)) ordered.Add(mk);
+        foreach (ModKey mk in VanillaMasterOrder)
+        {
+            if (baseGame.Contains(mk))
+            {
+                ordered.Add(mk);
+            }
+        }
+
+        foreach (ModKey mk in baseGame)
+        {
+            if (!ordered.Contains(mk))
+            {
+                ordered.Add(mk);
+            }
+        }
+
         for (int i = ordered.Count - 1; i >= 0; i--)
         {
             yield return ordered[i];
             // Masters loading before the definer cannot carry the record; stop there.
-            if (ordered[i] == originKey) yield break;
+            if (ordered[i] == originKey)
+            {
+                yield break;
+            }
         }
     }
 
     private bool TryGetRecordViaOriginFamily(IFormLinkGetter formLink, HashSet<string> fallBackModFolderNames,
         out IMajorRecordGetter? record)
     {
-        foreach (var mk in OriginFamilyWinnerFirst(formLink.FormKey.ModKey))
+        foreach (ModKey mk in OriginFamilyWinnerFirst(formLink.FormKey.ModKey))
         {
             if (TryGetRecordGetterFromMod(formLink, mk, fallBackModFolderNames, RecordLookupFallBack.None, out record) &&
                 record != null)
@@ -1823,7 +1951,7 @@ public class RecordHandler
             return false;
         }
 
-        var toSearch = modKeys.Reverse().ToArray();
+        ModKey[] toSearch = modKeys.Reverse().ToArray();
         if (!reverseOrder)
         {
             toSearch = modKeys.ToArray();
@@ -1835,11 +1963,15 @@ public class RecordHandler
             TraceLookup($"TryGetRecordFromMods fk={formLink.FormKey} fallback={fallbackMode} reverseOrder={reverseOrder} keys=[{string.Join(", ", toSearch.Select(k => k.FileName.String))}]");
         }
 
-        foreach (var mk in toSearch)
+        foreach (ModKey mk in toSearch)
         {
             if (TryGetRecordGetterFromMod(formLink, mk, fallBackModFolderNames, RecordLookupFallBack.None, out record) && record != null)
             {
-                if (capturing) TraceLookup($"  → MATCHED via {mk.FileName}");
+                if (capturing)
+                {
+                    TraceLookup($"  → MATCHED via {mk.FileName}");
+                }
+
                 return true;
             }
         }
@@ -1850,19 +1982,35 @@ public class RecordHandler
             case RecordLookupFallBack.Origin:
                 if (TryGetRecordViaOriginFamily(formLink, fallBackModFolderNames, out record) && record != null)
                 {
-                    if (capturing) TraceLookup($"  → MATCHED via Origin family fallback ({formLink.FormKey.ModKey.FileName})");
+                    if (capturing)
+                    {
+                        TraceLookup($"  → MATCHED via Origin family fallback ({formLink.FormKey.ModKey.FileName})");
+                    }
+
                     return true;
                 }
-                if (capturing) TraceLookup("  → Origin fallback miss");
+                if (capturing)
+                {
+                    TraceLookup("  → Origin fallback miss");
+                }
+
                 break;
 
             case RecordLookupFallBack.Winner:
                 if (_environmentStateProvider.LinkCache.TryResolve(formLink, out record) && record is not null)
                 {
-                    if (capturing) TraceLookup("  → MATCHED via Winner fallback (global LinkCache)");
+                    if (capturing)
+                    {
+                        TraceLookup("  → MATCHED via Winner fallback (global LinkCache)");
+                    }
+
                     return true;
                 }
-                if (capturing) TraceLookup("  → Winner fallback miss (global LinkCache)");
+                if (capturing)
+                {
+                    TraceLookup("  → Winner fallback miss (global LinkCache)");
+                }
+
                 break;
 
             case RecordLookupFallBack.None:
@@ -1870,7 +2018,11 @@ public class RecordHandler
                 break;
         }
 
-        if (capturing) TraceLookup($"TryGetRecordFromMods fk={formLink.FormKey} → MISS");
+        if (capturing)
+        {
+            TraceLookup($"TryGetRecordFromMods fk={formLink.FormKey} → MISS");
+        }
+
         return false;
     }
 
@@ -1880,7 +2032,7 @@ public class RecordHandler
         Origin,
         Winner
     }
-    
+
     public string GetStatusReport()
     {
         if (!_modLinkCaches.Any())

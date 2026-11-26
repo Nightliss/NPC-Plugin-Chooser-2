@@ -1,6 +1,6 @@
-using System.Linq;
 using FluentAssertions;
 using NPC2.Core.Services;
+using NPC2.Core.Services.Logging;
 using NPC2.Gui.ViewModels;
 using Xunit;
 
@@ -152,7 +152,7 @@ public class NpcWarningReporterTests
     [Fact]
     public void FormatReport_SkipsKindsWithNoEntries_EntirelyIncludingTheirSpacerLine()
     {
-        var lines = NpcWarningReporter.FormatReport(
+        IReadOnlyList<string> lines = NpcWarningReporter.FormatReport(
             [Entry(NpcWarningKind.MissingFaceTint, "Britte (0136B9:Skyrim.esm)", "d")]);
 
         lines.Should().HaveCount(3); // spacer + header + one NPC
@@ -174,14 +174,14 @@ public class NpcWarningReporterTests
                 technical: "row=4 (DdsOnlyNoRecord)\norigin: meshCompat=False"),
         ]).ToList();
 
-        var group = groups.Should().ContainSingle().Subject;
+        NpcWarningReporter.DetailedWarningGroup group = groups.Should().ContainSingle().Subject;
         group.Kind.Should().Be(NpcWarningKind.OriginMeshCompatibility);
         group.Header.Should().Be(NpcWarningReporter.Header(NpcWarningKind.OriginMeshCompatibility),
             "the lay paragraph gives the technical reader the same context the run log gave");
         group.TechnicalNote.Should().Be(
             NpcWarningReporter.TechnicalNote(NpcWarningKind.OriginMeshCompatibility));
 
-        var npc = group.Npcs.Should().ContainSingle().Subject;
+        NpcWarningReporter.DetailedWarningNpc npc = group.Npcs.Should().ContainSingle().Subject;
         npc.Heading.Should().Be("Britte (0136B9:Skyrim.esm)");
         npc.TechnicalLines.Should().Equal("row=4 (DdsOnlyNoRecord)", "origin: meshCompat=False");
     }
@@ -189,7 +189,7 @@ public class NpcWarningReporterTests
     [Fact]
     public void BuildDetailedGroups_KeepsTheUserFacingDetail_OnTheNpcHeading()
     {
-        var groups = NpcWarningReporter.BuildDetailedGroups(
+        IReadOnlyList<NpcWarningReporter.DetailedWarningGroup> groups = NpcWarningReporter.BuildDetailedGroups(
         [
             Entry(NpcWarningKind.ModMeshCompatibility, "Adrianne (013BA5:Skyrim.esm)",
                 detail: "you picked 'Some Mod'",
@@ -206,7 +206,7 @@ public class NpcWarningReporterTests
         // TexturelessShapes details are "texture|referencer" pairs shaped for the run log's
         // grouped rendering; splicing them into the card heading would show raw separators.
         // The card's technical lines carry the nif/shape/slot specifics instead.
-        var groups = NpcWarningReporter.BuildDetailedGroups(
+        IReadOnlyList<NpcWarningReporter.DetailedWarningGroup> groups = NpcWarningReporter.BuildDetailedGroups(
         [
             Entry(NpcWarningKind.TexturelessShapes, "Adrianne (013BA5:Skyrim.esm)",
                 detail: "a.dds|hair.nif 'Hair'",
@@ -223,14 +223,14 @@ public class NpcWarningReporterTests
     {
         // The ladder's three source lines share their keys, so the reader gets a grid instead of
         // three prose lines. The winner row lacks 'record' — its cell must be null, not shifted.
-        var blocks = NpcWarningReporter.ClassifyTechnicalLines(new[]
+        IReadOnlyList<HtmlDetailBlock> blocks = NpcWarningReporter.ClassifyTechnicalLines(new[]
         {
             "selected mod 'RedBag's Rorikstead FOMOD': record=no, nif=NotFound, dds=LooseFile, meshCompat=NotEvaluated",
             "origin: record=yes, nif=BsaFile, dds=BsaFile, meshCompat=False",
             "winner: nif=yes (Skyrim - Meshes0.bsa), dds=yes, meshCompat=False",
         });
 
-        var table = blocks.Should().ContainSingle().Subject
+        HtmlDetailTable table = blocks.Should().ContainSingle().Subject
             .Should().BeOfType<NPC2.Core.Services.Logging.HtmlDetailTable>().Subject;
         table.Columns.Should().Equal("record", "nif", "dds", "meshCompat");
         table.Rows.Should().HaveCount(3);
@@ -243,7 +243,7 @@ public class NpcWarningReporterTests
     [Fact]
     public void ClassifyTechnicalLines_ShapesFactsFieldRowsAndProbeGroups()
     {
-        var blocks = NpcWarningReporter.ClassifyTechnicalLines(new[]
+        IReadOnlyList<HtmlDetailBlock> blocks = NpcWarningReporter.ClassifyTechnicalLines(new[]
         {
             "decision: row=4 (DdsOnlyNoRecord), mode=Record",
             "target=0136B9:Skyrim.esm donor=0136B9:Skyrim.esm subject=0136B9:Skyrim.esm chain=NotTemplated (flattened)",
@@ -255,12 +255,12 @@ public class NpcWarningReporterTests
 
         blocks.Should().HaveCount(4);
 
-        var decision = blocks[0].Should()
+        HtmlDetailFieldRow decision = blocks[0].Should()
             .BeOfType<NPC2.Core.Services.Logging.HtmlDetailFieldRow>().Subject;
         decision.Label.Should().Be("decision");
         decision.Fields.Should().Contain(f => f.Key == "row" && f.Value == "4 (DdsOnlyNoRecord)");
 
-        var identifiers = blocks[1].Should()
+        HtmlDetailFieldRow identifiers = blocks[1].Should()
             .BeOfType<NPC2.Core.Services.Logging.HtmlDetailFieldRow>().Subject;
         identifiers.Label.Should().BeNull();
         identifiers.Fields.Should().Contain(f => f.Key == "chain" && f.Value == "NotTemplated (flattened)",
@@ -269,7 +269,7 @@ public class NpcWarningReporterTests
         blocks[2].Should().BeOfType<NPC2.Core.Services.Logging.HtmlDetailFact>()
             .Which.Key.Should().Be("graded record");
 
-        var group = blocks[3].Should()
+        HtmlDetailGroup group = blocks[3].Should()
             .BeOfType<NPC2.Core.Services.Logging.HtmlDetailGroup>().Subject;
         group.Title.Should().Be("origin mesh failed the probe");
         group.Children.Should().HaveCount(2)
@@ -279,7 +279,7 @@ public class NpcWarningReporterTests
     [Fact]
     public void ClassifyTechnicalLines_FallsBackToText_ForUnrecognizedProse()
     {
-        var blocks = NpcWarningReporter.ClassifyTechnicalLines(new[]
+        IReadOnlyList<HtmlDetailBlock> blocks = NpcWarningReporter.ClassifyTechnicalLines(new[]
         {
             "something a future producer wrote in plain prose",
         });
@@ -305,7 +305,7 @@ public class NpcWarningReporterTests
     {
         // Both switches throw on an unhandled member, so a kind added to the enum without its
         // two arms would otherwise only surface at report time of the first run that records it.
-        foreach (var kind in System.Enum.GetValues<NpcWarningKind>())
+        foreach (NpcWarningKind kind in System.Enum.GetValues<NpcWarningKind>())
         {
             NpcWarningReporter.Header(kind).Should().NotBeNullOrWhiteSpace(
                 $"kind {kind} must have a Header arm");

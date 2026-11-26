@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 
 namespace NPC2.Core.Services;
 
@@ -39,8 +36,8 @@ public static class AnalysisLogCleaner
     /// </summary>
     public static void ClearAll(string? baseDirectory = null)
     {
-        var root = ResolveBaseDirectory(baseDirectory);
-        foreach (var folderName in LogFolderNames)
+        string root = ResolveBaseDirectory(baseDirectory);
+        foreach (string folderName in LogFolderNames)
         {
             ClearFolder(Path.Combine(root, folderName));
         }
@@ -54,7 +51,7 @@ public static class AnalysisLogCleaner
     /// </summary>
     public static void ClearForMod(string modDisplayName, string? baseDirectory = null)
     {
-        foreach (var path in GetLogPathsForMod(modDisplayName, baseDirectory))
+        foreach (string path in GetLogPathsForMod(modDisplayName, baseDirectory))
         {
             TryDeleteFile(path);
         }
@@ -73,14 +70,14 @@ public static class AnalysisLogCleaner
     public static void WriteOrClearRejectionLog(string modDisplayName,
         IReadOnlyCollection<string> rejectionMessages, string? baseDirectory = null)
     {
-        var safeName = Auxilliary.MakeStringPathSafe(modDisplayName);
+        string safeName = Auxilliary.MakeStringPathSafe(modDisplayName);
         if (string.IsNullOrWhiteSpace(safeName))
         {
             return; // No usable file name — the same condition under which no file was ever created.
         }
 
-        var directory = Path.Combine(ResolveBaseDirectory(baseDirectory), RejectedNpcsFolderName);
-        var path = Path.Combine(directory, safeName + ".txt");
+        string directory = Path.Combine(ResolveBaseDirectory(baseDirectory), RejectedNpcsFolderName);
+        string path = Path.Combine(directory, safeName + ".txt");
 
         try
         {
@@ -106,15 +103,15 @@ public static class AnalysisLogCleaner
     /// </summary>
     public static IReadOnlyList<string> GetLogPathsForMod(string modDisplayName, string? baseDirectory = null)
     {
-        var safeName = Auxilliary.MakeStringPathSafe(modDisplayName);
+        string safeName = Auxilliary.MakeStringPathSafe(modDisplayName);
         if (string.IsNullOrWhiteSpace(safeName))
         {
             return Array.Empty<string>();
         }
 
-        var root = ResolveBaseDirectory(baseDirectory);
-        var rejectedNpcs = Path.Combine(root, RejectedNpcsFolderName);
-        var loadingErrors = Path.Combine(root, LoadingErrorsFolderName);
+        string root = ResolveBaseDirectory(baseDirectory);
+        string rejectedNpcs = Path.Combine(root, RejectedNpcsFolderName);
+        string loadingErrors = Path.Combine(root, LoadingErrorsFolderName);
 
         return new[]
         {
@@ -150,7 +147,7 @@ public static class AnalysisLogCleaner
             return;
         }
 
-        foreach (var file in files)
+        foreach (string file in files)
         {
             TryDeleteFile(file);
         }

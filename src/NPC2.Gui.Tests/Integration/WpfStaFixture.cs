@@ -52,8 +52,8 @@ public sealed class WpfStaFixture : IDisposable
     /// <summary>Runs an async test body on the STA thread and awaits it, surfacing exceptions.</summary>
     public async Task RunOnStaAsync(Func<Task> body)
     {
-        var op = _dispatcher.InvokeAsync(body);
-        var inner = await op.Task.ConfigureAwait(false);
+        DispatcherOperation<Task> op = _dispatcher.InvokeAsync(body);
+        Task inner = await op.Task.ConfigureAwait(false);
         await inner.ConfigureAwait(false);
     }
 

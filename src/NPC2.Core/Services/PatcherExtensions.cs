@@ -1,7 +1,7 @@
-﻿using Mutagen.Bethesda;
-using Mutagen.Bethesda.Environments;
+using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Implicit;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
@@ -16,7 +16,7 @@ public static class PatcherExtensions
         IEnumerable<IMajorRecordGetter> recordsToDuplicate,
         RecordHandler recordHandler,
         IEnumerable<ModKey> modKeysToDuplicateFrom,
-        bool onlySubRecords, 
+        bool onlySubRecords,
         bool handleInjectedRecords,
         HashSet<string> fallBackModFolderNames,
         RecordLookupFallBack fallBackMode,
@@ -33,7 +33,7 @@ public static class PatcherExtensions
         }
 
         HashSet<IFormLinkGetter> identifiedLinks = new();
-        var implicits = Implicits.Get(modToDuplicateInto.GameRelease);
+        ImplicitRegistration implicits = Implicits.Get(modToDuplicateInto.GameRelease);
 
         // Opt-in record-provenance tracking (RecordProvenance.csv): remember which record first
         // referenced each traversed link (first-wins, so the maps form a forest rooted at
@@ -47,14 +47,22 @@ public static class PatcherExtensions
         var linksToProcess = new Stack<IFormLinkGetter>();
 
         // 1. Seed the stack with the initial records to traverse
-        foreach (var rec in recordsToDuplicate)
+        foreach (IMajorRecordGetter rec in recordsToDuplicate)
         {
-            if (trackProvenance) provEditorIdOf![rec.FormKey] = rec.EditorID;
+            if (trackProvenance)
+            {
+                provEditorIdOf![rec.FormKey] = rec.EditorID;
+            }
+
             if (onlySubRecords)
             {
-                foreach (var containedLink in rec.EnumerateFormLinks())
+                foreach (IFormLinkGetter containedLink in rec.EnumerateFormLinks())
                 {
-                    if (trackProvenance) provParentOf!.TryAdd(containedLink.FormKey, rec.FormKey);
+                    if (trackProvenance)
+                    {
+                        provParentOf!.TryAdd(containedLink.FormKey, rec.FormKey);
+                    }
+
                     linksToProcess.Push(containedLink);
                 }
             }
@@ -67,7 +75,7 @@ public static class PatcherExtensions
         // 2. Process the stack iteratively
         while (linksToProcess.Count > 0)
         {
-            var link = linksToProcess.Pop();
+            IFormLinkGetter link = linksToProcess.Pop();
 
             if (link.FormKey.IsNull || !traversedFormLinks.Add(link))
             {
@@ -81,17 +89,24 @@ public static class PatcherExtensions
             }
 
             if ((modKeysToDuplicateFrom.Contains(link.FormKey.ModKey) || handleInjectedRecords) &&
-                recordHandler.TryGetRecordFromMods(link, modKeysToDuplicateFrom, fallBackModFolderNames, fallBackMode, out var linkRec) &&
+                recordHandler.TryGetRecordFromMods(link, modKeysToDuplicateFrom, fallBackModFolderNames, fallBackMode, out IMajorRecordGetter? linkRec) &&
                 linkRec != null)
             {
                 identifiedLinks.Add(link);
-                if (trackProvenance) provEditorIdOf!.TryAdd(link.FormKey, linkRec.EditorID);
+                if (trackProvenance)
+                {
+                    provEditorIdOf!.TryAdd(link.FormKey, linkRec.EditorID);
+                }
                 // 3. Add newly discovered links to the stack instead of making a recursive call
-                foreach (var containedLink in linkRec.EnumerateFormLinks())
+                foreach (IFormLinkGetter containedLink in linkRec.EnumerateFormLinks())
                 {
                     if (modKeysToDuplicateFrom.Contains(containedLink.FormKey.ModKey) || handleInjectedRecords)
                     {
-                        if (trackProvenance) provParentOf!.TryAdd(containedLink.FormKey, link.FormKey);
+                        if (trackProvenance)
+                        {
+                            provParentOf!.TryAdd(containedLink.FormKey, link.FormKey);
+                        }
+
                         linksToProcess.Push(containedLink);
                     }
                 }
@@ -100,7 +115,7 @@ public static class PatcherExtensions
 
         List<MajorRecord> mergedInRecords = new();
         // Duplicate in the records
-        foreach (var identifiedLink in identifiedLinks)
+        foreach (IFormLinkGetter identifiedLink in identifiedLinks)
         {
             if (mapping.ContainsKey(identifiedLink.FormKey))
             {
@@ -108,13 +123,13 @@ public static class PatcherExtensions
             }
 
             if (!recordHandler.TryGetRecordFromMods(identifiedLink, modKeysToDuplicateFrom, fallBackModFolderNames,
-                    RecordLookupFallBack.None, out var identifiedRec)
+                    RecordLookupFallBack.None, out IMajorRecordGetter? identifiedRec)
                 || identifiedRec == null)
             {
                 throw new KeyNotFoundException($"Could not locate record to make self contained: {identifiedLink}");
             }
 
-            var newEdid = (identifiedRec.EditorID ?? "NoEditorID");
+            string newEdid = (identifiedRec.EditorID ?? "NoEditorID");
             if (Auxilliary.TryDuplicateGenericRecordAsNew(identifiedRec, modToDuplicateInto, out dynamic? dup,
                     out string exceptionString) &&
                 dup != null)
@@ -156,7 +171,7 @@ public static class PatcherExtensions
         // of the current call would break the batch's own NPCs.
         if (mapping.Count > 0)
         {
-            foreach (var record in modToDuplicateInto.EnumerateMajorRecords<IMajorRecord>())
+            foreach (IMajorRecord record in modToDuplicateInto.EnumerateMajorRecords<IMajorRecord>())
             {
                 if (recordHandler.IsFromCurrentBatch(record.FormKey))
                 {
@@ -179,8 +194,8 @@ public static class PatcherExtensions
         FormKey child, Dictionary<FormKey, FormKey> parentOf, Dictionary<FormKey, string?> editorIdOf)
     {
         var chain = new List<RecordProvenanceDiag.Node>();
-        var current = child;
-        for (int depth = 0; depth < 100 && parentOf.TryGetValue(current, out var parent); depth++)
+        FormKey current = child;
+        for (int depth = 0; depth < 100 && parentOf.TryGetValue(current, out FormKey parent); depth++)
         {
             chain.Add(new RecordProvenanceDiag.Node(parent, editorIdOf.GetValueOrDefault(parent)));
             current = parent;
@@ -210,15 +225,26 @@ public static class PatcherExtensions
         // Compile list of things to duplicate
         HashSet<IFormLinkGetter> identifiedLinks = new();
         HashSet<FormKey> passedLinks = new();
-        var implicits = Implicits.Get(modToDuplicateInto.GameRelease);
+        ImplicitRegistration implicits = Implicits.Get(modToDuplicateInto.GameRelease);
 
         void AddAllLinks(IFormLinkGetter link)
         {
-            if (link.FormKey.IsNull) return;
-            if (!passedLinks.Add(link.FormKey)) return;
-            if (implicits.RecordFormKeys.Contains(link.FormKey)) return;
+            if (link.FormKey.IsNull)
+            {
+                return;
+            }
 
-            if (!linkCache.TryResolve(link.FormKey, link.Type, out var linkRec))
+            if (!passedLinks.Add(link.FormKey))
+            {
+                return;
+            }
+
+            if (implicits.RecordFormKeys.Contains(link.FormKey))
+            {
+                return;
+            }
+
+            if (!linkCache.TryResolve(link.FormKey, link.Type, out IMajorRecordGetter? linkRec))
             {
                 return;
             }
@@ -228,20 +254,24 @@ public static class PatcherExtensions
                 identifiedLinks.Add(link);
             }
 
-            var containedLinks = linkRec.EnumerateFormLinks();
-            foreach (var containedLink in containedLinks)
+            IEnumerable<IFormLinkGetter> containedLinks = linkRec.EnumerateFormLinks();
+            foreach (IFormLinkGetter containedLink in containedLinks)
             {
-                if (!modKeysToDuplicateFrom.Contains(containedLink.FormKey.ModKey)) continue;
+                if (!modKeysToDuplicateFrom.Contains(containedLink.FormKey.ModKey))
+                {
+                    continue;
+                }
+
                 AddAllLinks(containedLink);
             }
         }
 
-        foreach (var rec in recordsToDuplicate)
+        foreach (IMajorRecordGetter rec in recordsToDuplicate)
         {
             if (onlySubRecords)
             {
-                var containedLinks = rec.EnumerateFormLinks();
-                foreach (var containedLink in containedLinks)
+                IEnumerable<IFormLinkGetter> containedLinks = rec.EnumerateFormLinks();
+                foreach (IFormLinkGetter containedLink in containedLinks)
                 {
                     AddAllLinks(containedLink);
                 }
@@ -253,9 +283,9 @@ public static class PatcherExtensions
         }
 
         // Duplicate in the records
-        foreach (var identifiedRec in identifiedLinks)
+        foreach (IFormLinkGetter identifiedRec in identifiedLinks)
         {
-            var context = linkCache.ResolveAllContexts(identifiedRec.FormKey, identifiedRec.Type)
+            IModContext<TMod, TModGetter, IMajorRecord, IMajorRecordGetter>? context = linkCache.ResolveAllContexts(identifiedRec.FormKey, identifiedRec.Type)
                 .FirstOrDefault(x => modKeysToDuplicateFrom.Contains(x.ModKey));
 
             if (context == null)
@@ -263,8 +293,8 @@ public static class PatcherExtensions
                 throw new KeyNotFoundException($"Could not locate record to make self contained: {identifiedRec}");
             }
 
-            var newEdid = (context.Record.EditorID ?? "NoEditorID");
-            var dup = context.DuplicateIntoAsNewRecord(modToDuplicateInto, newEdid);
+            string newEdid = (context.Record.EditorID ?? "NoEditorID");
+            IMajorRecord dup = context.DuplicateIntoAsNewRecord(modToDuplicateInto, newEdid);
             dup.EditorID = newEdid;
             mapping[context.Record.FormKey] = dup.FormKey;
 
@@ -293,7 +323,7 @@ public static class PatcherExtensions
         this IEnumerable<IModListingGetter<ISkyrimModGetter>> loadOrder,
         ModKey? outputModKey = null)
     {
-        List<ModKey> mastersToRemove = loadOrder.Where(x => x.Mod?.ModHeader.Description != null &&
+        var mastersToRemove = loadOrder.Where(x => x.Mod?.ModHeader.Description != null &&
                                                             x.Mod.ModHeader.Description.Equals(Patcher.PluginDescriptionSignature))
             .Select(x => x.ModKey).ToList();
 
@@ -304,13 +334,20 @@ public static class PatcherExtensions
         }
 
         List<IModListingGetter<ISkyrimModGetter>> trimmedLoadOrder = new();
-        foreach (var listing in loadOrder)
+        foreach (IModListingGetter<ISkyrimModGetter> listing in loadOrder)
         {
-            if (listing.ModKey.IsNull) continue;
-            if (mastersToRemove.Contains(listing.ModKey)) continue;
+            if (listing.ModKey.IsNull)
+            {
+                continue;
+            }
+
+            if (mastersToRemove.Contains(listing.ModKey))
+            {
+                continue;
+            }
             // Mod can be null for a listed-but-unreadable plugin; we can't inspect its masters,
             // so leave it in the trimmed order (we only remove plugins we positively identify).
-            var masters = listing.Mod?.ModHeader.MasterReferences;
+            IReadOnlyList<IMasterReferenceGetter>? masters = listing.Mod?.ModHeader.MasterReferences;
             if (masters != null && masters.Select(x => x.Master).Intersect(mastersToRemove).Any())
             {
                 mastersToRemove.Add(listing.ModKey);

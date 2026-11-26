@@ -84,7 +84,7 @@ public class ModelsAndEnumsTests
     [Fact]
     public void ValidationCheckKind_ContainsFaceGenAndSkyPatcher()
     {
-        var names = Enum.GetNames<ValidationCheckKind>();
+        string[] names = Enum.GetNames<ValidationCheckKind>();
         names.Should().Contain(new[] { "Environment", "Selection", "Record", "Asset", "SkyPatcher", "FaceGen" });
     }
 
@@ -107,7 +107,7 @@ public class ModelsAndEnumsTests
         r.Issues.Should().NotBeNull().And.BeEmpty();
         r.Notes.Should().NotBeNull().And.BeEmpty();
         // Collections are stable references (init-only get).
-        var issues = r.Issues;
+        List<ValidationIssue> issues = r.Issues;
         r.Issues.Should().BeSameAs(issues);
     }
 
@@ -159,10 +159,10 @@ public class ModelsAndEnumsTests
     [Fact]
     public void ScreeningResult_StoresAllFields()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "TestNpc");
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "TestNpc");
         var modSetting = new ModSetting { DisplayName = "MyMod" };
-        var fk = npc.FormKey;
+        FormKey fk = npc.FormKey;
 
         var result = new ScreeningResult(true, npc, modSetting, fk);
 

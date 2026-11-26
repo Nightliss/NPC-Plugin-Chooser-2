@@ -1,4 +1,3 @@
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
@@ -25,17 +24,25 @@ public class NpcWigSourceEffectiveTests
     private static readonly FormKey HairArma = MutagenFixtures.Fk("000900:FoxGloveAuri.esp");
 
     private static NpcWigSource OutfitEntry() => new()
-        { Kind = NpcWigSourceKind.Outfit, RecordFormKey = WigArmo, EditorId = "FoxGloveWigArmo" };
+    { Kind = NpcWigSourceKind.Outfit, RecordFormKey = WigArmo, EditorId = "FoxGloveWigArmo" };
 
     private static NpcWigSource WnamEntry() => new()
-        { Kind = NpcWigSourceKind.WornArmor, RecordFormKey = HairArma, EditorId = "FoxGloveHairArma" };
+    { Kind = NpcWigSourceKind.WornArmor, RecordFormKey = HairArma, EditorId = "FoxGloveHairArma" };
 
     private static ModSetting Mod(bool armoDetected = true, bool armaDetected = true,
         params NpcWigSource[] entries)
     {
         var mod = new ModSetting { DisplayName = ModName };
-        if (armoDetected) mod.DetectedWigArmors.Add(WigArmo);
-        if (armaDetected) mod.DetectedWigArmatures.Add(HairArma);
+        if (armoDetected)
+        {
+            mod.DetectedWigArmors.Add(WigArmo);
+        }
+
+        if (armaDetected)
+        {
+            mod.DetectedWigArmatures.Add(HairArma);
+        }
+
         mod.NpcWigSources[Npc] = entries.ToList();
         return mod;
     }
@@ -53,7 +60,7 @@ public class NpcWigSourceEffectiveTests
     [Fact]
     public void DetectedOutfitEntry_IsEffective()
     {
-        var effective = new Settings().GetEffectiveNpcWigSources(Mod(entries: OutfitEntry()), Npc);
+        List<NpcWigSource> effective = new Settings().GetEffectiveNpcWigSources(Mod(entries: OutfitEntry()), Npc);
 
         effective.Should().ContainSingle();
         effective[0].Kind.Should().Be(NpcWigSourceKind.Outfit);
@@ -73,7 +80,7 @@ public class NpcWigSourceEffectiveTests
     [Fact]
     public void DetectedWnamEntry_IsEffective()
     {
-        var effective = new Settings().GetEffectiveNpcWigSources(Mod(entries: WnamEntry()), Npc);
+        List<NpcWigSource> effective = new Settings().GetEffectiveNpcWigSources(Mod(entries: WnamEntry()), Npc);
 
         effective.Should().ContainSingle();
         effective[0].Kind.Should().Be(NpcWigSourceKind.WornArmor);
@@ -83,7 +90,7 @@ public class NpcWigSourceEffectiveTests
     public void ManualVeto_RemovesDetectedWnamEntry()
     {
         var settings = new Settings();
-        var mod = Mod(entries: WnamEntry());
+        ModSetting mod = Mod(entries: WnamEntry());
 
         settings.GetEffectiveNpcWigSources(mod, Npc).Should().ContainSingle("detected before the veto");
 
@@ -96,7 +103,7 @@ public class NpcWigSourceEffectiveTests
     public void ManualPromotion_MakesUndetectedWnamCandidateEffective()
     {
         var settings = new Settings();
-        var mod = Mod(armaDetected: false, entries: WnamEntry());
+        ModSetting mod = Mod(armaDetected: false, entries: WnamEntry());
 
         settings.GetEffectiveNpcWigSources(mod, Npc).Should().BeEmpty("candidate only, not detected");
 
@@ -110,7 +117,7 @@ public class NpcWigSourceEffectiveTests
     {
         // The scan stores WornArmor entries before Outfit ones; the tile's
         // tooltip precedence relies on that order surviving the filter.
-        var effective = new Settings().GetEffectiveNpcWigSources(
+        List<NpcWigSource> effective = new Settings().GetEffectiveNpcWigSources(
             Mod(entries: new[] { WnamEntry(), OutfitEntry() }), Npc);
 
         effective.Should().HaveCount(2);

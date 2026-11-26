@@ -1,10 +1,10 @@
-﻿using System.IO;
+using System.IO;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit.Abstractions;
@@ -35,8 +35,12 @@ internal sealed class WigRouteFixture : IDisposable
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
-        var fn = key.FileName.String;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
+        string fn = key.FileName.String;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);
     }
@@ -89,9 +93,9 @@ internal sealed class WigRouteFixture : IDisposable
     /// Hair head part (several routes require the donor to have real hair to remove).</summary>
     public Npc AddBaseNpc(string editorId)
     {
-        var hair = MutagenFixtures.NewHeadPart(BaseMod, editorId + "_Hair", HeadPart.TypeEnum.Hair);
+        HeadPart hair = MutagenFixtures.NewHeadPart(BaseMod, editorId + "_Hair", HeadPart.TypeEnum.Hair);
 
-        var npc = BaseMod.Npcs.AddNew();
+        Npc npc = BaseMod.Npcs.AddNew();
         npc.EditorID = editorId;
         npc.Name = editorId;
         npc.Race.SetTo(NordRace);
@@ -110,7 +114,7 @@ internal sealed class WigRouteFixture : IDisposable
     /// </summary>
     public Npc AddTemplatedNpc(string editorId, INpcGetter template, NpcConfiguration.TemplateFlag flag)
     {
-        var npc = BaseMod.Npcs.AddNew();
+        Npc npc = BaseMod.Npcs.AddNew();
         npc.EditorID = editorId;
         npc.Name = editorId;
         npc.Race.SetTo(NordRace);
@@ -122,7 +126,7 @@ internal sealed class WigRouteFixture : IDisposable
     /// <summary>An ArmorAddon in the resource plugin, on the hair slot by default.</summary>
     public ArmorAddon AddResArmorAddon(string editorId, BipedObjectFlag slots = BipedObjectFlag.Hair)
     {
-        var arma = ResMod.ArmorAddons.AddNew();
+        ArmorAddon arma = ResMod.ArmorAddons.AddNew();
         arma.EditorID = editorId;
         arma.Race.SetTo(DefaultRace);
         arma.BodyTemplate = new BodyTemplate
@@ -136,7 +140,7 @@ internal sealed class WigRouteFixture : IDisposable
     /// <summary>An Armor in the resource plugin wrapping <paramref name="armatures"/>.</summary>
     public Armor AddResArmor(string editorId, params IArmorAddonGetter[] armatures)
     {
-        var armo = ResMod.Armors.AddNew();
+        Armor armo = ResMod.Armors.AddNew();
         armo.EditorID = editorId;
         armo.Name = editorId;
         armo.Race.SetTo(DefaultRace);
@@ -146,17 +150,25 @@ internal sealed class WigRouteFixture : IDisposable
             FirstPersonFlags = armatures.Aggregate(
                 (BipedObjectFlag)0, (acc, a) => acc | (a.BodyTemplate?.FirstPersonFlags ?? 0)),
         };
-        foreach (var a in armatures) armo.Armature.Add(a.FormKey.ToLink<IArmorAddonGetter>());
+        foreach (IArmorAddonGetter a in armatures)
+        {
+            armo.Armature.Add(a.FormKey.ToLink<IArmorAddonGetter>());
+        }
+
         return armo;
     }
 
     /// <summary>An Outfit in the resource plugin.</summary>
     public Outfit AddResOutfit(string editorId, params IArmorGetter[] items)
     {
-        var outfit = ResMod.Outfits.AddNew();
+        Outfit outfit = ResMod.Outfits.AddNew();
         outfit.EditorID = editorId;
         outfit.Items = new Noggog.ExtendedList<IFormLinkGetter<IOutfitTargetGetter>>();
-        foreach (var i in items) outfit.Items.Add(i.FormKey.ToLink<IOutfitTargetGetter>());
+        foreach (IArmorGetter i in items)
+        {
+            outfit.Items.Add(i.FormKey.ToLink<IOutfitTargetGetter>());
+        }
+
         return outfit;
     }
 
@@ -164,7 +176,7 @@ internal sealed class WigRouteFixture : IDisposable
     /// missing FaceGen.</summary>
     public void WriteFaceGen(FormKey npcKey)
     {
-        var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(npcKey, regularized: true);
+        (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(npcKey, regularized: true);
         WriteText(Path.Combine(ModFolder, meshRel), "npc2-wigroute-nif");
         WriteText(Path.Combine(ModFolder, texRel), "npc2-wigroute-dds");
     }
@@ -203,28 +215,28 @@ internal sealed class WigRouteFixture : IDisposable
     public Settings NewSettings(bool skyPatcherMode, string tag,
         TemplateHandlingMode templateMode = TemplateHandlingMode.InheritFromTemplate,
         PatchingMode patchingMode = PatchingMode.CreateAndPatch) => new()
-    {
-        SkyrimRelease = SkyrimRelease.SkyrimSE,
-        OutputPluginName = string.Empty,
-        OutputDirectory = Path.Combine(Root, "Output_" + tag),
-        AppendTimestampToOutputDirectory = false,
-        ModsFolder = string.Empty,
-        SplitOutput = false,
-        AutoEslIfy = false,
-        AutoSplitOutput = false,
-        PatchingMode = patchingMode,
-        OutputBackend = skyPatcherMode ? OutputBackend.SkyPatcher : OutputBackend.ESP,
-        DefaultWigHandlingMode = WigHandlingMode.None,
-        DefaultAntlerHandlingMode = AntlerHandlingMode.None,
-        TemplateHandlingMode = templateMode,
-        DefaultRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
-        DefaultMaxNestedIntervalDepth = 2,
-        DefaultIncludeAllOverrides = false,
-        PublishForwardedOutfitsToDistributors = false,
-        LocalizationLanguage = null,
-        BatFilePreCommands = string.Empty,
-        BatFilePostCommands = string.Empty,
-    };
+        {
+            SkyrimRelease = SkyrimRelease.SkyrimSE,
+            OutputPluginName = string.Empty,
+            OutputDirectory = Path.Combine(Root, "Output_" + tag),
+            AppendTimestampToOutputDirectory = false,
+            ModsFolder = string.Empty,
+            SplitOutput = false,
+            AutoEslIfy = false,
+            AutoSplitOutput = false,
+            PatchingMode = patchingMode,
+            OutputBackend = skyPatcherMode ? OutputBackend.SkyPatcher : OutputBackend.ESP,
+            DefaultWigHandlingMode = WigHandlingMode.None,
+            DefaultAntlerHandlingMode = AntlerHandlingMode.None,
+            TemplateHandlingMode = templateMode,
+            DefaultRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
+            DefaultMaxNestedIntervalDepth = 2,
+            DefaultIncludeAllOverrides = false,
+            PublishForwardedOutfitsToDistributors = false,
+            LocalizationLanguage = null,
+            BatFilePreCommands = string.Empty,
+            BatFilePostCommands = string.Empty,
+        };
 
     /// <summary>
     /// Runs the patcher once and hands back the written plugin. Returns null (with a note on
@@ -233,14 +245,17 @@ internal sealed class WigRouteFixture : IDisposable
     public async Task<RouteRun?> RunAsync(Settings settings, ITestOutputHelper output, string label,
         Action<NpcChooserHarness>? configure = null)
     {
-        var provider = TryBuildProvider(output);
-        if (provider == null) return null;
+        EnvironmentStateProvider? provider = TryBuildProvider(output);
+        if (provider == null)
+        {
+            return null;
+        }
 
         Directory.CreateDirectory(settings.OutputDirectory);
-        var run = await GoldenPatchRunner.RunAsync(provider, settings, configure: configure);
+        GoldenPatchResult run = await GoldenPatchRunner.RunAsync(provider, settings, configure: configure);
         output.WriteLine($"--- RUN LOG ({label}) ---{Environment.NewLine}{run.Log}{Environment.NewLine}--- END ---");
 
-        var outPluginPath = Path.Combine(settings.OutputDirectory, "NPC.esp");
+        string outPluginPath = Path.Combine(settings.OutputDirectory, "NPC.esp");
         return new RouteRun(run, outPluginPath, provider.LoadOrderModKeys.ToList(), label,
             settings.UsesSkyPatcherAppearance);
     }
@@ -253,7 +268,7 @@ internal sealed class WigRouteFixture : IDisposable
     /// </summary>
     public EnvironmentStateProvider? TryBuildProvider(ITestOutputHelper output)
     {
-        var envOutDir = Path.Combine(Root, "Env_" + (++_runIndex));
+        string envOutDir = Path.Combine(Root, "Env_" + (++_runIndex));
         Directory.CreateDirectory(envOutDir);
 
         IEnumerable<IModListingGetter<ISkyrimModGetter>> Transform(
@@ -294,7 +309,13 @@ internal sealed class WigRouteFixture : IDisposable
 
     public void Dispose()
     {
-        try { if (Directory.Exists(Root)) Directory.Delete(Root, true); }
+        try
+        {
+            if (Directory.Exists(Root))
+            {
+                Directory.Delete(Root, true);
+            }
+        }
         catch { /* a binary overlay may still hold a memory map */ }
     }
 }
@@ -337,7 +358,7 @@ internal sealed class RouteRun : IDisposable
     public IReadOnlyDictionary<string, string>? DirectivesFor(FormKey target)
     {
         _directives ??= SkyPatcherIniComparer.DirectivesByTarget(IniPath);
-        return _directives.TryGetValue(target, out var d) ? d : null;
+        return _directives.TryGetValue(target, out IReadOnlyDictionary<string, string>? d) ? d : null;
     }
 
     public void Dispose() => _handle?.Dispose();

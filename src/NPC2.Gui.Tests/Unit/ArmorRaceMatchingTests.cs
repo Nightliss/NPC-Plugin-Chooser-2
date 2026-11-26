@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using Xunit;
@@ -42,9 +41,17 @@ public class ArmorRaceMatchingTests
 
         public ArmorAddon Arma(FormKey? race, params FormKey[] additional)
         {
-            var arma = Mod.ArmorAddons.AddNew();
-            if (race.HasValue) arma.Race.SetTo(race.Value);
-            foreach (var extra in additional) arma.AdditionalRaces.Add(extra.ToLink<IRaceGetter>());
+            ArmorAddon arma = Mod.ArmorAddons.AddNew();
+            if (race.HasValue)
+            {
+                arma.Race.SetTo(race.Value);
+            }
+
+            foreach (FormKey extra in additional)
+            {
+                arma.AdditionalRaces.Add(extra.ToLink<IRaceGetter>());
+            }
+
             return arma;
         }
     }
@@ -82,8 +89,8 @@ public class ArmorRaceMatchingTests
     public void ArmaNamesRace_MatchesViaArmorRace_TheViljaCase()
     {
         var f = new Fixture();
-        var torso = f.Arma(f.NordRace.FormKey);
-        var armorRace = f.NordRace.FormKey;
+        ArmorAddon torso = f.Arma(f.NordRace.FormKey);
+        FormKey armorRace = f.NordRace.FormKey;
 
         // Pre-fix comparison (raw race key only) is what dropped the body.
         Auxilliary.ArmaNamesRace(torso, f.CustomRace.FormKey, null).Should().BeFalse();
@@ -97,7 +104,7 @@ public class ArmorRaceMatchingTests
         // The indirection is additive: an ARMA naming the actor's actual race
         // must keep matching whether or not ArmorRace points elsewhere.
         var f = new Fixture();
-        var arma = f.Arma(f.CustomRace.FormKey);
+        ArmorAddon arma = f.Arma(f.CustomRace.FormKey);
 
         Auxilliary.ArmaNamesRace(arma, f.CustomRace.FormKey, null).Should().BeTrue();
         Auxilliary.ArmaNamesRace(arma, f.CustomRace.FormKey, f.NordRace.FormKey).Should().BeTrue();
@@ -107,8 +114,8 @@ public class ArmorRaceMatchingTests
     public void ArmaNamesRace_MatchesArmorRace_InAdditionalRaces()
     {
         var f = new Fixture();
-        var other = f.Mod.Races.AddNew();
-        var arma = f.Arma(other.FormKey, f.NordRace.FormKey);
+        Race other = f.Mod.Races.AddNew();
+        ArmorAddon arma = f.Arma(other.FormKey, f.NordRace.FormKey);
 
         Auxilliary.ArmaNamesRace(arma, f.CustomRace.FormKey, null).Should().BeFalse();
         Auxilliary.ArmaNamesRace(arma, f.CustomRace.FormKey, f.NordRace.FormKey).Should().BeTrue();
@@ -120,8 +127,8 @@ public class ArmorRaceMatchingTests
         // The filter must still filter — an ArmorRace match is not a free pass
         // for every armature on the record.
         var f = new Fixture();
-        var beast = f.Mod.Races.AddNew();
-        var arma = f.Arma(beast.FormKey);
+        Race beast = f.Mod.Races.AddNew();
+        ArmorAddon arma = f.Arma(beast.FormKey);
 
         Auxilliary.ArmaNamesRace(arma, f.CustomRace.FormKey, f.NordRace.FormKey).Should().BeFalse();
     }
@@ -132,7 +139,7 @@ public class ArmorRaceMatchingTests
         // An ARMA with no Race and a caller with no race keys must not be
         // reported as a match by two nulls comparing equal.
         var f = new Fixture();
-        var arma = f.Arma(race: null);
+        ArmorAddon arma = f.Arma(race: null);
 
         Auxilliary.ArmaNamesRace(arma, null, null).Should().BeFalse();
         Auxilliary.ArmaNamesRace(arma, f.CustomRace.FormKey, f.NordRace.FormKey).Should().BeFalse();
@@ -149,7 +156,7 @@ public class ArmorRaceMatchingTests
         // A custom race whose ArmorRace is another custom race that points at
         // NordRace: the engine walks armorParentRace all the way up.
         var f = new Fixture();
-        var middle = f.Mod.Races.AddNew();
+        Race middle = f.Mod.Races.AddNew();
         f.CustomRace.ArmorRace.SetTo(middle.FormKey);
         middle.ArmorRace.SetTo(f.NordRace.FormKey);
         f.NordRace.ArmorRace.SetTo(f.NordRace.FormKey); // vanilla self-reference ends the walk
@@ -179,11 +186,11 @@ public class ArmorRaceMatchingTests
     public void ArmaNamesRaceInChain_MatchesAnyRaceUpTheChain()
     {
         var f = new Fixture();
-        var middle = f.Mod.Races.AddNew();
-        var nordArma = f.Arma(f.NordRace.FormKey);
-        var viaAdditional = f.Arma(f.Mod.Races.AddNew().FormKey, f.NordRace.FormKey);
-        var unrelated = f.Arma(f.Mod.Races.AddNew().FormKey);
-        var chain = new[] { middle.FormKey, f.NordRace.FormKey };
+        Race middle = f.Mod.Races.AddNew();
+        ArmorAddon nordArma = f.Arma(f.NordRace.FormKey);
+        ArmorAddon viaAdditional = f.Arma(f.Mod.Races.AddNew().FormKey, f.NordRace.FormKey);
+        ArmorAddon unrelated = f.Arma(f.Mod.Races.AddNew().FormKey);
+        FormKey[] chain = new[] { middle.FormKey, f.NordRace.FormKey };
 
         // One hop (the old rule) misses an ARMA that names only the second hop.
         Auxilliary.ArmaNamesRace(nordArma, f.CustomRace.FormKey, middle.FormKey).Should().BeFalse();

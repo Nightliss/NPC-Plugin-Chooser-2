@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using NPC2.Core.Services;
 using Xunit;
@@ -35,15 +34,18 @@ public class NifHandlerShapeVisibilityTests
     [Fact]
     public void FaceGenHairAtZeroMaterialAlpha_IsNotDrawnInGame()
     {
-        if (!File.Exists(FaceGenSpecimen)) return; // specimen not installed on this machine
+        if (!File.Exists(FaceGenSpecimen))
+        {
+            return; // specimen not installed on this machine
+        }
 
-        var byShape = NifHandler.GetTexturesByShape(FaceGenSpecimen);
+        IReadOnlyList<(string ShapeName, IReadOnlyList<string> TexturePaths, bool DrawnInGame)> byShape = NifHandler.GetTexturesByShape(FaceGenSpecimen);
         byShape.Should().NotBeEmpty();
 
         // The two hair shapes that named the unresolvable KS Hairdos textures.
-        foreach (var hairShape in new[] { "0Victorian", "0VictorianHL" })
+        foreach (string? hairShape in new[] { "0Victorian", "0VictorianHL" })
         {
-            var shape = byShape.SingleOrDefault(s => s.ShapeName == hairShape);
+            (string ShapeName, IReadOnlyList<string> TexturePaths, bool DrawnInGame) shape = byShape.SingleOrDefault(s => s.ShapeName == hairShape);
             shape.ShapeName.Should().Be(hairShape, "the specimen must still contain '{0}'", hairShape);
             shape.TexturePaths.Should().Contain(p => p.Contains("victorian", System.StringComparison.OrdinalIgnoreCase));
             shape.DrawnInGame.Should().BeFalse(
@@ -57,16 +59,19 @@ public class NifHandlerShapeVisibilityTests
     [Fact]
     public void WornWigShapes_AreDrawnInGame()
     {
-        if (!File.Exists(WigSpecimen)) return; // specimen not installed on this machine
+        if (!File.Exists(WigSpecimen))
+        {
+            return; // specimen not installed on this machine
+        }
 
-        var byShape = NifHandler.GetTexturesByShape(WigSpecimen);
+        IReadOnlyList<(string ShapeName, IReadOnlyList<string> TexturePaths, bool DrawnInGame)> byShape = NifHandler.GetTexturesByShape(WigSpecimen);
         byShape.Should().NotBeEmpty();
 
         // Both shapes are alpha-blended/alpha-tested like the FaceGen hair, but at material alpha 1:
         // transparency machinery alone must never suppress a shape.
-        foreach (var wigShape in new[] { "Hair", "HairLine" })
+        foreach (string? wigShape in new[] { "Hair", "HairLine" })
         {
-            var shape = byShape.SingleOrDefault(s => s.ShapeName == wigShape);
+            (string ShapeName, IReadOnlyList<string> TexturePaths, bool DrawnInGame) shape = byShape.SingleOrDefault(s => s.ShapeName == wigShape);
             shape.ShapeName.Should().Be(wigShape, "the specimen must still contain '{0}'", wigShape);
             shape.DrawnInGame.Should().BeTrue(
                 "'{0}' is worn geometry at full material alpha — a missing texture here really does show", wigShape);

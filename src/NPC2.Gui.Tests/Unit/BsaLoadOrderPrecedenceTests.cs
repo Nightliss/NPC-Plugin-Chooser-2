@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
@@ -48,7 +45,7 @@ public class BsaLoadOrderPrecedenceTests
             (EarlyMod, @"S:\mods\Early\Early.bsa"),
         };
 
-        var winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
+        (ModKey ModKey, string BsaPath, int LoadOrderIndex)? winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
 
         winner.Should().NotBeNull();
         winner!.Value.ModKey.Should().Be(LateMod);
@@ -56,7 +53,7 @@ public class BsaLoadOrderPrecedenceTests
 
         // Same set, reversed: the verdict must come from the load order, not
         // from where the candidate happened to sit in the list.
-        var reversed = NpcChooserBsaProviderAdapter.SelectByLoadOrder(
+        (ModKey ModKey, string BsaPath, int LoadOrderIndex)? reversed = NpcChooserBsaProviderAdapter.SelectByLoadOrder(
             candidates.AsEnumerable().Reverse().ToList(), ListedOrder);
         reversed!.Value.ModKey.Should().Be(LateMod);
     }
@@ -72,7 +69,7 @@ public class BsaLoadOrderPrecedenceTests
             (EarlyMod, @"S:\mods\Early\Early.bsa"),
         };
 
-        var winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
+        (ModKey ModKey, string BsaPath, int LoadOrderIndex)? winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
 
         winner!.Value.ModKey.Should().Be(EarlyMod);
     }
@@ -86,7 +83,7 @@ public class BsaLoadOrderPrecedenceTests
             (EarlyMod, @"S:\mods\Early\Early.bsa"),
         };
 
-        var winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
+        (ModKey ModKey, string BsaPath, int LoadOrderIndex)? winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
 
         // The disabled mod contributes nothing at runtime, so it cannot outrank
         // a plugin that is actually loaded — even though nothing about its
@@ -120,7 +117,7 @@ public class BsaLoadOrderPrecedenceTests
             (LateMod, @"S:\mods\Late\Late.bsa"),
         };
 
-        var winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
+        (ModKey ModKey, string BsaPath, int LoadOrderIndex)? winner = NpcChooserBsaProviderAdapter.SelectByLoadOrder(candidates, ListedOrder);
 
         winner!.Value.BsaPath.Should().Be(@"S:\mods\Late\Late - Textures.bsa");
     }
@@ -144,9 +141,9 @@ public class BsaLoadOrderPrecedenceTests
         params (ModKey Key, string BsaPath, string[] Files)[] archives)
     {
         var contents = new Dictionary<ModKey, Dictionary<string, HashSet<string>>>();
-        foreach (var (key, bsaPath, files) in archives)
+        foreach ((ModKey key, string? bsaPath, string[]? files) in archives)
         {
-            if (!contents.TryGetValue(key, out var byArchive))
+            if (!contents.TryGetValue(key, out Dictionary<string, HashSet<string>>? byArchive))
             {
                 byArchive = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
                 contents[key] = byArchive;
@@ -155,7 +152,7 @@ public class BsaLoadOrderPrecedenceTests
             byArchive[bsaPath] = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
         }
 
-        var handler = Reflect.Uninitialized<BsaHandler>();
+        BsaHandler handler = Reflect.Uninitialized<BsaHandler>();
         Reflect.SetField(handler, "_bsaContents", contents);
         Reflect.SetField(handler, "_bsaContentsLock", new object());
         return handler;
@@ -164,12 +161,12 @@ public class BsaLoadOrderPrecedenceTests
     [Fact]
     public void LocateAll_ReturnsEveryArchiveHoldingThePath()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (Skyrim, @"C:\Game\Data\Skyrim - Meshes0.bsa", new[] { @"meshes\armor\boots.nif" }),
             (EarlyMod, @"S:\mods\Early\Early.bsa", new[] { @"meshes\armor\boots.nif", @"meshes\other.nif" }),
             (LateMod, @"S:\mods\Late\Late.bsa", new[] { @"meshes\unrelated.nif" }));
 
-        var matches = handler.LocateAllInBsas(@"meshes\armor\boots.nif");
+        IReadOnlyList<(ModKey ModKey, string BsaPath)> matches = handler.LocateAllInBsas(@"meshes\armor\boots.nif");
 
         // The whole point of the method: the first-hit overloads would have
         // returned one of these and hidden the conflict entirely.
@@ -179,7 +176,7 @@ public class BsaLoadOrderPrecedenceTests
     [Fact]
     public void LocateAll_MatchesCaseInsensitivelyAndNormalizesSlashes()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (EarlyMod, @"S:\mods\Early\Early.bsa", new[] { @"MESHES\Armor\BOOTS.NIF" }));
 
         // Callers pass renderer-style forward slashes and arbitrary casing; the
@@ -194,7 +191,7 @@ public class BsaLoadOrderPrecedenceTests
     {
         // Divine Elegance's shape: meshes in one archive, textures in another,
         // both owned by the same plugin.
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (EarlyMod, @"S:\mods\Early\Early.bsa", new[] { @"meshes\robe.nif" }),
             (EarlyMod, @"S:\mods\Early\Early - Textures.bsa", new[] { @"textures\robe.dds" }));
 
@@ -207,7 +204,7 @@ public class BsaLoadOrderPrecedenceTests
     [Fact]
     public void LocateAll_ReturnsEmptyForAnUnknownPath()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (EarlyMod, @"S:\mods\Early\Early.bsa", new[] { @"meshes\robe.nif" }));
 
         handler.LocateAllInBsas(@"meshes\nothing.nif").Should().BeEmpty();

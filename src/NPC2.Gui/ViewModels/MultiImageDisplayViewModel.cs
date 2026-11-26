@@ -1,17 +1,12 @@
-﻿using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using NPC2.Gui.Views; // For ImagePacker
-using NPC2.Core.Models; // For Settings, if we decide to persist zoom for this view
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 

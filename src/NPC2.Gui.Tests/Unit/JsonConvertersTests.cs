@@ -1,11 +1,10 @@
-using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Media;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -44,7 +43,7 @@ public class JsonConvertersTests
     [Fact]
     public void FormKey_ConvertFrom_BareString_Parses()
     {
-        var fk = ConvertFormKey("000C00:Skyrim.esm");
+        FormKey fk = ConvertFormKey("000C00:Skyrim.esm");
         fk.ID.Should().Be(0xC00u);
         fk.ModKey.Should().Be(ModKey.FromFileName("Skyrim.esm"));
     }
@@ -53,7 +52,7 @@ public class JsonConvertersTests
     public void FormKey_ConvertFrom_BracketedString_Parses()
     {
         // Already wrapped — must NOT be double-wrapped before matching.
-        var fk = ConvertFormKey("[000C00:Skyrim.esm]");
+        FormKey fk = ConvertFormKey("[000C00:Skyrim.esm]");
         fk.ID.Should().Be(0xC00u);
         fk.ModKey.Should().Be(ModKey.FromFileName("Skyrim.esm"));
     }
@@ -62,8 +61,8 @@ public class JsonConvertersTests
     public void FormKey_ConvertFrom_LowercaseHex_IsUppercasedButEquivalent()
     {
         // The hex part is upper-cased internally; FormKeys parsed from either case are equal.
-        var lower = ConvertFormKey("00abcd:Skyrim.esm");
-        var upper = ConvertFormKey("00ABCD:Skyrim.esm");
+        FormKey lower = ConvertFormKey("00abcd:Skyrim.esm");
+        FormKey upper = ConvertFormKey("00ABCD:Skyrim.esm");
         lower.Should().Be(upper);
         lower.ID.Should().Be(0xABCDu);
     }
@@ -73,7 +72,7 @@ public class JsonConvertersTests
     {
         // The ".+" filename group is greedy, so the final ".esp" is the extension and
         // "My.Mod" is the base name — i.e. the plugin is "My.Mod.esp".
-        var fk = ConvertFormKey("001234:My.Mod.esp");
+        FormKey fk = ConvertFormKey("001234:My.Mod.esp");
         fk.ID.Should().Be(0x1234u);
         fk.ModKey.Should().Be(ModKey.FromFileName("My.Mod.esp"));
         fk.ModKey.FileName.String.Should().Be("My.Mod.esp");
@@ -86,7 +85,7 @@ public class JsonConvertersTests
     [InlineData("000C00:Skyrim.ESM", "esm")]
     public void FormKey_ConvertFrom_AllExtensions_Accepted(string input, string expectedExt)
     {
-        var fk = ConvertFormKey(input);
+        FormKey fk = ConvertFormKey(input);
         // Extension is lower-cased when the standardized key is rebuilt.
         fk.ModKey.FileName.String.Should().EndWith("." + expectedExt);
     }
@@ -164,7 +163,7 @@ public class JsonConvertersTests
     [Fact]
     public void ModSetting_ReadJson_PopulatesStandardProperties()
     {
-        var ms = DeserializeModSetting("""{ "DisplayName": "MyMod", "MergeInDependencyRecords": false }""");
+        ModSetting ms = DeserializeModSetting("""{ "DisplayName": "MyMod", "MergeInDependencyRecords": false }""");
         ms.DisplayName.Should().Be("MyMod");
         ms.MergeInDependencyRecords.Should().BeFalse();
     }
@@ -173,7 +172,7 @@ public class JsonConvertersTests
     public void ModSetting_ReadJson_MigratesLegacyMugShotFolderPath_ToList()
     {
         // Legacy single-string property with no new list present -> seeded into the list.
-        var ms = DeserializeModSetting("""{ "DisplayName": "X", "MugShotFolderPath": "C:\\Mugs\\X" }""");
+        ModSetting ms = DeserializeModSetting("""{ "DisplayName": "X", "MugShotFolderPath": "C:\\Mugs\\X" }""");
         ms.MugShotFolderPaths.Should().ContainSingle().Which.Should().Be(@"C:\Mugs\X");
     }
 
@@ -181,7 +180,7 @@ public class JsonConvertersTests
     public void ModSetting_ReadJson_LegacyMugShotPath_DoesNotOverwriteExistingList()
     {
         // The new list already has entries -> the legacy scalar is ignored.
-        var ms = DeserializeModSetting(
+        ModSetting ms = DeserializeModSetting(
             """{ "MugShotFolderPath": "C:\\Old", "MugShotFolderPaths": ["C:\\New1", "C:\\New2"] }""");
         ms.MugShotFolderPaths.Should().BeEquivalentTo(new[] { @"C:\New1", @"C:\New2" });
     }
@@ -189,14 +188,14 @@ public class JsonConvertersTests
     [Fact]
     public void ModSetting_ReadJson_LegacyMugShotPath_Empty_LeavesListEmpty()
     {
-        var ms = DeserializeModSetting("""{ "MugShotFolderPath": "" }""");
+        ModSetting ms = DeserializeModSetting("""{ "MugShotFolderPath": "" }""");
         ms.MugShotFolderPaths.Should().NotBeNull().And.BeEmpty();
     }
 
     [Fact]
     public void ModSetting_ReadJson_NoLegacyFields_DefaultsUnchanged()
     {
-        var ms = DeserializeModSetting("""{ "DisplayName": "Plain" }""");
+        ModSetting ms = DeserializeModSetting("""{ "DisplayName": "Plain" }""");
         ms.MugShotFolderPaths.Should().BeEmpty();
         ms.HasAlteredMergeLogic.Should().BeFalse();
         ms.HasAlteredHandleInjectedRecordsLogic.Should().BeFalse();
@@ -206,7 +205,7 @@ public class JsonConvertersTests
     public void ModSetting_ReadJson_MergeInLabelColorPresent_SetsHasAlteredMergeLogic()
     {
         // A non-null legacy color implies the user altered merge logic.
-        var ms = DeserializeModSetting("""{ "DisplayName": "X", "MergeInLabelColor": "#FF00FF00" }""");
+        ModSetting ms = DeserializeModSetting("""{ "DisplayName": "X", "MergeInLabelColor": "#FF00FF00" }""");
         ms.HasAlteredMergeLogic.Should().BeTrue();
     }
 
@@ -214,14 +213,14 @@ public class JsonConvertersTests
     public void ModSetting_ReadJson_MergeInLabelColorNull_DoesNotSetFlag()
     {
         // Explicit JSON null is type Null -> the migration is skipped.
-        var ms = DeserializeModSetting("""{ "DisplayName": "X", "MergeInLabelColor": null }""");
+        ModSetting ms = DeserializeModSetting("""{ "DisplayName": "X", "MergeInLabelColor": null }""");
         ms.HasAlteredMergeLogic.Should().BeFalse();
     }
 
     [Fact]
     public void ModSetting_ReadJson_InjectedRecordsLabelColorPresent_SetsFlag()
     {
-        var ms = DeserializeModSetting(
+        ModSetting ms = DeserializeModSetting(
             """{ "DisplayName": "X", "HandleInjectedRecordsLabelColor": "#FFAABBCC" }""");
         ms.HasAlteredHandleInjectedRecordsLogic.Should().BeTrue();
     }
@@ -229,7 +228,7 @@ public class JsonConvertersTests
     [Fact]
     public void ModSetting_ReadJson_InjectedRecordsLabelColorNull_DoesNotSetFlag()
     {
-        var ms = DeserializeModSetting(
+        ModSetting ms = DeserializeModSetting(
             """{ "DisplayName": "X", "HandleInjectedRecordsLabelColor": null }""");
         ms.HasAlteredHandleInjectedRecordsLogic.Should().BeFalse();
     }
@@ -237,7 +236,7 @@ public class JsonConvertersTests
     [Fact]
     public void ModSetting_ReadJson_BothLegacyColorsPresent_SetBothFlags()
     {
-        var ms = DeserializeModSetting(
+        ModSetting ms = DeserializeModSetting(
             """
             {
                 "DisplayName": "X",
@@ -295,7 +294,7 @@ public class JsonConvertersTests
     public void Color_RoundTrip_ThroughStringIsLossless(byte r, byte g, byte b)
     {
         var original = Color.FromRgb(r, g, b);
-        var restored = DeserializeColor(SerializeColor(original));
+        Color restored = DeserializeColor(SerializeColor(original));
         restored.Should().Be(original);
     }
 
@@ -357,7 +356,7 @@ public class JsonConvertersTests
     {
         // Settings.SelectedCameraMode carries [JsonConverter(typeof(PortraitCameraModeConverter))],
         // so the "Relative" -> Portrait migration fires without registering the converter.
-        var s = JsonConvert.DeserializeObject<Settings>("""{ "SelectedCameraMode": "Relative" }""")!;
+        Settings s = JsonConvert.DeserializeObject<Settings>("""{ "SelectedCameraMode": "Relative" }""")!;
         s.SelectedCameraMode.Should().Be(PortraitCameraMode.Portrait);
     }
 }

@@ -1,6 +1,4 @@
-using System;
 using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Data;
 
@@ -17,11 +15,17 @@ public class AreEqualMultiConverter : IMultiValueConverter
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        if (values is not { Length: >= 2 }) return false;
+        if (values is not { Length: >= 2 })
+        {
+            return false;
+        }
         // UnsetValue means a binding hasn't resolved (e.g. during template load) —
         // never a match.
         if (values[0] == DependencyProperty.UnsetValue || values[1] == DependencyProperty.UnsetValue)
+        {
             return false;
+        }
+
         return Equals(values[0], values[1]);
     }
 

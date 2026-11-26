@@ -1,8 +1,8 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Core.Models;
+using NPC2.Core.Services.OutfitDistribution;
+using NPC2.Gui.Services.CharacterViewerHost;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -57,8 +57,8 @@ public class OutfitIdentityStampTests
     public void SettingsHash_V12_SameOutfitIdentity_SameHash()
     {
         var cfg = new InternalMugshotSettings();
-        var a = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, Outfit.ToString());
-        var b = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, Outfit.ToString());
+        string a = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, Outfit.ToString());
+        string b = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, Outfit.ToString());
         a.Should().Be(b);
     }
 
@@ -66,8 +66,8 @@ public class OutfitIdentityStampTests
     public void SettingsHash_V12_DifferentOutfitIdentity_DifferentHash()
     {
         var cfg = new InternalMugshotSettings();
-        var a = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, Outfit.ToString());
-        var b = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, "none");
+        string a = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, Outfit.ToString());
+        string b = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, true, false, "none");
         a.Should().NotBe(b);
     }
 
@@ -75,8 +75,8 @@ public class OutfitIdentityStampTests
     public void SettingsHash_V12_NullIdentity_FallsBackToNone()
     {
         var cfg = new InternalMugshotSettings();
-        var explicitNone = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, false, false, "none");
-        var implicitNone = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, false, false, null);
+        string explicitNone = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, false, false, "none");
+        string implicitNone = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 12, false, false, null);
         explicitNone.Should().Be(implicitNone);
     }
 
@@ -87,15 +87,15 @@ public class OutfitIdentityStampTests
         // identity must not perturb those hashes, or the feature's rollout
         // would mass-invalidate existing mugshots.
         var cfg = new InternalMugshotSettings();
-        var a = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 11, true, false, Outfit.ToString());
-        var b = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 11, true, false, "none");
+        string a = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 11, true, false, Outfit.ToString());
+        string b = InternalMugshotMetadata.ComputeSettingsHashAtSchema(cfg, 11, true, false, "none");
         a.Should().Be(b);
     }
 
     [Fact]
     public void Metadata_StampsAndReadsBackEffectiveOutfit()
     {
-        var json = InternalMugshotMetadata.Build(
+        string json = InternalMugshotMetadata.Build(
             FormKey.Factory("001234:Skyrim.esm"), new InternalMugshotSettings(),
             effectiveIncludeDefaultOutfit: true, effectiveIncludeHeadgear: false,
             effectiveOutfitIdentity: Outfit.ToString());

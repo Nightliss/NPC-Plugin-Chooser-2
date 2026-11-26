@@ -36,7 +36,7 @@ public class NifHandlerReadCacheTests
     public void Lookup_AfterTheFileChanges_ReportsTheNewFile()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("a.nif");
+        string path = tmp.Combine("a.nif");
         WriteNif(path, "meshes\\first.xml");
         NifHandler.GetPhysicsXmlPathsFromNif(path).Should().BeEquivalentTo("meshes\\first.xml");
 
@@ -50,7 +50,7 @@ public class NifHandlerReadCacheTests
     public void ReturnedSets_AreTheCallersOwn()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("b.nif");
+        string path = tmp.Combine("b.nif");
         WriteNif(path, "meshes\\first.xml");
 
         NifHandler.GetPhysicsXmlPathsFromNif(path).Add("meshes\\added.xml");
@@ -62,7 +62,7 @@ public class NifHandlerReadCacheTests
     public void MissingFile_ReportsNothing_AndAFileAppearingLaterIsRead()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("c.nif");
+        string path = tmp.Combine("c.nif");
         NifHandler.GetPhysicsXmlPathsFromNif(path).Should().BeEmpty();
         NifHandler.GetShapeTextureDetails(path).Should().BeEmpty();
 
@@ -75,7 +75,7 @@ public class NifHandlerReadCacheTests
     public void CorruptFile_ReportsNothing()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("d.nif");
+        string path = tmp.Combine("d.nif");
         File.WriteAllBytes(path, new byte[] { 1, 2, 3, 4 });
 
         NifHandler.GetPhysicsXmlPathsFromNif(path).Should().BeEmpty();

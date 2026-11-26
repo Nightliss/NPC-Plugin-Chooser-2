@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
-using NPC2.Gui.ViewModels;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -85,7 +84,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row1_TakesBothHalvesFromTheMod_AndNeverAborts()
     {
-        var d = FaceGenLadder.Classify(Inputs());
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs());
 
         d.Abort.Should().BeFalse();
         d.NifChoice.Should().Be(FaceGenSourceChoice.AppearanceMod);
@@ -100,7 +99,7 @@ public class FaceGenLadderTests
         // A mod shipping one half of an NPC's FaceGen is signalling that it expects the origin's
         // counterpart for the other. The winner is only a backstop: preferring it would make the
         // outcome depend on whatever else happens to be installed.
-        var d = FaceGenLadder.Classify(Inputs(sourceDds: FaceGenAssetPresence.NotFound));
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(sourceDds: FaceGenAssetPresence.NotFound));
 
         d.NifChoice.Should().Be(FaceGenSourceChoice.AppearanceMod);
         d.DdsChoice.Should().Be(FaceGenSourceChoice.Origin);
@@ -110,7 +109,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row2_FallsBackToTheWinningTintWhenTheOriginHasNone()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceDds: FaceGenAssetPresence.NotFound,
             originDds: FaceGenAssetPresence.NotFound));
 
@@ -121,7 +120,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row2_CopiesTheWinningTintOutsideRecordMode()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceDds: FaceGenAssetPresence.NotFound,
             originDds: FaceGenAssetPresence.NotFound,
             mode: FaceGenDestinationMode.Surrogate));
@@ -132,7 +131,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row2_WarnsRatherThanAbortsWhenNoTintExistsAnywhere()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceDds: FaceGenAssetPresence.NotFound,
             originDds: FaceGenAssetPresence.NotFound,
             winnerDds: false));
@@ -147,7 +146,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row3_ForwardsTheOriginsMeshWhenItFitsTheRecord()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             originCompatible: true));
 
@@ -159,7 +158,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row3_LeavesTheWinnerInPlaceInRecordMode_WhenTheOriginsMeshDoesNotFit()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             originCompatible: false,
             winnerCompatible: true));
@@ -173,7 +172,7 @@ public class FaceGenLadderTests
     [InlineData(FaceGenDestinationMode.Surrogate)]
     public void Row3_CopiesTheWinnerWhenTheDestinationIsADifferentFormKey(FaceGenDestinationMode mode)
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             originCompatible: false,
             winnerCompatible: true,
@@ -186,7 +185,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row3_AbortsWhenNoCompatibleMeshExistsAnywhere()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             originCompatible: false,
             winnerCompatible: false));
@@ -198,7 +197,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row3_TriesTheWinnerWhenTheOriginHasNoMeshAtAll()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             originNif: FaceGenAssetPresence.NotFound,
             winnerCompatible: true));
@@ -212,7 +211,7 @@ public class FaceGenLadderTests
     {
         // A measurement pass skips the NIF parse; classification must still produce a usable
         // verdict, flagged so the report can say the check did not run.
-        var d = FaceGenLadder.Classify(Inputs(sourceNif: FaceGenAssetPresence.NotFound));
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(sourceNif: FaceGenAssetPresence.NotFound));
 
         d.NifChoice.Should().Be(FaceGenSourceChoice.Origin);
         d.CompatibilityEvaluated.Should().BeFalse();
@@ -224,7 +223,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row4_ForwardsTheOriginsRecordAndMesh()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false));
 
@@ -237,7 +236,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row4_NeedsNoCompatibilityCheck_BecauseRecordAndMeshShareASource()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
             originCompatible: false));
@@ -249,7 +248,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row4_AbortsWhenTheOriginRecordCannotBeRead()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
             originRecordExists: false));
@@ -260,7 +259,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row5_FallsBackToTheOriginForBothHalves()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false));
@@ -274,7 +273,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row5_FallsBackToTheWinningTintWhenTheOriginHasNone()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
@@ -289,7 +288,7 @@ public class FaceGenLadderTests
         // Row 5 arrives here both ways. A mod that edits the record but ships no face files must
         // keep its edits — handing the record to the origin would silently discard the appearance
         // the user picked, and would also check the borrowed mesh against the wrong record.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: true));
@@ -303,7 +302,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row5_WithAModRecord_DoesNotNeedTheOriginRecordToExist()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: true,
@@ -315,7 +314,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Row5_AbortsWhenNothingSuppliesAMesh()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
@@ -332,7 +331,7 @@ public class FaceGenLadderTests
     {
         // Every source is present; the chain alone must still stop the patch, because a donor
         // that inherits has no face of its own and there is no terminus to borrow one from.
-        var d = FaceGenLadder.Classify(Inputs(chain: FaceGenChainStatus.Unfollowable));
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(chain: FaceGenChainStatus.Unfollowable));
 
         d.Abort.Should().BeTrue();
         d.AbortReason.Should().Contain("inherits");
@@ -345,7 +344,7 @@ public class FaceGenLadderTests
         // runtime and draws ITS face. A first measurement pass over a real load order classified
         // 18 of these as unfollowable and would have refused to patch every one, so this guards
         // the distinction rather than the happy path.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.LeveledTerminus,
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
@@ -365,7 +364,7 @@ public class FaceGenLadderTests
     {
         // Flattened, because that is the only mode in which a resolved chain reaches the rows at
         // all — see the inherited-face section below.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus,
             flatten: true,
@@ -393,7 +392,7 @@ public class FaceGenLadderTests
         // Row 1 inputs — the mod ships BOTH halves at the terminus's path, which is exactly the
         // repro (High Poly NPC Overhaul ships the terminus's face). Availability is not the issue;
         // there is nowhere this pass may put them.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus));
 
@@ -409,7 +408,7 @@ public class FaceGenLadderTests
     {
         // A shared/guest appearance whose DONOR inherits: the target's own record is written and
         // then mirrors the donor's Traits state, so the engine reads the terminus's path there too.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             mode: FaceGenDestinationMode.FaceSwap,
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus));
@@ -424,7 +423,7 @@ public class FaceGenLadderTests
         // Row 3's abort exists to stop an incompatible mesh being written. Nothing is being
         // written here, so aborting would refuse to patch an NPC over a file it was never going to
         // produce — and the record half of the patch is still wanted.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus,
             sourceNif: FaceGenAssetPresence.NotFound,
@@ -456,7 +455,7 @@ public class FaceGenLadderTests
         // SkyPatcher's destination is the surrogate's own path — a record this pass DOES write — so
         // the rule does not apply. That combination is inert rather than wrong, and the validator
         // rejects it per NPC upstream (Validator.CanRuntimeBackendApplyAppearance).
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             mode: FaceGenDestinationMode.Surrogate,
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus));
@@ -487,7 +486,7 @@ public class FaceGenLadderTests
     [Fact]
     public void Inherit_UntemplatedNpc_IsUnaffected()
     {
-        var d = FaceGenLadder.Classify(Inputs());
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs());
 
         d.InheritedFaceLeftToTemplate.Should().BeFalse();
         d.NifChoice.Should().Be(FaceGenSourceChoice.AppearanceMod);
@@ -506,7 +505,7 @@ public class FaceGenLadderTests
     {
         // Row 5 at the terminus, everything falling through to the winner — the orc Adventurer
         // shape. Without flattening this is WinnerInPlace/WinnerInPlace (copy nothing).
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus,
             flatten: true,
@@ -529,10 +528,10 @@ public class FaceGenLadderTests
         // The two template settings are NOT two spellings of the same classification. Inheriting,
         // the destination belongs to another NPC's record and nothing may be written; flattening
         // makes the destination this NPC's own path, and only then does the mod's face apply.
-        var inherit = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision inherit = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved, subject: Terminus,
             sourceDds: FaceGenAssetPresence.NotFound));
-        var flattened = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision flattened = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved, subject: Terminus,
             sourceDds: FaceGenAssetPresence.NotFound, flatten: true));
 
@@ -554,7 +553,7 @@ public class FaceGenLadderTests
     {
         // Row 5 under a flatten: nothing from the mod, nothing from the origin, so the terminus's
         // winning face is copied onto the NPC's own path. In game that is the face it already had.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus,
             flatten: true,
@@ -575,7 +574,7 @@ public class FaceGenLadderTests
     {
         // Row 3/4: the mod's tint IS on the face and only the geometry is borrowed. Calling that
         // "could not be applied" would be false, and would bury the real cases in noise.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus,
             flatten: true,
@@ -594,7 +593,7 @@ public class FaceGenLadderTests
     {
         // The two reports must not both fire for one NPC: inheriting is its own outcome, and
         // FlattenedFaceCameFromElsewhere is specifically about a flatten that had nothing to carry.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.Resolved,
             subject: Terminus,
             sourceNif: FaceGenAssetPresence.NotFound,
@@ -609,7 +608,7 @@ public class FaceGenLadderTests
     {
         // The mode is global. An NPC with no chain to flatten must not be swept into the report just
         // because the setting is on and its mesh came from the winner.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             flatten: true,
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
@@ -626,7 +625,7 @@ public class FaceGenLadderTests
     {
         // The mode is global, but an untemplated NPC's destination is unchanged — its own path,
         // where the winner already sits — so WinnerInPlace stays correct with the flag on.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             flatten: true,
             sourceDds: FaceGenAssetPresence.NotFound,
             originDds: FaceGenAssetPresence.NotFound));
@@ -639,7 +638,7 @@ public class FaceGenLadderTests
     {
         // No fixed face exists — the game picks an actor at runtime — so the own-copy mode must
         // leave these inheriting exactly as the default does.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             chain: FaceGenChainStatus.LeveledTerminus,
             flatten: true,
             sourceNif: FaceGenAssetPresence.NotFound,
@@ -662,13 +661,13 @@ public class FaceGenLadderTests
     {
         // SkyPatcher already copies everything (the surrogate's path is brand new), so the flag
         // must not alter its choices.
-        var inherit = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision inherit = FaceGenLadder.Classify(Inputs(
             mode: FaceGenDestinationMode.Surrogate,
             chain: FaceGenChainStatus.Resolved, subject: Terminus,
             sourceNif: FaceGenAssetPresence.NotFound, sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
             originNif: FaceGenAssetPresence.NotFound, originDds: FaceGenAssetPresence.NotFound));
-        var flattened = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision flattened = FaceGenLadder.Classify(Inputs(
             mode: FaceGenDestinationMode.Surrogate,
             chain: FaceGenChainStatus.Resolved, subject: Terminus,
             sourceNif: FaceGenAssetPresence.NotFound, sourceDds: FaceGenAssetPresence.NotFound,
@@ -703,13 +702,13 @@ public class FaceGenLadderTests
         //
         // Flattened so the row is reached at all: an inheriting NPC short-circuits before the rows
         // (see the inherited-face section). LegacyAction is recorded on that branch too.
-        var i = Inputs(chain: FaceGenChainStatus.Resolved, subject: Terminus, flatten: true) with
+        FaceGenLadderInputs i = Inputs(chain: FaceGenChainStatus.Resolved, subject: Terminus, flatten: true) with
         {
             LegacyDonorNif = FaceGenAssetPresence.NotFound,
             LegacyDonorDds = FaceGenAssetPresence.NotFound,
         };
 
-        var d = FaceGenLadder.Classify(i);
+        FaceGenLadderDecision d = FaceGenLadder.Classify(i);
 
         d.Row.Should().Be(FaceGenLadderRow.NifAndDds, "the terminus has both halves");
         d.LegacyAction.Should().Be("CopyNothing", "but the old code looked at the donor and found neither");
@@ -725,7 +724,7 @@ public class FaceGenLadderTests
     public void MissingTint_IsFlagged_WhenAMeshIsCopiedWithNoTintAnywhere()
     {
         // Mesh from the mod, and no tint from the mod, the origin, or the load order.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceDds: FaceGenAssetPresence.NotFound,
             originDds: FaceGenAssetPresence.NotFound,
             winnerDds: false));
@@ -741,7 +740,7 @@ public class FaceGenLadderTests
     {
         // Row 5 falling through to another mod's mesh. Deriving the flag from the choices (not
         // per branch) is what covers this one — its LogLine says nothing about tint.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             originNif: FaceGenAssetPresence.NotFound,
@@ -761,7 +760,7 @@ public class FaceGenLadderTests
     {
         // Also has no tint, but needs none: the game resolves the actor and draws its face at
         // runtime. Flagging here would fire on a large, perfectly healthy population.
-        var d = FaceGenLadder.Classify(Inputs(chain: FaceGenChainStatus.LeveledTerminus));
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(chain: FaceGenChainStatus.LeveledTerminus));
 
         d.DdsChoice.Should().Be(FaceGenSourceChoice.None);
         d.NifChoice.Should().Be(FaceGenSourceChoice.None, "nothing is copied at all");
@@ -792,7 +791,7 @@ public class FaceGenLadderTests
     [Fact]
     public void OriginCompat_IsFlagged_WhenTheProbeSaidTheOriginMeshDoesNotFit()
     {
-        var d = FaceGenLadder.Classify(Row4OriginInputs(originCompatible: false));
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Row4OriginInputs(originCompatible: false));
 
         d.Abort.Should().BeFalse("the assumption is deliberately kept — warn, don't gate");
         d.NifChoice.Should().Be(FaceGenSourceChoice.Origin,
@@ -805,7 +804,7 @@ public class FaceGenLadderTests
     [InlineData(null)]  // probe never ran — nothing is known, so nothing to warn about
     public void OriginCompat_IsNotFlagged_WhenTheProbePassedOrNeverRan(bool? originCompatible)
     {
-        var d = FaceGenLadder.Classify(Row4OriginInputs(originCompatible));
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Row4OriginInputs(originCompatible));
 
         d.NifChoice.Should().Be(FaceGenSourceChoice.Origin);
         d.OriginMeshFailedCompatCheck.Should().BeFalse();
@@ -816,7 +815,7 @@ public class FaceGenLadderTests
     {
         // Row 3 rejects an incompatible origin mesh outright (falls to winner/abort), so there is
         // no suspect pairing left to warn about.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             hasPluginRecord: true,
             originCompatible: false,
@@ -831,7 +830,7 @@ public class FaceGenLadderTests
     public void OriginCompat_IsFlagged_OnRowFive_WithARecord()
     {
         // Row 5 with a record rides the same ungated origin branch as row 4.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: true,
@@ -850,7 +849,7 @@ public class FaceGenLadderTests
     [Fact]
     public void ModMeshCompat_IsFlagged_WhenTheProbeSaidTheModMeshDoesNotFit()
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceDds: FaceGenAssetPresence.NotFound, // row 2: mesh only
             hasPluginRecord: false,                   // FaceGen-only: the origin's record ships
             sourceCompatible: false));
@@ -867,7 +866,7 @@ public class FaceGenLadderTests
     [InlineData(null)]  // probe never ran — nothing is known, so nothing to warn about
     public void ModMeshCompat_IsNotFlagged_WhenTheProbePassedOrNeverRan(bool? sourceCompatible)
     {
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceDds: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
             sourceCompatible: sourceCompatible));
@@ -893,7 +892,7 @@ public class FaceGenLadderTests
     {
         // The detailed warning log prints one of these per flagged NPC — it stands in for the
         // FaceGenLadder.csv row without asking the user to re-run with the diag trigger.
-        var d = FaceGenLadder.Classify(Inputs(
+        FaceGenLadderDecision d = FaceGenLadder.Classify(Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
             originCompatible: false));
@@ -910,7 +909,7 @@ public class FaceGenLadderTests
     [Fact]
     public void TechnicalSummary_AppendsTheProbeEvidence_WhenTheCallerSuppliedIt()
     {
-        var inputs = Inputs(
+        FaceGenLadderInputs inputs = Inputs(
             sourceNif: FaceGenAssetPresence.NotFound,
             hasPluginRecord: false,
             originCompatible: false) with
@@ -919,7 +918,7 @@ public class FaceGenLadderTests
                                "race: 'NordRaceChild' (02C65B:Skyrim.esm); supplied by: RSkyrimChildren.esm (winner), Skyrim.esm (origin)",
         };
 
-        var summary = FaceGenLadder.Classify(inputs).TechnicalSummary;
+        string summary = FaceGenLadder.Classify(inputs).TechnicalSummary;
 
         summary.Should().Contain("graded record: 'Sissel'")
             .And.Contain("RSkyrimChildren.esm (winner)",

@@ -45,7 +45,7 @@ public class UpdateHandlerFileOpsTests
         string bucketLabel = "Test",
         string? sidecarSuffix = null)
     {
-        var result = Reflect.InvokeStatic<UpdateHandler, ValueTuple<int, int, int>>(
+        (int, int, int) result = Reflect.InvokeStatic<UpdateHandler, ValueTuple<int, int, int>>(
             "MoveTrackedFiles",
             trackerSet, normalizedOldRoot, newRoot, touchedTopLevelDirs,
             failureLines, bucketLabel, sidecarSuffix);
@@ -71,7 +71,7 @@ public class UpdateHandlerFileOpsTests
     public void IsFolderTreeEmptyOfFiles_MissingDirectory_True()
     {
         using var tmp = new TempDir();
-        var missing = Path.Combine(tmp.Path, "does-not-exist");
+        string missing = Path.Combine(tmp.Path, "does-not-exist");
         IsEmpty(missing).Should().BeTrue();
     }
 
@@ -79,7 +79,7 @@ public class UpdateHandlerFileOpsTests
     public void IsFolderTreeEmptyOfFiles_EmptyDirectory_True()
     {
         using var tmp = new TempDir();
-        var empty = tmp.Dir("empty");
+        string empty = tmp.Dir("empty");
         IsEmpty(empty).Should().BeTrue();
     }
 
@@ -87,7 +87,7 @@ public class UpdateHandlerFileOpsTests
     public void IsFolderTreeEmptyOfFiles_OnlyEmptySubdirectories_True()
     {
         using var tmp = new TempDir();
-        var root = tmp.Dir("root");
+        string root = tmp.Dir("root");
         Directory.CreateDirectory(Path.Combine(root, "a"));
         Directory.CreateDirectory(Path.Combine(root, "a", "b"));
         Directory.CreateDirectory(Path.Combine(root, "c"));
@@ -98,7 +98,7 @@ public class UpdateHandlerFileOpsTests
     public void IsFolderTreeEmptyOfFiles_FileAtTopLevel_False()
     {
         using var tmp = new TempDir();
-        var root = tmp.Dir("root");
+        string root = tmp.Dir("root");
         File.WriteAllText(Path.Combine(root, "x.txt"), "hi");
         IsEmpty(root).Should().BeFalse();
     }
@@ -107,8 +107,8 @@ public class UpdateHandlerFileOpsTests
     public void IsFolderTreeEmptyOfFiles_FileDeepInTree_False()
     {
         using var tmp = new TempDir();
-        var root = tmp.Dir("root");
-        var deep = Path.Combine(root, "a", "b", "c");
+        string root = tmp.Dir("root");
+        string deep = Path.Combine(root, "a", "b", "c");
         Directory.CreateDirectory(deep);
         File.WriteAllText(Path.Combine(deep, "buried.png"), "data");
         IsEmpty(root).Should().BeFalse("a file at any depth makes the tree non-empty");
@@ -122,7 +122,7 @@ public class UpdateHandlerFileOpsTests
     public void DeleteEmptyDirectoryTree_EmptyLeaf_Deleted()
     {
         using var tmp = new TempDir();
-        var leaf = tmp.Dir("leaf");
+        string leaf = tmp.Dir("leaf");
         DeleteTree(leaf);
         Directory.Exists(leaf).Should().BeFalse();
     }
@@ -131,7 +131,7 @@ public class UpdateHandlerFileOpsTests
     public void DeleteEmptyDirectoryTree_NestedEmpty_WholeTreeDeleted()
     {
         using var tmp = new TempDir();
-        var root = tmp.Dir("root");
+        string root = tmp.Dir("root");
         Directory.CreateDirectory(Path.Combine(root, "a", "b", "c"));
         Directory.CreateDirectory(Path.Combine(root, "d"));
 
@@ -144,7 +144,7 @@ public class UpdateHandlerFileOpsTests
     public void DeleteEmptyDirectoryTree_DirectoryWithFile_Kept()
     {
         using var tmp = new TempDir();
-        var root = tmp.Dir("root");
+        string root = tmp.Dir("root");
         File.WriteAllText(Path.Combine(root, "keep.txt"), "content");
 
         DeleteTree(root);
@@ -157,12 +157,12 @@ public class UpdateHandlerFileOpsTests
     public void DeleteEmptyDirectoryTree_PrunesEmptyButKeepsFileBearingBranch()
     {
         using var tmp = new TempDir();
-        var root = tmp.Dir("root");
+        string root = tmp.Dir("root");
 
         // Empty branch -> should disappear.
         Directory.CreateDirectory(Path.Combine(root, "emptyBranch", "deeper"));
         // File-bearing branch -> root, fileBranch, and the file must remain.
-        var fileBranch = Path.Combine(root, "fileBranch");
+        string fileBranch = Path.Combine(root, "fileBranch");
         Directory.CreateDirectory(fileBranch);
         File.WriteAllText(Path.Combine(fileBranch, "a.png"), "x");
 
@@ -178,9 +178,9 @@ public class UpdateHandlerFileOpsTests
     public void DeleteEmptyDirectoryTree_MissingDirectory_NoOp()
     {
         using var tmp = new TempDir();
-        var missing = Path.Combine(tmp.Path, "ghost");
+        string missing = Path.Combine(tmp.Path, "ghost");
         // Should not throw and should not create anything.
-        var act = () => DeleteTree(missing);
+        Action act = () => DeleteTree(missing);
         act.Should().NotThrow();
         Directory.Exists(missing).Should().BeFalse();
     }
@@ -191,7 +191,7 @@ public class UpdateHandlerFileOpsTests
     [InlineData("   ")]
     public void DeleteEmptyDirectoryTree_NullOrWhitespace_NoOp(string? dir)
     {
-        var act = () => DeleteTree(dir!);
+        Action act = () => DeleteTree(dir!);
         act.Should().NotThrow();
     }
 
@@ -207,7 +207,7 @@ public class UpdateHandlerFileOpsTests
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(
+        (int moved, int skipped, int failed) = Move(
             tracker, Norm(tmp.Combine("old")), tmp.Combine("new"), touched, failures);
 
         moved.Should().Be(0);
@@ -222,8 +222,8 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_NewRootEqualsOldRoot_SkipsAllWithoutMoving()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("shared");
-        var file = Path.Combine(oldRoot, "img.png");
+        string oldRoot = tmp.Dir("shared");
+        string file = Path.Combine(oldRoot, "img.png");
         File.WriteAllText(file, "x");
 
         var tracker = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file };
@@ -231,7 +231,7 @@ public class UpdateHandlerFileOpsTests
         var failures = new List<string>();
 
         // newRoot points at the same folder as oldRoot -> short-circuit: (0, count, 0).
-        var (moved, skipped, failed) = Move(tracker, Norm(oldRoot), oldRoot, touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, Norm(oldRoot), oldRoot, touched, failures);
 
         moved.Should().Be(0);
         skipped.Should().Be(1, "same-root means nothing to move, every entry is skipped");
@@ -254,7 +254,7 @@ public class UpdateHandlerFileOpsTests
         var failures = new List<string>();
 
         // Empty normalized old root -> (0, count, 0).
-        var (moved, skipped, failed) = Move(tracker, string.Empty, tmp.Combine("new"), touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, string.Empty, tmp.Combine("new"), touched, failures);
 
         moved.Should().Be(0);
         skipped.Should().Be(2);
@@ -266,11 +266,11 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_SingleFile_RebasedAndTrackerSwapped()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
         // File lives under <old>/ModName/sub/face.png so the sub-path is preserved on rebase.
-        var src = Path.Combine(oldRoot, "ModName", "sub", "face.png");
+        string src = Path.Combine(oldRoot, "ModName", "sub", "face.png");
         Directory.CreateDirectory(Path.GetDirectoryName(src)!);
         File.WriteAllText(src, "pixels");
 
@@ -278,13 +278,13 @@ public class UpdateHandlerFileOpsTests
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
 
         moved.Should().Be(1);
         skipped.Should().Be(0);
         failed.Should().Be(0);
 
-        var expectedDest = Path.Combine(newRoot, "ModName", "sub", "face.png");
+        string expectedDest = Path.Combine(newRoot, "ModName", "sub", "face.png");
         File.Exists(src).Should().BeFalse("the source is moved, not copied");
         File.Exists(expectedDest).Should().BeTrue("sub-path under the old root is preserved under the new root");
         File.ReadAllText(expectedDest).Should().Be("pixels");
@@ -304,10 +304,10 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_MovesSidecarAlongsideImage()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
-        var src = Path.Combine(oldRoot, "Mod", "img.webp");
+        string src = Path.Combine(oldRoot, "Mod", "img.webp");
         Directory.CreateDirectory(Path.GetDirectoryName(src)!);
         File.WriteAllText(src, "img");
         const string sidecarSuffix = ".ffmeta.json";
@@ -317,7 +317,7 @@ public class UpdateHandlerFileOpsTests
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(
+        (int moved, int skipped, int failed) = Move(
             tracker, Norm(oldRoot), newRoot, touched, failures,
             bucketLabel: "FaceFinder", sidecarSuffix: sidecarSuffix);
 
@@ -325,7 +325,7 @@ public class UpdateHandlerFileOpsTests
         skipped.Should().Be(0);
         failed.Should().Be(0);
 
-        var expectedDest = Path.Combine(newRoot, "Mod", "img.webp");
+        string expectedDest = Path.Combine(newRoot, "Mod", "img.webp");
         File.Exists(expectedDest).Should().BeTrue();
         File.Exists(expectedDest + sidecarSuffix).Should().BeTrue("the sidecar follows the image");
         File.Exists(src + sidecarSuffix).Should().BeFalse("the old sidecar is moved, not left behind");
@@ -336,10 +336,10 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_MissingSidecar_StillMovesImageWithoutFailure()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
-        var src = Path.Combine(oldRoot, "Mod", "img.webp");
+        string src = Path.Combine(oldRoot, "Mod", "img.webp");
         Directory.CreateDirectory(Path.GetDirectoryName(src)!);
         File.WriteAllText(src, "img"); // no sidecar written
 
@@ -347,7 +347,7 @@ public class UpdateHandlerFileOpsTests
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(
+        (int moved, int skipped, int failed) = Move(
             tracker, Norm(oldRoot), newRoot, touched, failures,
             bucketLabel: "FaceFinder", sidecarSuffix: ".ffmeta.json");
 
@@ -361,17 +361,17 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_PhantomEntry_SkippedAndDroppedFromTracker()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
         // Path is under the old root but no file exists on disk.
-        var phantom = Path.Combine(oldRoot, "gone", "missing.png");
+        string phantom = Path.Combine(oldRoot, "gone", "missing.png");
 
         var tracker = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { phantom };
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
 
         moved.Should().Be(0);
         skipped.Should().Be(1);
@@ -384,13 +384,13 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_WhitespaceEntry_SkippedAndDropped()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
+        string oldRoot = tmp.Dir("old");
 
         var tracker = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "   " };
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(tracker, Norm(oldRoot), tmp.Combine("new"), touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, Norm(oldRoot), tmp.Combine("new"), touched, failures);
 
         moved.Should().Be(0);
         skipped.Should().Be(1);
@@ -402,17 +402,17 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_OutsideRoot_SkippedButRetainedInTracker()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
         // A real file that lives OUTSIDE the old root (already migrated elsewhere).
-        var outside = tmp.WriteText("elsewhere/already.png", "x");
+        string outside = tmp.WriteText("elsewhere/already.png", "x");
 
         var tracker = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { outside };
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
 
         moved.Should().Be(0);
         skipped.Should().Be(1);
@@ -426,15 +426,15 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_DestinationOccupied_CountedAsFailure()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
-        var src = Path.Combine(oldRoot, "Mod", "img.png");
+        string src = Path.Combine(oldRoot, "Mod", "img.png");
         Directory.CreateDirectory(Path.GetDirectoryName(src)!);
         File.WriteAllText(src, "source");
 
         // Pre-occupy the exact destination so File.Move(overwrite:false) throws.
-        var dest = Path.Combine(newRoot, "Mod", "img.png");
+        string dest = Path.Combine(newRoot, "Mod", "img.png");
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         File.WriteAllText(dest, "already here");
 
@@ -442,7 +442,7 @@ public class UpdateHandlerFileOpsTests
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(
+        (int moved, int skipped, int failed) = Move(
             tracker, Norm(oldRoot), newRoot, touched, failures, bucketLabel: "AutoGen");
 
         moved.Should().Be(0);
@@ -461,25 +461,25 @@ public class UpdateHandlerFileOpsTests
     public void MoveTrackedFiles_MixedBatch_PartitionsCountsCorrectly()
     {
         using var tmp = new TempDir();
-        var oldRoot = tmp.Dir("old");
-        var newRoot = tmp.Combine("new");
+        string oldRoot = tmp.Dir("old");
+        string newRoot = tmp.Combine("new");
 
         // 1) movable
-        var movable = Path.Combine(oldRoot, "M", "good.png");
+        string movable = Path.Combine(oldRoot, "M", "good.png");
         Directory.CreateDirectory(Path.GetDirectoryName(movable)!);
         File.WriteAllText(movable, "g");
 
         // 2) phantom (under root, not on disk)
-        var phantom = Path.Combine(oldRoot, "P", "ghost.png");
+        string phantom = Path.Combine(oldRoot, "P", "ghost.png");
 
         // 3) outside root
-        var outside = tmp.WriteText("outside/o.png", "o");
+        string outside = tmp.WriteText("outside/o.png", "o");
 
         // 4) destination occupied -> failure
-        var occupiedSrc = Path.Combine(oldRoot, "C", "clash.png");
+        string occupiedSrc = Path.Combine(oldRoot, "C", "clash.png");
         Directory.CreateDirectory(Path.GetDirectoryName(occupiedSrc)!);
         File.WriteAllText(occupiedSrc, "s");
-        var occupiedDest = Path.Combine(newRoot, "C", "clash.png");
+        string occupiedDest = Path.Combine(newRoot, "C", "clash.png");
         Directory.CreateDirectory(Path.GetDirectoryName(occupiedDest)!);
         File.WriteAllText(occupiedDest, "blocked");
 
@@ -490,7 +490,7 @@ public class UpdateHandlerFileOpsTests
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failures = new List<string>();
 
-        var (moved, skipped, failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
+        (int moved, int skipped, int failed) = Move(tracker, Norm(oldRoot), newRoot, touched, failures);
 
         moved.Should().Be(1, "only the clean entry moves");
         skipped.Should().Be(2, "phantom + outside-root are both skipped");

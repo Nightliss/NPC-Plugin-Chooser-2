@@ -3,22 +3,20 @@ using System.Diagnostics;
 using System.IO;
 using System.Reactive.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows;
-using System.Windows.Media;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.ViewModels;
 using NPC2.Gui.Views;
-using NPC2.Core.Services;
 
 namespace NPC2.Gui.Services;
 
 /// <summary>
 /// Handles migrating user settings from older versions of the application to the current version.
 /// </summary>
-public class UpdateHandler 
+public class UpdateHandler
 {
     private readonly Settings _settings;
     private readonly IReadOnlyList<string> _archiveCacheFolders;
@@ -167,7 +165,7 @@ public class UpdateHandler
         {
             await UpdateTo2_1_1_Final(modsVm, splashReporter);
         }
-        
+
         if (settingsVersion < "2.1.3")
         {
             await UpdateTo2_1_3_Final(modsVm, npcsVm, pluginProvider, aux, environmentStateProvider, splashReporter);
@@ -248,7 +246,7 @@ public class UpdateHandler
         {
             var modsToProcess = modsVm.AllModSettings.ToList();
             int processed = 0;
-            foreach (var modVm in modsToProcess)
+            foreach (ModSettingViewModel? modVm in modsToProcess)
             {
                 try
                 {
@@ -377,7 +375,7 @@ public class UpdateHandler
                         string.Join(", ", corrupted.Select(m => m.DisplayName)));
 
         int processed = 0;
-        foreach (var vm in corrupted)
+        foreach (ModSettingViewModel? vm in corrupted)
         {
             try
             {
@@ -389,7 +387,7 @@ public class UpdateHandler
                 vm.ResourceOnlyModKeys.Clear();
 
                 splashReporter?.UpdateStep($"Re-analyzing '{vm.DisplayName}'...");
-                var (ok, reason) = await modsVm.RefreshSingleModSettingAsync(vm);
+                (bool ok, string? reason) = await modsVm.RefreshSingleModSettingAsync(vm);
                 if (!ok)
                 {
                     Debug.WriteLine($"2.1.7 recovery: re-analysis of '{vm.DisplayName}' returned (false, '{reason}').");
@@ -424,29 +422,39 @@ public class UpdateHandler
     /// </summary>
     private void PurgeLegacyFFAndAutogenMugshotFolderPaths(ModsViewModel modsVm)
     {
-        var autogenRoot = Auxilliary.NormalizeFolderForCompare(
+        string autogenRoot = Auxilliary.NormalizeFolderForCompare(
             Settings.GetEffectiveAutogenMugshotsFolder(_settings));
-        var faceFinderRoot = Auxilliary.NormalizeFolderForCompare(
+        string faceFinderRoot = Auxilliary.NormalizeFolderForCompare(
             Settings.GetEffectiveFaceFinderMugshotsFolder(_settings));
 
         int affectedMods = 0;
         int removedEntries = 0;
 
-        foreach (var vm in modsVm.AllModSettings)
+        foreach (ModSettingViewModel vm in modsVm.AllModSettings)
         {
-            if (vm.MugShotFolderPaths.Count == 0) continue;
+            if (vm.MugShotFolderPaths.Count == 0)
+            {
+                continue;
+            }
 
             var keep = vm.MugShotFolderPaths
                 .Where(p =>
                 {
-                    var normalized = Auxilliary.NormalizeFolderForCompare(p);
-                    if (string.IsNullOrEmpty(normalized)) return false;
+                    string normalized = Auxilliary.NormalizeFolderForCompare(p);
+                    if (string.IsNullOrEmpty(normalized))
+                    {
+                        return false;
+                    }
+
                     return !Auxilliary.IsUnderRoot(normalized, autogenRoot)
                         && !Auxilliary.IsUnderRoot(normalized, faceFinderRoot);
                 })
                 .ToList();
 
-            if (keep.Count == vm.MugShotFolderPaths.Count) continue;
+            if (keep.Count == vm.MugShotFolderPaths.Count)
+            {
+                continue;
+            }
 
             removedEntries += vm.MugShotFolderPaths.Count - keep.Count;
             affectedMods++;
@@ -455,7 +463,10 @@ public class UpdateHandler
             // subscriptions on MugShotFolderPaths fire — the property is `private set`
             // on the VM, so we can't reassign it.
             vm.MugShotFolderPaths.Clear();
-            foreach (var p in keep) vm.MugShotFolderPaths.Add(p);
+            foreach (string? p in keep)
+            {
+                vm.MugShotFolderPaths.Add(p);
+            }
         }
 
         if (affectedMods > 0)
@@ -474,34 +485,57 @@ public class UpdateHandler
     /// </summary>
     private void StripNowEmptyCuratedMugshotFolderPaths(ModsViewModel modsVm)
     {
-        if (string.IsNullOrWhiteSpace(_settings.MugshotsFolder)) return;
+        if (string.IsNullOrWhiteSpace(_settings.MugshotsFolder))
+        {
+            return;
+        }
 
-        var oldRoot = Auxilliary.NormalizeFolderForCompare(_settings.MugshotsFolder);
-        if (string.IsNullOrEmpty(oldRoot)) return;
+        string oldRoot = Auxilliary.NormalizeFolderForCompare(_settings.MugshotsFolder);
+        if (string.IsNullOrEmpty(oldRoot))
+        {
+            return;
+        }
 
         int strippedPathEntries = 0, strippedFromMods = 0;
 
-        foreach (var vm in modsVm.AllModSettings)
+        foreach (ModSettingViewModel vm in modsVm.AllModSettings)
         {
-            if (vm.MugShotFolderPaths.Count == 0) continue;
+            if (vm.MugShotFolderPaths.Count == 0)
+            {
+                continue;
+            }
 
             var keep = vm.MugShotFolderPaths
                 .Where(p =>
                 {
-                    var n = Auxilliary.NormalizeFolderForCompare(p);
-                    if (string.IsNullOrEmpty(n)) return true;
-                    if (!Auxilliary.IsUnderRoot(n, oldRoot)) return true;
+                    string n = Auxilliary.NormalizeFolderForCompare(p);
+                    if (string.IsNullOrEmpty(n))
+                    {
+                        return true;
+                    }
+
+                    if (!Auxilliary.IsUnderRoot(n, oldRoot))
+                    {
+                        return true;
+                    }
+
                     return !IsFolderTreeEmptyOfFiles(p);
                 })
                 .ToList();
 
-            if (keep.Count == vm.MugShotFolderPaths.Count) continue;
+            if (keep.Count == vm.MugShotFolderPaths.Count)
+            {
+                continue;
+            }
 
             strippedPathEntries += vm.MugShotFolderPaths.Count - keep.Count;
             strippedFromMods++;
 
             vm.MugShotFolderPaths.Clear();
-            foreach (var p in keep) vm.MugShotFolderPaths.Add(p);
+            foreach (string? p in keep)
+            {
+                vm.MugShotFolderPaths.Add(p);
+            }
         }
 
         if (strippedPathEntries > 0)
@@ -540,7 +574,7 @@ public class UpdateHandler
             return;
         }
 
-        var message =
+        string message =
             """
             Starting in 2.1.7, FaceFinder downloads and auto-generated mugshots live in their own dedicated folders instead of sharing the curated Mugshots Folder you set up. This lets you switch between curated, FaceFinder, and auto-generated images per NPC without those sources overwriting each other.
 
@@ -561,9 +595,9 @@ public class UpdateHandler
 
         splashReporter?.UpdateStep("Moving legacy FaceFinder and auto-generated mugshots to their new folders...");
 
-        var oldRoot = Auxilliary.NormalizeFolderForCompare(_settings.MugshotsFolder);
-        var ffRoot = Settings.GetEffectiveFaceFinderMugshotsFolder(_settings);
-        var autogenRoot = Settings.GetEffectiveAutogenMugshotsFolder(_settings);
+        string oldRoot = Auxilliary.NormalizeFolderForCompare(_settings.MugshotsFolder);
+        string ffRoot = Settings.GetEffectiveFaceFinderMugshotsFolder(_settings);
+        string autogenRoot = Settings.GetEffectiveAutogenMugshotsFolder(_settings);
 
         int ffMoved = 0, ffSkipped = 0, ffFailed = 0;
         int agMoved = 0, agSkipped = 0, agFailed = 0;
@@ -591,7 +625,7 @@ public class UpdateHandler
 
             // Recursively delete empty directory trees we touched. Stops as soon as it
             // hits any file, so this can never delete curated content.
-            foreach (var dir in touchedTopLevelDirs)
+            foreach (string dir in touchedTopLevelDirs)
             {
                 DeleteEmptyDirectoryTree(dir);
             }
@@ -604,7 +638,7 @@ public class UpdateHandler
                 "2.1.7-mugshot-migration.log");
             try
             {
-                var header = new[]
+                string[] header = new[]
                 {
                     $"NPC2 2.1.7 mugshot migration — failures recorded {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
                     $"Curated root: {_settings.MugshotsFolder}",
@@ -669,10 +703,18 @@ public class UpdateHandler
     /// dropped after the migration.</summary>
     private static bool IsFolderTreeEmptyOfFiles(string path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return true;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return true;
+        }
+
         try
         {
-            if (!Directory.Exists(path)) return true;
+            if (!Directory.Exists(path))
+            {
+                return true;
+            }
+
             return !Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Any();
         }
         catch
@@ -687,12 +729,19 @@ public class UpdateHandler
     /// file encountered, so curated content prevents the prune from biting in.</summary>
     private static void DeleteEmptyDirectoryTree(string dir)
     {
-        if (string.IsNullOrWhiteSpace(dir)) return;
+        if (string.IsNullOrWhiteSpace(dir))
+        {
+            return;
+        }
+
         try
         {
-            if (!Directory.Exists(dir)) return;
+            if (!Directory.Exists(dir))
+            {
+                return;
+            }
 
-            foreach (var sub in Directory.GetDirectories(dir))
+            foreach (string sub in Directory.GetDirectories(dir))
             {
                 DeleteEmptyDirectoryTree(sub);
             }
@@ -722,9 +771,12 @@ public class UpdateHandler
         string bucketLabel,
         string? sidecarSuffix)
     {
-        if (trackerSet.Count == 0) return (0, 0, 0);
+        if (trackerSet.Count == 0)
+        {
+            return (0, 0, 0);
+        }
 
-        var normalizedNewRoot = Auxilliary.NormalizeFolderForCompare(newRoot);
+        string normalizedNewRoot = Auxilliary.NormalizeFolderForCompare(newRoot);
         if (string.IsNullOrEmpty(normalizedOldRoot)
             || normalizedNewRoot.Equals(normalizedOldRoot, StringComparison.OrdinalIgnoreCase))
         {
@@ -736,7 +788,7 @@ public class UpdateHandler
         int moved = 0, skipped = 0, failed = 0;
 
         // Snapshot before mutating, to avoid concurrent-modification on the HashSet.
-        foreach (var oldPath in trackerSet.ToList())
+        foreach (string? oldPath in trackerSet.ToList())
         {
             if (string.IsNullOrWhiteSpace(oldPath))
             {
@@ -745,7 +797,7 @@ public class UpdateHandler
                 continue;
             }
 
-            var normalizedOldPath = Auxilliary.NormalizeFolderForCompare(oldPath);
+            string normalizedOldPath = Auxilliary.NormalizeFolderForCompare(oldPath);
             if (!Auxilliary.IsUnderRoot(normalizedOldPath, normalizedOldRoot))
             {
                 // Already outside the curated folder — leave it alone.
@@ -765,9 +817,9 @@ public class UpdateHandler
             // Preserve sub-path under the curated root when rebasing onto the new root.
             // normalizedOldPath starts with normalizedOldRoot + separator (IsUnderRoot
             // returned true), so this slice is always safe.
-            var relative = normalizedOldPath.Substring(normalizedOldRoot.Length)
+            string relative = normalizedOldPath.Substring(normalizedOldRoot.Length)
                 .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var newPath = Path.Combine(newRoot, relative);
+            string newPath = Path.Combine(newRoot, relative);
 
             try
             {
@@ -781,8 +833,8 @@ public class UpdateHandler
                 // Sidecar issues are not failures — we still count the main file as moved.
                 if (!string.IsNullOrEmpty(sidecarSuffix))
                 {
-                    var oldSidecar = oldPath + sidecarSuffix;
-                    var newSidecar = newPath + sidecarSuffix;
+                    string oldSidecar = oldPath + sidecarSuffix;
+                    string newSidecar = newPath + sidecarSuffix;
                     if (File.Exists(oldSidecar))
                     {
                         try
@@ -791,16 +843,19 @@ public class UpdateHandler
                         }
                         catch (Exception sidecarEx) when (sidecarEx is IOException || sidecarEx is UnauthorizedAccessException)
                         {
-                            var line = $"[{bucketLabel}/sidecar] {oldSidecar} → {newSidecar} : {sidecarEx.Message}";
+                            string line = $"[{bucketLabel}/sidecar] {oldSidecar} → {newSidecar} : {sidecarEx.Message}";
                             Debug.WriteLine($"2.1.7 mugshot-split: {line}");
-                            lock (failureLines) failureLines.Add(line);
+                            lock (failureLines)
+                            {
+                                failureLines.Add(line);
+                            }
                         }
                     }
                 }
 
                 // Top-level subdirectory under the curated root (e.g. "<oldRoot>/<modName>")
                 // — bottom-up prune at the caller will collapse this whole tree if empty.
-                var firstSegment = relative.Split(
+                string[] firstSegment = relative.Split(
                     new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
                     2, StringSplitOptions.RemoveEmptyEntries);
                 if (firstSegment.Length > 0)
@@ -809,17 +864,24 @@ public class UpdateHandler
                 }
                 else
                 {
-                    var sourceDir = Path.GetDirectoryName(oldPath);
-                    if (!string.IsNullOrEmpty(sourceDir)) touchedTopLevelDirs.Add(sourceDir);
+                    string? sourceDir = Path.GetDirectoryName(oldPath);
+                    if (!string.IsNullOrEmpty(sourceDir))
+                    {
+                        touchedTopLevelDirs.Add(sourceDir);
+                    }
                 }
 
                 moved++;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                var line = $"[{bucketLabel}] {oldPath} → {newPath} : {ex.Message}";
+                string line = $"[{bucketLabel}] {oldPath} → {newPath} : {ex.Message}";
                 Debug.WriteLine($"2.1.7 mugshot-split: {line}");
-                lock (failureLines) failureLines.Add(line);
+                lock (failureLines)
+                {
+                    failureLines.Add(line);
+                }
+
                 failed++;
             }
         }
@@ -835,19 +897,43 @@ public class UpdateHandler
     /// </summary>
     private static bool IsCorruptedAllResourceOnly(ModSettingViewModel vm)
     {
-        if (vm.IsFaceGenOnlyEntry) return false;
-        if (vm.IsMugshotOnlyEntry) return false;
-        if (vm.IsAutoGenerated) return false;
-        if (vm.CorrespondingFolderPaths.Count == 0) return false;
-        if (vm.CorrespondingModKeys.Count == 0) return false;
+        if (vm.IsFaceGenOnlyEntry)
+        {
+            return false;
+        }
+
+        if (vm.IsMugshotOnlyEntry)
+        {
+            return false;
+        }
+
+        if (vm.IsAutoGenerated)
+        {
+            return false;
+        }
+
+        if (vm.CorrespondingFolderPaths.Count == 0)
+        {
+            return false;
+        }
+
+        if (vm.CorrespondingModKeys.Count == 0)
+        {
+            return false;
+        }
 
         // Every plugin in CorrespondingModKeys is flagged as resource-only.
         if (!vm.CorrespondingModKeys.All(k => vm.ResourceOnlyModKeys.Contains(k)))
+        {
             return false;
+        }
 
         // The NPC dropdown source is empty — i.e. the mod actually disappeared
         // from the NPC tab from the user's perspective.
-        if (vm.NpcFormKeysToDisplayName.Count != 0) return false;
+        if (vm.NpcFormKeysToDisplayName.Count != 0)
+        {
+            return false;
+        }
 
         // Evidence of prior successful analysis — proves the plugins really did
         // have appearance content the analyzer recognised. This is what
@@ -869,11 +955,18 @@ public class UpdateHandler
         PluginProvider pluginProvider,
         IReadOnlyDictionary<string, HashSet<FormKey>> environmentEditorIdMap)
     {
-        if (vm.IsMugshotOnlyEntry || vm.IsAutoGenerated) return;
-        if (vm.CorrespondingFolderPaths.Count == 0 || vm.CorrespondingModKeys.Count == 0) return;
+        if (vm.IsMugshotOnlyEntry || vm.IsAutoGenerated)
+        {
+            return;
+        }
+
+        if (vm.CorrespondingFolderPaths.Count == 0 || vm.CorrespondingModKeys.Count == 0)
+        {
+            return;
+        }
 
         var modFolderPaths = vm.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var plugins = pluginProvider.LoadPlugins(vm.CorrespondingModKeys, modFolderPaths, out var loadedPaths);
+        HashSet<ISkyrimModGetter> plugins = pluginProvider.LoadPlugins(vm.CorrespondingModKeys, modFolderPaths, out HashSet<string>? loadedPaths);
         try
         {
             // Per-VM map mirrors AnalyzeModSettingsAsync: gives EditorID lookups access to the
@@ -934,12 +1027,18 @@ public class UpdateHandler
         }
 
         var present = new List<(string Folder, int Files, long Bytes)>();
-        foreach (var folder in cacheFolders)
+        foreach (string folder in cacheFolders)
         {
-            var (files, bytes) = CountFiles(folder);
-            if (files > 0) present.Add((folder, files, bytes));
+            (int files, long bytes) = CountFiles(folder);
+            if (files > 0)
+            {
+                present.Add((folder, files, bytes));
+            }
         }
-        if (present.Count == 0) return ArchiveAssetOfferOutcome.NothingToDelete;
+        if (present.Count == 0)
+        {
+            return ArchiveAssetOfferOutcome.NothingToDelete;
+        }
 
         int totalFiles = present.Sum(p => p.Files);
         long totalBytes = present.Sum(p => p.Bytes);
@@ -948,7 +1047,11 @@ public class UpdateHandler
                            "directly into memory instead of extracting them to a cache folder first. The images look the same either way.");
         message.AppendLine();
         message.AppendLine($"You currently have {totalFiles:N0} extracted files using {FormatSize(totalBytes)} of disk space in:");
-        foreach (var p in present) message.AppendLine($"  {p.Folder}");
+        foreach ((string Folder, int Files, long Bytes) p in present)
+        {
+            message.AppendLine($"  {p.Folder}");
+        }
+
         message.AppendLine();
         message.AppendLine("Would you like to delete these files and switch to the new default? " +
                            "If you choose No, NPC2 keeps extracting files as before.");
@@ -963,10 +1066,10 @@ public class UpdateHandler
         }
 
         splashReporter?.UpdateStep("Updating to 2.2.6: deleting extracted renderer files...");
-        var failures = await Task.Run(() =>
+        List<string> failures = await Task.Run(() =>
         {
             var failed = new List<string>();
-            foreach (var p in present)
+            foreach ((string Folder, int Files, long Bytes) p in present)
             {
                 try { Directory.Delete(p.Folder, recursive: true); }
                 catch (Exception ex) { failed.Add($"{p.Folder}: {ex.Message}"); }
@@ -988,10 +1091,14 @@ public class UpdateHandler
     {
         try
         {
-            if (!Directory.Exists(folder)) return (0, 0);
+            if (!Directory.Exists(folder))
+            {
+                return (0, 0);
+            }
+
             int files = 0;
             long bytes = 0;
-            foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
+            foreach (FileInfo f in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
             {
                 files++;
                 bytes += f.Length;
@@ -1009,7 +1116,7 @@ public class UpdateHandler
 
     private void UpdateTo2_0_4_Initial()
     {
-        var message =
+        string message =
             """
             In previous versions, the "Include Outfits" option was erroneously defaulted to "Enabled". 
             Changing outfits on an existing save can be problematic because it causes NPCs with 
@@ -1027,7 +1134,7 @@ public class UpdateHandler
 
         if (_settings.UsePortraitCreatorFallback)
         {
-            var message =
+            string message =
                 """
                 The Portrait Creator has received significant updates in the 2.0.7 release. 
                 It is strongly recommended to reset Portrait Creator settings to default. 
@@ -1171,7 +1278,7 @@ public class UpdateHandler
     /// </summary>
     private void InvalidateAnalysisCachesForWigScan_Initial()
     {
-        foreach (var modSetting in _settings.ModSettings)
+        foreach (ModSetting modSetting in _settings.ModSettings)
         {
             modSetting.LastKnownState = null;
         }
@@ -1198,7 +1305,7 @@ public class UpdateHandler
     {
         Auxilliary.DeletePersistedRaceValidityCache();
 
-        foreach (var modSetting in _settings.ModSettings)
+        foreach (ModSetting modSetting in _settings.ModSettings)
         {
             modSetting.LastKnownState = null;
         }
@@ -1254,7 +1361,7 @@ public class UpdateHandler
     /// </summary>
     private void InvalidateAnalysisCachesForRecordlessFaceGenNpcs_Initial()
     {
-        foreach (var modSetting in _settings.ModSettings)
+        foreach (ModSetting modSetting in _settings.ModSettings)
         {
             modSetting.LastKnownState = null;
         }
@@ -1287,15 +1394,21 @@ public class UpdateHandler
         int removed = 0;
         var affectedNpcs = new HashSet<FormKey>();
 
-        foreach (var map in new[] { _settings.GuestAppearances, _settings.RandomizedGuestAppearances })
+        foreach (Dictionary<FormKey, HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>>? map in new[] { _settings.GuestAppearances, _settings.RandomizedGuestAppearances })
         {
-            if (map == null) continue;
-
-            foreach (var targetKey in map.Keys.ToList())
+            if (map == null)
             {
-                var guestSet = map[targetKey];
+                continue;
+            }
+
+            foreach (FormKey targetKey in map.Keys.ToList())
+            {
+                HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)> guestSet = map[targetKey];
                 int dropped = guestSet.RemoveWhere(guest => guest.NpcFormKey.Equals(targetKey));
-                if (dropped == 0) continue;
+                if (dropped == 0)
+                {
+                    continue;
+                }
 
                 removed += dropped;
                 affectedNpcs.Add(targetKey);
@@ -1306,9 +1419,12 @@ public class UpdateHandler
             }
         }
 
-        if (removed == 0) return;
+        if (removed == 0)
+        {
+            return;
+        }
 
-        foreach (var npcKey in affectedNpcs)
+        foreach (FormKey npcKey in affectedNpcs)
         {
             bool stillReferenced = _settings.GuestAppearances
                 .Any(kvp => kvp.Value.Any(guest => guest.NpcFormKey.Equals(npcKey)));
@@ -1341,25 +1457,42 @@ public class UpdateHandler
     /// </summary>
     private void MaterializeResourcePluginMergeToggles_Initial()
     {
-        if (_settings.ModSettings == null || _settings.ModSettings.Count == 0) return;
+        if (_settings.ModSettings == null || _settings.ModSettings.Count == 0)
+        {
+            return;
+        }
 
-        var ownerIndex = MergeEligibility.BuildNpcProvidingOwnerIndex(_settings.ModSettings);
+        Dictionary<ModKey, ModSetting> ownerIndex = MergeEligibility.BuildNpcProvidingOwnerIndex(_settings.ModSettings);
 
         int stamped = 0;
         int modsTouched = 0;
 
-        foreach (var mod in _settings.ModSettings)
+        foreach (ModSetting mod in _settings.ModSettings)
         {
-            if (mod?.ResourceOnlyModKeys == null || mod.ResourceOnlyModKeys.Count == 0) continue;
-            if (mod.CorrespondingModKeys == null) continue;
+            if (mod?.ResourceOnlyModKeys == null || mod.ResourceOnlyModKeys.Count == 0)
+            {
+                continue;
+            }
+
+            if (mod.CorrespondingModKeys == null)
+            {
+                continue;
+            }
 
             mod.PluginMergeInOverrides ??= new Dictionary<ModKey, bool>();
 
             bool touched = false;
-            foreach (var plugin in mod.CorrespondingModKeys.Distinct())
+            foreach (ModKey plugin in mod.CorrespondingModKeys.Distinct())
             {
-                if (!mod.ResourceOnlyModKeys.Contains(plugin)) continue;
-                if (mod.PluginMergeInOverrides.ContainsKey(plugin)) continue; // never overwrite a user choice
+                if (!mod.ResourceOnlyModKeys.Contains(plugin))
+                {
+                    continue;
+                }
+
+                if (mod.PluginMergeInOverrides.ContainsKey(plugin))
+                {
+                    continue; // never overwrite a user choice
+                }
 
                 mod.PluginMergeInOverrides[plugin] =
                     MergeEligibility.IsPluginMergeEligible(mod, plugin, ownerIndex);
@@ -1367,7 +1500,10 @@ public class UpdateHandler
                 touched = true;
             }
 
-            if (touched) modsTouched++;
+            if (touched)
+            {
+                modsTouched++;
+            }
         }
 
         Debug.WriteLine($"2.2.3 Update: set per-plugin merge-in toggles for {stamped} resource-only " +
@@ -1402,7 +1538,7 @@ public class UpdateHandler
         });
 
         // 2. Perform the UI update on the UI thread after all parallel work is complete
-        foreach (var modVm in modsWithInjectedRecords)
+        foreach (ModSettingViewModel modVm in modsWithInjectedRecords)
         {
             modVm.HasAlteredHandleInjectedRecordsLogic = true;
         }
@@ -1429,13 +1565,13 @@ public class UpdateHandler
         var invalidSelections = new List<(FormKey npcKey, string modName, string reason)>();
 
         // Check all existing selections
-        foreach (var selection in _settings.SelectedAppearanceMods.ToList())
+        foreach (KeyValuePair<FormKey, (string ModName, FormKey NpcFormKey)> selection in _settings.SelectedAppearanceMods.ToList())
         {
-            var npcFormKey = selection.Key;
-            var (modName, sourceNpcFormKey) = selection.Value;
+            FormKey npcFormKey = selection.Key;
+            (string? modName, FormKey sourceNpcFormKey) = selection.Value;
 
             // Find the corresponding mod setting
-            var modSetting = modsVm.AllModSettings.FirstOrDefault(m =>
+            ModSettingViewModel? modSetting = modsVm.AllModSettings.FirstOrDefault(m =>
                 m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
 
             if (modSetting == null)
@@ -1445,7 +1581,7 @@ public class UpdateHandler
             }
 
             // Validate the selection
-            var (isValid, failureReason) = npcSelectionBar.ValidateSelection(npcFormKey, modSetting);
+            (bool isValid, string? failureReason) = npcSelectionBar.ValidateSelection(npcFormKey, modSetting);
 
             if (!isValid)
             {
@@ -1466,7 +1602,7 @@ public class UpdateHandler
             message.AppendLine("Details:");
             message.AppendLine();
 
-            foreach (var (npcKey, modName, reason) in invalidSelections)
+            foreach ((FormKey npcKey, string? modName, string? reason) in invalidSelections)
             {
                 message.AppendLine($"• {reason}");
             }
@@ -1475,7 +1611,7 @@ public class UpdateHandler
                     MessageBoxImage.Warning))
             {
                 // User confirmed - deselect all problematic NPCs
-                foreach (var (npcKey, modName, _) in invalidSelections)
+                foreach ((FormKey npcKey, string? modName, string _) in invalidSelections)
                 {
                     _settings.SelectedAppearanceMods.Remove(npcKey);
                     Debug.WriteLine($"Deselected invalid selection: {npcKey} -> {modName}");
@@ -1513,14 +1649,14 @@ public class UpdateHandler
 
         await Task.Run(async () =>
         {
-            foreach (var mod in allMods)
+            foreach (ModSettingViewModel? mod in allMods)
             {
                 try
                 {
                     // Re-parse the INIs for this mod
-                    var imports = await mod.GetReplacerImportsAsync(emptyMap, emptyMap);
+                    List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> imports = await mod.GetReplacerImportsAsync(emptyMap, emptyMap);
 
-                    foreach (var import in imports)
+                    foreach ((FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName) import in imports)
                     {
                         // Cache the SOURCE NPC (the template)
                         lock (_settings.CachedSkyPatcherTemplates)
@@ -1542,7 +1678,7 @@ public class UpdateHandler
         Debug.WriteLine(
             $"SkyPatcher Template Scan Complete. Cached {_settings.CachedSkyPatcherTemplates.Count} templates.");
     }
-    
+
     /// <summary>
     /// Prunes NPCs from all mod entries that no longer pass the updated race/template
     /// validation (e.g. templated dragons, spiders, etc. that were previously allowed
@@ -1554,7 +1690,7 @@ public class UpdateHandler
     /// lower-priority version would fail.
     /// </summary>
     private async Task UpdateTo2_1_3_Final(ModsViewModel modsVm, NpcSelectionBarViewModel npcsVm,
-        PluginProvider pluginProvider, Auxilliary aux, EnvironmentStateProvider environmentStateProvider, 
+        PluginProvider pluginProvider, Auxilliary aux, EnvironmentStateProvider environmentStateProvider,
         SplashScreenViewModel? splashReporter)
     {
         splashReporter?.UpdateStep("Updating to 2.1.3: Pruning invalid templated NPCs and leveled NPC template chains...");
@@ -1578,14 +1714,14 @@ public class UpdateHandler
         await Task.Run(() =>
         {
             int modIndex = 0;
-            foreach (var vm in modsToCheck)
+            foreach (ModSettingViewModel? vm in modsToCheck)
             {
                 modIndex++;
                 splashReporter?.UpdateProgress((double)modIndex / modsToCheck.Count * 50,
                     $"Scanning {vm.DisplayName}...");
 
                 var modFolderPaths = vm.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var plugins = pluginProvider.LoadPlugins(vm.CorrespondingModKeys, modFolderPaths, out var loadedPaths);
+                HashSet<ISkyrimModGetter> plugins = pluginProvider.LoadPlugins(vm.CorrespondingModKeys, modFolderPaths, out HashSet<string>? loadedPaths);
                 loadedPathsByMod[vm] = loadedPaths;
                 pluginsByMod[vm] = plugins;
 
@@ -1593,12 +1729,15 @@ public class UpdateHandler
                 // Iterate plugins in CorrespondingModKeys order so that later (higher-priority)
                 // entries overwrite earlier ones.
                 var npcLookup = new Dictionary<FormKey, INpcGetter>();
-                foreach (var modKey in vm.CorrespondingModKeys)
+                foreach (ModKey modKey in vm.CorrespondingModKeys)
                 {
-                    var plugin = plugins.FirstOrDefault(p => p.ModKey == modKey);
-                    if (plugin == null) continue;
+                    ISkyrimModGetter? plugin = plugins.FirstOrDefault(p => p.ModKey == modKey);
+                    if (plugin == null)
+                    {
+                        continue;
+                    }
 
-                    foreach (var npc in plugin.Npcs)
+                    foreach (INpcGetter npc in plugin.Npcs)
                     {
                         npcLookup[npc.FormKey] = npc; // last-wins: higher-priority ModKey overwrites
                     }
@@ -1610,45 +1749,45 @@ public class UpdateHandler
                 // Races this mod's own plugins define — the only source, besides the load order, that
                 // IsValidAppearanceRace may judge a race on (it ignores these for races the load order has).
                 var ownRaces = new Dictionary<FormKey, IRaceGetter>();
-                foreach (var plugin in plugins)
+                foreach (ISkyrimModGetter plugin in plugins)
                 {
-                    foreach (var race in plugin.Races)
+                    foreach (IRaceGetter race in plugin.Races)
                     {
                         ownRaces.TryAdd(race.FormKey, race);
                     }
                 }
 
-                foreach (var npcFormKey in vm.NpcFormKeys)
+                foreach (FormKey npcFormKey in vm.NpcFormKeys)
                 {
                     // If the NPC isn't in the loaded plugins, it may have come from another source
                     // (e.g. FaceGen-only or mugshot-only). Leave it alone.
-                    if (!npcLookup.TryGetValue(npcFormKey, out var npcGetter))
+                    if (!npcLookup.TryGetValue(npcFormKey, out INpcGetter? npcGetter))
                     {
                         continue;
                     }
 
                     if (!aux.IsValidAppearanceRace(npcGetter.Race.FormKey, npcGetter,
-                            _settings.LocalizationLanguage, out string rejectionMessage, out var resolvedRace,
+                            _settings.LocalizationLanguage, out string rejectionMessage, out IRaceGetter? resolvedRace,
                             sourcePluginRace: ownRaces.GetValueOrDefault(npcGetter.Race.FormKey),
                             resolveRace: fk => ownRaces.GetValueOrDefault(fk),
-                            resolveNpc: fk => npcLookup.TryGetValue(fk, out var own)
+                            resolveNpc: fk => npcLookup.TryGetValue(fk, out INpcGetter? own)
                                 ? own
-                                : environmentStateProvider.LinkCache.TryResolve<INpcGetter>(fk, out var g)
+                                : environmentStateProvider.LinkCache.TryResolve<INpcGetter>(fk, out INpcGetter? g)
                                     ? g
                                     : null))
                     {
-                        var raceLogStr = npcGetter.Race.FormKey.ToString();
-                            if (resolvedRace != null)
-                            {
-                                raceLogStr = Auxilliary.GetLogString(resolvedRace, _settings.LocalizationLanguage,
-                                    fullString: false);
-                            }
-                            else if (environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(npcGetter.Race, out var raceGetter) && raceGetter != null)
-                            {
-                                raceLogStr = Auxilliary.GetLogString(raceGetter, _settings.LocalizationLanguage,
-                                    fullString: false);
-                            }
-                        var logStr = Auxilliary.GetLogString(npcGetter, _settings.LocalizationLanguage, fullString: true)
+                        string raceLogStr = npcGetter.Race.FormKey.ToString();
+                        if (resolvedRace != null)
+                        {
+                            raceLogStr = Auxilliary.GetLogString(resolvedRace, _settings.LocalizationLanguage,
+                                fullString: false);
+                        }
+                        else if (environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(npcGetter.Race, out IRaceGetter? raceGetter) && raceGetter != null)
+                        {
+                            raceLogStr = Auxilliary.GetLogString(raceGetter, _settings.LocalizationLanguage,
+                                fullString: false);
+                        }
+                        string logStr = Auxilliary.GetLogString(npcGetter, _settings.LocalizationLanguage, fullString: true)
                                      + $" [Race: {raceLogStr}]";
                         flaggedForRemoval.Add((npcFormKey, logStr));
                         Debug.WriteLine(
@@ -1659,8 +1798,8 @@ public class UpdateHandler
                     else if (Auxilliary.IsValidTemplatedNpc(npcGetter) &&
                              aux.TemplateChainTerminatesInLeveledNpc(npcGetter, templateChainScope))
                     {
-                        var logStr = Auxilliary.GetLogString(npcGetter, _settings.LocalizationLanguage, fullString: true);
-                        var leveledReason = "its template chain terminates in a Leveled NPC.";
+                        string logStr = Auxilliary.GetLogString(npcGetter, _settings.LocalizationLanguage, fullString: true);
+                        string leveledReason = "its template chain terminates in a Leveled NPC.";
                         flaggedForRemoval.Add((npcFormKey, logStr));
                         Debug.WriteLine(
                             $"2.1.3 Update: Flagging {logStr} from {vm.DisplayName} because {leveledReason}");
@@ -1678,7 +1817,7 @@ public class UpdateHandler
         if (!removalManifest.Any())
         {
             Debug.WriteLine("2.1.3 Update: No invalid templated NPCs or leveled NPC template chains found across any mods.");
-            foreach (var kvp in loadedPathsByMod)
+            foreach (KeyValuePair<ModSettingViewModel, HashSet<string>> kvp in loadedPathsByMod)
             {
                 pluginProvider.UnloadPlugins(kvp.Value);
             }
@@ -1696,10 +1835,10 @@ public class UpdateHandler
             "in the NPC list. The following NPCs are slated for removal:");
         displayMessage.AppendLine();
 
-        foreach (var (vm, flagged) in removalManifest)
+        foreach ((ModSettingViewModel? vm, List<(FormKey NpcFormKey, string LogString)>? flagged) in removalManifest)
         {
             displayMessage.AppendLine($"[{vm.DisplayName}] ({flagged.Count} NPC(s)):");
-            foreach (var (_, logStr) in flagged)
+            foreach ((FormKey _, string? logStr) in flagged)
             {
                 displayMessage.AppendLine($"  • {logStr}");
             }
@@ -1726,11 +1865,11 @@ public class UpdateHandler
                 "so that if any of the removals are erroneous, you can restore them by re-importing your list?");
             backupMessage.AppendLine();
 
-            foreach (var fk in flaggedWithAssignments)
+            foreach (FormKey fk in flaggedWithAssignments)
             {
-                var (modName, _) = _settings.SelectedAppearanceMods[fk];
+                (string? modName, FormKey _) = _settings.SelectedAppearanceMods[fk];
                 // Find the log string from the manifest
-                var logStr = removalManifest.Values
+                string logStr = removalManifest.Values
                     .SelectMany(list => list)
                     .FirstOrDefault(entry => entry.NpcFormKey == fk).LogString ?? fk.ToString();
                 backupMessage.AppendLine($"  • {logStr}  →  [{modName}]");
@@ -1759,12 +1898,12 @@ public class UpdateHandler
         {
             int totalRemoved = 0;
 
-            foreach (var (vm, flagged) in removalManifest)
+            foreach ((ModSettingViewModel? vm, List<(FormKey NpcFormKey, string LogString)>? flagged) in removalManifest)
             {
                 var formKeysToRemove = flagged.Select(entry => entry.NpcFormKey).ToHashSet();
 
                 // Remove from all mod-level collections
-                foreach (var formKey in formKeysToRemove)
+                foreach (FormKey formKey in formKeysToRemove)
                 {
                     vm.NpcFormKeys.Remove(formKey);
                     vm.NpcFormKeysToDisplayName.Remove(formKey);
@@ -1781,14 +1920,18 @@ public class UpdateHandler
                 var remainingNpcEditorIDs = new HashSet<string>();
                 var npcFormKeysFoundInPlugins = new HashSet<FormKey>();
 
-                if (pluginsByMod.TryGetValue(vm, out var plugins))
+                if (pluginsByMod.TryGetValue(vm, out HashSet<ISkyrimModGetter>? plugins))
                 {
-                    foreach (var plugin in plugins)
+                    foreach (ISkyrimModGetter plugin in plugins)
                     {
-                        foreach (var npc in plugin.Npcs)
+                        foreach (INpcGetter npc in plugin.Npcs)
                         {
                             // Only include NPCs that are still in the mod's NPC list
-                            if (!vm.NpcFormKeys.Contains(npc.FormKey)) continue;
+                            if (!vm.NpcFormKeys.Contains(npc.FormKey))
+                            {
+                                continue;
+                            }
+
                             npcFormKeysFoundInPlugins.Add(npc.FormKey);
 
                             if (Auxilliary.TryGetName(npc, _settings.LocalizationLanguage,
@@ -1804,13 +1947,17 @@ public class UpdateHandler
                         }
                     }
                 }
-                
+
                 // For remaining NPCs not found in plugins (mugshot-only, FaceGen-only),
                 // preserve their display names so search still works
-                foreach (var npcFormKey in vm.NpcFormKeys)
+                foreach (FormKey npcFormKey in vm.NpcFormKeys)
                 {
-                    if (npcFormKeysFoundInPlugins.Contains(npcFormKey)) continue;
-                    if (vm.NpcFormKeysToDisplayName.TryGetValue(npcFormKey, out var displayName)
+                    if (npcFormKeysFoundInPlugins.Contains(npcFormKey))
+                    {
+                        continue;
+                    }
+
+                    if (vm.NpcFormKeysToDisplayName.TryGetValue(npcFormKey, out string? displayName)
                         && !string.IsNullOrEmpty(displayName))
                     {
                         remainingNpcNames.Add(displayName);
@@ -1828,7 +1975,7 @@ public class UpdateHandler
 
             Debug.WriteLine($"2.1.3 Update: Pruning complete. Removed {totalRemoved} invalid NPC(s) total.");
         });
-        
+
         // --- Phase 4: Synchronize the NPC selection bar (UI thread) ---
         await Application.Current.Dispatcher.InvokeAsync(() =>
         {
@@ -1836,7 +1983,7 @@ public class UpdateHandler
         });
 
         // --- Cleanup: Unload all plugins that were loaded during the scan ---
-        foreach (var kvp in loadedPathsByMod)
+        foreach (KeyValuePair<ModSettingViewModel, HashSet<string>> kvp in loadedPathsByMod)
         {
             pluginProvider.UnloadPlugins(kvp.Value);
         }
@@ -1887,21 +2034,30 @@ public class UpdateHandler
         IReadOnlyDictionary<FormKey, List<ModKey>> availablePlugins,
         IReadOnlyDictionary<ModKey, int> loadOrderPosition)
     {
-        if (disambiguation.Count == 0 || loadOrderPosition.Count == 0) return 0;
+        if (disambiguation.Count == 0 || loadOrderPosition.Count == 0)
+        {
+            return 0;
+        }
 
         int repaired = 0;
-        foreach (var npcFormKey in disambiguation.Keys.ToList())
+        foreach (FormKey npcFormKey in disambiguation.Keys.ToList())
         {
-            if (!availablePlugins.TryGetValue(npcFormKey, out var sources) || sources.Count < 2)
+            if (!availablePlugins.TryGetValue(npcFormKey, out List<ModKey>? sources) || sources.Count < 2)
             {
                 continue;
             }
 
             // Only the all-present branch; anything else was decided by a different rule.
-            if (!sources.All(loadOrderPosition.ContainsKey)) continue;
+            if (!sources.All(loadOrderPosition.ContainsKey))
+            {
+                continue;
+            }
 
-            var winner = sources.OrderByDescending(s => loadOrderPosition[s]).First();
-            if (disambiguation[npcFormKey].Equals(winner)) continue;
+            ModKey winner = sources.OrderByDescending(s => loadOrderPosition[s]).First();
+            if (disambiguation[npcFormKey].Equals(winner))
+            {
+                continue;
+            }
 
             disambiguation[npcFormKey] = winner;
             repaired++;
@@ -1920,10 +2076,13 @@ public class UpdateHandler
         }
 
         var position = new Dictionary<ModKey, int>();
-        for (int i = 0; i < loadOrder.Count; i++) position[loadOrder[i]] = i;
+        for (int i = 0; i < loadOrder.Count; i++)
+        {
+            position[loadOrder[i]] = i;
+        }
 
         int repaired = 0;
-        foreach (var modSetting in _settings.ModSettings)
+        foreach (ModSetting modSetting in _settings.ModSettings)
         {
             repaired += RepairDisambiguationMap(
                 modSetting.NpcPluginDisambiguation, modSetting.AvailablePluginsForNpcs, position);
@@ -1935,7 +2094,7 @@ public class UpdateHandler
         // after a rebuild, re-patch and re-validate.
         if (modsVm != null)
         {
-            foreach (var vm in modsVm.AllModSettings)
+            foreach (ModSettingViewModel vm in modsVm.AllModSettings)
             {
                 repaired += RepairDisambiguationMap(
                     vm.NpcPluginDisambiguation, vm.AvailablePluginsForNpcs, position);
@@ -1958,7 +2117,7 @@ public class UpdateHandler
         // The post-population mod lists ARE the new verdict.
         var offeredByAnyMod = new HashSet<FormKey>();
         var installedModNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var vm in modsVm.AllModSettings)
+        foreach (ModSettingViewModel vm in modsVm.AllModSettings)
         {
             offeredByAnyMod.UnionWith(vm.NpcFormKeys);
             installedModNames.Add(vm.DisplayName);
@@ -1969,7 +2128,7 @@ public class UpdateHandler
         var stillInMenu = npcsVm.AllNpcs.Select(n => n.NpcFormKey).ToHashSet();
 
         var orphaned = new List<(FormKey NpcFormKey, string ModName, string Label)>();
-        foreach (var (npcFormKey, selection) in _settings.SelectedAppearanceMods)
+        foreach ((FormKey npcFormKey, (string ModName, FormKey NpcFormKey) selection) in _settings.SelectedAppearanceMods)
         {
             if (offeredByAnyMod.Contains(npcFormKey) || stillInMenu.Contains(npcFormKey))
             {
@@ -2013,7 +2172,7 @@ public class UpdateHandler
             $"You have already chosen an appearance for {orphaned.Count} NPC(s) that are no longer offered:");
         message.AppendLine();
 
-        foreach (var (_, modName, label) in orphaned)
+        foreach ((FormKey _, string? modName, string? label) in orphaned)
         {
             message.AppendLine($"  • {label}  →  [{modName}]");
         }
@@ -2039,7 +2198,7 @@ public class UpdateHandler
         var removedFormKeys = new HashSet<FormKey>();
         await Task.Run(() =>
         {
-            foreach (var (npcFormKey, _, _) in orphaned)
+            foreach ((FormKey npcFormKey, string _, string _) in orphaned)
             {
                 _settings.SelectedAppearanceMods.Remove(npcFormKey);
                 _settings.GuestAppearances.Remove(npcFormKey);
@@ -2063,7 +2222,7 @@ public class UpdateHandler
     /// </summary>
     private string DescribeNpcForMigration(FormKey npcFormKey, EnvironmentStateProvider environmentStateProvider)
     {
-        if (environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out var npcGetter) &&
+        if (environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out INpcGetter? npcGetter) &&
             npcGetter != null)
         {
             return Auxilliary.GetLogString(npcGetter, _settings.LocalizationLanguage, fullString: true);

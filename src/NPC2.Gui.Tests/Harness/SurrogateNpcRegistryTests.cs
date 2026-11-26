@@ -33,7 +33,7 @@ public class SurrogateNpcRegistryTests
     /// </summary>
     private static INpcGetter MakeDonor(string editorId = "DonorNpc", string plugin = "Donor.esp")
     {
-        var mod = MutagenFixtures.NewMod(plugin);
+        SkyrimMod mod = MutagenFixtures.NewMod(plugin);
         return MutagenFixtures.NewNpc(mod, editorId: editorId, name: "Donor");
     }
 
@@ -42,11 +42,11 @@ public class SurrogateNpcRegistryTests
     [Fact]
     public void CreateSurrogate_SeedsSurrogateMapsBothDirections_AndOutputsEntry()
     {
-        var reg = NewRegistry(out var env);
+        SurrogateNpcRegistry reg = NewRegistry(out EnvironmentStateProvider? env);
         var target = FormKey.Factory("000801:Target.esp");
-        var donor = MakeDonor("Lydia");
+        INpcGetter donor = MakeDonor("Lydia");
 
-        var surrogate = reg.CreateSurrogate(target, donor);
+        Npc surrogate = reg.CreateSurrogate(target, donor);
 
         // The surrogate is a brand-new NPC in the output plugin, EditorID = donor + "_Template".
         surrogate.FormKey.ModKey.Should().Be(env.OutputMod.ModKey);
@@ -54,20 +54,20 @@ public class SurrogateNpcRegistryTests
         env.OutputMod.Npcs.Should().ContainSingle();
 
         // target -> surrogate and surrogate -> target are both registered.
-        reg.TryGetSurrogateFormKey(target, out var surFk).Should().BeTrue();
+        reg.TryGetSurrogateFormKey(target, out FormKey surFk).Should().BeTrue();
         surFk.Should().Be(surrogate.FormKey);
-        reg.TryGetOriginalFormKey(surrogate.FormKey, out var origFk).Should().BeTrue();
+        reg.TryGetOriginalFormKey(surrogate.FormKey, out FormKey origFk).Should().BeTrue();
         origFk.Should().Be(target);
     }
 
     [Fact]
     public void CreateSurrogate_DonorWithoutEditorId_UsesNoEditorIdPlaceholder()
     {
-        var reg = NewRegistry(out _);
-        var mod = MutagenFixtures.NewMod("Donor.esp");
-        var donor = mod.Npcs.AddNew(); // no EditorID set
+        SurrogateNpcRegistry reg = NewRegistry(out _);
+        SkyrimMod mod = MutagenFixtures.NewMod("Donor.esp");
+        Npc donor = mod.Npcs.AddNew(); // no EditorID set
 
-        var surrogate = reg.CreateSurrogate(FormKey.Factory("000900:T.esp"), donor);
+        Npc surrogate = reg.CreateSurrogate(FormKey.Factory("000900:T.esp"), donor);
 
         surrogate.EditorID.Should().Be("NoEditorID_Template");
     }
@@ -75,16 +75,16 @@ public class SurrogateNpcRegistryTests
     [Fact]
     public void TryGetSurrogateFormKey_Unknown_ReturnsFalse()
     {
-        var reg = NewRegistry(out _);
-        reg.TryGetSurrogateFormKey(FormKey.Factory("00BEEF:Other.esp"), out var fk).Should().BeFalse();
+        SurrogateNpcRegistry reg = NewRegistry(out _);
+        reg.TryGetSurrogateFormKey(FormKey.Factory("00BEEF:Other.esp"), out FormKey fk).Should().BeFalse();
         fk.Should().Be(FormKey.Null);
     }
 
     [Fact]
     public void TryGetOriginalFormKey_Unknown_ReturnsFalse()
     {
-        var reg = NewRegistry(out _);
-        reg.TryGetOriginalFormKey(FormKey.Factory("00BEEF:Other.esp"), out var fk).Should().BeFalse();
+        SurrogateNpcRegistry reg = NewRegistry(out _);
+        reg.TryGetOriginalFormKey(FormKey.Factory("00BEEF:Other.esp"), out FormKey fk).Should().BeFalse();
         fk.Should().Be(FormKey.Null);
     }
 
@@ -93,7 +93,7 @@ public class SurrogateNpcRegistryTests
     {
         // A second surrogate for the same target throws (the patcher must create each surrogate
         // exactly once), and it throws BEFORE adding a record, so the output gains no orphan.
-        var reg = NewRegistry(out var env);
+        SurrogateNpcRegistry reg = NewRegistry(out EnvironmentStateProvider? env);
         var target = FormKey.Factory("000801:Target.esp");
         reg.CreateSurrogate(target, MakeDonor("A"));
 
@@ -117,22 +117,22 @@ public class SurrogateNpcRegistryTests
     {
         using var tmp = new TempDir();
 
-        var donorMod = MutagenFixtures.NewMod("CorruptDonor.esp");
-        var donorNpc = MutagenFixtures.NewNpc(donorMod, editorId: "CorruptDonor", name: "Corrupt");
+        SkyrimMod donorMod = MutagenFixtures.NewMod("CorruptDonor.esp");
+        Npc donorNpc = MutagenFixtures.NewNpc(donorMod, editorId: "CorruptDonor", name: "Corrupt");
         donorNpc.NAM5 = 0x00FF;
-        var path = tmp.Combine("CorruptDonor.esp");
+        string path = tmp.Combine("CorruptDonor.esp");
         await donorMod.BeginWrite.ToPath(path).WithLoadOrderFromHeaderMasters().WithNoDataFolder().WriteAsync();
         TruncateNam5(path);
 
-        using var overlay = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
-        var corruptDonor = overlay.Npcs.Single();
+        using ISkyrimModDisposableGetter overlay = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
+        INpcGetter corruptDonor = overlay.Npcs.Single();
 
         // Premise guard: the truncated field read must throw. If a Mutagen upgrade ever parses
         // it leniently, the assertions below stop testing the unwind.
         Action readField = () => _ = corruptDonor.NAM5;
         readField.Should().Throw<Exception>();
 
-        var reg = NewRegistry(out var env);
+        SurrogateNpcRegistry reg = NewRegistry(out EnvironmentStateProvider? env);
         var target = FormKey.Factory("000801:Target.esp");
 
         Action act = () => reg.CreateSurrogate(target, corruptDonor);
@@ -153,7 +153,7 @@ public class SurrogateNpcRegistryTests
     /// </summary>
     private static void TruncateNam5(string pluginPath)
     {
-        var bytes = File.ReadAllBytes(pluginPath);
+        byte[] bytes = File.ReadAllBytes(pluginPath);
 
         int nam5 = bytes.AsSpan().IndexOf("NAM5"u8);
         nam5.Should().BeGreaterThan(0, "the donor NPC was written with NAM5 set");
@@ -175,7 +175,7 @@ public class SurrogateNpcRegistryTests
         BitConverter.GetBytes(recSize - 1).CopyTo(bytes, rec + 4);
         BitConverter.GetBytes(BitConverter.ToInt32(bytes, grup + 4) - 1).CopyTo(bytes, grup + 4);
 
-        var truncated = new byte[bytes.Length - 1];
+        byte[] truncated = new byte[bytes.Length - 1];
         int drop = nam5 + 6 + 1; // subrecord header is sig(4) + len(2); keep payload byte 1, drop byte 2
         Array.Copy(bytes, 0, truncated, 0, drop);
         Array.Copy(bytes, drop + 1, truncated, drop, bytes.Length - drop - 1);
@@ -187,9 +187,9 @@ public class SurrogateNpcRegistryTests
     [Fact]
     public void Reinitialize_ForgetsEveryMapping_AndAllowsReseedingTheSameTarget()
     {
-        var reg = NewRegistry(out _);
+        SurrogateNpcRegistry reg = NewRegistry(out _);
         var target = FormKey.Factory("000801:T.esp");
-        var surrogate = reg.CreateSurrogate(target, MakeDonor("A"));
+        Npc surrogate = reg.CreateSurrogate(target, MakeDonor("A"));
 
         reg.Reinitialize();
 

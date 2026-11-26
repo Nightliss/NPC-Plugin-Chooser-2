@@ -84,7 +84,7 @@ internal static class TemplateMatrixSettingsBuilder
             CopyAssets = false,
             ModRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
             ModTemplateHandlingMode = perModTemplateOverride != null
-                                      && perModTemplateOverride.TryGetValue(m.DisplayName, out var mode)
+                                      && perModTemplateOverride.TryGetValue(m.DisplayName, out TemplateHandlingMode mode)
                 ? mode
                 : null,
         }).ToList();

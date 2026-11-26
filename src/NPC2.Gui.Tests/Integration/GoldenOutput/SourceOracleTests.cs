@@ -1,11 +1,12 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -42,33 +43,45 @@ public class SourceOracleTests : IClassFixture<GoldenEnvFixture>
     public async Task InPlaceOverrides_MatchSource(int comboIndex, bool deltaMode)
     {
         if (!_fixture.Available) { _output.WriteLine("SKIPPED: " + _fixture.SkipReason); return; }
-        var config = _fixture.Config!;
-        var combo = GoldenCombos.All.First(c => c.Index == comboIndex);
+        GoldenOutputConfig config = _fixture.Config!;
+        GoldenCombo combo = GoldenCombos.All.First(c => c.Index == comboIndex);
 
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcOracle_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcOracle_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
         try
         {
-            var settings = GoldenComboSettingsBuilder.Build(config, combo, outDir);
+            Settings settings = GoldenComboSettingsBuilder.Build(config, combo, outDir);
             await GoldenPatchRunner.RunAsync(_fixture.Env!.Provider, settings);
 
             // RS Children link cache (masters before plugins for correct conflict resolution).
-            var rsc = config.AppearanceMods["RS Children Overhaul"];
+            GoldenOutputConfig.AppearanceModEntry rsc = config.AppearanceMods["RS Children Overhaul"];
             var rscMods = rsc.Plugins
                 .Select(p => SkyrimMod.CreateFromBinaryOverlay(Path.Combine(rsc.Folders[0], p), SkyrimRelease.SkyrimSE))
                 .OrderBy(m => m.ModKey.Type == ModType.Plugin ? 1 : 0)
                 .ToList();
-            var rscCache = rscMods.ToImmutableLinkCache<ISkyrimMod, ISkyrimModGetter>();
+            ImmutableLoadOrderLinkCache<ISkyrimMod, ISkyrimModGetter> rscCache = rscMods.ToImmutableLinkCache<ISkyrimMod, ISkyrimModGetter>();
 
-            using var fresh = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(outDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
-            var freshCache = fresh.ToImmutableLinkCache();
-            var env = _fixture.Env!.Provider.LinkCache!;
+            using ISkyrimModDisposableGetter fresh = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(outDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
+            ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter> freshCache = fresh.ToImmutableLinkCache();
+            ILinkCache<ISkyrimMod, ISkyrimModGetter> env = _fixture.Env!.Provider.LinkCache!;
 
             string? Resolve(FormKey fk)
             {
-                if (env.TryResolve(fk, out var a)) return a.EditorID;
-                if (rscCache.TryResolve(fk, out var b)) return b.EditorID;
-                if (freshCache.TryResolve(fk, out var c)) return c.EditorID;
+                if (env.TryResolve(fk, out IMajorRecordGetter? a))
+                {
+                    return a.EditorID;
+                }
+
+                if (rscCache.TryResolve(fk, out IMajorRecordGetter? b))
+                {
+                    return b.EditorID;
+                }
+
+                if (freshCache.TryResolve(fk, out IMajorRecordGetter? c))
+                {
+                    return c.EditorID;
+                }
+
                 return null;
             }
 
@@ -83,23 +96,31 @@ public class SourceOracleTests : IClassFixture<GoldenEnvFixture>
             var failures = new List<string>();
             int comparedRecords = 0, comparedElements = 0;
 
-            foreach (var rec in inPlace)
+            foreach (IMajorRecordGetter? rec in inPlace)
             {
-                var type = rec.Registration.GetterType;
-                if (!rscCache.TryResolveContext(rec.FormKey, type, out var srcCtx)) continue; // not an RS Children override
-                if (!freshCache.TryResolveContext(rec.FormKey, type, out var outCtx)) continue;
-                env.TryResolveContext(rec.FormKey, type, out var baseCtx, ResolveTarget.Origin);
-                env.TryResolveContext(rec.FormKey, type, out var winCtx, ResolveTarget.Winner);
+                Type type = rec.Registration.GetterType;
+                if (!rscCache.TryResolveContext(rec.FormKey, type, out IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? srcCtx))
+                {
+                    continue; // not an RS Children override
+                }
 
-                var outFlat = await RecordYaml.ToFlatAsync(outCtx!, Resolve);
-                var srcFlat = await RecordYaml.ToFlatAsync(srcCtx!, Resolve);
-                var baseFlat = baseCtx != null ? await RecordYaml.ToFlatAsync(baseCtx, Resolve) : new();
-                var winFlat = winCtx != null ? await RecordYaml.ToFlatAsync(winCtx, Resolve) : srcFlat;
+                if (!freshCache.TryResolveContext(rec.FormKey, type, out IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? outCtx))
+                {
+                    continue;
+                }
+
+                env.TryResolveContext(rec.FormKey, type, out IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? baseCtx, ResolveTarget.Origin);
+                env.TryResolveContext(rec.FormKey, type, out IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? winCtx, ResolveTarget.Winner);
+
+                Dictionary<string, string> outFlat = await RecordYaml.ToFlatAsync(outCtx!, Resolve);
+                Dictionary<string, string> srcFlat = await RecordYaml.ToFlatAsync(srcCtx!, Resolve);
+                Dictionary<string, string> baseFlat = baseCtx != null ? await RecordYaml.ToFlatAsync(baseCtx, Resolve) : new();
+                Dictionary<string, string> winFlat = winCtx != null ? await RecordYaml.ToFlatAsync(winCtx, Resolve) : srcFlat;
 
                 comparedRecords++;
                 string label = $"[{rec.Registration.Name}] {rec.EditorID} ({rec.FormKey})";
 
-                foreach (var key in outFlat.Keys.Union(srcFlat.Keys))
+                foreach (string? key in outFlat.Keys.Union(srcFlat.Keys))
                 {
                     comparedElements++;
                     string outV = outFlat.GetValueOrDefault(key, "<absent>");
@@ -119,19 +140,24 @@ public class SourceOracleTests : IClassFixture<GoldenEnvFixture>
                     }
 
                     if (outV != expected)
+                    {
                         failures.Add($"{label} .{key}: output='{outV}' expected='{expected}'" +
                             (deltaMode ? $" (src='{srcV}' base='{baseFlat.GetValueOrDefault(key, "<absent>")}' win='{winFlat.GetValueOrDefault(key, "<absent>")}')" : ""));
+                    }
                 }
             }
 
             _output.WriteLine($"[{combo.FolderName}] oracle compared {comparedRecords} records, {comparedElements} elements; {failures.Count} mismatches.");
             if (failures.Count > 0)
+            {
                 _output.WriteLine(string.Join("\n", failures.Take(40)));
+            }
+
             failures.Should().BeEmpty($"every in-place RS Children override should match the source-derived expectation ({combo.FolderName})");
         }
         finally
         {
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { }
+            try { if (Directory.Exists(outDir)) { Directory.Delete(outDir, true); } } catch { }
         }
     }
 
@@ -139,35 +165,52 @@ public class SourceOracleTests : IClassFixture<GoldenEnvFixture>
     public async Task MergedInNewRecords_AreFaithfulCopiesOfRsChildrenSource()
     {
         if (!_fixture.Available) { _output.WriteLine("SKIPPED: " + _fixture.SkipReason); return; }
-        var config = _fixture.Config!;
-        var combo = GoldenCombos.All.First(c => c.Index == 2); // CreateAndPatch / Include, MergeInDependencyRecords=true
+        GoldenOutputConfig config = _fixture.Config!;
+        GoldenCombo combo = GoldenCombos.All.First(c => c.Index == 2); // CreateAndPatch / Include, MergeInDependencyRecords=true
 
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcOracleMerge_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcOracleMerge_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
         try
         {
-            var settings = GoldenComboSettingsBuilder.Build(config, combo, outDir);
+            Settings settings = GoldenComboSettingsBuilder.Build(config, combo, outDir);
             await GoldenPatchRunner.RunAsync(_fixture.Env!.Provider, settings);
 
-            var rsc = config.AppearanceMods["RS Children Overhaul"];
+            GoldenOutputConfig.AppearanceModEntry rsc = config.AppearanceMods["RS Children Overhaul"];
             var rscMods = rsc.Plugins
                 .Select(p => SkyrimMod.CreateFromBinaryOverlay(Path.Combine(rsc.Folders[0], p), SkyrimRelease.SkyrimSE))
                 .OrderBy(m => m.ModKey.Type == ModType.Plugin ? 1 : 0)
                 .ToList();
-            var rscCache = rscMods.ToImmutableLinkCache<ISkyrimMod, ISkyrimModGetter>();
+            ImmutableLoadOrderLinkCache<ISkyrimMod, ISkyrimModGetter> rscCache = rscMods.ToImmutableLinkCache<ISkyrimMod, ISkyrimModGetter>();
             // RS Children's NEW records keyed by EditorID (later/plugin wins).
             var rscByEid = new Dictionary<string, IMajorRecordGetter>(StringComparer.Ordinal);
-            foreach (var r in rscMods.SelectMany(m => m.EnumerateMajorRecords()))
-                if (!string.IsNullOrEmpty(r.EditorID)) rscByEid[r.EditorID!] = r;
+            foreach (IMajorRecordGetter? r in rscMods.SelectMany(m => m.EnumerateMajorRecords()))
+            {
+                if (!string.IsNullOrEmpty(r.EditorID))
+                {
+                    rscByEid[r.EditorID!] = r;
+                }
+            }
 
-            using var fresh = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(outDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
-            var freshCache = fresh.ToImmutableLinkCache();
-            var env = _fixture.Env!.Provider.LinkCache!;
+            using ISkyrimModDisposableGetter fresh = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(outDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
+            ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter> freshCache = fresh.ToImmutableLinkCache();
+            ILinkCache<ISkyrimMod, ISkyrimModGetter> env = _fixture.Env!.Provider.LinkCache!;
             string? Resolve(FormKey fk)
             {
-                if (env.TryResolve(fk, out var a)) return a.EditorID;
-                if (rscCache.TryResolve(fk, out var b)) return b.EditorID;
-                if (freshCache.TryResolve(fk, out var c)) return c.EditorID;
+                if (env.TryResolve(fk, out IMajorRecordGetter? a))
+                {
+                    return a.EditorID;
+                }
+
+                if (rscCache.TryResolve(fk, out IMajorRecordGetter? b))
+                {
+                    return b.EditorID;
+                }
+
+                if (freshCache.TryResolve(fk, out IMajorRecordGetter? c))
+                {
+                    return c.EditorID;
+                }
+
                 return null;
             }
 
@@ -176,36 +219,57 @@ public class SourceOracleTests : IClassFixture<GoldenEnvFixture>
             int comparedRecords = 0;
 
             // Merged-in-as-new records the patcher duplicated from RS Children (own FormKey in NPC.esp, EID 0RCO*).
-            foreach (var rec in fresh.EnumerateMajorRecords()
+            foreach (IMajorRecordGetter? rec in fresh.EnumerateMajorRecords()
                          .Where(r => r is not INpcGetter && r.FormKey.ModKey == outputKey && r.EditorID != null))
             {
-                if (!rscByEid.TryGetValue(rec.EditorID!, out var src)) continue; // not from RS Children
-                var type = rec.Registration.GetterType;
-                if (src.Registration.GetterType != type) continue;
-                if (!freshCache.TryResolveContext(rec.FormKey, type, out var outCtx)) continue;
-                if (!rscCache.TryResolveContext(src.FormKey, type, out var srcCtx)) continue;
+                if (!rscByEid.TryGetValue(rec.EditorID!, out IMajorRecordGetter? src))
+                {
+                    continue; // not from RS Children
+                }
 
-                var outFlat = await RecordYaml.ToFlatAsync(outCtx!, Resolve);
-                var srcFlat = await RecordYaml.ToFlatAsync(srcCtx!, Resolve);
+                Type type = rec.Registration.GetterType;
+                if (src.Registration.GetterType != type)
+                {
+                    continue;
+                }
+
+                if (!freshCache.TryResolveContext(rec.FormKey, type, out IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? outCtx))
+                {
+                    continue;
+                }
+
+                if (!rscCache.TryResolveContext(src.FormKey, type, out IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>? srcCtx))
+                {
+                    continue;
+                }
+
+                Dictionary<string, string> outFlat = await RecordYaml.ToFlatAsync(outCtx!, Resolve);
+                Dictionary<string, string> srcFlat = await RecordYaml.ToFlatAsync(srcCtx!, Resolve);
                 comparedRecords++;
 
-                foreach (var key in outFlat.Keys.Union(srcFlat.Keys))
+                foreach (string? key in outFlat.Keys.Union(srcFlat.Keys))
                 {
-                    var outV = outFlat.GetValueOrDefault(key, "<absent>");
-                    var srcV = srcFlat.GetValueOrDefault(key, "<absent>");
+                    string outV = outFlat.GetValueOrDefault(key, "<absent>");
+                    string srcV = srcFlat.GetValueOrDefault(key, "<absent>");
                     if (outV != srcV)
+                    {
                         failures.Add($"[{rec.Registration.Name}] {rec.EditorID} .{key}: output='{outV}' source='{srcV}'");
+                    }
                 }
             }
 
             _output.WriteLine($"[{combo.FolderName}] merged-in oracle compared {comparedRecords} RS Children records; {failures.Count} mismatches.");
-            if (failures.Count > 0) _output.WriteLine(string.Join("\n", failures.Take(40)));
+            if (failures.Count > 0)
+            {
+                _output.WriteLine(string.Join("\n", failures.Take(40)));
+            }
+
             comparedRecords.Should().BeGreaterThan(0, "RS Children new records are merged in under MergeInDependencyRecords");
             failures.Should().BeEmpty("every merged-in RS Children record should be a faithful element-by-element copy of its source");
         }
         finally
         {
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { }
+            try { if (Directory.Exists(outDir)) { Directory.Delete(outDir, true); } } catch { }
         }
     }
 }

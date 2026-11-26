@@ -2,10 +2,9 @@ using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
-using NPC2.Gui.ViewModels;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -35,7 +34,7 @@ public class JsonHandlerTests
     [Fact]
     public void GetMyMutagenJSONSettings_HasIndentedFormattingAndReplaceCreation()
     {
-        var settings = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings settings = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
 
         settings.Formatting.Should().Be(Formatting.Indented);
         settings.ObjectCreationHandling.Should().Be(ObjectCreationHandling.Replace);
@@ -44,7 +43,7 @@ public class JsonHandlerTests
     [Fact]
     public void GetMyMutagenJSONSettings_RegistersStringEnumAndModSettingConverters()
     {
-        var settings = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings settings = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
 
         // The two converters the wrapper adds explicitly, on top of AddMutagenConverters().
         settings.Converters.Should().ContainSingle(c => c is StringEnumConverter);
@@ -54,7 +53,7 @@ public class JsonHandlerTests
     [Fact]
     public void GetMyMutagenJSONSettings_RegistersMutagenConverters_BeyondTheTwoExplicitOnes()
     {
-        var settings = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings settings = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
 
         // AddMutagenConverters() contributes the FormKey/ModKey (and friends) converters,
         // so the total must exceed the two converters the wrapper itself appends.
@@ -65,8 +64,8 @@ public class JsonHandlerTests
     [Fact]
     public void GetMyMutagenJSONSettings_ReturnsFreshInstanceEachCall()
     {
-        var a = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
-        var b = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings a = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings b = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
 
         // A fresh settings object (with its own converter collection) per call: callers may
         // hand the result to Newtonsoft, which mutates internal state, so sharing would be a bug.
@@ -79,8 +78,8 @@ public class JsonHandlerTests
     {
         // The settings are produced identically regardless of the closing type argument
         // (the method is static on an open generic, but does not depend on T).
-        var fromModSetting = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
-        var fromNpcToken = JSONhandler<NpcToken>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings fromModSetting = JSONhandler<ModSetting>.GetMyMutagenJSONSettings();
+        JsonSerializerSettings fromNpcToken = JSONhandler<NpcToken>.GetMyMutagenJSONSettings();
 
         fromModSetting.Converters.Count.Should().Be(fromNpcToken.Converters.Count);
         fromModSetting.Formatting.Should().Be(fromNpcToken.Formatting);
@@ -92,7 +91,7 @@ public class JsonHandlerTests
     [Fact]
     public void Serialize_ProducesIndentedJson()
     {
-        var json = JSONhandler<NpcToken>.Serialize(new NpcToken { CreationDate = "x" }, out var ok, out _);
+        string json = JSONhandler<NpcToken>.Serialize(new NpcToken { CreationDate = "x" }, out bool ok, out _);
         ok.Should().BeTrue();
         // Indented output contains newlines; a compact serializer would not.
         json.Should().Contain("\n");
@@ -109,7 +108,7 @@ public class JsonHandlerTests
                 [Npc1] = new() { ModName = "A", AppearancePlugin = ModA },
             },
         };
-        var json = JSONhandler<NpcToken>.Serialize(token, out var ok, out _);
+        string json = JSONhandler<NpcToken>.Serialize(token, out bool ok, out _);
         ok.Should().BeTrue();
 
         json.Should().Contain("000801:Skyrim.esm", "FormKey serializes to its hex:plugin colon form");
@@ -120,7 +119,7 @@ public class JsonHandlerTests
     public void Serialize_EnumWrittenAsName_NotInteger()
     {
         var setting = new ModSetting { ModRecordOverrideHandlingMode = RecordOverrideHandlingMode.IncludeAsNew };
-        var json = JSONhandler<ModSetting>.Serialize(setting, out var ok, out _);
+        string json = JSONhandler<ModSetting>.Serialize(setting, out bool ok, out _);
 
         ok.Should().BeTrue();
         json.Should().Contain("IncludeAsNew");
@@ -133,7 +132,7 @@ public class JsonHandlerTests
         // DefaultRecordInjectionToolTip / DefaultMergeInTooltip are [JsonIgnore] static members,
         // so their *static* property names must never appear as JSON keys. (The non-static
         // instance tooltips that hold their default text are still emitted.)
-        var json = JSONhandler<ModSetting>.Serialize(new ModSetting(), out var ok, out _);
+        string json = JSONhandler<ModSetting>.Serialize(new ModSetting(), out bool ok, out _);
 
         ok.Should().BeTrue();
         json.Should().NotContain("\"DefaultRecordInjectionToolTip\"");
@@ -149,7 +148,7 @@ public class JsonHandlerTests
         // which the wrapper reports as a failure with an explanatory message. (Uses NpcToken,
         // which has no value-converter; ModSetting's ModSettingConverter instead throws on a
         // null token and is covered as the malformed-input path below.)
-        var result = JSONhandler<NpcToken>.Deserialize("null", out var ok, out var ex);
+        NpcToken? result = JSONhandler<NpcToken>.Deserialize("null", out bool ok, out string? ex);
 
         result.Should().BeNull();
         ok.Should().BeFalse();
@@ -160,7 +159,7 @@ public class JsonHandlerTests
     public void Deserialize_LiteralNull_WithCanBeNull_IsSuccess()
     {
         // With canBeNull:true the null payload is accepted (no error message).
-        var result = JSONhandler<NpcToken>.Deserialize("null", out var ok, out var ex, canBeNull: true);
+        NpcToken? result = JSONhandler<NpcToken>.Deserialize("null", out bool ok, out string? ex, canBeNull: true);
 
         result.Should().BeNull();
         ok.Should().BeTrue();
@@ -171,7 +170,7 @@ public class JsonHandlerTests
     public void Deserialize_EmptyString_IsNullAndFailsWhenNotNullable()
     {
         // Newtonsoft treats an empty string as a null result rather than throwing.
-        var result = JSONhandler<ModSetting>.Deserialize("", out var ok, out var ex);
+        ModSetting? result = JSONhandler<ModSetting>.Deserialize("", out bool ok, out string? ex);
 
         result.Should().BeNull();
         ok.Should().BeFalse();
@@ -181,7 +180,7 @@ public class JsonHandlerTests
     [Fact]
     public void Deserialize_EmptyString_WithCanBeNull_IsSuccess()
     {
-        var result = JSONhandler<ModSetting>.Deserialize("", out var ok, out var ex, canBeNull: true);
+        ModSetting? result = JSONhandler<ModSetting>.Deserialize("", out bool ok, out string? ex, canBeNull: true);
 
         result.Should().BeNull();
         ok.Should().BeTrue();
@@ -193,7 +192,7 @@ public class JsonHandlerTests
     {
         // A syntactically broken payload throws inside Newtonsoft; the wrapper catches it,
         // sets success=false and surfaces the exception stack string (never throws to caller).
-        var result = JSONhandler<ModSetting>.Deserialize("{ this is not json", out var ok, out var ex);
+        ModSetting? result = JSONhandler<ModSetting>.Deserialize("{ this is not json", out bool ok, out string? ex);
 
         result.Should().BeNull();
         ok.Should().BeFalse();
@@ -211,7 +210,7 @@ public class JsonHandlerTests
           "ProcessedNpcs": { "not-a-valid-formkey": { "ModName": "x" } }
         }
         """;
-        var result = JSONhandler<NpcToken>.Deserialize(bad, out var ok, out var ex);
+        NpcToken? result = JSONhandler<NpcToken>.Deserialize(bad, out bool ok, out string? ex);
 
         result.Should().BeNull();
         ok.Should().BeFalse();
@@ -221,10 +220,10 @@ public class JsonHandlerTests
     [Fact]
     public void Deserialize_ValidPayload_SetsSuccessAndEmptyException()
     {
-        var json = JSONhandler<NpcToken>.Serialize(
+        string json = JSONhandler<NpcToken>.Serialize(
             new NpcToken { CreationDate = "2026-06-26" }, out _, out _);
 
-        var clone = JSONhandler<NpcToken>.Deserialize(json, out var ok, out var ex);
+        NpcToken? clone = JSONhandler<NpcToken>.Deserialize(json, out bool ok, out string? ex);
 
         ok.Should().BeTrue();
         ex.Should().BeEmpty();
@@ -239,7 +238,7 @@ public class JsonHandlerTests
     {
         // ObjectCreationHandling.Replace replaces the default-constructed collections with
         // the (empty) deserialized ones; they must remain non-null empties, never null.
-        var clone = JSONhandler<ModSetting>.CloneViaJSON(new ModSetting());
+        ModSetting? clone = JSONhandler<ModSetting>.CloneViaJSON(new ModSetting());
 
         clone.Should().NotBeNull();
         clone!.CorrespondingModKeys.Should().NotBeNull().And.BeEmpty();
@@ -262,7 +261,7 @@ public class JsonHandlerTests
                 [Npc3] = new() { ModName = "C", AppearancePlugin = ModC },
             },
         };
-        var clone = JSONhandler<NpcToken>.CloneViaJSON(token);
+        NpcToken? clone = JSONhandler<NpcToken>.CloneViaJSON(token);
 
         clone.Should().NotBeNull();
         // FormKey dictionary keys round-trip as real FormKeys (deep value equality, not string).
@@ -285,7 +284,7 @@ public class JsonHandlerTests
                     [Npc1] = (NpcIssueType.Template, "msg", Npc2),
                 },
         };
-        var clone = JSONhandler<ModSetting>.CloneViaJSON(original);
+        ModSetting? clone = JSONhandler<ModSetting>.CloneViaJSON(original);
 
         clone.Should().NotBeNull();
         clone.Should().NotBeSameAs(original);
@@ -307,14 +306,14 @@ public class JsonHandlerTests
     public void CloneViaJSON_NullInput_WithoutCanBeNull_ReturnsNull()
     {
         // Serialize(null) -> "null"; Deserialize("null") with canBeNull=false yields default(T).
-        var clone = JSONhandler<NpcToken>.CloneViaJSON(null!);
+        NpcToken? clone = JSONhandler<NpcToken>.CloneViaJSON(null!);
         clone.Should().BeNull();
     }
 
     [Fact]
     public void CloneViaJSON_NullInput_WithCanBeNull_ReturnsNull()
     {
-        var clone = JSONhandler<NpcToken>.CloneViaJSON(null!, canBeNull: true);
+        NpcToken? clone = JSONhandler<NpcToken>.CloneViaJSON(null!, canBeNull: true);
         clone.Should().BeNull();
     }
 
@@ -324,7 +323,7 @@ public class JsonHandlerTests
     public void SaveAndLoad_RoundTripsEqualGraph()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("token.json");
+        string path = tmp.Combine("token.json");
 
         var token = new NpcToken
         {
@@ -336,11 +335,11 @@ public class JsonHandlerTests
             },
         };
 
-        JSONhandler<NpcToken>.SaveJSONFile(token, path, out var saveOk, out var saveErr);
+        JSONhandler<NpcToken>.SaveJSONFile(token, path, out bool saveOk, out string? saveErr);
         saveOk.Should().BeTrue("save should succeed: {0}", saveErr);
         System.IO.File.Exists(path).Should().BeTrue();
 
-        var loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out var loadOk, out var loadErr);
+        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool loadOk, out string? loadErr);
         loadOk.Should().BeTrue("load should succeed: {0}", loadErr);
         loaded.Should().NotBeNull();
         loaded!.CreationDate.Should().Be("2026-06-26");
@@ -354,16 +353,16 @@ public class JsonHandlerTests
     {
         using var tmp = new TempDir();
         // Nested path whose parent directories do not yet exist.
-        var path = System.IO.Path.Combine(tmp.Path, "a", "b", "c", "settings.json");
+        string path = System.IO.Path.Combine(tmp.Path, "a", "b", "c", "settings.json");
         System.IO.Directory.Exists(System.IO.Path.GetDirectoryName(path)!).Should().BeFalse();
 
         JSONhandler<ModSetting>.SaveJSONFile(
-            new ModSetting { DisplayName = "Deep" }, path, out var ok, out var err);
+            new ModSetting { DisplayName = "Deep" }, path, out bool ok, out string? err);
 
         ok.Should().BeTrue("save should create parent dirs: {0}", err);
         System.IO.File.Exists(path).Should().BeTrue();
 
-        var loaded = JSONhandler<ModSetting>.LoadJSONFile(path, out var loadOk, out _);
+        ModSetting? loaded = JSONhandler<ModSetting>.LoadJSONFile(path, out bool loadOk, out _);
         loadOk.Should().BeTrue();
         loaded!.DisplayName.Should().Be("Deep");
     }
@@ -372,15 +371,15 @@ public class JsonHandlerTests
     public void SaveJSONFile_KeepBackup_PreservesPreviousVersionAndLeavesNoTemp()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("Settings.json");
+        string path = tmp.Combine("Settings.json");
 
-        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "First" }, path, out var ok1, out _, keepBackup: true);
-        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "Second" }, path, out var ok2, out _, keepBackup: true);
+        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "First" }, path, out bool ok1, out _, keepBackup: true);
+        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "Second" }, path, out bool ok2, out _, keepBackup: true);
         ok1.Should().BeTrue();
         ok2.Should().BeTrue();
 
         JSONhandler<ModSetting>.LoadJSONFile(path, out _, out _)!.DisplayName.Should().Be("Second");
-        JSONhandler<ModSetting>.LoadJSONFile(path + ".bak", out var bakOk, out _)!.DisplayName.Should().Be("First");
+        JSONhandler<ModSetting>.LoadJSONFile(path + ".bak", out bool bakOk, out _)!.DisplayName.Should().Be("First");
         bakOk.Should().BeTrue();
         System.IO.File.Exists(path + ".tmp").Should().BeFalse("the temp file is swapped in, not left behind");
     }
@@ -389,10 +388,10 @@ public class JsonHandlerTests
     public void SaveJSONFile_WithoutKeepBackup_WritesNoBackup()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("plain.json");
+        string path = tmp.Combine("plain.json");
 
         JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "A" }, path, out _, out _);
-        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "B" }, path, out var ok, out _);
+        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting { DisplayName = "B" }, path, out bool ok, out _);
 
         ok.Should().BeTrue();
         System.IO.File.Exists(path + ".bak").Should().BeFalse();
@@ -405,7 +404,7 @@ public class JsonHandlerTests
         // A failed save must never leave a truncated target behind (the power-cut failure:
         // File.WriteAllText truncates first, then writes).
         using var tmp = new TempDir();
-        var path = tmp.Combine("locked.json");
+        string path = tmp.Combine("locked.json");
         System.IO.File.WriteAllText(path, "original");
 
         using (new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None))
@@ -421,13 +420,13 @@ public class JsonHandlerTests
     public void SaveJSONFile_WritesIndentedContent()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("indented.json");
+        string path = tmp.Combine("indented.json");
 
         JSONhandler<NpcToken>.SaveJSONFile(
-            new NpcToken { CreationDate = "x" }, path, out var ok, out _);
+            new NpcToken { CreationDate = "x" }, path, out bool ok, out _);
         ok.Should().BeTrue();
 
-        var text = System.IO.File.ReadAllText(path);
+        string text = System.IO.File.ReadAllText(path);
         text.Should().Contain("\n", "the file is persisted with indented formatting");
     }
 
@@ -435,10 +434,10 @@ public class JsonHandlerTests
     public void LoadJSONFile_MissingFile_FailsWithDescriptiveMessage()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("does-not-exist.json"); // Combine creates parents only, not the file.
+        string path = tmp.Combine("does-not-exist.json"); // Combine creates parents only, not the file.
         System.IO.File.Exists(path).Should().BeFalse();
 
-        var loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out var ok, out var ex);
+        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string? ex);
 
         loaded.Should().BeNull();
         ok.Should().BeFalse();
@@ -450,9 +449,9 @@ public class JsonHandlerTests
     public void LoadJSONFile_FileWithMalformedJson_FailsWithException()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("broken.json", "{ not valid json ]");
+        string path = tmp.WriteText("broken.json", "{ not valid json ]");
 
-        var loaded = JSONhandler<ModSetting>.LoadJSONFile(path, out var ok, out var ex);
+        ModSetting? loaded = JSONhandler<ModSetting>.LoadJSONFile(path, out bool ok, out string? ex);
 
         loaded.Should().BeNull();
         ok.Should().BeFalse();
@@ -464,9 +463,9 @@ public class JsonHandlerTests
     public void LoadJSONFile_FileContainingLiteralNull_FailsWhenNotNullable()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("null.json", "null");
+        string path = tmp.WriteText("null.json", "null");
 
-        var loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out var ok, out var ex);
+        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string? ex);
 
         loaded.Should().BeNull();
         ok.Should().BeFalse();
@@ -477,9 +476,9 @@ public class JsonHandlerTests
     public void LoadJSONFile_FileContainingLiteralNull_SucceedsWhenNullable()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("null.json", "null");
+        string path = tmp.WriteText("null.json", "null");
 
-        var loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out var ok, out var ex, canBeNull: true);
+        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string? ex, canBeNull: true);
 
         loaded.Should().BeNull();
         ok.Should().BeTrue();
@@ -498,7 +497,7 @@ public class JsonHandlerTests
 
         act.Should().NotThrow();
 
-        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting(), invalidPath, out var ok, out var ex);
+        JSONhandler<ModSetting>.SaveJSONFile(new ModSetting(), invalidPath, out bool ok, out string? ex);
         ok.Should().BeFalse();
         ex.Should().NotBeNullOrWhiteSpace();
     }
@@ -507,7 +506,7 @@ public class JsonHandlerTests
     public void SaveThenLoad_ModSetting_PreservesEnumAndKeyedCollections()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("modsetting.json");
+        string path = tmp.Combine("modsetting.json");
 
         var setting = new ModSetting
         {
@@ -522,10 +521,10 @@ public class JsonHandlerTests
             },
         };
 
-        JSONhandler<ModSetting>.SaveJSONFile(setting, path, out var saveOk, out _);
+        JSONhandler<ModSetting>.SaveJSONFile(setting, path, out bool saveOk, out _);
         saveOk.Should().BeTrue();
 
-        var loaded = JSONhandler<ModSetting>.LoadJSONFile(path, out var loadOk, out _);
+        ModSetting? loaded = JSONhandler<ModSetting>.LoadJSONFile(path, out bool loadOk, out _);
         loadOk.Should().BeTrue();
         loaded!.DisplayName.Should().Be("Full");
         loaded.CorrespondingModKeys.Should().Equal(ModA, ModB);

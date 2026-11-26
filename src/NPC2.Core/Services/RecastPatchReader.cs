@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO;
 using Mutagen.Bethesda.Plugins;
 using Tomlyn;
 using Tomlyn.Model;
@@ -69,8 +68,11 @@ public static class RecastPatchReader
     /// </summary>
     public static List<string> EnumeratePatchFiles(string dataOrModRoot)
     {
-        var dir = GetPatchesDir(dataOrModRoot);
-        if (!Directory.Exists(dir)) return new List<string>();
+        string dir = GetPatchesDir(dataOrModRoot);
+        if (!Directory.Exists(dir))
+        {
+            return new List<string>();
+        }
 
         var files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
             .Where(f => string.Equals(Path.GetExtension(f), ".toml", StringComparison.OrdinalIgnoreCase))
@@ -109,13 +111,13 @@ public static class RecastPatchReader
             return new RecastPatchFile { Path = path, IsLoaded = false, Errors = errors };
         }
 
-        if (!root.TryGetValue("manifest", out var manifestNode) || manifestNode is not TomlTable manifest)
+        if (!root.TryGetValue("manifest", out object? manifestNode) || manifestNode is not TomlTable manifest)
         {
             errors.Add($"{path}: missing or invalid [manifest] table");
             return new RecastPatchFile { Path = path, IsLoaded = false, Errors = errors };
         }
 
-        long apiVersion = manifest.TryGetValue("api_version", out var apiNode) && apiNode is long a ? a : 0;
+        long apiVersion = manifest.TryGetValue("api_version", out object? apiNode) && apiNode is long a ? a : 0;
         if (apiVersion != SupportedApiVersion)
         {
             errors.Add(apiVersion == 0
@@ -125,12 +127,12 @@ public static class RecastPatchReader
         }
 
         int priority = 0;
-        if (manifest.TryGetValue("priority", out var priorityNode) && priorityNode is long p)
+        if (manifest.TryGetValue("priority", out object? priorityNode) && priorityNode is long p)
         {
             priority = (int)Math.Clamp(p, int.MinValue, int.MaxValue);
         }
 
-        string? name = manifest.TryGetValue("name", out var nameNode) ? nameNode as string : null;
+        string? name = manifest.TryGetValue("name", out object? nameNode) ? nameNode as string : null;
 
         var faces = new List<RecastFaceEntry>();
         ReadRecasts(root, path, faces, errors);
@@ -155,7 +157,11 @@ public static class RecastPatchReader
     /// </summary>
     public static bool Outranks(RecastPatchFile challenger, RecastPatchFile incumbent)
     {
-        if (challenger.Priority != incumbent.Priority) return challenger.Priority > incumbent.Priority;
+        if (challenger.Priority != incumbent.Priority)
+        {
+            return challenger.Priority > incumbent.Priority;
+        }
+
         return string.CompareOrdinal(challenger.FileName, incumbent.FileName) > 0;
     }
 
@@ -167,24 +173,32 @@ public static class RecastPatchReader
     public static IEnumerable<FormKey> Resolve(RecastSelector selector,
         IReadOnlyDictionary<string, HashSet<FormKey>> editorIdMap)
     {
-        if (selector.FormKey is { } fk) return new[] { fk };
-        return editorIdMap.TryGetValue(selector.EditorId!, out var keys) ? keys : Enumerable.Empty<FormKey>();
+        if (selector.FormKey is { } fk)
+        {
+            return new[] { fk };
+        }
+
+        return editorIdMap.TryGetValue(selector.EditorId!, out HashSet<FormKey>? keys) ? keys : Enumerable.Empty<FormKey>();
     }
 
     // ── Sections ──────────────────────────────────────────────────────────────
 
     private static void ReadNpcs(TomlTable root, string path, List<RecastFaceEntry> faces, List<string> errors)
     {
-        if (!root.TryGetValue("npcs", out var node)) return;
+        if (!root.TryGetValue("npcs", out object? node))
+        {
+            return;
+        }
+
         if (node is not TomlTableArray blocks)
         {
             errors.Add($"{path}: [[npcs]] must be an array of tables");
             return;
         }
 
-        foreach (var block in blocks)
+        foreach (TomlTable block in blocks)
         {
-            if (!TryParseSelector(Get(block, "target"), "target ([[npcs]])", out var target, out var error))
+            if (!TryParseSelector(Get(block, "target"), "target ([[npcs]])", out RecastSelector target, out string? error))
             {
                 errors.Add($"{path}: {error}");
                 continue;
@@ -197,9 +211,12 @@ public static class RecastPatchReader
                 errors.Add($"{path}: [[npcs]] uses both \"face\" and \"source\"; choose one");
                 continue;
             }
-            if (!hasFace && !hasSource) continue; // a body/sex/voice/name/overlays-only block
+            if (!hasFace && !hasSource)
+            {
+                continue; // a body/sex/voice/name/overlays-only block
+            }
 
-            if (!TryParseSelector(Get(block, hasFace ? "face" : "source"), "face ([[npcs]])", out var source, out error))
+            if (!TryParseSelector(Get(block, hasFace ? "face" : "source"), "face ([[npcs]])", out RecastSelector source, out error))
             {
                 errors.Add($"{path}: {error}");
                 continue;
@@ -211,17 +228,21 @@ public static class RecastPatchReader
 
     private static void ReadRecasts(TomlTable root, string path, List<RecastFaceEntry> faces, List<string> errors)
     {
-        if (!root.TryGetValue("recasts", out var node)) return;
+        if (!root.TryGetValue("recasts", out object? node))
+        {
+            return;
+        }
+
         if (node is not TomlTableArray entries)
         {
             errors.Add($"{path}: [[recasts]] must be an array of tables");
             return;
         }
 
-        foreach (var entry in entries)
+        foreach (TomlTable entry in entries)
         {
-            if (!TryParseSelector(Get(entry, "target"), "target", out var target, out var error) ||
-                !TryParseSelector(Get(entry, "source"), "source", out var source, out error))
+            if (!TryParseSelector(Get(entry, "target"), "target", out RecastSelector target, out string? error) ||
+                !TryParseSelector(Get(entry, "source"), "source", out RecastSelector source, out error))
             {
                 errors.Add($"{path}: {error}");
                 continue;
@@ -233,17 +254,21 @@ public static class RecastPatchReader
 
     private static void ReadReplacements(TomlTable root, string path, List<RecastFaceEntry> faces, List<string> errors)
     {
-        if (!root.TryGetValue("replacements", out var node)) return;
+        if (!root.TryGetValue("replacements", out object? node))
+        {
+            return;
+        }
+
         if (node is not TomlTable map)
         {
             errors.Add($"{path}: [replacements] must be a table (target = source pairs)");
             return;
         }
 
-        foreach (var (key, value) in map)
+        foreach ((string? key, object? value) in map)
         {
-            if (!TryParseSelectorString(key, "target (replacements key)", out var target, out var error) ||
-                !TryParseSelector(value, "source (replacements value)", out var source, out error))
+            if (!TryParseSelectorString(key, "target (replacements key)", out RecastSelector target, out string? error) ||
+                !TryParseSelector(value, "source (replacements value)", out RecastSelector source, out error))
             {
                 errors.Add($"{path}: {error}");
                 continue;
@@ -253,7 +278,7 @@ public static class RecastPatchReader
         }
     }
 
-    private static object? Get(TomlTable table, string key) => table.TryGetValue(key, out var value) ? value : null;
+    private static object? Get(TomlTable table, string key) => table.TryGetValue(key, out object? value) ? value : null;
 
     // ── Selectors ─────────────────────────────────────────────────────────────
 
@@ -270,8 +295,8 @@ public static class RecastPatchReader
             case string s:
                 return TryParseSelectorString(s, which, out selector, out error);
             case TomlTable table:
-                bool hasFormId = table.TryGetValue("form_id", out var formIdNode);
-                bool hasEditorId = table.TryGetValue("editor_id", out var editorIdNode);
+                bool hasFormId = table.TryGetValue("form_id", out object? formIdNode);
+                bool hasEditorId = table.TryGetValue("editor_id", out object? editorIdNode);
                 if (hasFormId == hasEditorId)
                 {
                     error = hasFormId
@@ -286,7 +311,7 @@ public static class RecastPatchReader
                         error = $"{which} selector's form_id is not a string";
                         return false;
                     }
-                    if (!TryParseFormId(formIdText, out var fk))
+                    if (!TryParseFormId(formIdText, out FormKey fk))
                     {
                         error = $"form_id must be of the form \"0x<hex>~<plugin>\", got \"{formIdText}\"";
                         return false;
@@ -324,7 +349,7 @@ public static class RecastPatchReader
 
         if (LooksLikeFormId(raw))
         {
-            if (!TryParseFormId(raw, out var fk))
+            if (!TryParseFormId(raw, out FormKey fk))
             {
                 error = $"{which} selector \"{raw}\" is not a valid FormID selector";
                 return false;
@@ -347,12 +372,23 @@ public static class RecastPatchReader
 
     private static bool LooksLikeFormId(string raw)
     {
-        if (raw.Length < 4 || raw[0] != '0' || (raw[1] != 'x' && raw[1] != 'X')) return false;
+        if (raw.Length < 4 || raw[0] != '0' || (raw[1] != 'x' && raw[1] != 'X'))
+        {
+            return false;
+        }
+
         int tilde = raw.IndexOf('~');
-        if (tilde <= 2 || tilde >= raw.Length - 1) return false;
+        if (tilde <= 2 || tilde >= raw.Length - 1)
+        {
+            return false;
+        }
+
         for (int i = 2; i < tilde; i++)
         {
-            if (!Uri.IsHexDigit(raw[i])) return false;
+            if (!Uri.IsHexDigit(raw[i]))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -365,16 +401,34 @@ public static class RecastPatchReader
     {
         formKey = FormKey.Null;
         int tilde = raw.IndexOf('~');
-        if (tilde <= 0 || tilde == raw.Length - 1) return false;
+        if (tilde <= 0 || tilde == raw.Length - 1)
+        {
+            return false;
+        }
 
-        var hex = raw.AsSpan(0, tilde);
-        if (hex.Length > 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X')) hex = hex[2..];
-        if (hex.Length == 0 || hex.Length > 8) return false;
-        if (!uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint id)) return false;
+        ReadOnlySpan<char> hex = raw.AsSpan(0, tilde);
+        if (hex.Length > 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X'))
+        {
+            hex = hex[2..];
+        }
+
+        if (hex.Length == 0 || hex.Length > 8)
+        {
+            return false;
+        }
+
+        if (!uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint id))
+        {
+            return false;
+        }
 
         id = (id & 0xFF000000u) == 0xFE000000u ? id & 0x00000FFFu : id & 0x00FFFFFFu;
 
-        if (!ModKey.TryFromFileName(raw[(tilde + 1)..], out var modKey)) return false;
+        if (!ModKey.TryFromFileName(raw[(tilde + 1)..], out ModKey modKey))
+        {
+            return false;
+        }
+
         formKey = new FormKey(modKey, id);
         return true;
     }

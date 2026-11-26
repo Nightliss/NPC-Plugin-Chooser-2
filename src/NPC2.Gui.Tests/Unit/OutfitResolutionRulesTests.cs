@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -32,7 +30,7 @@ public class OutfitResolutionRulesTests
 
     private static ArmorAddon Arma(SkyrimMod mod, Model? male, Model? female)
     {
-        var arma = mod.ArmorAddons.AddNew();
+        ArmorAddon arma = mod.ArmorAddons.AddNew();
         arma.WorldModel = new GenderedItem<Model?>(male, female);
         return arma;
     }
@@ -53,7 +51,7 @@ public class OutfitResolutionRulesTests
     {
         // StormCloakBootsAA: MOD2 = Armor\StormCloaks\BootsM_1.nif, no MOD3.
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
-        var boots = Arma(mod, new Model { File = @"Armor\StormCloaks\BootsM_1.nif" }, female: null);
+        ArmorAddon boots = Arma(mod, new Model { File = @"Armor\StormCloaks\BootsM_1.nif" }, female: null);
 
         NpcMeshResolver.GetWorldModelPath(boots, NpcGender.Female)
             .Should().Be(@"meshes\Armor\StormCloaks\BootsM_1.nif");
@@ -65,7 +63,7 @@ public class OutfitResolutionRulesTests
     public void FemaleActor_FallsBackToMale_WhenTheFemaleModelHasNoFile()
     {
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
-        var arma = Arma(mod, new Model { File = @"Armor\M\Boots.nif" }, new Model());
+        ArmorAddon arma = Arma(mod, new Model { File = @"Armor\M\Boots.nif" }, new Model());
 
         NpcMeshResolver.GetWorldModelPath(arma, NpcGender.Female).Should().Be(@"meshes\Armor\M\Boots.nif");
     }
@@ -75,10 +73,10 @@ public class OutfitResolutionRulesTests
     {
         // MODS belongs to MOD2: a female actor drawing the male model takes the male variants.
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
-        var male = ModelWithVariant(@"Armor\M\Boots.nif", "BootsM");
-        var arma = Arma(mod, male, female: null);
+        Model male = ModelWithVariant(@"Armor\M\Boots.nif", "BootsM");
+        ArmorAddon arma = Arma(mod, male, female: null);
 
-        var selected = NpcMeshResolver.SelectWorldModel(arma, NpcGender.Female);
+        IModelGetter? selected = NpcMeshResolver.SelectWorldModel(arma, NpcGender.Female);
 
         selected.Should().BeSameAs(male);
         selected!.AlternateTextures!.Select(a => a.Name).Should().Equal("BootsM");
@@ -88,9 +86,9 @@ public class OutfitResolutionRulesTests
     public void BothModelsPresent_EachSexDrawsItsOwn()
     {
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
-        var male = ModelWithVariant(@"Armor\M\Cuirass.nif", "CuirassM");
-        var female = ModelWithVariant(@"Armor\F\Cuirass.nif", "CuirassF");
-        var arma = Arma(mod, male, female);
+        Model male = ModelWithVariant(@"Armor\M\Cuirass.nif", "CuirassM");
+        Model female = ModelWithVariant(@"Armor\F\Cuirass.nif", "CuirassF");
+        ArmorAddon arma = Arma(mod, male, female);
 
         NpcMeshResolver.SelectWorldModel(arma, NpcGender.Female).Should().BeSameAs(female);
         NpcMeshResolver.SelectWorldModel(arma, NpcGender.Male).Should().BeSameAs(male);
@@ -100,7 +98,7 @@ public class OutfitResolutionRulesTests
     public void MaleActor_NeverFallsBackToTheFemaleModel()
     {
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
-        var arma = Arma(mod, male: null, new Model { File = @"Armor\F\Dress.nif" });
+        ArmorAddon arma = Arma(mod, male: null, new Model { File = @"Armor\F\Dress.nif" });
 
         NpcMeshResolver.GetWorldModelPath(arma, NpcGender.Male).Should().BeNull();
         NpcMeshResolver.GetWorldModelPath(arma, NpcGender.Female).Should().Be(@"meshes\Armor\F\Dress.nif");
@@ -116,7 +114,7 @@ public class OutfitResolutionRulesTests
     {
         // OutfitListSoldierImperial: light set once, studded set twice, all level 1 —
         // the game picks studded two times in three.
-        var order = NpcMeshResolver.OrderPlainListEntries(new List<(FormKey, short)>
+        List<int> order = NpcMeshResolver.OrderPlainListEntries(new List<(FormKey, short)>
         {
             (Light, 1), (Studded, 1), (Studded, 1),
         });
@@ -165,7 +163,7 @@ public class OutfitResolutionRulesTests
             (Head | Hair | Circlet | Ears, false), // full helmet
         };
 
-        var kept = NpcMeshResolver.SelectOutfitArmorsBySlot(candidates, out var dropped);
+        List<int> kept = NpcMeshResolver.SelectOutfitArmorsBySlot(candidates, out List<(int Dropped, int Winner)>? dropped);
 
         kept.Should().Equal(0, 1, 3);
         dropped.Should().Equal((2, 3));
@@ -174,8 +172,8 @@ public class OutfitResolutionRulesTests
     [Fact]
     public void SlotConflict_AmongEquals_TheEarlierArmorWins()
     {
-        var kept = NpcMeshResolver.SelectOutfitArmorsBySlot(
-            new List<(int, bool)> { (Hair, false), (Head | Hair, false), (Body, false) }, out var dropped);
+        List<int> kept = NpcMeshResolver.SelectOutfitArmorsBySlot(
+            new List<(int, bool)> { (Hair, false), (Head | Hair, false), (Body, false) }, out List<(int Dropped, int Winner)>? dropped);
 
         kept.Should().Equal(0, 2);
         dropped.Should().Equal((1, 0));
@@ -189,7 +187,7 @@ public class OutfitResolutionRulesTests
             (Hair, true), (Head | Hair, true), (Head, false), (Body | Feet, true), (Feet, false), (0, true),
         };
 
-        var kept = NpcMeshResolver.SelectOutfitArmorsBySlot(candidates, out _);
+        List<int> kept = NpcMeshResolver.SelectOutfitArmorsBySlot(candidates, out _);
 
         kept.Should().BeInAscendingOrder();
         int occupied = 0;

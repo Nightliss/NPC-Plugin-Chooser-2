@@ -3,8 +3,8 @@ using System.Text;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -57,7 +57,7 @@ public class FaceFinderClientStaticTests
     /// </summary>
     private static FaceFinderClient MakeClient(Settings settings, string cwd)
     {
-        var previous = Directory.GetCurrentDirectory();
+        string previous = Directory.GetCurrentDirectory();
         Directory.SetCurrentDirectory(cwd);
         try
         {
@@ -82,8 +82,8 @@ public class FaceFinderClientStaticTests
     public void GetAPIKey_IsDeterministicAcrossCalls()
     {
         // Pure function of static byte arrays + XOR key; every call must agree.
-        var a = CallGetApiKey();
-        var b = CallGetApiKey();
+        string a = CallGetApiKey();
+        string b = CallGetApiKey();
         b.Should().Be(a);
     }
 
@@ -92,7 +92,7 @@ public class FaceFinderClientStaticTests
     {
         // The decoder XORs each obfuscated byte 1:1, then UTF8-decodes. Because the payload is
         // pure ASCII, the decoded char count equals the obfuscated byte count.
-        var obfuscated = Reflect.GetField<byte[]>(
+        byte[] obfuscated = Reflect.GetField<byte[]>(
             Reflect.Uninitialized<FaceFinderClient>(), "_obfuscatedBytes");
         CallGetApiKey().Length.Should().Be(obfuscated.Length);
     }
@@ -100,7 +100,7 @@ public class FaceFinderClientStaticTests
     [Fact]
     public void GetAPIKey_IsPureAscii()
     {
-        var key = CallGetApiKey();
+        string key = CallGetApiKey();
         key.All(c => c <= '\x7F').Should().BeTrue("the API key is an ASCII token");
         // No control characters / whitespace padding in a header value.
         key.Should().NotContain("\0");
@@ -112,13 +112,15 @@ public class FaceFinderClientStaticTests
     {
         // Independently reproduce the decode (XOR every byte with the static key, then UTF8)
         // to pin the exact algorithm, not just "some non-empty string".
-        var uninit = Reflect.Uninitialized<FaceFinderClient>();
-        var obfuscated = Reflect.GetField<byte[]>(uninit, "_obfuscatedBytes");
-        var xorKey = Reflect.GetField<byte>(uninit, "_xorKey");
+        FaceFinderClient uninit = Reflect.Uninitialized<FaceFinderClient>();
+        byte[] obfuscated = Reflect.GetField<byte[]>(uninit, "_obfuscatedBytes");
+        byte xorKey = Reflect.GetField<byte>(uninit, "_xorKey");
 
-        var decoded = new byte[obfuscated.Length];
+        byte[] decoded = new byte[obfuscated.Length];
         for (int i = 0; i < obfuscated.Length; i++)
+        {
             decoded[i] = (byte)(obfuscated[i] ^ xorKey);
+        }
 
         CallGetApiKey().Should().Be(Encoding.UTF8.GetString(decoded));
     }
@@ -150,8 +152,8 @@ public class FaceFinderClientStaticTests
         };
         original.Source.Should().Be("FaceFinder"); // unchanged default
 
-        var json = JsonConvert.SerializeObject(original);
-        var restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json)!;
+        string json = JsonConvert.SerializeObject(original);
+        FaceFinderClient.FaceFinderMetadata restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json)!;
 
         restored.Source.Should().Be("FaceFinder");
         restored.UpdatedAt.Should().Be(ts);
@@ -164,7 +166,7 @@ public class FaceFinderClientStaticTests
         // A sidecar that predates / omits the Source field must deserialize to the default,
         // because IsCacheStaleAsync gates on Source == "FaceFinder".
         const string json = "{ \"UpdatedAt\": \"2023-01-02T03:04:05Z\" }";
-        var restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json)!;
+        FaceFinderClient.FaceFinderMetadata restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json)!;
 
         restored.Source.Should().Be("FaceFinder");
         restored.ExternalUrl.Should().BeNull();
@@ -174,7 +176,7 @@ public class FaceFinderClientStaticTests
     public void FaceFinderMetadata_ExplicitNonFaceFinderSource_IsPreserved()
     {
         const string json = "{ \"Source\": \"ManualImport\", \"UpdatedAt\": \"2023-01-02T03:04:05Z\" }";
-        var restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json)!;
+        FaceFinderClient.FaceFinderMetadata restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json)!;
 
         restored.Source.Should().Be("ManualImport");
     }
@@ -183,7 +185,7 @@ public class FaceFinderClientStaticTests
     public void FaceFinderMetadata_NullExternalUrl_RoundTrips()
     {
         var meta = new FaceFinderClient.FaceFinderMetadata { UpdatedAt = DateTime.UnixEpoch };
-        var restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(
+        FaceFinderClient.FaceFinderMetadata restored = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(
             JsonConvert.SerializeObject(meta))!;
 
         restored.ExternalUrl.Should().BeNull();
@@ -197,9 +199,9 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = Path.Combine(tmp.Path, "cache", "Whiterun", "Lydia.png");
+        string imagePath = Path.Combine(tmp.Path, "cache", "Whiterun", "Lydia.png");
         Directory.CreateDirectory(Path.GetDirectoryName(imagePath)!);
         var result = new FaceFinderResult
         {
@@ -210,7 +212,7 @@ public class FaceFinderClientStaticTests
 
         await client.WriteMetadataAsync(imagePath, result);
 
-        var sidecar = imagePath + FaceFinderClient.MetadataFileExtension;
+        string sidecar = imagePath + FaceFinderClient.MetadataFileExtension;
         File.Exists(sidecar).Should().BeTrue();
     }
 
@@ -219,9 +221,9 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = tmp.WriteText("portrait.png", "fake");
+        string imagePath = tmp.WriteText("portrait.png", "fake");
         var result = new FaceFinderResult
         {
             ImageUrl = "https://npcfacefinder.com/i/x.png",
@@ -238,9 +240,9 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = tmp.WriteText("face.png", "fake");
+        string imagePath = tmp.WriteText("face.png", "fake");
         var ts = new DateTime(2022, 11, 12, 13, 14, 15, DateTimeKind.Utc);
         var result = new FaceFinderResult
         {
@@ -250,7 +252,7 @@ public class FaceFinderClientStaticTests
         };
 
         await client.WriteMetadataAsync(imagePath, result);
-        var readBack = await client.ReadMetadataAsync(imagePath);
+        FaceFinderClient.FaceFinderMetadata? readBack = await client.ReadMetadataAsync(imagePath);
 
         readBack.Should().NotBeNull();
         readBack!.Source.Should().Be("FaceFinder"); // writer never sets it -> serialized default
@@ -263,9 +265,9 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = tmp.WriteText("face2.png", "fake");
+        string imagePath = tmp.WriteText("face2.png", "fake");
         var result = new FaceFinderResult
         {
             ImageUrl = "https://npcfacefinder.com/i/face2.png",
@@ -274,7 +276,7 @@ public class FaceFinderClientStaticTests
         };
 
         await client.WriteMetadataAsync(imagePath, result);
-        var readBack = await client.ReadMetadataAsync(imagePath);
+        FaceFinderClient.FaceFinderMetadata? readBack = await client.ReadMetadataAsync(imagePath);
 
         readBack.Should().NotBeNull();
         readBack!.ExternalUrl.Should().BeNull();
@@ -286,9 +288,9 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = Path.Combine(tmp.Path, "never-written.png");
+        string imagePath = Path.Combine(tmp.Path, "never-written.png");
         (await client.ReadMetadataAsync(imagePath)).Should().BeNull();
     }
 
@@ -297,9 +299,9 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = Path.Combine(tmp.Path, "broken.png");
+        string imagePath = Path.Combine(tmp.Path, "broken.png");
         File.WriteAllText(imagePath + FaceFinderClient.MetadataFileExtension, "{ this is not json");
 
         // Deserialization throws internally; the method swallows it and returns null.
@@ -311,14 +313,14 @@ public class FaceFinderClientStaticTests
     {
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = Path.Combine(tmp.Path, "manual.png");
+        string imagePath = Path.Combine(tmp.Path, "manual.png");
         File.WriteAllText(imagePath + FaceFinderClient.MetadataFileExtension,
             "{ \"Source\": \"FaceFinder\", \"UpdatedAt\": \"2020-05-06T07:08:09Z\", " +
             "\"ExternalUrl\": \"https://nexus.example/mods/3\" }");
 
-        var meta = await client.ReadMetadataAsync(imagePath);
+        FaceFinderClient.FaceFinderMetadata? meta = await client.ReadMetadataAsync(imagePath);
 
         meta.Should().NotBeNull();
         meta!.Source.Should().Be("FaceFinder");
@@ -336,9 +338,9 @@ public class FaceFinderClientStaticTests
         // CASE 1: image present, no sidecar => manually downloaded => never stale.
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = tmp.WriteText("manual-image.png", "fake");
+        string imagePath = tmp.WriteText("manual-image.png", "fake");
         var npc = FormKey.Factory("01A696:Skyrim.esm");
 
         (await client.IsCacheStaleAsync(imagePath, npc, "SomeMod")).Should().BeFalse();
@@ -351,9 +353,9 @@ public class FaceFinderClientStaticTests
         // This early-returns before any API call, so it is offline-deterministic.
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = Path.Combine(tmp.Path, "external.png");
+        string imagePath = Path.Combine(tmp.Path, "external.png");
         File.WriteAllText(imagePath + FaceFinderClient.MetadataFileExtension,
             "{ \"Source\": \"ManualImport\", \"UpdatedAt\": \"2024-01-01T00:00:00Z\" }");
         var npc = FormKey.Factory("000801:Skyrim.esm");
@@ -369,9 +371,9 @@ public class FaceFinderClientStaticTests
         // network access, so it is offline-deterministic.
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
-        var imagePath = Path.Combine(tmp.Path, "corrupt.png");
+        string imagePath = Path.Combine(tmp.Path, "corrupt.png");
         File.WriteAllText(imagePath + FaceFinderClient.MetadataFileExtension, "{ not valid json ]");
         var npc = FormKey.Factory("000801:Skyrim.esm");
 

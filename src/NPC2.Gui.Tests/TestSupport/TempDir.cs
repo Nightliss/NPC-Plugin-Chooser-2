@@ -23,16 +23,20 @@ public sealed class TempDir : IDisposable
     /// <summary>Combines a relative path under this temp dir, creating parent dirs.</summary>
     public string Combine(params string[] parts)
     {
-        var full = System.IO.Path.Combine(new[] { Path }.Concat(parts).ToArray());
-        var parent = System.IO.Path.GetDirectoryName(full);
-        if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+        string full = System.IO.Path.Combine(new[] { Path }.Concat(parts).ToArray());
+        string? parent = System.IO.Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(parent))
+        {
+            Directory.CreateDirectory(parent);
+        }
+
         return full;
     }
 
     /// <summary>Writes text to a relative path (creating parents) and returns the absolute path.</summary>
     public string WriteText(string relative, string contents)
     {
-        var full = Combine(relative);
+        string full = Combine(relative);
         File.WriteAllText(full, contents);
         return full;
     }
@@ -40,7 +44,7 @@ public sealed class TempDir : IDisposable
     /// <summary>Creates an empty subdirectory and returns its absolute path.</summary>
     public string Dir(string relative)
     {
-        var full = System.IO.Path.Combine(Path, relative);
+        string full = System.IO.Path.Combine(Path, relative);
         Directory.CreateDirectory(full);
         return full;
     }
@@ -49,7 +53,10 @@ public sealed class TempDir : IDisposable
     {
         try
         {
-            if (Directory.Exists(Path)) Directory.Delete(Path, recursive: true);
+            if (Directory.Exists(Path))
+            {
+                Directory.Delete(Path, recursive: true);
+            }
         }
         catch
         {

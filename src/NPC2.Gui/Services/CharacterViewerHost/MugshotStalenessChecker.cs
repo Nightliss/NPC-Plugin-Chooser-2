@@ -1,13 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models;
+using SkyRender;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -100,7 +96,7 @@ public sealed class MugshotStalenessChecker
             return true;
         }
 
-        var json = MugshotPngMetadata.TryRead(pngPath);
+        string? json = MugshotPngMetadata.TryRead(pngPath);
         Trace($"  metadata-read tid={tid} png={fileLabel} hasParams={json != null} elapsed={sw.ElapsedMilliseconds}ms");
         if (json == null)
         {
@@ -110,7 +106,7 @@ public sealed class MugshotStalenessChecker
             return false;
         }
 
-        var pngRenderer = DetectRenderer(json);
+        MugshotRenderer pngRenderer = DetectRenderer(json);
 
         // Tier 1: cross-renderer staleness. If the PNG came from a different
         // renderer than the user has selected, regenerate.
@@ -222,7 +218,7 @@ public sealed class MugshotStalenessChecker
         // for the settings-hash recompute so both comparisons agree on what the
         // mugshot should depict.
         bool curOutfit, curHeadgear;
-        if (FormKey.TryFactory(root["npc_form_key"]?.Value<string>() ?? string.Empty, out var stampedNpcKey))
+        if (FormKey.TryFactory(root["npc_form_key"]?.Value<string>() ?? string.Empty, out FormKey stampedNpcKey))
         {
             (curOutfit, curHeadgear) = _settings.GetEffectiveAttireFlags(stampedNpcKey);
         }
@@ -270,9 +266,9 @@ public sealed class MugshotStalenessChecker
         // Version drift (gated like the legacy path on AutoUpdateOldMugshots).
         if (_settings.AutoUpdateOldMugshots)
         {
-            var pngVersionStr = root["renderer_version"]?.Value<string>();
+            string? pngVersionStr = root["renderer_version"]?.Value<string>();
             if (string.IsNullOrWhiteSpace(pngVersionStr) ||
-                !Version.TryParse(pngVersionStr, out var pngVersion) ||
+                !Version.TryParse(pngVersionStr, out Version? pngVersion) ||
                 pngVersion < SkyRenderInfo.Version)
             {
                 Trace($"  Internal: version drift png='{pngVersionStr}' current={SkyRenderInfo.Version}");
@@ -295,8 +291,8 @@ public sealed class MugshotStalenessChecker
         {
             InternalMugshotMetadata.TryReadMissingAssets(
                 parametersJson,
-                out var missingMeshes,
-                out var missingTextures);
+                out List<string>? missingMeshes,
+                out List<string>? missingTextures);
             if (missingMeshes.Count > 0 || missingTextures.Count > 0)
             {
                 if (_missingAssetRerenderClaimed.TryAdd(pngPath, 0))
@@ -316,7 +312,7 @@ public sealed class MugshotStalenessChecker
         // installs can fix a broken mod link.)
         if (_settings.AutoUpdateMugshotsWithMissingOutfitAssets)
         {
-            var missingOutfitAssets = InternalMugshotMetadata.TryReadMissingOutfitAssets(parametersJson);
+            List<string> missingOutfitAssets = InternalMugshotMetadata.TryReadMissingOutfitAssets(parametersJson);
             if (missingOutfitAssets.Count > 0)
             {
                 if (_missingAssetRerenderClaimed.TryAdd(pngPath, 0))
@@ -340,8 +336,8 @@ public sealed class MugshotStalenessChecker
         if (!_settings.InternalMugshot.ShowMissingNpcAssetsIcon)
         {
             InternalMugshotMetadata.TryReadMissingAssets(
-                parametersJson, out var stampedMeshes, out var stampedTextures);
-            var stampedFaceGen = InternalMugshotMetadata.TryReadFaceGenMismatch(parametersJson);
+                parametersJson, out List<string>? stampedMeshes, out List<string>? stampedTextures);
+            string? stampedFaceGen = InternalMugshotMetadata.TryReadFaceGenMismatch(parametersJson);
             if (stampedMeshes.Count > 0 || stampedTextures.Count > 0 || stampedFaceGen != null)
             {
                 Trace($"  Internal: npc-assets icon disabled but PNG carries stamp (meshes={stampedMeshes.Count} textures={stampedTextures.Count} facegen={stampedFaceGen != null})");
@@ -374,12 +370,12 @@ public sealed class MugshotStalenessChecker
         if (_settings.AutoUpdateStaleMugshots)
         {
             int pngSchema = root[InternalMugshotMetadata.PipelineSchemaKey]?.Value<int?>() ?? 0;
-            var pngHash = root["settings_hash"]?.Value<string>() ?? "";
+            string pngHash = root["settings_hash"]?.Value<string>() ?? "";
             // v12 folds the outfit identity into the hash; recompute with the
             // current identity when available, else the stamped one so the
             // hash comparison stays neutral on outfit for legacy callers (the
             // ungated identity check above is the authoritative outfit gate).
-            var currentHash = InternalMugshotMetadata.ComputeSettingsHashAtSchema(
+            string currentHash = InternalMugshotMetadata.ComputeSettingsHashAtSchema(
                 _settings.InternalMugshot, pngSchema, curOutfit, curHeadgear,
                 currentOutfitIdentity ?? stampedOutfitIdentity);
             if (!string.Equals(pngHash, currentHash, StringComparison.OrdinalIgnoreCase))

@@ -1,15 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
-using NPC2.Core.Services;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using NPC2.Gui.Services;
 using Size = System.Drawing.Size;
 
@@ -22,13 +18,13 @@ public class ImagePacker
 {
     // --- MODIFICATION: Event to notify subscribers that packing is complete ---
     public event EventHandler<PackingCompletedEventArgs> PackingCompleted;
-    
+
     public class PackingCompletedEventArgs : EventArgs
     {
         public PackingResult Result { get; }
         public PackingCompletedEventArgs(PackingResult result) { Result = result; }
     }
-    
+
     public double FitOriginalImagesToContainer(
         ObservableCollection<IHasMugshotImage> imagesToPackCollection,
         double availableHeight, double availableWidth,
@@ -43,7 +39,7 @@ public class ImagePacker
 
         if (!visibleImages.Any())
         {
-            foreach (var img in imagesToPackCollection)
+            foreach (IHasMugshotImage img in imagesToPackCollection)
             {
                 img.ImageWidth = 0;
                 img.ImageHeight = 0;
@@ -58,7 +54,7 @@ public class ImagePacker
 
         if (normalizeAndCropImages)
         {
-            var modePixelSize = visibleImages
+            Size modePixelSize = visibleImages
                 .Select(img => new Size(img.OriginalPixelWidth, img.OriginalPixelHeight))
                 .GroupBy(size => size)
                 .OrderByDescending(g => g.Count())
@@ -85,7 +81,7 @@ public class ImagePacker
             finalPackerScale = CalculatePackerScale(uniformBaseDimensions, availableHeight, availableWidth,
                 xamlItemUniformMargin, token);
 
-            foreach (var img in visibleImages)
+            foreach (IHasMugshotImage? img in visibleImages)
             {
                 token.ThrowIfCancellationRequested();
 
@@ -93,9 +89,12 @@ public class ImagePacker
                 {
                     try
                     {
-                        var source = LoadBitmapSource(img);
+                        BitmapSource? source = LoadBitmapSource(img);
 
-                        if (source == null) continue;
+                        if (source == null)
+                        {
+                            continue;
+                        }
 
                         img.MugshotSource = CenterCropResize(source, modePixelSize.Width, modePixelSize.Height);
                         img.OriginalPixelWidth = modePixelSize.Width;
@@ -148,7 +147,7 @@ public class ImagePacker
         double packerScale =
             CalculatePackerScale(dimensionsToPack, availableHeight, availableWidth, xamlItemUniformMargin, token);
 
-        foreach (var img in fullCollection)
+        foreach (IHasMugshotImage img in fullCollection)
         {
             token.ThrowIfCancellationRequested();
             if (img.IsVisible)
@@ -173,13 +172,27 @@ public class ImagePacker
         double high = 10.0;
         if (dimensions.Any())
         {
-            var firstDim = dimensions.First();
+            (double Width, double Height) firstDim = dimensions.First();
             double effectiveW = firstDim.Width + 2 * xamlItemUniformMargin;
             double effectiveH = firstDim.Height + 2 * xamlItemUniformMargin;
-            if (effectiveW > 0.001) high = Math.Min(high, availableWidth / effectiveW);
-            else high = 0.001;
-            if (effectiveH > 0.001) high = Math.Min(high, availableHeight / effectiveH);
-            else high = Math.Min(high, 0.001);
+            if (effectiveW > 0.001)
+            {
+                high = Math.Min(high, availableWidth / effectiveW);
+            }
+            else
+            {
+                high = 0.001;
+            }
+
+            if (effectiveH > 0.001)
+            {
+                high = Math.Min(high, availableHeight / effectiveH);
+            }
+            else
+            {
+                high = Math.Min(high, 0.001);
+            }
+
             high = Math.Max(0.001, high);
         }
 
@@ -229,12 +242,19 @@ public class ImagePacker
     /// <summary>The tile's current bitmap, or its file decoded (frozen) when it has none.</summary>
     private static BitmapSource? LoadBitmapSource(IHasMugshotImage img)
     {
-        if (img.MugshotSource is BitmapSource bmpSource) return bmpSource;
-        if (!File.Exists(img.ImagePath)) return null;
+        if (img.MugshotSource is BitmapSource bmpSource)
+        {
+            return bmpSource;
+        }
+
+        if (!File.Exists(img.ImagePath))
+        {
+            return null;
+        }
 
         // Stream rather than UriSource: WPF caches UriSource bitmaps per URI, which would serve a
         // stale image after a mugshot is regenerated in place.
-        using var fs = File.OpenRead(img.ImagePath);
+        using FileStream fs = File.OpenRead(img.ImagePath);
         var bitmapImage = new BitmapImage();
         bitmapImage.BeginInit();
         bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
@@ -269,7 +289,7 @@ public class ImagePacker
         group.Freeze();
 
         var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
+        using (DrawingContext dc = visual.RenderOpen())
         {
             dc.DrawDrawing(group);
         }
@@ -284,12 +304,16 @@ public class ImagePacker
         double containerWidth, double containerHeight, int xamlItemUniformMargin, CancellationToken token = default)
     {
         double currentX = 0, currentY = 0, rowMaxHeight = 0;
-        foreach (var (w, h) in baseContentSizes)
+        foreach ((double w, double h) in baseContentSizes)
         {
             token.ThrowIfCancellationRequested();
             double itemW = (w * packerScale) + (2 * xamlItemUniformMargin);
             double itemH = (h * packerScale) + (2 * xamlItemUniformMargin);
-            if (itemW > containerWidth || itemH > containerHeight) return false;
+            if (itemW > containerWidth || itemH > containerHeight)
+            {
+                return false;
+            }
+
             if (currentX + itemW > containerWidth)
             {
                 currentX = 0;
@@ -297,7 +321,11 @@ public class ImagePacker
                 rowMaxHeight = 0;
             }
 
-            if (currentY + itemH > containerHeight) return false;
+            if (currentY + itemH > containerHeight)
+            {
+                return false;
+            }
+
             currentX += itemW;
             rowMaxHeight = Math.Max(rowMaxHeight, itemH);
         }

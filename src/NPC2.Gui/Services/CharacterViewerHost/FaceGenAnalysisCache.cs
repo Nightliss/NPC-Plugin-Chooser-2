@@ -1,14 +1,10 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
+using SkyRender;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -61,7 +57,11 @@ public sealed class FaceGenAnalysisCache
     public NifMeshBuilder.FaceGenStats? Get(ModSettingViewModel modSetting, FormKey npcFormKey,
         bool measureGeometry, CancellationToken ct = default)
     {
-        if (modSetting == null || npcFormKey.IsNull) return null;
+        if (modSetting == null || npcFormKey.IsNull)
+        {
+            return null;
+        }
+
         ct.ThrowIfCancellationRequested();
 
         // Resolve disk path (loose-or-BSA, with the latter extracted to the
@@ -80,7 +80,9 @@ public sealed class FaceGenAnalysisCache
         }
 
         if (string.IsNullOrWhiteSpace(nifPath) || !File.Exists(nifPath))
+        {
             return null;
+        }
 
         ct.ThrowIfCancellationRequested();
 
@@ -93,7 +95,7 @@ public sealed class FaceGenAnalysisCache
         // Cache hit: SHA matches AND we have enough data for the request
         // (a size-only entry is reusable for a size-only request but not
         // for a geometry-requested call — re-parse in the latter case).
-        if (_settings.FaceGenAnalysisCache.TryGetValue(key, out var cached)
+        if (_settings.FaceGenAnalysisCache.TryGetValue(key, out CachedFaceGenStats? cached)
             && string.Equals(cached.Sha, sha, StringComparison.OrdinalIgnoreCase)
             && (cached.MeasuredGeometry || !measureGeometry))
         {
@@ -106,7 +108,7 @@ public sealed class FaceGenAnalysisCache
         }
 
         ct.ThrowIfCancellationRequested();
-        var stats = _meshBuilder.AnalyzeFaceGen(nifPath, measureGeometry);
+        NifMeshBuilder.FaceGenStats stats = _meshBuilder.AnalyzeFaceGen(nifPath, measureGeometry);
 
         _settings.FaceGenAnalysisCache[key] = new CachedFaceGenStats
         {
@@ -126,7 +128,11 @@ public sealed class FaceGenAnalysisCache
     /// Analysis Cache" button in Settings.</summary>
     public void Clear()
     {
-        if (_settings.FaceGenAnalysisCache.Count == 0) return;
+        if (_settings.FaceGenAnalysisCache.Count == 0)
+        {
+            return;
+        }
+
         _settings.FaceGenAnalysisCache.Clear();
         _lazyVmSettings.Value?.RequestThrottledSave();
     }
@@ -142,7 +148,7 @@ public sealed class FaceGenAnalysisCache
     private static string ComputeSha256(string filePath)
     {
         using var sha256 = SHA256.Create();
-        using var stream = File.OpenRead(filePath);
+        using FileStream stream = File.OpenRead(filePath);
         byte[] hash = sha256.ComputeHash(stream);
         return BitConverter.ToString(hash).Replace("-", string.Empty).ToLowerInvariant();
     }

@@ -1,15 +1,11 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
-using NPC2.Gui.Views;
+using NPC2.Core.Services;
 using ReactiveUI;
 
 namespace NPC2.Gui.ViewModels;
@@ -62,7 +58,7 @@ public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
                 .OrderBy(vm => vm.DisplayText)
         );
 
-        foreach (var row in SelectablePlugins)
+        foreach (SelectableModViewModel row in SelectablePlugins)
         {
             ApplyMergeStateFor(row);
 
@@ -94,10 +90,18 @@ public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
     public Dictionary<ModKey, bool> GetMergeInOverrides()
     {
         var overrides = new Dictionary<ModKey, bool>();
-        foreach (var row in SelectablePlugins)
+        foreach (SelectableModViewModel row in SelectablePlugins)
         {
-            if (!row.IsSelected) continue; // non-resource rows always mirror the mod; never stored
-            if (row.IsMergedIn == DefaultMergeFor(row.ModKey, isResourceOnly: true)) continue;
+            if (!row.IsSelected)
+            {
+                continue; // non-resource rows always mirror the mod; never stored
+            }
+
+            if (row.IsMergedIn == DefaultMergeFor(row.ModKey, isResourceOnly: true))
+            {
+                continue;
+            }
+
             overrides[row.ModKey] = row.IsMergedIn;
         }
         return overrides;
@@ -135,7 +139,7 @@ public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
         }
 
         if (_npcProvidingOwnersByPlugin != null &&
-            _npcProvidingOwnersByPlugin.TryGetValue(plugin, out var npcProvidingOwner) &&
+            _npcProvidingOwnersByPlugin.TryGetValue(plugin, out ModSetting? npcProvidingOwner) &&
             npcProvidingOwner != null &&
             !MergeEligibility.IsSameModEntry(npcProvidingOwner, _owner))
         {
@@ -157,7 +161,7 @@ public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
 
         // A saved override only applies while the row is still resource-only; a plugin that is
         // no longer a resource has no independent merge state to restore.
-        row.IsMergedIn = isResourceOnly && _initialOverrides.TryGetValue(row.ModKey, out var saved)
+        row.IsMergedIn = isResourceOnly && _initialOverrides.TryGetValue(row.ModKey, out bool saved)
             ? saved
             : DefaultMergeFor(row.ModKey, isResourceOnly);
     }
@@ -166,12 +170,12 @@ public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
 
     private void ExecuteOk()
     {
-        var finalSelection = GetSelectedModKeys();
-        var finalOverrides = GetMergeInOverrides();
+        HashSet<ModKey> finalSelection = GetSelectedModKeys();
+        Dictionary<ModKey, bool> finalOverrides = GetMergeInOverrides();
 
         if (!_initialSelection.SetEquals(finalSelection) ||
             finalOverrides.Count != _initialOverrides.Count ||
-            finalOverrides.Any(kvp => !_initialOverrides.TryGetValue(kvp.Key, out var prior) || prior != kvp.Value))
+            finalOverrides.Any(kvp => !_initialOverrides.TryGetValue(kvp.Key, out bool prior) || prior != kvp.Value))
         {
             HasChanged = true;
         }

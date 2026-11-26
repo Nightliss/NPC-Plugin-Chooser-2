@@ -1,6 +1,6 @@
-﻿using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
 using System.Windows.Media; // Add this using directive
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 

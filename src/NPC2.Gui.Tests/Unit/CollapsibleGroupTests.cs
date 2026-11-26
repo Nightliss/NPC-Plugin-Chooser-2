@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using FluentAssertions;
@@ -22,14 +20,20 @@ public class CollapsibleGroupTests
     private static (CollapsibleGroupViewModel group, HashSet<string> store) Make(
         string title, HashSet<string> collapsed = null)
     {
-        var store = collapsed ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> store = collapsed ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var group = new CollapsibleGroupViewModel(
             title,
             isExpanded: !store.Contains(title),
             onChanged: (key, expanded) =>
             {
-                if (expanded) store.Remove(key);
-                else store.Add(key);
+                if (expanded)
+                {
+                    store.Remove(key);
+                }
+                else
+                {
+                    store.Add(key);
+                }
             });
         return (group, store);
     }
@@ -37,21 +41,21 @@ public class CollapsibleGroupTests
     [Fact]
     public void AbsentFromStore_StartsExpanded()
     {
-        var (group, _) = Make("Show");
+        (CollapsibleGroupViewModel? group, HashSet<string> _) = Make("Show");
         group.IsExpanded.Should().BeTrue();
     }
 
     [Fact]
     public void PresentInStore_StartsCollapsed()
     {
-        var (group, _) = Make("Show", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Show" });
+        (CollapsibleGroupViewModel? group, HashSet<string> _) = Make("Show", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Show" });
         group.IsExpanded.Should().BeFalse();
     }
 
     [Fact]
     public void Toggle_WritesOnlyCollapsedGroupsToStore()
     {
-        var (group, store) = Make("Show");
+        (CollapsibleGroupViewModel? group, HashSet<string>? store) = Make("Show");
 
         group.ToggleCommand.Execute().Subscribe();
         group.IsExpanded.Should().BeFalse();
@@ -65,7 +69,7 @@ public class CollapsibleGroupTests
     [Fact]
     public void StoreIsCaseInsensitive_SoCaptionCasingDriftDoesNotResetState()
     {
-        var (group, _) = Make("show", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Show" });
+        (CollapsibleGroupViewModel? group, HashSet<string> _) = Make("show", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Show" });
         group.IsExpanded.Should().BeFalse();
     }
 
@@ -75,13 +79,13 @@ public class CollapsibleGroupTests
         var settings = new Settings();
         settings.NpcsViewCollapsedGroups.Should().BeEmpty("nothing is collapsed on a fresh install");
 
-        var (group, _) = Make("Selected Mugshots", settings.NpcsViewCollapsedGroups);
+        (CollapsibleGroupViewModel? group, HashSet<string> _) = Make("Selected Mugshots", settings.NpcsViewCollapsedGroups);
         group.ToggleCommand.Execute().Subscribe();
 
         settings.NpcsViewCollapsedGroups.Should().BeEquivalentTo(new[] { "Selected Mugshots" });
 
         // A later session rebuilds from the persisted set.
-        var (reloaded, _) = Make("Selected Mugshots", settings.NpcsViewCollapsedGroups);
+        (CollapsibleGroupViewModel? reloaded, HashSet<string> _) = Make("Selected Mugshots", settings.NpcsViewCollapsedGroups);
         reloaded.IsExpanded.Should().BeFalse();
     }
 

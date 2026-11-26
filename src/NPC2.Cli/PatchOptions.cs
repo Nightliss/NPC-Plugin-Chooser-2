@@ -46,7 +46,11 @@ public sealed class PatchOptions
             string arg = args[i];
             string? Value()
             {
-                if (i + 1 >= args.Length) return null;
+                if (i + 1 >= args.Length)
+                {
+                    return null;
+                }
+
                 return args[++i];
             }
 
@@ -62,25 +66,52 @@ public sealed class PatchOptions
                     options.Verbose = true;
                     break;
                 case "-s" or "--settings":
-                    if ((options.SettingsPath = Value()) == null) return $"{arg} needs a value";
+                    if ((options.SettingsPath = Value()) == null)
+                    {
+                        return $"{arg} needs a value";
+                    }
+
                     break;
                 case "-d" or "--data":
-                    if ((options.DataFolder = Value()) == null) return $"{arg} needs a value";
+                    if ((options.DataFolder = Value()) == null)
+                    {
+                        return $"{arg} needs a value";
+                    }
+
                     break;
                 case "-l" or "--load-order":
-                    if ((options.LoadOrderFile = Value()) == null) return $"{arg} needs a value";
+                    if ((options.LoadOrderFile = Value()) == null)
+                    {
+                        return $"{arg} needs a value";
+                    }
+
                     break;
                 case "-o" or "--output":
-                    if ((options.OutputDirectory = Value()) == null) return $"{arg} needs a value";
+                    if ((options.OutputDirectory = Value()) == null)
+                    {
+                        return $"{arg} needs a value";
+                    }
+
                     break;
                 case "-g" or "--group":
-                    if ((options.Group = Value()) == null) return $"{arg} needs a value";
+                    if ((options.Group = Value()) == null)
+                    {
+                        return $"{arg} needs a value";
+                    }
+
                     break;
                 case "-r" or "--release":
-                    var text = Value();
-                    if (text == null) return $"{arg} needs a value";
-                    if (!Enum.TryParse<SkyrimRelease>(text, ignoreCase: true, out var release))
+                    string? text = Value();
+                    if (text == null)
+                    {
+                        return $"{arg} needs a value";
+                    }
+
+                    if (!Enum.TryParse<SkyrimRelease>(text, ignoreCase: true, out SkyrimRelease release))
+                    {
                         return $"unknown release '{text}'; one of {string.Join(", ", Enum.GetNames<SkyrimRelease>())}";
+                    }
+
                     options.Release = release;
                     break;
                 default:

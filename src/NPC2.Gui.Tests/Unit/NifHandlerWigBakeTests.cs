@@ -1,9 +1,10 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
+using NiflySharp;
+using NiflySharp.Blocks;
+using NiflySharp.Structs;
 using NPC2.Core.Services;
+using SkyRender;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -52,9 +53,12 @@ public class NifHandlerWigBakeTests
     [Fact]
     public void GetRenderShapeNames_FindsThirteenRenderShapes_ExcludingCollision()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        var names = NifHandler.GetRenderShapeNames(WigNif);
+        IReadOnlyList<string> names = NifHandler.GetRenderShapeNames(WigNif);
 
         names.Should().HaveCount(13);
         names.Should().Contain(new[] { "01a", "01L", "01b", "F", "Hl" });
@@ -65,7 +69,10 @@ public class NifHandlerWigBakeTests
     [Fact]
     public void BakeWigIntoFaceGen_MergesFullWigScene()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
         string tempDir = Path.Combine(Path.GetTempPath(), "npc2-wigbake-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
@@ -73,8 +80,8 @@ public class NifHandlerWigBakeTests
         File.Copy(FaceGenNif, tempFaceGen);
         try
         {
-            var renderShapes = NifHandler.GetRenderShapeNames(WigNif);
-            var renames = BuildRenames(renderShapes);
+            IReadOnlyList<string> renderShapes = NifHandler.GetRenderShapeNames(WigNif);
+            Dictionary<string, string> renames = BuildRenames(renderShapes);
             var logLines = new List<string>();
 
             // Hair + BOTH its ExtraParts (hairline AND scalp): the record loses
@@ -96,10 +103,14 @@ public class NifHandlerWigBakeTests
             // Donor hair stripped, original head kept.
             var shapeNames = new List<string>();
             var shapesByName = new Dictionary<string, NiflySharp.INiShape>(StringComparer.OrdinalIgnoreCase);
-            foreach (var shape in nif.GetShapes())
+            foreach (INiShape? shape in nif.GetShapes())
             {
                 string? name = shape.Name?.String;
-                if (string.IsNullOrEmpty(name)) continue;
+                if (string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+
                 shapeNames.Add(name);
                 shapesByName[name] = shape;
             }
@@ -113,7 +124,7 @@ public class NifHandlerWigBakeTests
             // to BSDynamicTriShape (the CK-baked block type the engine's tint
             // reconciliation expects — plain BSTriShape dark-faces). Shader-less
             // SMP collision meshes are dropped (no working facegen carries them).
-            foreach (var newName in renames.Values)
+            foreach (string newName in renames.Values)
             {
                 shapeNames.Should().Contain(newName);
                 shapesByName[newName].Should().BeOfType<NiflySharp.Blocks.BSDynamicTriShape>(
@@ -121,7 +132,7 @@ public class NifHandlerWigBakeTests
                 // CK-baked facegen shapes universally use BSDismemberSkinInstance
                 // (hair-classified partitions); plain NiSkinInstance has no
                 // working facegen precedent.
-                var skinRef = shapesByName[newName].SkinInstanceRef;
+                INiRef skinRef = shapesByName[newName].SkinInstanceRef;
                 skinRef.IsEmpty().Should().BeFalse();
                 nif.GetBlock(skinRef).Should().BeOfType<NiflySharp.Blocks.BSDismemberSkinInstance>(
                     $"baked wig shape '{newName}' must carry dismember partition data");
@@ -130,10 +141,10 @@ public class NifHandlerWigBakeTests
 
             // Render shapes hang under BSFaceGenNiNodeSkinned; collision shapes
             // hang under the root (which may itself be the skin node).
-            var skinNode = FindNode(nif, NifHandler.FaceGenSkinNodeName);
+            NiNode? skinNode = FindNode(nif, NifHandler.FaceGenSkinNodeName);
             skinNode.Should().NotBeNull("FaceGen NIFs carry the skin node");
             var skinChildIds = skinNode!.Children.Indices.Where(i => i >= 0).ToHashSet();
-            foreach (var newName in renames.Values)
+            foreach (string newName in renames.Values)
             {
                 nif.GetBlockIndex(shapesByName[newName], out int shapeId).Should().BeTrue();
                 skinChildIds.Should().Contain(shapeId,
@@ -143,16 +154,19 @@ public class NifHandlerWigBakeTests
             // Every skinned cloned shape's bone IDs resolve to NiNodes with the
             // right names — the stale-source-pointer remap worked.
             int blockCount = nif.Blocks.Count;
-            foreach (var pair in renames)
+            foreach (KeyValuePair<string, string> pair in renames)
             {
-                var destShape = shapesByName[pair.Value];
-                if (!destShape.IsSkinned) continue;
+                INiShape destShape = shapesByName[pair.Value];
+                if (!destShape.IsSkinned)
+                {
+                    continue;
+                }
 
-                var skin = nif.GetBlock<NiflySharp.INiSkin>(destShape.SkinInstanceRef);
+                INiSkin skin = nif.GetBlock<NiflySharp.INiSkin>(destShape.SkinInstanceRef);
                 skin.Should().NotBeNull($"'{pair.Value}' is skinned");
                 var boneIds = skin!.Bones.Indices.Where(i => i >= 0).ToList();
                 boneIds.Count.Should().BeGreaterThan(0, $"'{pair.Value}' is skinned");
-                var boneNames = nif.GetShapeBoneNames(destShape);
+                List<string> boneNames = nif.GetShapeBoneNames(destShape);
                 boneNames.Count.Should().Be(boneIds.Count);
 
                 for (int i = 0; i < boneIds.Count; i++)
@@ -160,7 +174,7 @@ public class NifHandlerWigBakeTests
                     int boneId = boneIds[i];
                     boneId.Should().BeLessThan(blockCount,
                         $"bone {i} of '{pair.Value}' must reference a real block");
-                    var boneBlock = nif.GetBlock(boneId);
+                    INiObject boneBlock = nif.GetBlock(boneId);
                     boneBlock.Should().BeAssignableTo<NiflySharp.Blocks.NiNode>(
                         $"bone {i} of '{pair.Value}' must be a NiNode");
                     ((NiflySharp.Blocks.NiNode)boneBlock).Name?.String.Should().Be(boneNames[i]);
@@ -169,13 +183,13 @@ public class NifHandlerWigBakeTests
                 // The rebuilt vertData must carry GPU skin weights — all-zero
                 // weights GPU-skin every vertex to nothing (shape invisible in
                 // game and NifSkope even though the blocks look intact).
-                var vertData = ((NiflySharp.Blocks.BSTriShape)destShape).VertexDataSSE;
+                List<BSVertexDataSSE> vertData = ((NiflySharp.Blocks.BSTriShape)destShape).VertexDataSSE;
                 vertData.Should().NotBeNull($"'{pair.Value}' is an SSE shape");
                 bool anyWeight = false;
                 int scan = Math.Min(vertData!.Count, 200);
                 for (int v = 0; v < scan && !anyWeight; v++)
                 {
-                    var weights = vertData[v].BoneWeights;
+                    BoneWeights4 weights = vertData[v].BoneWeights;
                     for (int k = 0; k < 4; k++)
                     {
                         if ((float)weights[k] > 0f) { anyWeight = true; break; }
@@ -192,12 +206,18 @@ public class NifHandlerWigBakeTests
             // bake grafts chains onto existing nodes instead of duplicating.
             int chainNodes = 0;
             var nodeNameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var anyNode in nif.Blocks.OfType<NiflySharp.Blocks.NiNode>())
+            foreach (NiNode anyNode in nif.Blocks.OfType<NiflySharp.Blocks.NiNode>())
             {
                 string nodeName = anyNode.Name?.String ?? "";
-                if (nodeName.StartsWith("BDOr_H_PPW22", StringComparison.OrdinalIgnoreCase)) chainNodes++;
+                if (nodeName.StartsWith("BDOr_H_PPW22", StringComparison.OrdinalIgnoreCase))
+                {
+                    chainNodes++;
+                }
+
                 if (nodeName.Length > 0)
-                    nodeNameCounts[nodeName] = nodeNameCounts.TryGetValue(nodeName, out var c) ? c + 1 : 1;
+                {
+                    nodeNameCounts[nodeName] = nodeNameCounts.TryGetValue(nodeName, out int c) ? c + 1 : 1;
+                }
             }
             chainNodes.Should().BeGreaterThan(100,
                 "the wig's SMP bone-chain NiNodes must be cloned with the scene");
@@ -205,12 +225,12 @@ public class NifHandlerWigBakeTests
                 "duplicate node names dark-face the NPC (engine name-merges facegen nodes onto the skeleton)");
 
             // Physics extra-data present and repointed at the rewritten XML.
-            var physicsPaths = NifHandler.GetPhysicsXmlPathsFromNif(tempFaceGen);
+            HashSet<string> physicsPaths = NifHandler.GetPhysicsXmlPathsFromNif(tempFaceGen);
             physicsPaths.Should().Contain(NewPhysicsXmlRelPath);
 
             // Shader survived the clone (texture paths reachable) — the wig's
             // hair diffuse must be among the NIF's referenced textures.
-            var textures = NifHandler.GetExtraTexturesFromNif(tempFaceGen);
+            HashSet<string> textures = NifHandler.GetExtraTexturesFromNif(tempFaceGen);
             textures.Should().Contain(t =>
                 t.Contains(@"wig\meyvet\13a", StringComparison.OrdinalIgnoreCase));
         }
@@ -223,7 +243,10 @@ public class NifHandlerWigBakeTests
     [Fact]
     public void BakedFaceGen_LoadsThroughRendererMeshSurvey()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
         string tempDir = Path.Combine(Path.GetTempPath(), "npc2-wigbake-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
@@ -231,7 +254,7 @@ public class NifHandlerWigBakeTests
         File.Copy(FaceGenNif, tempFaceGen);
         try
         {
-            var renames = BuildRenames(NifHandler.GetRenderShapeNames(WigNif));
+            Dictionary<string, string> renames = BuildRenames(NifHandler.GetRenderShapeNames(WigNif));
             NifHandler.BakeWigIntoFaceGen(new NifHandler.WigBakeInstruction(
                 tempFaceGen, WigNif, renames,
                 new[] { "FoxGloveHairMesh", "FoxGloveHairlineMesh", "FoxGloveHairScalp" },
@@ -241,7 +264,7 @@ public class NifHandlerWigBakeTests
             // survey/parse path — the baked NIF must not break it.
             var meshBuilder = new SkyRender.NifMeshBuilder(
                 new SilentViewerLogger(), new SkyRender.RenderLogGate());
-            var survey = meshBuilder.SurveyNif(tempFaceGen);
+            NifMeshBuilder.NifSurveyResult survey = meshBuilder.SurveyNif(tempFaceGen);
             survey.LoadOk.Should().BeTrue(survey.Error);
             var surveyedNames = survey.Shapes.Select(s => s.ShapeName).ToList();
             surveyedNames.Should().Contain(renames.Values.First());
@@ -256,12 +279,15 @@ public class NifHandlerWigBakeTests
     [Fact]
     public void SmpXmlRewriter_RenamesShapeEntries_LeavesCollisionAlone()
     {
-        if (!File.Exists(PhysicsXml)) return;
+        if (!File.Exists(PhysicsXml))
+        {
+            return;
+        }
 
         string tempDir = Path.Combine(Path.GetTempPath(), "npc2-wigxml-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var renames = BuildRenames(new[] { "01a", "01L", "01b", "F", "Hl" });
+            Dictionary<string, string> renames = BuildRenames(new[] { "01a", "01L", "01b", "F", "Hl" });
             string dest = Path.Combine(tempDir, "FoxGlove_Wig.xml");
 
             int renamed = SmpXmlRewriter.RewriteShapeNames(PhysicsXml, dest, renames);
@@ -282,7 +308,10 @@ public class NifHandlerWigBakeTests
         }
         finally
         {
-            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
         }
     }
 

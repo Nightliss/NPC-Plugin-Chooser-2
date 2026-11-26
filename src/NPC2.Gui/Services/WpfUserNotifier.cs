@@ -1,6 +1,7 @@
 using System.Windows;
-using NPC2.Gui.Views;
+using System.Windows.Threading;
 using NPC2.Core.Services;
+using NPC2.Gui.Views;
 
 namespace NPC2.Gui.Services;
 
@@ -11,8 +12,12 @@ public sealed class WpfUserNotifier : IUserNotifier
 
     private static void Show(Action show)
     {
-        var dispatcher = Application.Current?.Dispatcher;
-        if (dispatcher == null) return;
+        Dispatcher? dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null)
+        {
+            return;
+        }
+
         dispatcher.BeginInvoke(show);
     }
 }

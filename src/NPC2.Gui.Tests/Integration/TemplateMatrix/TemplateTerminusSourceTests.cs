@@ -4,8 +4,8 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
@@ -42,8 +42,12 @@ public class TemplateTerminusSourceTests
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
-        var fn = key.FileName.String;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
+        string fn = key.FileName.String;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);
     }
@@ -69,10 +73,10 @@ public class TemplateTerminusSourceTests
     public async Task Flatten_ReadsTheTerminusFromTheSelectedMod_NotTheLoadOrderWinner(
         PatchingMode patchingMode)
     {
-        var root = Path.Combine(Path.GetTempPath(), "NpcTermSrc_" + Guid.NewGuid().ToString("N"));
-        var modFolder = Path.Combine(root, "Mod");
-        var outDir = Path.Combine(root, "Output");
-        var envOutDir = Path.Combine(root, "EnvOutput");
+        string root = Path.Combine(Path.GetTempPath(), "NpcTermSrc_" + Guid.NewGuid().ToString("N"));
+        string modFolder = Path.Combine(root, "Mod");
+        string outDir = Path.Combine(root, "Output");
+        string envOutDir = Path.Combine(root, "EnvOutput");
 
         try
         {
@@ -80,7 +84,7 @@ public class TemplateTerminusSourceTests
             var baseKey = ModKey.FromFileName("NPC2TermBase.esp");
             var modKey = ModKey.FromFileName("NPC2TermMod.esp");
             var winnerKey = ModKey.FromFileName("NPC2TermWinner.esp");
-            var writeOrder = BaseMasters.Concat(new[] { baseKey, modKey, winnerKey }).ToArray();
+            ModKey[] writeOrder = BaseMasters.Concat(new[] { baseKey, modKey, winnerKey }).ToArray();
 
             var baseMod = new SkyrimMod(baseKey, SkyrimRelease.SkyrimSE);
 
@@ -88,20 +92,20 @@ public class TemplateTerminusSourceTests
             // the output, so the written links are the fixture's own FormKeys and need no remapping.
             HeadPart NewHeadPart(string editorId)
             {
-                var hp = baseMod.HeadParts.AddNew();
+                HeadPart hp = baseMod.HeadParts.AddNew();
                 hp.EditorID = editorId;
                 hp.Type = HeadPart.TypeEnum.Face;
                 return hp;
             }
 
-            var hpBase = NewHeadPart(HpBase);
-            var hpModTemplated = NewHeadPart(HpModTemplated);
-            var hpModTerminus = NewHeadPart(HpModTerminus);
-            var hpWinnerTerminus = NewHeadPart(HpWinnerTerminus);
+            HeadPart hpBase = NewHeadPart(HpBase);
+            HeadPart hpModTemplated = NewHeadPart(HpModTemplated);
+            HeadPart hpModTerminus = NewHeadPart(HpModTerminus);
+            HeadPart hpWinnerTerminus = NewHeadPart(HpWinnerTerminus);
 
             Npc Plain(string editorId)
             {
-                var n = baseMod.Npcs.AddNew();
+                Npc n = baseMod.Npcs.AddNew();
                 n.EditorID = editorId;
                 n.Name = editorId;
                 n.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.NordRace);
@@ -110,49 +114,49 @@ public class TemplateTerminusSourceTests
                 return n;
             }
 
-            var terminus = Plain(EidTerminus);
-            var templated = Plain(EidTemplated);
+            Npc terminus = Plain(EidTerminus);
+            Npc templated = Plain(EidTemplated);
             templated.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
             templated.Template.SetTo(terminus.FormKey);
 
-            var templatedKey = templated.FormKey;
-            var terminusKey = terminus.FormKey;
+            FormKey templatedKey = templated.FormKey;
+            FormKey terminusKey = terminus.FormKey;
 
-            var basePath = Path.Combine(root, "Base", baseKey.FileName);
+            string basePath = Path.Combine(root, "Base", baseKey.FileName);
             WriteMod(baseMod, basePath, writeOrder);
 
             // The selected appearance mod overrides BOTH records — the shape the main matrix lacks.
             var appearanceMod = new SkyrimMod(modKey, SkyrimRelease.SkyrimSE);
-            var modTemplated = appearanceMod.Npcs.GetOrAddAsOverride(templated);
+            Npc modTemplated = appearanceMod.Npcs.GetOrAddAsOverride(templated);
             modTemplated.Height = ModTemplatedHeight;
             modTemplated.HeadParts.Clear();
             modTemplated.HeadParts.Add(hpModTemplated.FormKey);
-            var modTerminus = appearanceMod.Npcs.GetOrAddAsOverride(terminus);
+            Npc modTerminus = appearanceMod.Npcs.GetOrAddAsOverride(terminus);
             modTerminus.Height = ModTerminusHeight;
             modTerminus.HeadParts.Clear();
             modTerminus.HeadParts.Add(hpModTerminus.FormKey);
 
-            var modPath = Path.Combine(modFolder, modKey.FileName);
+            string modPath = Path.Combine(modFolder, modKey.FileName);
             WriteMod(appearanceMod, modPath, writeOrder);
 
             // An unrelated later plugin that also edits the terminus and wins the load order.
             var winnerMod = new SkyrimMod(winnerKey, SkyrimRelease.SkyrimSE);
-            var winnerTerminus = winnerMod.Npcs.GetOrAddAsOverride(terminus);
+            Npc winnerTerminus = winnerMod.Npcs.GetOrAddAsOverride(terminus);
             winnerTerminus.Height = WinnerTerminusHeight;
             winnerTerminus.HeadParts.Clear();
             winnerTerminus.HeadParts.Add(hpWinnerTerminus.FormKey);
 
-            var winnerPath = Path.Combine(root, "Winner", winnerKey.FileName);
+            string winnerPath = Path.Combine(root, "Winner", winnerKey.FileName);
             WriteMod(winnerMod, winnerPath, writeOrder);
 
             // --- 2. FaceGen, at the SUBJECT's path (the terminus) ------------------------------
             // Only the selected mod ships it; that is the mesh the flattened record must match.
-            var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(terminusKey, regularized: true);
+            (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(terminusKey, regularized: true);
             WriteText(Path.Combine(modFolder, meshRel), "npc2-termsrc-nif");
             WriteText(Path.Combine(modFolder, texRel), "npc2-termsrc-dds");
 
             // --- 3. Inject into the environment ------------------------------------------------
-            var fixturePlugins = new[]
+            (ModKey Key, string Path)[] fixturePlugins = new[]
             {
                 (Key: baseKey, Path: basePath),
                 (Key: modKey, Path: modPath),
@@ -165,7 +169,7 @@ public class TemplateTerminusSourceTests
                 var listings = input.OnlyEnabledAndExisting()
                     .Where(l => IsVanillaOrCc(l.ModKey))
                     .ToList();
-                foreach (var (key, path) in fixturePlugins)
+                foreach ((ModKey key, string? path) in fixturePlugins)
                 {
                     listings.Add(new ModListing<ISkyrimModGetter>(
                         key, SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE), enabled: true));
@@ -185,7 +189,7 @@ public class TemplateTerminusSourceTests
             }
 
             // The premise: the load order's winner for the terminus is NOT the selected mod's copy.
-            provider.LinkCache!.TryResolve<INpcGetter>(terminusKey, out var winningTerminus).Should().BeTrue();
+            provider.LinkCache!.TryResolve<INpcGetter>(terminusKey, out INpcGetter? winningTerminus).Should().BeTrue();
             winningTerminus!.Height.Should().Be(WinnerTerminusHeight,
                 "the fixture is only meaningful while a later plugin wins the terminus");
 
@@ -230,18 +234,22 @@ public class TemplateTerminusSourceTests
 
             // --- 5. Run the real patcher --------------------------------------------------------
             Directory.CreateDirectory(outDir);
-            var run = await GoldenPatchRunner.RunAsync(provider, settings);
-            foreach (var inv in run.InvalidSelections) _output.WriteLine("  INVALID: " + inv);
+            GoldenPatchResult run = await GoldenPatchRunner.RunAsync(provider, settings);
+            foreach (string inv in run.InvalidSelections)
+            {
+                _output.WriteLine("  INVALID: " + inv);
+            }
+
             _output.WriteLine("--- RUN LOG ---\n" + run.Log + "\n--- END RUN LOG ---");
 
             // --- 6. Read the flattened record back ----------------------------------------------
-            var outPlugin = Path.Combine(outDir, "NPC.esp");
+            string outPlugin = Path.Combine(outDir, "NPC.esp");
             File.Exists(outPlugin).Should().BeTrue("the patcher must write an output plugin");
-            using var outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
             ISkyrimModGetter outMod = outHandle;
 
             // FormKeys are remapped in Create mode, so identify by EditorID.
-            var patched = outMod.Npcs.SingleOrDefault(n => n.EditorID == EidTemplated);
+            INpcGetter? patched = outMod.Npcs.SingleOrDefault(n => n.EditorID == EidTemplated);
             patched.Should().NotBeNull($"'{EidTemplated}' must reach the output plugin; output NPCs: " +
                 string.Join(", ", outMod.Npcs.Select(n => $"{n.FormKey} '{n.EditorID}'")));
 
@@ -261,7 +269,7 @@ public class TemplateTerminusSourceTests
         }
         finally
         {
-            try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { /* overlay may hold a map */ }
+            try { if (Directory.Exists(root)) { Directory.Delete(root, true); } } catch { /* overlay may hold a map */ }
         }
     }
 
@@ -280,27 +288,27 @@ public class TemplateTerminusSourceTests
     [Fact]
     public async Task Flatten_IntoAResourcePluginOutsideTheLoadOrder_MergesWithoutCryingUnsaveable()
     {
-        var root = Path.Combine(Path.GetTempPath(), "NpcTermRes_" + Guid.NewGuid().ToString("N"));
-        var modFolder = Path.Combine(root, "Mod");
-        var outDir = Path.Combine(root, "Output");
-        var envOutDir = Path.Combine(root, "EnvOutput");
+        string root = Path.Combine(Path.GetTempPath(), "NpcTermRes_" + Guid.NewGuid().ToString("N"));
+        string modFolder = Path.Combine(root, "Mod");
+        string outDir = Path.Combine(root, "Output");
+        string envOutDir = Path.Combine(root, "EnvOutput");
 
         try
         {
             var baseKey = ModKey.FromFileName("NPC2ResBase.esp");
             var resKey = ModKey.FromFileName("NPC2ResAssets.esp");
             var modKey = ModKey.FromFileName("NPC2ResMod.esp");
-            var writeOrder = BaseMasters.Concat(new[] { baseKey, resKey, modKey }).ToArray();
+            ModKey[] writeOrder = BaseMasters.Concat(new[] { baseKey, resKey, modKey }).ToArray();
 
             // Base: the templated NPC and its terminus, both plain.
             var baseMod = new SkyrimMod(baseKey, SkyrimRelease.SkyrimSE);
-            var hpBase = baseMod.HeadParts.AddNew();
+            HeadPart hpBase = baseMod.HeadParts.AddNew();
             hpBase.EditorID = HpBase;
             hpBase.Type = HeadPart.TypeEnum.Face;
 
             Npc Plain(string editorId)
             {
-                var n = baseMod.Npcs.AddNew();
+                Npc n = baseMod.Npcs.AddNew();
                 n.EditorID = editorId;
                 n.Name = editorId;
                 n.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.NordRace);
@@ -309,37 +317,37 @@ public class TemplateTerminusSourceTests
                 return n;
             }
 
-            var terminus = Plain(EidTerminus);
-            var templated = Plain(EidTemplated);
+            Npc terminus = Plain(EidTerminus);
+            Npc templated = Plain(EidTemplated);
             templated.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
             templated.Template.SetTo(terminus.FormKey);
-            var templatedKey = templated.FormKey;
+            FormKey templatedKey = templated.FormKey;
 
-            var basePath = Path.Combine(root, "Base", baseKey.FileName);
+            string basePath = Path.Combine(root, "Base", baseKey.FileName);
             WriteMod(baseMod, basePath, writeOrder);
 
             // Resource plugin: owns the head part the mod's records point at. Never enabled.
             var resMod = new SkyrimMod(resKey, SkyrimRelease.SkyrimSE);
-            var hpRes = resMod.HeadParts.AddNew();
+            HeadPart hpRes = resMod.HeadParts.AddNew();
             hpRes.EditorID = HpModTerminus;
             hpRes.Type = HeadPart.TypeEnum.Face;
-            var resPath = Path.Combine(modFolder, resKey.FileName);
+            string resPath = Path.Combine(modFolder, resKey.FileName);
             WriteMod(resMod, resPath, writeOrder);
 
             // Appearance mod: overrides both records, both pointing into the resource plugin.
             var appearanceMod = new SkyrimMod(modKey, SkyrimRelease.SkyrimSE);
-            foreach (var src in new[] { templated, terminus })
+            foreach (Npc? src in new[] { templated, terminus })
             {
-                var ovr = appearanceMod.Npcs.GetOrAddAsOverride(src);
+                Npc ovr = appearanceMod.Npcs.GetOrAddAsOverride(src);
                 ovr.Height = src == terminus ? ModTerminusHeight : ModTemplatedHeight;
                 ovr.HeadParts.Clear();
                 ovr.HeadParts.Add(hpRes.FormKey);
             }
 
-            var modPath = Path.Combine(modFolder, modKey.FileName);
+            string modPath = Path.Combine(modFolder, modKey.FileName);
             WriteMod(appearanceMod, modPath, writeOrder);
 
-            var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(terminus.FormKey, regularized: true);
+            (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(terminus.FormKey, regularized: true);
             WriteText(Path.Combine(modFolder, meshRel), "npc2-termres-nif");
             WriteText(Path.Combine(modFolder, texRel), "npc2-termres-dds");
 
@@ -410,15 +418,15 @@ public class TemplateTerminusSourceTests
             };
 
             Directory.CreateDirectory(outDir);
-            var run = await GoldenPatchRunner.RunAsync(provider, settings);
+            GoldenPatchResult run = await GoldenPatchRunner.RunAsync(provider, settings);
             _output.WriteLine("--- RUN LOG ---\n" + run.Log + "\n--- END RUN LOG ---");
 
-            var outPlugin = Path.Combine(outDir, "NPC.esp");
+            string outPlugin = Path.Combine(outDir, "NPC.esp");
             File.Exists(outPlugin).Should().BeTrue("the patcher must write an output plugin");
-            using var outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
             ISkyrimModGetter outMod = outHandle;
 
-            var patched = outMod.Npcs.SingleOrDefault(n => n.EditorID == EidTemplated);
+            INpcGetter? patched = outMod.Npcs.SingleOrDefault(n => n.EditorID == EidTemplated);
             patched.Should().NotBeNull();
 
             patched!.HeadParts.Should().ContainSingle()
@@ -434,7 +442,7 @@ public class TemplateTerminusSourceTests
         }
         finally
         {
-            try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { /* overlay may hold a map */ }
+            try { if (Directory.Exists(root)) { Directory.Delete(root, true); } } catch { /* overlay may hold a map */ }
         }
     }
 

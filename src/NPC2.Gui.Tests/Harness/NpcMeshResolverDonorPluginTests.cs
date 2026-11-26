@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Gui.Services.CharacterViewerHost;
@@ -80,7 +78,7 @@ public class NpcMeshResolverDonorPluginTests
     [Fact]
     public void DonorInLoadOrder_IsSelected()
     {
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("Apachii_DivineEleganceStore.esm") },
             new[]
             {
@@ -95,7 +93,7 @@ public class NpcMeshResolverDonorPluginTests
     public void DonorAbsentFromLoadOrder_IsDropped()
     {
         // The game would not load its archive either, so neither do we.
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("NotInstalled.esp") },
             new[] { Listing("Skyrim.esm"), Listing("Armor.esp") });
 
@@ -110,7 +108,7 @@ public class NpcMeshResolverDonorPluginTests
     [Fact]
     public void MastersOfADonor_AreSelected()
     {
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("DeStandalone.esp") },
             new[]
             {
@@ -127,7 +125,7 @@ public class NpcMeshResolverDonorPluginTests
     {
         // GrandParent is a master of Parent, but Parent is only a MASTER here, not a donor —
         // so its own masters are not harvested.
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("Child.esp") },
             new[]
             {
@@ -144,7 +142,7 @@ public class NpcMeshResolverDonorPluginTests
     public void UnloadedListing_StillSelectsThePluginItself()
     {
         // Masters unknown (Mod was null), but the plugin's own archive is still worth indexing.
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("Armor.esp") },
             new[] { Listing("Skyrim.esm"), Unloaded("Armor.esp") });
 
@@ -158,7 +156,7 @@ public class NpcMeshResolverDonorPluginTests
     [Fact]
     public void BaseGamePlugins_AreFilteredOut_EvenAsDirectDonors()
     {
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("Skyrim.esm"), Mk("Dawnguard.esm"), Mk("Armor.esp") },
             new[]
             {
@@ -174,7 +172,7 @@ public class NpcMeshResolverDonorPluginTests
     public void VanillaMastersOfADonor_AreFilteredOut()
     {
         // Nearly every mod masters Skyrim.esm; harvesting masters must not drag it back in.
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("Armor.esp") },
             new[] { Listing("Skyrim.esm"), Listing("Armor.esp", "Skyrim.esm", "Update.esm") });
 
@@ -184,7 +182,7 @@ public class NpcMeshResolverDonorPluginTests
     [Fact]
     public void CreationClubPlugins_AreFilteredOut()
     {
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("ccBGSSSE001-Fish.esm"), Mk("Armor.esp") },
             new[]
             {
@@ -204,7 +202,7 @@ public class NpcMeshResolverDonorPluginTests
     [Fact]
     public void SharedMasterAcrossDonors_IsSelectedOnce()
     {
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("AddonA.esp"), Mk("AddonB.esp") },
             new[]
             {
@@ -221,7 +219,7 @@ public class NpcMeshResolverDonorPluginTests
     public void NullModKey_IsNeverReturned()
     {
         var donors = new List<ModKey> { ModKey.Null, Mk("Armor.esp") };
-        var result = Select(donors, new[] { Listing("Skyrim.esm"), Listing("Armor.esp") });
+        HashSet<ModKey> result = Select(donors, new[] { Listing("Skyrim.esm"), Listing("Armor.esp") });
 
         result.Should().NotContain(ModKey.Null);
         Names(result).Should().BeEquivalentTo("Armor.esp");
@@ -230,7 +228,7 @@ public class NpcMeshResolverDonorPluginTests
     [Fact]
     public void DonorsNotInLoadOrderDoNotSuppressOnesThatAre()
     {
-        var result = Select(
+        HashSet<ModKey> result = Select(
             new[] { Mk("Missing.esp"), Mk("Armor.esp") },
             new[] { Listing("Skyrim.esm"), Listing("Armor.esp", "Skyrim.esm") });
 

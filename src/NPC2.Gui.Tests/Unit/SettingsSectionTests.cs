@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using FluentAssertions;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
@@ -49,14 +47,14 @@ public class SettingsSectionTests
     {
         // An untouched section must keep following its default, so restoring state must not
         // itself count as a toggle.
-        var (_, store) = Make("Logging", defaultExpanded: false);
+        (SettingsSectionViewModel _, Dictionary<string, bool>? store) = Make("Logging", defaultExpanded: false);
         store.Should().BeEmpty();
     }
 
     [Fact]
     public void Toggle_WritesBackToStore()
     {
-        var (section, store) = Make("Logging", defaultExpanded: false);
+        (SettingsSectionViewModel? section, Dictionary<string, bool>? store) = Make("Logging", defaultExpanded: false);
 
         section.IsExpanded = true;
 
@@ -68,7 +66,7 @@ public class SettingsSectionTests
     {
         // Deliberate: the user has now expressed a preference, so it is stored explicitly
         // rather than falling back to the default.
-        var (section, store) = Make("Game Environment", defaultExpanded: true);
+        (SettingsSectionViewModel? section, Dictionary<string, bool>? store) = Make("Game Environment", defaultExpanded: true);
 
         section.IsExpanded = false;
         section.IsExpanded = true;
@@ -79,8 +77,8 @@ public class SettingsSectionTests
     [Fact]
     public void SettingTheSameValue_RaisesNothingAndWritesNothing()
     {
-        var (section, store) = Make("Logging", defaultExpanded: false);
-        var raised = 0;
+        (SettingsSectionViewModel? section, Dictionary<string, bool>? store) = Make("Logging", defaultExpanded: false);
+        int raised = 0;
         section.PropertyChanged += (_, _) => raised++;
 
         section.IsExpanded = false;

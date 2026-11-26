@@ -1,10 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics; // For Debug.WriteLine
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Concurrency; // Required for Unit
 using System.Reactive.Disposables;
@@ -12,9 +9,7 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Media;
@@ -24,14 +19,13 @@ using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
 using NPC2.Gui.Themes;
 using NPC2.Gui.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Splat;
 using Application = System.Windows.Application;
 
 
@@ -86,8 +80,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private SolidColorBrush NpcIndicatorPurpleBrush => Application.Current.Resources["SelectionNoDataBrush"] as SolidColorBrush ?? _fallbackPurpleBrush;
     private SolidColorBrush NpcIndicatorRedBrush => Application.Current.Resources["StatusErrorForeground"] as SolidColorBrush ?? _fallbackRedBrush;
     private readonly Lazy<NpcMugshotPrewarmer> _lazyPrewarmer;
-    private HashSet<string> _hiddenModNames = new();
-    private Dictionary<FormKey, HashSet<string>> _hiddenModsPerNpc = new();
+    private readonly HashSet<string> _hiddenModNames = new();
+    private readonly Dictionary<FormKey, HashSet<string>> _hiddenModsPerNpc = new();
     private Dictionary<FormKey, List<(string ModName, string ImagePath)>> _downloadedMugshotData = new();
     private readonly Subject<Unit> _refreshImageSizesSubject = new Subject<Unit>();
     // Fired (throttled) when a mugshot tile finishes loading its image and sets
@@ -134,7 +128,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     public IObservable<NpcsMenuSelectionViewModel?> RequestScrollToNpcObservable =>
         _requestScrollToNpcSubject.AsObservable();
-    
+
     [Reactive] public NpcSortProperty SelectedSortProperty { get; set; } = NpcSortProperty.FormID;
     [Reactive] public bool IsSortReversed { get; set; } = false;
     public Array AvailableSortProperties => Enum.GetValues(typeof(NpcSortProperty));
@@ -165,8 +159,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             isExpanded: !_settings.NpcsViewCollapsedGroups.Contains(title),
             onChanged: (key, expanded) =>
             {
-                if (expanded) _settings.NpcsViewCollapsedGroups.Remove(key);
-                else _settings.NpcsViewCollapsedGroups.Add(key);
+                if (expanded)
+                {
+                    _settings.NpcsViewCollapsedGroups.Remove(key);
+                }
+                else
+                {
+                    _settings.NpcsViewCollapsedGroups.Add(key);
+                }
             });
 
     // --- Search Properties ---
@@ -207,16 +207,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     [Reactive] public string? SelectedGroupFilter2 { get; set; }
     [ObservableAsProperty] public bool IsGroupSearch3 { get; }
     [Reactive] public string? SelectedGroupFilter3 { get; set; }
-    
+
     // Guest Status Visibility & Selection
-    
+
     [ObservableAsProperty] public bool IsShareStatusSearch1 { get; }
     [Reactive] public ShareStatusFilterType SelectedShareStatusFilter1 { get; set; } = ShareStatusFilterType.Any;
     [ObservableAsProperty] public bool IsShareStatusSearch2 { get; }
     [Reactive] public ShareStatusFilterType SelectedShareStatusFilter2 { get; set; } = ShareStatusFilterType.Any;
     [ObservableAsProperty] public bool IsShareStatusSearch3 { get; }
     [Reactive] public ShareStatusFilterType SelectedShareStatusFilter3 { get; set; } = ShareStatusFilterType.Any;
-    
+
     // Uniquness Status Visibilty & Selection
     [ObservableAsProperty] public bool IsUniquenessSearch1 { get; }
     [Reactive] public UniquenessFilterType SelectedUniquenessFilter1 { get; set; } = UniquenessFilterType.Unique;
@@ -245,7 +245,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     [Reactive] public TemplateFilterType SelectedTemplateFilter2 { get; set; } = TemplateFilterType.BaseHasTemplate;
     [ObservableAsProperty] public bool IsTemplateSearch3 { get; }
     [Reactive] public TemplateFilterType SelectedTemplateFilter3 { get; set; } = TemplateFilterType.BaseHasTemplate;
-    
+
 
     [Reactive] public SearchLogic CurrentSearchLogic { get; set; } = SearchLogic.AND;
     public Array AvailableSearchTypes => Enum.GetValues(typeof(NpcSearchType));
@@ -336,11 +336,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private const double _maxZoomPercentage = 1000.0;
     private const double _zoomStepPercentage = 2.5; // For +/- buttons and scroll wheel
     [Reactive] public bool NpcsViewHasUserManuallyZoomed { get; set; } = false;
-    
+
     // --- New: Other Display Controls
     public bool NormalizeImageDimensions => _settings.NormalizeImageDimensions;
     public int MaxMugshotsToFit => _settings.MaxMugshotsToFit;
-    
+
     // --- Template Icon Display Controls ---
     [Reactive] public bool ShowTemplateStatusInList { get; set; }
     [Reactive] public TemplateIconPosition TemplateIconPosition { get; set; }
@@ -395,7 +395,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     public ReactiveCommand<Unit, Unit> ImportChoicesCommand { get; }
     public ReactiveCommand<Unit, Unit> ClearChoicesCommand { get; }
     // --- End Import/Export Commands ---
-    
+
     public ReactiveCommand<object, Unit> SetNpcOutfitOverrideCommand { get; }
     // Click toggles the per-NPC mugshot source override: clicking an inactive
     // source promotes it to top; clicking the active one clears the override.
@@ -508,12 +508,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             NpcsViewHasUserManuallyZoomed = false;
             _refreshImageSizesSubject.OnNext(Unit.Default);
         }).DisposeWith(_disposables);
-        
+
         SetNpcOutfitOverrideCommand = ReactiveCommand.Create<object>(param =>
         {
             // This is the corrected, compatible code:
-            if (param is object[] arr && arr.Length == 2 && 
-                arr[0] is OutfitOverride newOverride && 
+            if (param is object[] arr && arr.Length == 2 &&
+                arr[0] is OutfitOverride newOverride &&
                 arr[1] is NpcsMenuSelectionViewModel npcVM)
             {
                 SetNpcOutfitOverride(npcVM.NpcFormKey, newOverride);
@@ -536,39 +536,51 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .DisposeWith(_disposables);
 
         // --- NPC Navigation Commands ---
-        var canNavigateNext = this.WhenAnyValue(
+        IObservable<bool> canNavigateNext = this.WhenAnyValue(
                 x => x.SelectedNpc,
                 x => x.FilteredNpcs.Count,
                 (sel, _) =>
                 {
-                    if (sel == null || FilteredNpcs.Count == 0) return false;
+                    if (sel == null || FilteredNpcs.Count == 0)
+                    {
+                        return false;
+                    }
+
                     int idx = FilteredNpcs.IndexOf(sel);
                     return idx >= 0 && idx < FilteredNpcs.Count - 1;
                 });
         canNavigateNext.ToPropertyEx(this, x => x.CanNavigateNext).DisposeWith(_disposables);
 
-        var canNavigatePrevious = this.WhenAnyValue(
+        IObservable<bool> canNavigatePrevious = this.WhenAnyValue(
                 x => x.SelectedNpc,
                 x => x.FilteredNpcs.Count,
                 (sel, _) =>
                 {
-                    if (sel == null || FilteredNpcs.Count == 0) return false;
+                    if (sel == null || FilteredNpcs.Count == 0)
+                    {
+                        return false;
+                    }
+
                     int idx = FilteredNpcs.IndexOf(sel);
                     return idx > 0;
                 });
         canNavigatePrevious.ToPropertyEx(this, x => x.CanNavigatePrevious).DisposeWith(_disposables);
 
-        var canNavigateBack = _npcNavHistoryChanged.StartWith(Unit.Default)
+        IObservable<bool> canNavigateBack = _npcNavHistoryChanged.StartWith(Unit.Default)
             .Select(_ => _npcViewHistoryIndex > 0);
         canNavigateBack.ToPropertyEx(this, x => x.CanNavigateBack).DisposeWith(_disposables);
 
-        var canNavigateForward = _npcNavHistoryChanged.StartWith(Unit.Default)
+        IObservable<bool> canNavigateForward = _npcNavHistoryChanged.StartWith(Unit.Default)
             .Select(_ => _npcViewHistoryIndex >= 0 && _npcViewHistoryIndex < _npcViewHistory.Count - 1);
         canNavigateForward.ToPropertyEx(this, x => x.CanNavigateForward).DisposeWith(_disposables);
 
         NavigateNextNpcCommand = ReactiveCommand.Create(() =>
         {
-            if (SelectedNpc == null) return;
+            if (SelectedNpc == null)
+            {
+                return;
+            }
+
             int idx = FilteredNpcs.IndexOf(SelectedNpc);
             if (idx >= 0 && idx < FilteredNpcs.Count - 1)
             {
@@ -579,7 +591,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         NavigatePreviousNpcCommand = ReactiveCommand.Create(() =>
         {
-            if (SelectedNpc == null) return;
+            if (SelectedNpc == null)
+            {
+                return;
+            }
+
             int idx = FilteredNpcs.IndexOf(SelectedNpc);
             if (idx > 0)
             {
@@ -594,7 +610,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             {
                 _isNavigatingHistory = true;
                 _npcViewHistoryIndex--;
-                var target = _npcViewHistory[_npcViewHistoryIndex];
+                NpcsMenuSelectionViewModel target = _npcViewHistory[_npcViewHistoryIndex];
                 if (EnsureNpcVisible(target))
                 {
                     SelectedNpc = target;
@@ -616,7 +632,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             {
                 _isNavigatingHistory = true;
                 _npcViewHistoryIndex++;
-                var target = _npcViewHistory[_npcViewHistoryIndex];
+                NpcsMenuSelectionViewModel target = _npcViewHistory[_npcViewHistoryIndex];
                 if (EnsureNpcVisible(target))
                 {
                     SelectedNpc = target;
@@ -752,8 +768,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             })
             .SelectMany(async t =>
             {
-                var selectedNpc = t.Item1;
-                var mugshotVMs = selectedNpc != null
+                NpcsMenuSelectionViewModel? selectedNpc = t.Item1;
+                ObservableCollection<NpcsMenuMugshotViewModel> mugshotVMs = selectedNpc != null
                     ? await CreateMugShotViewModelsAsync(selectedNpc, _downloadedMugshotData)
                     : new ObservableCollection<NpcsMenuMugshotViewModel>();
                 return mugshotVMs;
@@ -770,10 +786,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 // is the dominant source of the monotonic RAM growth while browsing.
                 // CreateMugShotViewModelsAsync always builds fresh tiles via the
                 // factory, so the outgoing collection is never reused.
-                var previousTiles = CurrentNpcAppearanceMods;
+                ObservableCollection<NpcsMenuMugshotViewModel>? previousTiles = CurrentNpcAppearanceMods;
                 if (previousTiles != null)
                 {
-                    foreach (var tile in previousTiles)
+                    foreach (NpcsMenuMugshotViewModel tile in previousTiles)
                     {
                         tile.Dispose();
                     }
@@ -792,11 +808,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 // Placed after the previous NPC's tiles are disposed so the sample reflects the steady state
                 // for the newly-shown NPC rather than a transient two-NPCs-resident peak.
                 if (MemoryLogger.IsEnabled)
+                {
                     MemoryLogger.LogSample(SelectedNpc?.DisplayName ?? "(none)", vms.Count);
+                }
             })
             .ToPropertyEx(this, x => x.CurrentNpcAppearanceMods)
             .DisposeWith(_disposables);
-        
+
         Observable.FromEventPattern<ImagePacker.PackingCompletedEventArgs>(
                 _imagePacker, nameof(ImagePacker.PackingCompleted))
             .Throttle(TimeSpan.FromMilliseconds(100))
@@ -847,7 +865,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(args => UpdateSelectionState(args.NpcFormKey, args.SelectedModName, args.SourceNpcFormKey))
             .DisposeWith(_disposables);
-        
+
         _consistencyProvider.NpcSelectionChanged
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(args => RecalculateTemplateIndicatorsForSelection(args.NpcFormKey))
@@ -864,7 +882,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(request => HandleShareAppearanceRequest(request.MugshotToShare))
             .DisposeWith(_disposables);
-        
+
         MessageBus.Current.Listen<UnshareAppearanceRequest>()
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(request => HandleUnshareAppearanceRequest(request.MugshotToUnshare))
@@ -899,7 +917,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         this.WhenAnyValue(x => x.SearchType3)
             .Select(type => type == NpcSearchType.ShareStatus)
             .ToPropertyEx(this, x => x.IsShareStatusSearch3).DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.SearchType1)
             .Select(type => type == NpcSearchType.Uniqueness)
             .ToPropertyEx(this, x => x.IsUniquenessSearch1).DisposeWith(_disposables);
@@ -950,32 +968,53 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(type =>
             {
-                if (type == NpcSearchType.Group || type == NpcSearchType.SelectionState || type == NpcSearchType.ShareStatus || type == NpcSearchType.Uniqueness || type == NpcSearchType.Gender || type == NpcSearchType.Template) SearchText1 = string.Empty;
-                if (type != NpcSearchType.Group) SelectedGroupFilter1 = null;
+                if (type == NpcSearchType.Group || type == NpcSearchType.SelectionState || type == NpcSearchType.ShareStatus || type == NpcSearchType.Uniqueness || type == NpcSearchType.Gender || type == NpcSearchType.Template)
+                {
+                    SearchText1 = string.Empty;
+                }
+
+                if (type != NpcSearchType.Group)
+                {
+                    SelectedGroupFilter1 = null;
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SearchType2)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(type =>
             {
-                if (type == NpcSearchType.Group || type == NpcSearchType.SelectionState || type == NpcSearchType.ShareStatus || type == NpcSearchType.Uniqueness || type == NpcSearchType.Gender || type == NpcSearchType.Template) SearchText2 = string.Empty;
-                if (type != NpcSearchType.Group) SelectedGroupFilter2 = null;
+                if (type == NpcSearchType.Group || type == NpcSearchType.SelectionState || type == NpcSearchType.ShareStatus || type == NpcSearchType.Uniqueness || type == NpcSearchType.Gender || type == NpcSearchType.Template)
+                {
+                    SearchText2 = string.Empty;
+                }
+
+                if (type != NpcSearchType.Group)
+                {
+                    SelectedGroupFilter2 = null;
+                }
             })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SearchType3)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(type =>
             {
-                if (type == NpcSearchType.Group || type == NpcSearchType.SelectionState || type == NpcSearchType.ShareStatus || type == NpcSearchType.Uniqueness || type == NpcSearchType.Gender || type == NpcSearchType.Template) SearchText3 = string.Empty;
-                if (type != NpcSearchType.Group) SelectedGroupFilter3 = null;
+                if (type == NpcSearchType.Group || type == NpcSearchType.SelectionState || type == NpcSearchType.ShareStatus || type == NpcSearchType.Uniqueness || type == NpcSearchType.Gender || type == NpcSearchType.Template)
+                {
+                    SearchText3 = string.Empty;
+                }
+
+                if (type != NpcSearchType.Group)
+                {
+                    SelectedGroupFilter3 = null;
+                }
             })
             .DisposeWith(_disposables);
-        
+
         ShowSingleOptionNpcs = _settings.ShowSingleOptionNpcs;
         this.WhenAnyValue(x => x.ShowSingleOptionNpcs)
             .Skip(1) // Skip the initial value on load
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(show => 
+            .Subscribe(show =>
             {
                 _settings.ShowSingleOptionNpcs = show;
                 ApplyFilter(false);
@@ -986,18 +1025,18 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         this.WhenAnyValue(x => x.ShowUnloadedNpcs)
             .Skip(1) // Skip the initial value on load
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(show => 
+            .Subscribe(show =>
             {
                 _settings.ShowUnloadedNpcs = show;
                 ApplyFilter(false);
             })
             .DisposeWith(_disposables);
-        
+
         ShowSkyPatcherTemplates = _settings.ShowSkyPatcherTemplates;
         this.WhenAnyValue(x => x.ShowSkyPatcherTemplates)
             .Skip(1)
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(val => 
+            .Subscribe(val =>
             {
                 _settings.ShowSkyPatcherTemplates = val;
                 ApplyFilter(false);
@@ -1023,26 +1062,26 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         // 8 properties: past the 7-arg tuple overload, so supply an explicit
         // selector (the tuple-returning WhenAnyValue maxes out at 7).
-        var filter1Changes = this.WhenAnyValue(
+        IObservable<Unit> filter1Changes = this.WhenAnyValue(
             x => x.SearchText1, x => x.SearchType1, x => x.SelectedStateFilter1, x => x.SelectedGroupFilter1, x => x.SelectedShareStatusFilter1, x => x.SelectedUniquenessFilter1, x => x.SelectedTemplateFilter1, x => x.SelectedGenderFilter1,
             (_, _, _, _, _, _, _, _) => Unit.Default);
-        var filter2Changes = this.WhenAnyValue(
+        IObservable<Unit> filter2Changes = this.WhenAnyValue(
             x => x.SearchText2, x => x.SearchType2, x => x.SelectedStateFilter2, x => x.SelectedGroupFilter2, x => x.SelectedShareStatusFilter2, x => x.SelectedUniquenessFilter2, x => x.SelectedTemplateFilter2, x => x.SelectedGenderFilter2,
             (_, _, _, _, _, _, _, _) => Unit.Default);
-        var filter3Changes = this.WhenAnyValue(
+        IObservable<Unit> filter3Changes = this.WhenAnyValue(
             x => x.SearchText3, x => x.SearchType3, x => x.SelectedStateFilter3, x => x.SelectedGroupFilter3, x => x.SelectedShareStatusFilter3, x => x.SelectedUniquenessFilter3, x => x.SelectedTemplateFilter3, x => x.SelectedGenderFilter3,
             (_, _, _, _, _, _, _, _) => Unit.Default);
         // Kept out of the per-row bundles above, which are already at the 8-property
         // explicit-selector limit.
-        var inversionChanges = this.WhenAnyValue(
+        IObservable<Unit> inversionChanges = this.WhenAnyValue(
             x => x.SearchInversion1, x => x.SearchInversion2, x => x.SearchInversion3
         ).Select(_ => Unit.Default);
 
-        var logicChanges = this.WhenAnyValue(
+        IObservable<Unit> logicChanges = this.WhenAnyValue(
             x => x.CurrentSearchLogic
         ).Select(_ => Unit.Default);
 
-        var sortChanges = this.WhenAnyValue(
+        IObservable<Unit> sortChanges = this.WhenAnyValue(
             x => x.SelectedSortProperty, x => x.IsSortReversed
         ).Select(_ => Unit.Default);
 
@@ -1082,7 +1121,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         LoadDescriptionCommand = ReactiveCommand.CreateFromTask<Unit, string?>(
             async (_, ct) =>
             {
-                var npc = SelectedNpc;
+                NpcsMenuSelectionViewModel? npc = SelectedNpc;
                 if (npc != null && ShowNpcDescriptions)
                 {
                     try
@@ -1109,12 +1148,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Throttle(TimeSpan.FromMilliseconds(200)).Select(_ => Unit.Default)
             .InvokeCommand(LoadDescriptionCommand).DisposeWith(_disposables);
 
-        var canExecuteGroupAction = this.WhenAnyValue(
+        IObservable<bool> canExecuteGroupAction = this.WhenAnyValue(
             x => x.SelectedNpc,
             x => x.SelectedGroupName,
             (npc, groupName) => npc != null && !string.IsNullOrWhiteSpace(groupName));
 
-        var canExecuteAllGroupAction = this.WhenAnyValue(
+        IObservable<bool> canExecuteAllGroupAction = this.WhenAnyValue(
             x => x.FilteredNpcs.Count,
             x => x.SelectedGroupName,
             (count, groupName) => count > 0 && !string.IsNullOrWhiteSpace(groupName));
@@ -1143,8 +1182,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         // Seed the Race combo from the cached scan so it is populated immediately at
         // startup; ComputeRaceFilterOptions rebuilds it once the NPC list is finalized.
-        foreach (var race in _settings.CachedFilterRaces)
+        foreach (string race in _settings.CachedFilterRaces)
+        {
             AvailableRaces.Add(race);
+        }
 
         this.WhenAnyValue(x => x.NpcsViewZoomLevel)
             .Skip(1)
@@ -1199,11 +1240,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
 
         // --- NEW: Setup for Compare/Hide/Deselect ---
-        var checkedMugshotCountObservable = this.WhenAnyValue(x => x.CurrentNpcAppearanceMods)
+        IObservable<int> checkedMugshotCountObservable = this.WhenAnyValue(x => x.CurrentNpcAppearanceMods)
             .Select(mods =>
             {
                 if (mods == null || !mods.Any())
+                {
                     return Observable.Return(0);
+                }
 
                 var itemCheckedObservables = mods.Select(m =>
                     m.WhenAnyValue(x => x.IsCheckedForCompare)
@@ -1211,7 +1254,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 ).ToList();
 
                 if (!itemCheckedObservables.Any())
+                {
                     return Observable.Return(0);
+                }
 
                 return Observable.CombineLatest(itemCheckedObservables)
                     .Select(statuses => statuses.Count(isChecked => isChecked));
@@ -1224,7 +1269,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ToPropertyEx(this, x => x.CheckedMugshotCount)
             .DisposeWith(_disposables);
 
-        var canCompareSelected = this.WhenAnyValue(x => x.CheckedMugshotCount)
+        IObservable<bool> canCompareSelected = this.WhenAnyValue(x => x.CheckedMugshotCount)
             .Select(count => count >= 2);
         CompareSelectedCommand = ReactiveCommand.Create(ExecuteCompareSelected, canCompareSelected);
         CompareSelectedCommand.ThrownExceptions
@@ -1232,7 +1277,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .DisposeWith(_disposables);
 
         // Define the observable for enabling the Hide/Unhide menu button
-        var atLeastOneSelected = this.WhenAnyValue(x => x.CheckedMugshotCount)
+        IObservable<bool> atLeastOneSelected = this.WhenAnyValue(x => x.CheckedMugshotCount)
             .Select(count => count >= 1)
             .StartWith(false); // Start disabled until count is known
 
@@ -1241,7 +1286,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ToPropertyEx(this, x => x.CanOpenHideUnhideMenu)
             .DisposeWith(_disposables);
 
-        var canExecuteHideUnhideActions = atLeastOneSelected; // Reuse the observable
+        IObservable<bool> canExecuteHideUnhideActions = atLeastOneSelected; // Reuse the observable
 
         HideAllButSelectedCommand = ReactiveCommand.Create(ExecuteHideAllButSelected, canExecuteHideUnhideActions).DisposeWith(_disposables);
         HideAllButSelectedCommand.ThrownExceptions
@@ -1261,7 +1306,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Subscribe(ex => ScrollableMessageBox.ShowError($"Error unhiding unselected: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
 
-        var canDeselectAll = this.WhenAnyValue(x => x.CheckedMugshotCount)
+        IObservable<bool> canDeselectAll = this.WhenAnyValue(x => x.CheckedMugshotCount)
             .Select(count => count >= 1);
         DeselectAllCommand = ReactiveCommand.Create(ExecuteDeselectAll, canDeselectAll).DisposeWith(_disposables);
         DeselectAllCommand.ThrownExceptions
@@ -1275,7 +1320,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Select(mods =>
             {
                 if (mods == null || !mods.Any())
+                {
                     return Observable.Return((Checked: 0, Live: 0));
+                }
 
                 var itemObservables = mods.Select(m =>
                     m.WhenAnyValue(x => x.IsCheckedForCompare, x => x.IsLiveTile)
@@ -1299,7 +1346,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Select(mods =>
             {
                 if (mods == null || !mods.Any())
+                {
                     return Observable.Return(false);
+                }
 
                 return Observable.CombineLatest(mods.Select(m =>
                         m.WhenAnyValue(x => x.IsLiveTile, x => x.IsVisible,
@@ -1349,7 +1398,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Subscribe(ex => ScrollableMessageBox.ShowError($"Error clearing choices: {ExceptionLogger.GetExceptionStack(ex)}", "Clear Error"))
             .DisposeWith(_disposables);
         // --- End Import/Export Setup ---
-        
+
         ShowFavoritesCommand = ReactiveCommand.Create(ShowFavoritesWindowForSharing).DisposeWith(_disposables);
         ShowFavoritesCommand.ThrownExceptions.Subscribe(ex => ScrollableMessageBox.ShowError($"Error opening favorites: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
 
@@ -1361,17 +1410,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             _refreshImageSizesSubject.OnNext(Unit.Default);
         }
-        
+
         _refreshImageSizesSubject.DisposeWith(_disposables);
         _tileImageReadySubject.DisposeWith(_disposables);
         _requestScrollToNpcSubject.DisposeWith(_disposables);
     }
 
     // --- Methods ---
-    
+
     private void ShowFavoritesWindowForSharing()
     {
-        var vm = _favoriteFacesFactory(FavoriteFacesViewModel.FavoriteFacesMode.Share, null);
+        FavoriteFacesViewModel vm = _favoriteFacesFactory(FavoriteFacesViewModel.FavoriteFacesMode.Share, null);
         var window = new FavoriteFacesWindow { DataContext = vm, ViewModel = vm };
 
         // Find the currently active window to set as the owner.
@@ -1382,20 +1431,27 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void ShowFavoritesWindowForApplying(NpcsMenuSelectionViewModel targetNpc)
     {
-        if (targetNpc == null) return;
-        var vm = _favoriteFacesFactory(FavoriteFacesViewModel.FavoriteFacesMode.Apply, targetNpc);
+        if (targetNpc == null)
+        {
+            return;
+        }
+
+        FavoriteFacesViewModel vm = _favoriteFacesFactory(FavoriteFacesViewModel.FavoriteFacesMode.Apply, targetNpc);
         var window = new FavoriteFacesWindow { DataContext = vm, ViewModel = vm };
-    
+
         // Find the currently active window to set as the owner.
         window.Owner = Application.Current.Windows.OfType<Window>().SingleOrDefault(x => x.IsActive);
-    
+
         window.ShowDialog();
     }
 
     // --- NEW: Command Execution Methods ---
     private void ExecuteCompareSelected()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
 
         // Live tiles qualify with no image on disk — their compare analogue is
         // an embedded viewport, not a bitmap.
@@ -1425,7 +1481,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             var multiImageVM =
                 new MultiImageDisplayViewModel(compareItems /*, _settings */);
             // It's good practice to ensure the new window has an owner if it's a dialog
-            var currentWindow = Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.IsActive);
+            Window? currentWindow = Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.IsActive);
 
             var multiImageView = new MultiImageDisplayView
             {
@@ -1449,7 +1505,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             // Tear down the detached live viewports (GL context per live item)
             // whether the dialog closed normally or the open failed.
-            foreach (var item in compareItems)
+            foreach (CompareMugshotViewModel? item in compareItems)
             {
                 item.Dispose();
             }
@@ -1458,10 +1514,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void ExecuteHideAllSelected()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
         bool refreshNeeded = false;
 
-        foreach (var mugshotVM in CurrentNpcAppearanceMods)
+        foreach (NpcsMenuMugshotViewModel mugshotVM in CurrentNpcAppearanceMods)
         {
             if (mugshotVM.IsCheckedForCompare)
             {
@@ -1484,10 +1544,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void ExecuteHideAllButSelected()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
         bool refreshNeeded = false;
 
-        foreach (var mugshotVM in CurrentNpcAppearanceMods)
+        foreach (NpcsMenuMugshotViewModel mugshotVM in CurrentNpcAppearanceMods)
         {
             if (!mugshotVM.IsCheckedForCompare)
             {
@@ -1511,10 +1575,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void ExecuteUnhideAllSelected()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
         bool refreshNeeded = false;
 
-        foreach (var mugshotVM in CurrentNpcAppearanceMods)
+        foreach (NpcsMenuMugshotViewModel mugshotVM in CurrentNpcAppearanceMods)
         {
             if (mugshotVM.IsCheckedForCompare)
             {
@@ -1537,10 +1605,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void ExecuteUnhideAllButSelected()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
         bool refreshNeeded = false;
 
-        foreach (var mugshotVM in CurrentNpcAppearanceMods)
+        foreach (NpcsMenuMugshotViewModel mugshotVM in CurrentNpcAppearanceMods)
         {
             if (!mugshotVM.IsCheckedForCompare)
             {
@@ -1564,8 +1636,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     // Added new version of Deselect
     private void ExecuteDeselectAll()
     {
-        if (CurrentNpcAppearanceMods == null) return;
-        foreach (var mugshotVM in CurrentNpcAppearanceMods)
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
+        foreach (NpcsMenuMugshotViewModel mugshotVM in CurrentNpcAppearanceMods)
         {
             mugshotVM.IsCheckedForCompare = false; // Clears the compare selection
         }
@@ -1579,9 +1655,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// can't act on something the user couldn't see.</summary>
     public void ToggleCheckAllVisibleMugshots()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
         var visible = CurrentNpcAppearanceMods.Where(m => m.IsVisible).ToList();
-        if (!visible.Any()) return;
+        if (!visible.Any())
+        {
+            return;
+        }
 
         if (visible.All(m => m.IsCheckedForCompare))
         {
@@ -1589,7 +1672,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return;
         }
 
-        foreach (var mugshotVM in visible)
+        foreach (NpcsMenuMugshotViewModel? mugshotVM in visible)
         {
             mugshotVM.IsCheckedForCompare = true;
         }
@@ -1602,17 +1685,30 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// tiles (mugshot-only entries) are skipped by ActivateLiveTile itself.</summary>
     private void ExecuteToggleLiveTilesForChecked()
     {
-        if (CurrentNpcAppearanceMods == null) return;
+        if (CurrentNpcAppearanceMods == null)
+        {
+            return;
+        }
+
         var checkedTiles = CurrentNpcAppearanceMods.Where(m => m.IsCheckedForCompare).ToList();
-        if (!checkedTiles.Any()) return;
+        if (!checkedTiles.Any())
+        {
+            return;
+        }
 
         int liveCount = checkedTiles.Count(m => m.IsLiveTile);
         // Majority-live → convert all to 2D; otherwise (including 50/50) → 3D.
         bool makeLive = liveCount <= checkedTiles.Count - liveCount;
-        foreach (var tile in checkedTiles)
+        foreach (NpcsMenuMugshotViewModel? tile in checkedTiles)
         {
-            if (makeLive) tile.ActivateLiveTile();
-            else tile.DeactivateLiveTile();
+            if (makeLive)
+            {
+                tile.ActivateLiveTile();
+            }
+            else
+            {
+                tile.DeactivateLiveTile();
+            }
         }
         Debug.WriteLine($"ToggleLiveTilesForChecked: set {checkedTiles.Count} checked tiles to {(makeLive ? "3D" : "2D")}.");
     }
@@ -1629,7 +1725,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             AddExtension = true
         };
 
-        if (dialog.ShowDialog() != DialogResult.OK) return;
+        if (dialog.ShowDialog() != DialogResult.OK)
+        {
+            return;
+        }
 
         // 1. Transform the settings data into the serializable DTO format.
         // This correctly handles the new (string, FormKey) tuple structure.
@@ -1650,7 +1749,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     selectionsToExport,
                     dialog.FileName,
                     out bool wasSuccessful,
-                    out var exceptionString);
+                    out string? exceptionString);
 
                 if (!wasSuccessful)
                 {
@@ -1702,7 +1801,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     private INpcGetter? ResolveNpcFromLoadOrder(FormKey formKey)
     {
-        return _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(formKey, out var getter) ? getter : null;
+        return _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(formKey, out INpcGetter? getter) ? getter : null;
     }
 
     private async Task ImportChoicesFromLoadOrderAsync()
@@ -1715,19 +1814,19 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // Run the entire heavy operation on a background thread.
-        var (missingNpcs, unMatchedNpcs) = await Task.Run(() =>
+        (List<string>? missingNpcs, List<string>? unMatchedNpcs) = await Task.Run(() =>
         {
             var missing = new List<string>();
             var unmatched = new List<string>();
 
-            foreach (var npc in AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npc in AllNpcs)
             {
-                if (!_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npc.NpcFormKey, out var npcGetter) || npcGetter == null)
+                if (!_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npc.NpcFormKey, out INpcGetter? npcGetter) || npcGetter == null)
                 {
                     missing.Add($"{npc.DisplayName} ({npc.NpcFormKeyString})");
                     continue;
                 }
-                
+
                 // NEW: Skip creatures (bears, spiders, etc.) by checking for a valid appearance race.
                 // Templated NPCs are judged on their chain terminus, so hand it a resolver; the
                 // load order is the only scope available here.
@@ -1743,7 +1842,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     continue;
                 }
 
-                var winningMod = FindWinningModForNpc(npcGetter);
+                ModSettingViewModel winningMod = FindWinningModForNpc(npcGetter);
 
                 if (winningMod != null)
                 {
@@ -1757,7 +1856,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         continue; // don't log missing chargen presets (but still try to look for them if a mod provides them, 
                         // so don't perform this check until after calling FindWinningModForNpc()
                     }
-                    
+
                     unmatched.Add(Auxilliary.GetLogString(npcGetter, _settings.LocalizationLanguage, true));
                 }
             }
@@ -1778,7 +1877,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                              Environment.NewLine + string.Join(Environment.NewLine, unMatchedNpcs);
             ScrollableMessageBox.ShowWarning(message, "Unassigned NPCs");
         }
-        
+
         ScrollableMessageBox.Show("Import from load order complete.", "Import Complete");
     }
 
@@ -1798,7 +1897,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         // Collect the user's randomize options (modal). The dialog persists nothing.
         var optionsVm = new RandomizeOptionsViewModel(installedMods.Select(m => m.DisplayName), ClearRandomizedNpcs);
-        var owner = Application.Current.Windows.OfType<Window>().SingleOrDefault(x => x.IsActive);
+        Window? owner = Application.Current.Windows.OfType<Window>().SingleOrDefault(x => x.IsActive);
         var optionsView = new RandomizeOptionsView { DataContext = optionsVm, Owner = owner };
         optionsView.ShowDialog();
 
@@ -1808,7 +1907,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return;
         }
 
-        var scope = optionsVm.Scope;
+        RandomizeScope scope = optionsVm.Scope;
         bool allowBaseMod = optionsVm.AllowBaseMod;
         bool allowSingleOptionNpcs = optionsVm.AllowSingleOptionNpcs;
         bool sharingEnabled = optionsVm.AllowSharedAppearance;
@@ -1817,8 +1916,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         bool sameGender = sharingEnabled && optionsVm.ShareFromSameGender;
         bool sameWeight = sharingEnabled && optionsVm.ShareFromSameWeight;
         bool allowDuplicateShares = optionsVm.AllowDuplicateShares;
-        var appearanceSource = optionsVm.AppearanceSource;
-        var selectedModNames = optionsVm.GetSelectedModNames();
+        RandomizeAppearanceSource appearanceSource = optionsVm.AppearanceSource;
+        HashSet<string> selectedModNames = optionsVm.GetSelectedModNames();
         optionsVm.Dispose();
 
         bool sourceIncludesMods = appearanceSource != RandomizeAppearanceSource.FavoriteFaces;
@@ -1833,13 +1932,21 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         IEnumerable<NpcsMenuSelectionViewModel> scopeList = scope == RandomizeScope.AllNpcs ? AllNpcs : FilteredNpcs;
         var targetNpcs = new List<NpcsMenuSelectionViewModel>();
         var outOfLoadOrderNpcs = new List<NpcsMenuSelectionViewModel>();
-        foreach (var scopeNpc in scopeList)
+        foreach (NpcsMenuSelectionViewModel scopeNpc in scopeList)
         {
-            if (scopeNpc == null) continue;
+            if (scopeNpc == null)
+            {
+                continue;
+            }
+
             if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(scopeNpc.NpcFormKey, out _))
+            {
                 targetNpcs.Add(scopeNpc);
+            }
             else
+            {
                 outOfLoadOrderNpcs.Add(scopeNpc);
+            }
         }
 
         // Memoized gender/weight resolution (used by the share filters).
@@ -1850,12 +1957,21 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var genderCache = new Dictionary<FormKey, Gender?>();
         Gender? GenderOf(FormKey key)
         {
-            if (genderCache.TryGetValue(key, out var cached)) return cached;
+            if (genderCache.TryGetValue(key, out Gender? cached))
+            {
+                return cached;
+            }
+
             Gender? result = null;
-            if (npcByKey.TryGetValue(key, out var vm) && vm.NpcData != null)
+            if (npcByKey.TryGetValue(key, out NpcsMenuSelectionViewModel? vm) && vm.NpcData != null)
+            {
                 result = vm.NpcData.Gender;
-            else if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(key, out var getter))
+            }
+            else if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(key, out INpcGetter? getter))
+            {
                 result = Auxilliary.GetGender(getter);
+            }
+
             genderCache[key] = result;
             return result;
         }
@@ -1863,8 +1979,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var weightCache = new Dictionary<FormKey, float?>();
         float? WeightOf(FormKey key)
         {
-            if (weightCache.TryGetValue(key, out var cached)) return cached;
-            float? result = _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(key, out var getter)
+            if (weightCache.TryGetValue(key, out float? cached))
+            {
+                return cached;
+            }
+
+            float? result = _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(key, out INpcGetter? getter)
                 ? getter.Weight
                 : (float?)null;
             weightCache[key] = result;
@@ -1874,11 +1994,18 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var raceCache = new Dictionary<FormKey, FormKey?>();
         FormKey? RaceOf(FormKey key)
         {
-            if (raceCache.TryGetValue(key, out var cached)) return cached;
+            if (raceCache.TryGetValue(key, out FormKey? cached))
+            {
+                return cached;
+            }
+
             FormKey? result = null;
-            if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(key, out var getter)
+            if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(key, out INpcGetter? getter)
                 && getter.Race != null && !getter.Race.IsNull)
+            {
                 result = getter.Race.FormKey;
+            }
+
             raceCache[key] = result;
             return result;
         }
@@ -1892,20 +2019,32 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var modDonors = new List<(string ModName, FormKey SourceKey)>();
         if (sharingEnabled && sourceIncludesMods)
         {
-            foreach (var name in selectedModNames)
+            foreach (string name in selectedModNames)
             {
-                if (!modByName.TryGetValue(name, out var mod)) continue;
-                if (_hiddenModNames.Contains(mod.DisplayName)) continue;
-                foreach (var sourceKey in mod.NpcFormKeys)
+                if (!modByName.TryGetValue(name, out ModSettingViewModel? mod))
+                {
+                    continue;
+                }
+
+                if (_hiddenModNames.Contains(mod.DisplayName))
+                {
+                    continue;
+                }
+
+                foreach (FormKey sourceKey in mod.NpcFormKeys)
+                {
                     modDonors.Add((mod.DisplayName, sourceKey));
+                }
             }
         }
 
         var favoriteDonors = new List<(string ModName, FormKey SourceKey)>();
         if (sharingEnabled && sourceIncludesFavorites)
         {
-            foreach (var fav in _settings.FavoriteFaces)
+            foreach ((FormKey NpcFormKey, string ModName) fav in _settings.FavoriteFaces)
+            {
                 favoriteDonors.Add((fav.ModName, fav.NpcFormKey));
+            }
         }
 
         // Builds one NPC's candidate pool of (mod, sourceNpc) appearances under the chosen
@@ -1913,12 +2052,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // "would otherwise have been eligible" is judged by exactly the rules the run uses.
         List<RandomCandidate> BuildCandidatePool(NpcsMenuSelectionViewModel npc)
         {
-            var targetKey = npc.NpcFormKey;
-            var sourceModKey = targetKey.ModKey;
-            var perNpcHidden = _hiddenModsPerNpc.GetValueOrDefault(targetKey);
-            var targetRace = sameRace ? RaceOf(targetKey) : null;
-            var targetGender = sameGender ? GenderOf(targetKey) : null;
-            var targetWeight = sameWeight ? WeightOf(targetKey) : null;
+            FormKey targetKey = npc.NpcFormKey;
+            ModKey sourceModKey = targetKey.ModKey;
+            HashSet<string>? perNpcHidden = _hiddenModsPerNpc.GetValueOrDefault(targetKey);
+            FormKey? targetRace = sameRace ? RaceOf(targetKey) : null;
+            Gender? targetGender = sameGender ? GenderOf(targetKey) : null;
+            float? targetWeight = sameWeight ? WeightOf(targetKey) : null;
 
             var pool = new List<RandomCandidate>();
             var seen = new HashSet<(string, FormKey)>();
@@ -1927,17 +2066,43 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // from its own source plugin; excluded unless the user allows it.
             if (!forceShared && sourceIncludesMods)
             {
-                foreach (var mod in npc.AppearanceMods)
+                foreach (ModSettingViewModel mod in npc.AppearanceMods)
                 {
-                    if (mod == null || mod.IsMugshotOnlyEntry) continue;
-                    if (!(mod.CorrespondingFolderPaths.Any() || mod.IsAutoGenerated)) continue;
-                    if (!selectedModNames.Contains(mod.DisplayName)) continue;
-                    if (_hiddenModNames.Contains(mod.DisplayName)) continue;
-                    if (perNpcHidden?.Contains(mod.DisplayName) ?? false) continue;
+                    if (mod == null || mod.IsMugshotOnlyEntry)
+                    {
+                        continue;
+                    }
+
+                    if (!(mod.CorrespondingFolderPaths.Any() || mod.IsAutoGenerated))
+                    {
+                        continue;
+                    }
+
+                    if (!selectedModNames.Contains(mod.DisplayName))
+                    {
+                        continue;
+                    }
+
+                    if (_hiddenModNames.Contains(mod.DisplayName))
+                    {
+                        continue;
+                    }
+
+                    if (perNpcHidden?.Contains(mod.DisplayName) ?? false)
+                    {
+                        continue;
+                    }
+
                     bool isBase = mod.CorrespondingModKeys.Contains(sourceModKey);
-                    if (isBase && !allowBaseMod) continue;
+                    if (isBase && !allowBaseMod)
+                    {
+                        continue;
+                    }
+
                     if (seen.Add((mod.DisplayName, targetKey)))
+                    {
                         pool.Add(new RandomCandidate(mod.DisplayName, targetKey, mod, false));
+                    }
                 }
             }
 
@@ -1946,32 +2111,66 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             {
                 void TryAddShared(string modName, FormKey sourceKey)
                 {
-                    if (sourceKey.Equals(targetKey)) return;            // not a borrowed face
-                    if (_hiddenModNames.Contains(modName)) return;
-                    if (perNpcHidden?.Contains(modName) ?? false) return;
+                    if (sourceKey.Equals(targetKey))
+                    {
+                        return;            // not a borrowed face
+                    }
+
+                    if (_hiddenModNames.Contains(modName))
+                    {
+                        return;
+                    }
+
+                    if (perNpcHidden?.Contains(modName) ?? false)
+                    {
+                        return;
+                    }
+
                     if (sameRace)
                     {
-                        var sr = RaceOf(sourceKey);
-                        if (sr == null || targetRace == null || !sr.Value.Equals(targetRace.Value)) return;
+                        FormKey? sr = RaceOf(sourceKey);
+                        if (sr == null || targetRace == null || !sr.Value.Equals(targetRace.Value))
+                        {
+                            return;
+                        }
                     }
                     if (sameGender)
                     {
-                        var sg = GenderOf(sourceKey);
-                        if (sg == null || targetGender == null || sg.Value != targetGender.Value) return;
+                        Gender? sg = GenderOf(sourceKey);
+                        if (sg == null || targetGender == null || sg.Value != targetGender.Value)
+                        {
+                            return;
+                        }
                     }
                     if (sameWeight)
                     {
-                        var sw = WeightOf(sourceKey);
-                        if (sw == null || targetWeight == null || sw.Value != targetWeight.Value) return;
+                        float? sw = WeightOf(sourceKey);
+                        if (sw == null || targetWeight == null || sw.Value != targetWeight.Value)
+                        {
+                            return;
+                        }
                     }
                     if (seen.Add((modName, sourceKey)))
+                    {
                         pool.Add(new RandomCandidate(modName, sourceKey, null, true));
+                    }
                 }
 
                 if (sourceIncludesMods)
-                    foreach (var d in modDonors) TryAddShared(d.ModName, d.SourceKey);
+                {
+                    foreach ((string ModName, FormKey SourceKey) d in modDonors)
+                    {
+                        TryAddShared(d.ModName, d.SourceKey);
+                    }
+                }
+
                 if (sourceIncludesFavorites)
-                    foreach (var d in favoriteDonors) TryAddShared(d.ModName, d.SourceKey);
+                {
+                    foreach ((string ModName, FormKey SourceKey) d in favoriteDonors)
+                    {
+                        TryAddShared(d.ModName, d.SourceKey);
+                    }
+                }
             }
 
             return pool;
@@ -1985,13 +2184,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         var eligibleByNpc = new Dictionary<FormKey, List<RandomCandidate>>();
         int singleOptionSkipCount = 0;
-        foreach (var npc in targetNpcs)
+        foreach (NpcsMenuSelectionViewModel npc in targetNpcs)
         {
-            var pool = BuildCandidatePool(npc);
+            List<RandomCandidate> pool = BuildCandidatePool(npc);
             if (PoolIsEligible(pool))
+            {
                 eligibleByNpc[npc.NpcFormKey] = pool;
+            }
             else if (pool.Count == 1)
+            {
                 singleOptionSkipCount++;
+            }
         }
 
         // The NPCs the load-order gate excluded that WOULD have been in the run under these
@@ -2021,7 +2224,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         applicableNpcs = applicableNpcs
             .OrderBy(n =>
             {
-                if (!templateDepths.TryGetValue(n.NpcFormKey, out var depth))
+                if (!templateDepths.TryGetValue(n.NpcFormKey, out int depth))
                 {
                     depth = Auxilliary.TemplateChainDepth(n.NpcFormKey, ResolveNpcFromLoadOrder);
                     templateDepths[n.NpcFormKey] = depth;
@@ -2088,7 +2291,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         // Snapshot of the active load order, used by the master-availability check
         // to mirror what Validator.cs enforces during patching.
-        var loadOrderKeys = _environmentStateProvider.LoadOrder?.ListedOrder
+        HashSet<ModKey> loadOrderKeys = _environmentStateProvider.LoadOrder?.ListedOrder
             .Select(x => x.ModKey).ToHashSet() ?? new HashSet<ModKey>();
         var masterCache = new Dictionary<ModKey, HashSet<ModKey>>();
 
@@ -2105,7 +2308,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Where(m => m != null)
             .Select(m => m.ToMergeEligibilitySnapshot())
             .ToList();
-        var npcProvidingOwnersByPlugin = MergeEligibility.BuildNpcProvidingOwnerIndex(mergeSnapshots);
+        Dictionary<ModKey, ModSetting> npcProvidingOwnersByPlugin = MergeEligibility.BuildNpcProvidingOwnerIndex(mergeSnapshots);
         var mergeSnapshotsByName = mergeSnapshots
             .GroupBy(s => s.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -2118,7 +2321,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var usedShares = new HashSet<(string ModName, FormKey SourceKey)>();
         if (sharingEnabled && !allowDuplicateShares)
         {
-            foreach (var (npcKey, sel) in _settings.SelectedAppearanceMods)
+            foreach ((FormKey npcKey, (string ModName, FormKey NpcFormKey) sel) in _settings.SelectedAppearanceMods)
             {
                 if (!string.IsNullOrEmpty(sel.ModName) && !sel.NpcFormKey.Equals(npcKey)
                     && !applicableKeys.Contains(npcKey))
@@ -2147,7 +2350,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // 100ms-Throttle on _progressSubject never clears its quiet window if we
             // emit faster than that. Task.Delay yields real wall-clock time.
             int processedCount = 0;
-            foreach (var npcVM in applicableNpcs)
+            foreach (NpcsMenuSelectionViewModel? npcVM in applicableNpcs)
             {
                 if (!processedNpcs.Contains(npcVM.NpcFormKey))
                 {
@@ -2160,7 +2363,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     while (pool.Count > 0 && !succeeded)
                     {
                         int idx = rng.Next(pool.Count);
-                        var candidate = pool[idx];
+                        RandomCandidate candidate = pool[idx];
                         pool.RemoveAt(idx);
 
                         // Each Mutagen call below can throw on a malformed plugin
@@ -2187,19 +2390,19 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                                 // keyed on the donor). Mugshot-only/favorite sources without an
                                 // installed ModSetting can't be validated and pass through as
                                 // before.
-                                if (modByName.TryGetValue(candidate.ModName, out var guestMod))
+                                if (modByName.TryGetValue(candidate.ModName, out ModSettingViewModel? guestMod))
                                 {
                                     if (!CandidateMastersAreAvailable(candidate.SourceKey, guestMod,
                                             loadOrderKeys, implicitMasters, masterCache,
                                             mergeSnapshotsByName, npcProvidingOwnersByPlugin,
-                                            out var guestMasterFailure))
+                                            out string? guestMasterFailure))
                                     {
                                         candidateFailures.Add($"{candidate.ModName}: {guestMasterFailure}");
                                         continue;
                                     }
 
                                     if (!CandidateAppearanceDependenciesAreResolvable(candidate.SourceKey,
-                                            guestMod, out var guestDependencyFailure))
+                                            guestMod, out string? guestDependencyFailure))
                                     {
                                         candidateFailures.Add($"{candidate.ModName}: {guestDependencyFailure}");
                                         continue;
@@ -2210,7 +2413,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                                 // *randomized* shares first; curated/manual shares are left
                                 // untouched.
                                 ClearRandomizedGuestAppearancesForNpc(npcVM.NpcFormKey);
-                                var sourceDisplay = npcByKey.TryGetValue(candidate.SourceKey, out var srcVm)
+                                string sourceDisplay = npcByKey.TryGetValue(candidate.SourceKey, out NpcsMenuSelectionViewModel? srcVm)
                                     ? srcVm.DisplayName
                                     : candidate.SourceKey.ToString();
                                 AddRandomizedGuestAppearance(npcVM.NpcFormKey, candidate.ModName, candidate.SourceKey, sourceDisplay);
@@ -2224,7 +2427,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                             }
                             else
                             {
-                                var ownMod = candidate.OwnModSetting!;
+                                ModSettingViewModel ownMod = candidate.OwnModSetting!;
 
                                 // Check masters first -- cheaper than template validation,
                                 // and template validation has side-effects (applies template-
@@ -2233,7 +2436,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                                 if (!CandidateMastersAreAvailable(npcVM.NpcFormKey, ownMod,
                                         loadOrderKeys, implicitMasters, masterCache,
                                         mergeSnapshotsByName, npcProvidingOwnersByPlugin,
-                                        out var masterFailure))
+                                        out string? masterFailure))
                                 {
                                     candidateFailures.Add($"{candidate.ModName}: {masterFailure}");
                                     continue;
@@ -2245,7 +2448,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                                 // bundled-but-inactive master) is skipped instead of poisoning the
                                 // output plugin at save time.
                                 if (!CandidateAppearanceDependenciesAreResolvable(npcVM.NpcFormKey, ownMod,
-                                        out var dependencyFailure))
+                                        out string? dependencyFailure))
                                 {
                                     candidateFailures.Add($"{candidate.ModName}: {dependencyFailure}");
                                     continue;
@@ -2257,7 +2460,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                                 // either unassigned (and provided by this mod, so it gets selected
                                 // along) or already assigned to this same mod. Anything else skips
                                 // the candidate rather than overwriting other NPCs' selections.
-                                var (isValid, failureReason, _, affectedNpcs) =
+                                (bool isValid, string? failureReason, bool _, List<FormKey>? affectedNpcs) =
                                     ValidateAndHandleTemplatesForBatch(npcVM.NpcFormKey, ownMod,
                                         enforceRandomizerRules: true, decidedNpcs: processedNpcs);
 
@@ -2270,7 +2473,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                                     _settings.RandomizedSelections[npcVM.NpcFormKey] = (ownMod.DisplayName, npcVM.NpcFormKey);
                                     successCount++;
                                     totalAffectedCount += affectedNpcs.Count;
-                                    foreach (var affectedKey in affectedNpcs)
+                                    foreach (FormKey affectedKey in affectedNpcs)
                                     {
                                         processedNpcs.Add(affectedKey);
                                     }
@@ -2308,7 +2511,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         ClearRandomizedGuestAppearancesForNpc(npcVM.NpcFormKey);
                         _consistencyProvider.ClearSelectedMod(npcVM.NpcFormKey);
                         _settings.RandomizedSelections.Remove(npcVM.NpcFormKey);
-                        if (hadSelection) clearedCount++;
+                        if (hadSelection)
+                        {
+                            clearedCount++;
+                        }
 
                         // Mark it decided: leaving it out would let a recipient processed later
                         // hand it a selection through template propagation — resurrecting the very
@@ -2334,10 +2540,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                             // keeps inheriting, so in game it shows whatever its template ends
                             // up looking like (user direction 2026-08-19).
                             string exhaustedDetail = string.Empty;
-                            var templateFk = npcVM.NpcData?.TemplateFormKey ?? FormKey.Null;
+                            FormKey templateFk = npcVM.NpcData?.TemplateFormKey ?? FormKey.Null;
                             if (npcVM.WinningOverrideHasTemplate && !templateFk.IsNull)
                             {
-                                string templateName = npcByKey.TryGetValue(templateFk, out var templateVm)
+                                string templateName = npcByKey.TryGetValue(templateFk, out NpcsMenuSelectionViewModel? templateVm)
                                     ? templateVm.DisplayName
                                     : string.Empty;
                                 string templateLabel = string.IsNullOrWhiteSpace(templateName) ||
@@ -2362,7 +2568,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     // never clear its quiet window, so the bar would otherwise jump
                     // straight from 0 → 100. UpdateProgress writes ProgressValue
                     // synchronously; Task.Delay then gives WPF time to render.
-                    var pct = (double)processedCount / applicableNpcs.Count * 100.0;
+                    double pct = (double)processedCount / applicableNpcs.Count * 100.0;
                     splash.UpdateProgress(pct, string.Empty);
                     await Task.Delay(1);
                 }
@@ -2384,16 +2590,27 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // Outcome notes — context that applies to a whole class of NPCs, kept out of the
         // per-NPC issue rows.
         var notes = new List<string>();
-        if (inheritedTemplateCount > 0) notes.Add(BuildInheritedTemplateRandomizeNote(inheritedTemplateCount));
-        if (clearedCount > 0) notes.Add(BuildClearedSelectionsRandomizeNote(clearedCount));
-        if (skippedOutOfLoadOrder.Any()) notes.Add(BuildNotInLoadOrderRandomizeNote(skippedOutOfLoadOrder.Count));
+        if (inheritedTemplateCount > 0)
+        {
+            notes.Add(BuildInheritedTemplateRandomizeNote(inheritedTemplateCount));
+        }
+
+        if (clearedCount > 0)
+        {
+            notes.Add(BuildClearedSelectionsRandomizeNote(clearedCount));
+        }
+
+        if (skippedOutOfLoadOrder.Any())
+        {
+            notes.Add(BuildNotInLoadOrderRandomizeNote(skippedOutOfLoadOrder.Count));
+        }
 
         // One table row per affected NPC (user direction 2026-08-19, matching the pre-run
         // invalid-selections table): the bullet-list message box stopped being parseable at
         // load-order scale. The Issue strings align with the pre-run Validator's wording where
         // the classes coincide.
         var issueRows = new List<RandomizeIssueRow>();
-        foreach (var (npc, formKey, detail, failures, isTemplated) in fullyExhausted)
+        foreach ((string? npc, string? formKey, string? detail, IReadOnlyList<string>? failures, bool isTemplated) in fullyExhausted)
         {
             issueRows.Add(new RandomizeIssueRow("No candidate passed validation", npc, formKey, detail)
             {
@@ -2401,9 +2618,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 IsTemplated = isTemplated,
             });
         }
-        foreach (var skipped in skippedOutOfLoadOrder)
+        foreach (NpcsMenuSelectionViewModel? skipped in skippedOutOfLoadOrder)
         {
-            var (existingMod, _) = _consistencyProvider.GetSelectedMod(skipped.NpcFormKey);
+            (string? existingMod, FormKey _) = _consistencyProvider.GetSelectedMod(skipped.NpcFormKey);
             issueRows.Add(new RandomizeIssueRow("Base NPC not found in load order",
                 skipped.DisplayName, skipped.NpcFormKeyString,
                 string.IsNullOrEmpty(existingMod)
@@ -2424,7 +2641,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         else
         {
             var resultMessage = new StringBuilder(summary);
-            foreach (var note in notes)
+            foreach (string note in notes)
             {
                 resultMessage.AppendLine();
                 resultMessage.AppendLine();
@@ -2440,9 +2657,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private ModSettingViewModel? FindWinningModForNpc(INpcGetter npcGetter)
     {
         // ResolveAllContexts returns plugins in load order, so the last one is the winner.
-        var contexts = _environmentStateProvider.LinkCache.ResolveAllContexts<INpc, INpcGetter>(npcGetter.FormKey);
+        IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>> contexts = _environmentStateProvider.LinkCache.ResolveAllContexts<INpc, INpcGetter>(npcGetter.FormKey);
 
-        foreach (var context in contexts.ToArray()) // Iterate backwards from the winning plugin.
+        foreach (IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? context in contexts.ToArray()) // Iterate backwards from the winning plugin.
         {
             if (_settings.ImportFromLoadOrderExclusions.Contains(context.ModKey))
             {
@@ -2461,7 +2678,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             {
                 // Complex case: one plugin maps to multiple mod settings (e.g., FOMOD).
                 // We need to check for FaceGen files to find the real winner.
-                var winningMod = DisambiguateModsByFaceGen(correspondingMods, npcGetter.FormKey);
+                ModSettingViewModel? winningMod = DisambiguateModsByFaceGen(correspondingMods, npcGetter.FormKey);
                 if (winningMod != null)
                 {
                     return winningMod;
@@ -2477,28 +2694,31 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     private ModSettingViewModel? DisambiguateModsByFaceGen(List<ModSettingViewModel> candidateMods, FormKey npcFormKey)
     {
-        var (meshSubPath, texSubPath) = Auxilliary.GetFaceGenSubPathStrings(npcFormKey);
-        var meshToMatchPath = Path.Combine(_environmentStateProvider.DataFolderPath, "meshes", meshSubPath);
-        var texToMatchPath = Path.Combine(_environmentStateProvider.DataFolderPath, "textures", texSubPath);
+        (string? meshSubPath, string? texSubPath) = Auxilliary.GetFaceGenSubPathStrings(npcFormKey);
+        string meshToMatchPath = Path.Combine(_environmentStateProvider.DataFolderPath, "meshes", meshSubPath);
+        string texToMatchPath = Path.Combine(_environmentStateProvider.DataFolderPath, "textures", texSubPath);
 
         bool mustMatchMesh = File.Exists(meshToMatchPath);
         (int meshRefSize, string meshRefHash) = mustMatchMesh ? Auxilliary.GetCheapFileEqualityIdentifiers(meshToMatchPath) : (0, string.Empty);
 
         bool mustMatchTex = File.Exists(texToMatchPath);
         (int texRefSize, string texRefHash) = mustMatchTex ? Auxilliary.GetCheapFileEqualityIdentifiers(texToMatchPath) : (0, string.Empty);
-        
-        if (!mustMatchMesh && !mustMatchTex) return null; // No loose files to match against.
 
-        foreach (var candidate in candidateMods)
+        if (!mustMatchMesh && !mustMatchTex)
         {
-            foreach (var modFolder in candidate.CorrespondingFolderPaths)
+            return null; // No loose files to match against.
+        }
+
+        foreach (ModSettingViewModel candidate in candidateMods)
+        {
+            foreach (string modFolder in candidate.CorrespondingFolderPaths)
             {
                 bool matchedMesh = !mustMatchMesh;
                 bool matchedTex = !mustMatchTex;
 
                 if (mustMatchMesh)
                 {
-                    var candidateMeshPath = Path.Combine(modFolder, "meshes", meshSubPath);
+                    string candidateMeshPath = Path.Combine(modFolder, "meshes", meshSubPath);
                     if (File.Exists(candidateMeshPath) && Auxilliary.FastFilesAreIdentical(candidateMeshPath, meshRefSize, meshRefHash))
                     {
                         matchedMesh = true;
@@ -2507,7 +2727,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
                 if (mustMatchTex)
                 {
-                    var candidateTexPath = Path.Combine(modFolder, "textures", texSubPath);
+                    string candidateTexPath = Path.Combine(modFolder, "textures", texSubPath);
                     if (File.Exists(candidateTexPath) && Auxilliary.FastFilesAreIdentical(candidateTexPath, texRefSize, texRefHash))
                     {
                         matchedTex = true;
@@ -2533,7 +2753,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         List<string> UnresolvedNpcs,
         List<string> UnrecognizedMods
     );
-    
+
     private async Task ImportChoicesAsync()
     {
         var dialog = new OpenFileDialog
@@ -2544,7 +2764,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             CheckPathExists = true
         };
 
-        if (dialog.ShowDialog() != DialogResult.OK) return;
+        if (dialog.ShowDialog() != DialogResult.OK)
+        {
+            return;
+        }
 
         try
         {
@@ -2553,36 +2776,47 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             {
                 // 1. Detect the JSON format silently and normalize it to choices.
                 if (!NpcChoiceImport.TryParse(File.ReadAllText(dialog.FileName),
-                        out var importedData, out var exceptionStr))
+                        out Dictionary<string, NpcChoiceDto?>? importedData, out string? exceptionStr))
                 {
-                    Application.Current.Dispatcher.Invoke(() => 
+                    Application.Current.Dispatcher.Invoke(() =>
                         ScrollableMessageBox.ShowError(exceptionStr, "Failed to Read Import File"));
                     return;
                 }
 
                 if (!importedData.Any())
                 {
-                    Application.Current.Dispatcher.Invoke(() => 
+                    Application.Current.Dispatcher.Invoke(() =>
                         ScrollableMessageBox.ShowWarning("The selected file is empty or contains no valid data.", "Import Warning"));
                     return;
                 }
 
                 // 2. Validate the data against the current load order and settings.
-                var report = ValidateImportData(importedData);
+                ImportValidationReport report = ValidateImportData(importedData);
                 var issues = report.MalformedEntries.Concat(report.UnresolvedNpcs).Concat(report.UnrecognizedMods).ToList();
 
                 // 3. Show a confirmation dialog on the UI thread.
                 Application.Current.Dispatcher.Invoke(() =>
                 {
-                    var plan = NpcChoiceImport.CreatePlan(importedData, report.ValidSelections,
+                    NpcChoiceImportPlan plan = NpcChoiceImport.CreatePlan(importedData, report.ValidSelections,
                         _settings.SelectedAppearanceMods);
                     var reportMessage = new StringBuilder();
                     if (issues.Any())
                     {
                         reportMessage.AppendLine($"The import file contains {issues.Count} issue(s) that will be skipped. Current choices for those NPCs will be kept.\n");
-                        if(report.MalformedEntries.Any()) reportMessage.AppendLine("--- Malformed Entries ---\n" + string.Join('\n', report.MalformedEntries) + "\n");
-                        if(report.UnresolvedNpcs.Any()) reportMessage.AppendLine("--- Unresolved NPCs ---\n" + string.Join('\n', report.UnresolvedNpcs) + "\n");
-                        if(report.UnrecognizedMods.Any()) reportMessage.AppendLine("--- Unrecognized Mods/Choices ---\n" + string.Join('\n', report.UnrecognizedMods) + "\n");
+                        if (report.MalformedEntries.Any())
+                        {
+                            reportMessage.AppendLine("--- Malformed Entries ---\n" + string.Join('\n', report.MalformedEntries) + "\n");
+                        }
+
+                        if (report.UnresolvedNpcs.Any())
+                        {
+                            reportMessage.AppendLine("--- Unresolved NPCs ---\n" + string.Join('\n', report.UnresolvedNpcs) + "\n");
+                        }
+
+                        if (report.UnrecognizedMods.Any())
+                        {
+                            reportMessage.AppendLine("--- Unrecognized Mods/Choices ---\n" + string.Join('\n', report.UnrecognizedMods) + "\n");
+                        }
                     }
 
                     if (plan.InferredSourceCount > 0)
@@ -2591,7 +2825,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                             "Those entries use the target NPC's own face unless a shared-face choice already exists. " +
                             "Shared faces from that run cannot be reconstructed from this token.\n");
                         if (plan.ProtectedSharedNpcs.Count > 0)
+                        {
                             reportMessage.AppendLine($"Your existing shared-face choices for {plan.ProtectedSharedNpcs.Count} NPC(s) listed in the token will be kept.\n");
+                        }
                     }
 
                     if (plan.Selections.Count == 0)
@@ -2603,7 +2839,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     }
 
                     reportMessage.AppendLine($"Import {plan.Selections.Count} choice(s), replacing any current choices for those NPCs?");
-                    var icon = issues.Any() || plan.InferredSourceCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question;
+                    MessageBoxImage icon = issues.Any() || plan.InferredSourceCount > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question;
                     bool? keepMissing;
                     if (plan.MissingNpcs.Count > 0)
                     {
@@ -2622,25 +2858,25 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     // entries are handled separately; an import never clears everything first.
                     if (NpcChoiceImport.Apply(plan, _consistencyProvider, keepMissing))
                     {
-                        foreach (var kvp in plan.Selections)
+                        foreach (KeyValuePair<FormKey, (string ModName, FormKey NpcFormKey)> kvp in plan.Selections)
                         {
-                            var targetNpcKey = kvp.Key;
-                            var sourceNpcKey = kvp.Value.NpcFormKey;
-                            var modName = kvp.Value.ModName;
+                            FormKey targetNpcKey = kvp.Key;
+                            FormKey sourceNpcKey = kvp.Value.NpcFormKey;
+                            string modName = kvp.Value.ModName;
 
                             // If it's a shared ("guest") appearance, we must ensure it's
                             // added to the GuestAppearances list so the UI can see it.
                             if (targetNpcKey != sourceNpcKey)
                             {
                                 // Find the source NPC's display name to add to the guest entry.
-                                var sourceNpcVm = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(sourceNpcKey));
+                                NpcsMenuSelectionViewModel? sourceNpcVm = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(sourceNpcKey));
                                 // Use the found name, or fall back to the FormKey string if not found.
-                                var sourceNpcDisplayName = sourceNpcVm?.DisplayName ?? sourceNpcKey.ToString(); 
+                                string sourceNpcDisplayName = sourceNpcVm?.DisplayName ?? sourceNpcKey.ToString();
 
                                 AddGuestAppearance(targetNpcKey, modName, sourceNpcKey, sourceNpcDisplayName);
                             }
                         }
-                        var missingSummary = plan.MissingNpcs.Count == 0 ? string.Empty :
+                        string missingSummary = plan.MissingNpcs.Count == 0 ? string.Empty :
                             $" {plan.MissingNpcs.Count} choice(s) for NPCs not listed in the file were {(keepMissing == true ? "kept" : "cleared")}.";
                         ScrollableMessageBox.Show($"Import complete. {plan.Selections.Count} choices have been applied.{missingSummary}", "Import Successful");
                     }
@@ -2669,7 +2905,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         var availableModNames = new HashSet<string>(_lazyModsVm.Value.AllModSettings.Select(m => m.DisplayName), StringComparer.OrdinalIgnoreCase);
 
-        foreach (var kvp in importedData)
+        foreach (KeyValuePair<string, NpcChoiceDto?> kvp in importedData)
         {
             if (kvp.Value == null || string.IsNullOrWhiteSpace(kvp.Value.ModName) ||
                 string.IsNullOrWhiteSpace(kvp.Value.SourceNpcFormKey))
@@ -2679,12 +2915,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             }
 
             // Validate and parse FormKeys
-            if (!FormKey.TryFactory(kvp.Key, out var targetNpcKey))
+            if (!FormKey.TryFactory(kvp.Key, out FormKey targetNpcKey))
             {
                 malformed.Add($"- Invalid target NPC FormKey string: {kvp.Key}");
                 continue;
             }
-            if (!FormKey.TryFactory(kvp.Value.SourceNpcFormKey, out var sourceNpcKey))
+            if (!FormKey.TryFactory(kvp.Value.SourceNpcFormKey, out FormKey sourceNpcKey))
             {
                 malformed.Add($"- Invalid source NPC FormKey string for {targetNpcKey}: {kvp.Value.SourceNpcFormKey}");
                 continue;
@@ -2695,10 +2931,21 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             bool sourceNpcExists = _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(sourceNpcKey, out _);
             bool modExists = availableModNames.Contains(kvp.Value.ModName);
 
-            if (!targetNpcExists) unresolved.Add($"- Target NPC {targetNpcKey} not found in load order.");
-            if (!sourceNpcExists) unresolved.Add($"- Source NPC {sourceNpcKey} (for {targetNpcKey}) not found in load order.");
-            if (!modExists) unrecognized.Add($"- Appearance Mod '{kvp.Value.ModName}' (for {targetNpcKey}) not found or installed.");
-            
+            if (!targetNpcExists)
+            {
+                unresolved.Add($"- Target NPC {targetNpcKey} not found in load order.");
+            }
+
+            if (!sourceNpcExists)
+            {
+                unresolved.Add($"- Source NPC {sourceNpcKey} (for {targetNpcKey}) not found in load order.");
+            }
+
+            if (!modExists)
+            {
+                unrecognized.Add($"- Appearance Mod '{kvp.Value.ModName}' (for {targetNpcKey}) not found or installed.");
+            }
+
             if (targetNpcExists && sourceNpcExists && modExists)
             {
                 validSelections.Add(targetNpcKey, (kvp.Value.ModName, sourceNpcKey));
@@ -2710,39 +2957,42 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     public bool CanJumpToMod(string appearanceModName)
     {
-        var modsVm = _lazyModsVm.Value;
+        ModsViewModel modsVm = _lazyModsVm.Value;
         if (modsVm == null)
         {
             return false;
         }
 
-        var targetModSetting = modsVm.AllModSettings.FirstOrDefault(ms =>
+        ModSettingViewModel? targetModSetting = modsVm.AllModSettings.FirstOrDefault(ms =>
             ms.DisplayName.Equals(appearanceModName, StringComparison.OrdinalIgnoreCase));
         return targetModSetting != null;
     }
 
     public void JumpToMod(NpcsMenuMugshotViewModel npcsMenuMugshot)
     {
-        if (npcsMenuMugshot == null || string.IsNullOrWhiteSpace(npcsMenuMugshot.ModName)) return;
+        if (npcsMenuMugshot == null || string.IsNullOrWhiteSpace(npcsMenuMugshot.ModName))
+        {
+            return;
+        }
 
         string targetModName = npcsMenuMugshot.ModName;
         Debug.WriteLine($"NpcSelectionBarViewModel.JumpToMod: Requested for {targetModName}");
 
-        var modsVm = _lazyModsVm.Value;
+        ModsViewModel modsVm = _lazyModsVm.Value;
         if (modsVm == null)
         {
             ScrollableMessageBox.ShowError("Mods view model is not available.");
             return;
         }
 
-        var targetModSetting = modsVm.AllModSettings.FirstOrDefault(ms =>
+        ModSettingViewModel? targetModSetting = modsVm.AllModSettings.FirstOrDefault(ms =>
             ms.DisplayName.Equals(targetModName, StringComparison.OrdinalIgnoreCase));
 
         if (targetModSetting != null)
         {
             Debug.WriteLine(
                 $"NpcSelectionBarViewModel.JumpToMod: Found target ModSettingViewModel: {targetModSetting.DisplayName}");
-            var mainWindowVm = _lazyMainWindowVm.Value;
+            MainWindowViewModel mainWindowVm = _lazyMainWindowVm.Value;
             if (mainWindowVm == null)
             {
                 ScrollableMessageBox.ShowError("Main window view model is not available.");
@@ -2794,7 +3044,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 "Mod Not Found");
         }
     }
-    
+
     public void JumpToTemplate(NpcsMenuMugshotViewModel mugshot)
     {
         if (mugshot?.TemplateNpcKey != null && !mugshot.TemplateNpcKey.Value.IsNull)
@@ -2806,7 +3056,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void UpdateSelectionState(FormKey npcFormKey, string? selectedModName, FormKey sourceNpcFormKey)
     {
-        var npcVM = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey));
+        NpcsMenuSelectionViewModel? npcVM = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey));
 
         if (npcVM != null)
         {
@@ -2815,7 +3065,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // Determine if the selected mod has associated data (not mugshot-only)
             if (!string.IsNullOrEmpty(selectedModName) && _lazyModsVm.Value?.AllModSettings != null)
             {
-                var modSetting = _lazyModsVm.Value.AllModSettings.FirstOrDefault(ms =>
+                ModSettingViewModel? modSetting = _lazyModsVm.Value.AllModSettings.FirstOrDefault(ms =>
                     ms.DisplayName.Equals(selectedModName, StringComparison.OrdinalIgnoreCase));
                 npcVM.SelectedModHasData = modSetting != null &&
                     (modSetting.CorrespondingFolderPaths.Any() || modSetting.IsAutoGenerated);
@@ -2827,16 +3077,25 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
             // Compute selection indicator brush
             if (string.IsNullOrEmpty(selectedModName))
+            {
                 npcVM.SelectionIndicatorBrush = null;
+            }
             else if (!npcVM.IsInLoadOrder)
+            {
                 npcVM.SelectionIndicatorBrush = NpcIndicatorRedBrush;
+            }
             else if (!npcVM.SelectedModHasData)
+            {
                 npcVM.SelectionIndicatorBrush = NpcIndicatorPurpleBrush;
+            }
             else
+            {
                 npcVM.SelectionIndicatorBrush = NpcIndicatorGreenBrush;
+            }
+
             if (SelectedNpc == npcVM && CurrentNpcAppearanceMods != null)
             {
-                foreach (var modVM in CurrentNpcAppearanceMods)
+                foreach (NpcsMenuMugshotViewModel modVM in CurrentNpcAppearanceMods)
                 {
                     modVM.IsSelected = modVM.ModName.Equals(selectedModName, StringComparison.OrdinalIgnoreCase) &&
                                        modVM.SourceNpcFormKey.Equals(sourceNpcFormKey);
@@ -2847,17 +3106,25 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void RefreshAllSelectionIndicators()
     {
-        foreach (var npcVM in AllNpcs)
+        foreach (NpcsMenuSelectionViewModel npcVM in AllNpcs)
         {
             if (string.IsNullOrEmpty(npcVM.SelectedAppearanceModName))
+            {
                 continue;
+            }
 
             if (!npcVM.IsInLoadOrder)
+            {
                 npcVM.SelectionIndicatorBrush = NpcIndicatorRedBrush;
+            }
             else if (!npcVM.SelectedModHasData)
+            {
                 npcVM.SelectionIndicatorBrush = NpcIndicatorPurpleBrush;
+            }
             else
+            {
                 npcVM.SelectionIndicatorBrush = NpcIndicatorGreenBrush;
+            }
         }
     }
 
@@ -2903,7 +3170,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         try
         {
-            var potentialFiles = Directory
+            IEnumerable<string> potentialFiles = Directory
                 .EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
                 .Where(f => HexFileRegex.IsMatch(Path.GetFileName(f)));
 
@@ -2911,12 +3178,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             int scannedFileCount = 0;
             using (ContextualPerformanceTracer.Trace("ScanMugshotDirectory.FileLoop"))
             {
-                foreach (var filePath in potentialFiles)
+                foreach (string? filePath in potentialFiles)
                 {
                     scannedFileCount++;
                     if (scannedFileCount % 200 == 0)
                     {
-                        var progress = (double)scannedFileCount / fileCount * 100.0;
+                        double progress = (double)scannedFileCount / fileCount * 100.0;
                         splashReporter?.UpdateProgress(progress, $"Scanning mugshot files: {scannedFileCount} / {fileCount}");
                     }
 
@@ -2925,22 +3192,37 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         var fileInfo = new FileInfo(filePath);
                         string hexFileName = fileInfo.Name;
                         DirectoryInfo? pluginDir = fileInfo.Directory;
-                        if (pluginDir == null || !PluginRegex.IsMatch(pluginDir.Name)) continue;
+                        if (pluginDir == null || !PluginRegex.IsMatch(pluginDir.Name))
+                        {
+                            continue;
+                        }
+
                         string pluginName = pluginDir.Name;
                         DirectoryInfo? modDir = pluginDir.Parent;
-                        if (modDir == null || string.IsNullOrWhiteSpace(modDir.Name)) continue;
+                        if (modDir == null || string.IsNullOrWhiteSpace(modDir.Name))
+                        {
+                            continue;
+                        }
+
                         string modName = modDir.Name;
                         if (modDir.Parent == null ||
                             !modDir.Parent.FullName.Equals(expectedParentPath, StringComparison.OrdinalIgnoreCase))
+                        {
                             continue;
+                        }
+
                         string hexPart = Path.GetFileNameWithoutExtension(hexFileName);
-                        if (hexPart.Length != 8) continue;
+                        if (hexPart.Length != 8)
+                        {
+                            continue;
+                        }
+
                         string formKeyString = $"{hexPart.Substring(hexPart.Length - 6)}:{pluginName}";
                         try
                         {
                             var formKey = FormKey.Factory(formKeyString);
-                            var mugshotInfo = (ModName: modName, ImagePath: filePath);
-                            if (results.TryGetValue(formKey, out var list))
+                            (string ModName, string ImagePath) mugshotInfo = (ModName: modName, ImagePath: filePath);
+                            if (results.TryGetValue(formKey, out List<(string ModName, string ImagePath)>? list))
                             {
                                 if (!list.Any(i => i.ModName.Equals(modName, StringComparison.OrdinalIgnoreCase)))
                                 {
@@ -2978,26 +3260,26 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         public NpcDisplayData NpcData { get; init; }
         public List<ModSettingViewModel> AppearanceMods { get; init; } = new();
     }
-    
+
     public void RefreshAllNpcDisplayNames()
     {
         // Step 1: Handle expensive FormID calculation only if the user has checked the box.
         if (_settings.ShowNpcFormIdInList)
         {
             // This iterates only through NPCs for whom the calculation hasn't been done yet.
-            foreach (var npc in AllNpcs.Where(n => string.IsNullOrWhiteSpace(n.FormIdString)))
+            foreach (NpcsMenuSelectionViewModel? npc in AllNpcs.Where(n => string.IsNullOrWhiteSpace(n.FormIdString)))
             {
                 npc.FormIdString = _auxilliary.FormKeyToFormIDString(npc.NpcFormKey);
             }
         }
 
         // Step 2: Update the display name for every NPC using the latest settings.
-        foreach (var npc in AllNpcs)
+        foreach (NpcsMenuSelectionViewModel npc in AllNpcs)
         {
             npc.UpdateDisplayName();
         }
     }
-    
+
     public async Task InitializeAsync(SplashScreenViewModel? splashReporter)
     {
         // 1. UI-thread cleanup (unchanged)
@@ -3042,16 +3324,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             var allRequiredNpcKeys = new HashSet<FormKey>();
             if (_lazyModsVm.Value?.AllModSettings != null)
             {
-                foreach (var modSetting in _lazyModsVm.Value.AllModSettings)
+                foreach (ModSettingViewModel modSetting in _lazyModsVm.Value.AllModSettings)
                 {
-                    foreach (var formKey in modSetting.NpcFormKeysToDisplayName.Keys)
+                    foreach (FormKey formKey in modSetting.NpcFormKeysToDisplayName.Keys)
                     {
                         allRequiredNpcKeys.Add(formKey);
                     }
                 }
             }
 
-            foreach (var key in _downloadedMugshotData.Keys)
+            foreach (FormKey key in _downloadedMugshotData.Keys)
             {
                 allRequiredNpcKeys.Add(key);
             }
@@ -3059,9 +3341,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // 3. BATCH PROCESS: Resolve all NPCs in a single pass.
             StartupLogger.Log($"Resolving {allRequiredNpcKeys.Count} unique NPC records");
             splashReporter?.UpdateStep("Resolving NPC records", allRequiredNpcKeys.Count);
-            foreach (var npcFormKey in allRequiredNpcKeys)
+            foreach (FormKey npcFormKey in allRequiredNpcKeys)
             {
-                if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out var npcGetter))
+                if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out INpcGetter? npcGetter))
                 {
                     // Store lightweight data, discard the heavy getter.
                     var npcData = NpcDisplayData.FromGetter(npcGetter);
@@ -3082,7 +3364,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             splashReporter?.UpdateStep("Creating NPC list", npcDisplayDataCache.Count);
 
             // Create VMs for NPCs that were successfully resolved
-            foreach (var kvp in npcDisplayDataCache)
+            foreach (KeyValuePair<FormKey, NpcDisplayData> kvp in npcDisplayDataCache)
             {
                 var npcVM = new NpcsMenuSelectionViewModel(kvp.Key, _environmentStateProvider, this, _auxilliary, _settings);
                 npcVM.UpdateWithData(kvp.Value);
@@ -3092,7 +3374,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
             // Create placeholder VMs for mugshot-only NPCs that couldn't be resolved in the load order
             splashReporter?.UpdateStep("Adding Loose Mugshots", _downloadedMugshotData.Count);
-            foreach (var mugshotKey in _downloadedMugshotData.Keys)
+            foreach (FormKey mugshotKey in _downloadedMugshotData.Keys)
             {
                 if (!npcViewModelMap.ContainsKey(mugshotKey))
                 {
@@ -3106,11 +3388,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // Assign appearance mods to the newly created ViewModels
             if (_lazyModsVm.Value?.AllModSettings != null)
             {
-                foreach (var modSetting in _lazyModsVm.Value.AllModSettings)
+                foreach (ModSettingViewModel modSetting in _lazyModsVm.Value.AllModSettings)
                 {
-                    foreach (var npcFormKey in modSetting.NpcFormKeysToDisplayName.Keys)
+                    foreach (FormKey npcFormKey in modSetting.NpcFormKeysToDisplayName.Keys)
                     {
-                        if (npcViewModelMap.TryGetValue(npcFormKey, out var npcVM))
+                        if (npcViewModelMap.TryGetValue(npcFormKey, out NpcsMenuSelectionViewModel? npcVM))
                         {
                             npcVM.AppearanceMods.Add(modSetting);
                         }
@@ -3121,7 +3403,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // --- Build template caches ---
             StartupLogger.Log($"NPC list created with {npcViewModelMap.Count} entries, building template index");
             splashReporter?.UpdateStep("Building template index...");
-            
+
             var newBaseIsTemplate = new HashSet<FormKey>();
             var newOverrideIsTemplate = new HashSet<FormKey>();
             var newAppModUsedAsTemplate = new HashSet<FormKey>();
@@ -3131,23 +3413,23 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             var newAppModTemplateUsers = new Dictionary<FormKey, List<(string ModName, FormKey NpcFormKey)>>();
 
             // Pass 1: Compute per-NPC "has template" flags and build reverse "is template" indices
-            foreach (var kvp in npcViewModelMap)
+            foreach (KeyValuePair<FormKey, NpcsMenuSelectionViewModel> kvp in npcViewModelMap)
             {
-                var fk = kvp.Key;
-                var vm = kvp.Value;
+                FormKey fk = kvp.Key;
+                NpcsMenuSelectionViewModel vm = kvp.Value;
 
                 // --- Winning override (already resolved during NpcDisplayData pass) ---
-                if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(fk, out var winOverride))
+                if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(fk, out INpcGetter? winOverride))
                 {
                     bool winHasTemplate = Auxilliary.IsValidTemplatedNpc(winOverride);
                     vm.WinningOverrideHasTemplate = winHasTemplate;
                     if (winHasTemplate)
                     {
-                        var templateFk = winOverride.Template.FormKey;
+                        FormKey templateFk = winOverride.Template.FormKey;
                         newOverrideIsTemplate.Add(templateFk);
 
                         // Build reverse mapping for tooltip
-                        if (!newWinOverrideTemplateUsers.TryGetValue(templateFk, out var winUsers))
+                        if (!newWinOverrideTemplateUsers.TryGetValue(templateFk, out List<FormKey>? winUsers))
                         {
                             winUsers = new List<FormKey>();
                             newWinOverrideTemplateUsers[templateFk] = winUsers;
@@ -3164,7 +3446,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     if (allContexts.Any())
                     {
                         // Last context = lowest priority = the original/base record
-                        var baseGetter = allContexts.Last().Record;
+                        INpcGetter baseGetter = allContexts.Last().Record;
                         bool baseHasTemplate = Auxilliary.IsValidTemplatedNpc(baseGetter);
                         vm.BaseRecordHasTemplate = baseHasTemplate;
                         if (baseHasTemplate)
@@ -3182,19 +3464,19 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // Pass 2: Build "appearance mod uses as template" index
             if (_lazyModsVm.Value?.AllModSettings != null)
             {
-                foreach (var modSetting in _lazyModsVm.Value.AllModSettings)
+                foreach (ModSettingViewModel modSetting in _lazyModsVm.Value.AllModSettings)
                 {
-                    foreach (var (npcFormKey, notification) in modSetting.NpcFormKeysToNotifications)
+                    foreach ((FormKey npcFormKey, (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey) notification) in modSetting.NpcFormKeysToNotifications)
                     {
                         if (notification.IssueType == NpcIssueType.Template &&
                             notification.ReferencedFormKey.HasValue &&
                             !notification.ReferencedFormKey.Value.IsNull)
                         {
-                            var templateFk = notification.ReferencedFormKey.Value;
+                            FormKey templateFk = notification.ReferencedFormKey.Value;
                             newAppModUsedAsTemplate.Add(templateFk);
 
                             // Build reverse mapping
-                            if (!newAppModTemplateUsers.TryGetValue(templateFk, out var appUsers))
+                            if (!newAppModTemplateUsers.TryGetValue(templateFk, out List<(string ModName, FormKey NpcFormKey)>? appUsers))
                             {
                                 appUsers = new List<(string, FormKey)>();
                                 newAppModTemplateUsers[templateFk] = appUsers;
@@ -3214,11 +3496,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
             // Build reverse lookup: "when NPC X's selection changes, recalculate these template sources"
             var newNpcToAffected = new Dictionary<FormKey, HashSet<FormKey>>();
-            foreach (var (templateFk, references) in newAppModTemplateUsers)
+            foreach ((FormKey templateFk, List<(string ModName, FormKey NpcFormKey)>? references) in newAppModTemplateUsers)
             {
-                foreach (var (_, npcFk) in references)
+                foreach ((string _, FormKey npcFk) in references)
                 {
-                    if (!newNpcToAffected.TryGetValue(npcFk, out var set))
+                    if (!newNpcToAffected.TryGetValue(npcFk, out HashSet<FormKey>? set))
                     {
                         set = new HashSet<FormKey>();
                         newNpcToAffected[npcFk] = set;
@@ -3234,19 +3516,22 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             Debug.WriteLine($"Template cache built: BaseIsTemplate={newBaseIsTemplate.Count}, WinnerIsTemplate={newOverrideIsTemplate.Count}, AppModUsedAsTemplate={newAppModUsedAsTemplate.Count}");
 
             // --- Populate template-source indicators on each NPC VM ---
-            foreach (var kvp in npcViewModelMap)
+            foreach (KeyValuePair<FormKey, NpcsMenuSelectionViewModel> kvp in npcViewModelMap)
             {
-                var fk = kvp.Key;
-                var vm = kvp.Value;
+                FormKey fk = kvp.Key;
+                NpcsMenuSelectionViewModel vm = kvp.Value;
 
                 // Grey T — winning override template source (static)
-                if (newWinOverrideTemplateUsers.TryGetValue(fk, out var winUsersForVm) && winUsersForVm.Count > 0)
+                if (newWinOverrideTemplateUsers.TryGetValue(fk, out List<FormKey>? winUsersForVm) && winUsersForVm.Count > 0)
                 {
                     vm.IsWinningOverrideTemplateSource = true;
-                    var lines = winUsersForVm.Select(userFk =>
+                    IEnumerable<string> lines = winUsersForVm.Select(userFk =>
                     {
-                        if (npcViewModelMap.TryGetValue(userFk, out var userVm))
+                        if (npcViewModelMap.TryGetValue(userFk, out NpcsMenuSelectionViewModel? userVm))
+                        {
                             return $"{userVm.DisplayName} ({userFk})";
+                        }
+
                         return userFk.ToString();
                     });
                     vm.WinningOverrideTemplateUsersTooltip =
@@ -3254,11 +3539,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 }
 
                 // Store raw app-mod references with display names baked in
-                if (newAppModTemplateUsers.TryGetValue(fk, out var appRefs) && appRefs.Count > 0)
+                if (newAppModTemplateUsers.TryGetValue(fk, out List<(string ModName, FormKey NpcFormKey)>? appRefs) && appRefs.Count > 0)
                 {
                     vm.AppModTemplateReferences = appRefs.Select(entry =>
                     {
-                        string displayName = npcViewModelMap.TryGetValue(entry.NpcFormKey, out var userVm)
+                        string displayName = npcViewModelMap.TryGetValue(entry.NpcFormKey, out NpcsMenuSelectionViewModel? userVm)
                             ? userVm.DisplayName
                             : entry.NpcFormKey.ToString();
                         return (entry.ModName, entry.NpcFormKey, displayName);
@@ -3271,25 +3556,28 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 // Populate "Jump to Template Reference" context menu entries
                 var jumpEntries = new List<TemplateReferenceEntry>();
 
-                if (newWinOverrideTemplateUsers.TryGetValue(fk, out var winJumpUsers))
+                if (newWinOverrideTemplateUsers.TryGetValue(fk, out List<FormKey>? winJumpUsers))
                 {
-                    foreach (var userFk in winJumpUsers)
+                    foreach (FormKey userFk in winJumpUsers)
                     {
-                        string label = npcViewModelMap.TryGetValue(userFk, out var userVm)
+                        string label = npcViewModelMap.TryGetValue(userFk, out NpcsMenuSelectionViewModel? userVm)
                             ? $"{userVm.DisplayName}  (winning override)"
                             : $"{userFk}  (winning override)";
                         jumpEntries.Add(new TemplateReferenceEntry(label, userFk));
                     }
                 }
 
-                if (newAppModTemplateUsers.TryGetValue(fk, out var appJumpRefs))
+                if (newAppModTemplateUsers.TryGetValue(fk, out List<(string ModName, FormKey NpcFormKey)>? appJumpRefs))
                 {
-                    foreach (var (modName, npcFk) in appJumpRefs)
+                    foreach ((string? modName, FormKey npcFk) in appJumpRefs)
                     {
                         // Avoid duplicates if already added as a winning override user
                         if (jumpEntries.Any(e => e.NpcFormKey.Equals(npcFk)))
+                        {
                             continue;
-                        string label = npcViewModelMap.TryGetValue(npcFk, out var userVm)
+                        }
+
+                        string label = npcViewModelMap.TryGetValue(npcFk, out NpcsMenuSelectionViewModel? userVm)
                             ? $"{userVm.DisplayName}  (in [{modName}])"
                             : $"{npcFk}  (in [{modName}])";
                         jumpEntries.Add(new TemplateReferenceEntry(label, npcFk));
@@ -3310,38 +3598,44 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             // Add all created VMs to the final list
             AllNpcs.AddRange(npcViewModelMap.Values);
-            
+
             // Update group display string and selection indicator for each NPC on initial load
-            foreach (var npcVM in AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npcVM in AllNpcs)
             {
-                _settings.NpcGroupAssignments.TryGetValue(npcVM.NpcFormKey, out var groups);
+                _settings.NpcGroupAssignments.TryGetValue(npcVM.NpcFormKey, out HashSet<string>? groups);
                 npcVM.UpdateGroupDisplay(groups);
 
-                var selection = _consistencyProvider.GetSelectedMod(npcVM.NpcFormKey);
+                (string? ModName, FormKey SourceNpcFormKey) selection = _consistencyProvider.GetSelectedMod(npcVM.NpcFormKey);
                 if (!string.IsNullOrEmpty(selection.ModName))
                 {
                     npcVM.SelectedAppearanceModName = selection.ModName;
                     if (_lazyModsVm.Value?.AllModSettings != null)
                     {
-                        var modSetting = _lazyModsVm.Value.AllModSettings.FirstOrDefault(ms =>
+                        ModSettingViewModel? modSetting = _lazyModsVm.Value.AllModSettings.FirstOrDefault(ms =>
                             ms.DisplayName.Equals(selection.ModName, StringComparison.OrdinalIgnoreCase));
                         npcVM.SelectedModHasData = modSetting != null &&
                             (modSetting.CorrespondingFolderPaths.Any() || modSetting.IsAutoGenerated);
                     }
 
                     if (!npcVM.IsInLoadOrder)
+                    {
                         npcVM.SelectionIndicatorBrush = NpcIndicatorRedBrush;
+                    }
                     else if (!npcVM.SelectedModHasData)
+                    {
                         npcVM.SelectionIndicatorBrush = NpcIndicatorPurpleBrush;
+                    }
                     else
+                    {
                         npcVM.SelectionIndicatorBrush = NpcIndicatorGreenBrush;
+                    }
                 }
             }
 
             // Remove any NPCs that ultimately have no appearance sources
             for (int i = AllNpcs.Count - 1; i >= 0; i--)
             {
-                var currentNpc = AllNpcs[i];
+                NpcsMenuSelectionViewModel currentNpc = AllNpcs[i];
                 if (!currentNpc.AppearanceMods.Any() && !_downloadedMugshotData.ContainsKey(currentNpc.NpcFormKey))
                 {
                     AllNpcs.RemoveAt(i);
@@ -3353,13 +3647,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // Rebuild the Race filter dropdown from the finalized NPC list (winning-override
         // races) and cache it so it populates instantly on the next startup. Computed
         // off-UI; the ObservableCollection is refilled on the UI thread below.
-        var raceOptions = ComputeRaceFilterOptions();
+        List<string> raceOptions = ComputeRaceFilterOptions();
         _settings.CachedFilterRaces = raceOptions;
 
         await Application.Current.Dispatcher.InvokeAsync(() =>
         {
             AvailableRaces.Clear();
-            foreach (var race in raceOptions) AvailableRaces.Add(race);
+            foreach (string race in raceOptions)
+            {
+                AvailableRaces.Add(race);
+            }
+
             ApplyFilter(initializing: true);
         });
 
@@ -3377,7 +3675,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             // The template-tree options may have hidden or collapsed the restored NPC.
             if (IsListGrouped || HideInheritingTemplatedNpcs)
+            {
                 EnsureNpcVisible(SelectedNpc);
+            }
+
             _requestScrollToNpcSubject.OnNext(SelectedNpc);
         }
 
@@ -3468,8 +3769,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         if (!ShowSingleOptionNpcs)
         {
             var modsByName = new Dictionary<string, ModSettingViewModel>(StringComparer.OrdinalIgnoreCase);
-            foreach (var mod in _lazyModsVm.Value.AllModSettings)
+            foreach (ModSettingViewModel mod in _lazyModsVm.Value.AllModSettings)
+            {
                 modsByName.TryAdd(mod.DisplayName, mod);
+            }
+
             results = results.Where(n => CountVisibleAppearanceOptions(n, modsByName) > 1).ToList();
         }
 
@@ -3477,18 +3781,18 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             results = results.Where(n => n.IsInLoadOrder).ToList();
         }
-        
+
         if (!ShowSkyPatcherTemplates)
         {
             // Exclude if the NPC's FormKey is in the known templates list
             results = results.Where(n => !_settings.CachedSkyPatcherTemplates.Contains(n.NpcFormKey)).ToList();
         }
-        
+
         var predicates = new List<Func<NpcsMenuSelectionViewModel, bool>>();
-        
+
         // Preserve the currently selected NPC
-        var npcToPreserve = SelectedNpc;
-        
+        NpcsMenuSelectionViewModel? npcToPreserve = SelectedNpc;
+
         // cache share status if necessary
 
         HashSet<FormKey> allShareSources = new();
@@ -3501,9 +3805,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 _settings.GuestAppearances.Values.SelectMany(guestSet => guestSet.Select(g => g.Item2))
             );
 
-            foreach (var (targetNpc, guestSet) in _settings.GuestAppearances)
+            foreach ((FormKey targetNpc, HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet) in _settings.GuestAppearances)
             {
-                foreach (var (modName, sourceNpc, _) in guestSet)
+                foreach ((string? modName, FormKey sourceNpc, string _) in guestSet)
                 {
                     if (_consistencyProvider.IsModSelected(targetNpc, modName, sourceNpc))
                     {
@@ -3556,9 +3860,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     break;
             }
 
-            if (p == null) return;
+            if (p == null)
+            {
+                return;
+            }
 
-            var criterion = p;
+            Func<NpcsMenuSelectionViewModel, bool> criterion = p;
             predicates.Add(inversion == FilterInversionType.IsNot ? npc => !criterion(npc) : criterion);
         }
 
@@ -3584,7 +3891,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 results = results.Where(npc => predicates.Any(p => p(npc))).ToList();
             }
         }
-        
+
         results.Sort((a, b) =>
         {
             int comparison = 0;
@@ -3600,7 +3907,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 case NpcSortProperty.FormKey:
                     comparison = a.NpcFormKey.ModKey.Name.CompareTo(b.NpcFormKey.ModKey.Name);
                     if (comparison == 0)
+                    {
                         comparison = a.NpcFormKey.ID.CompareTo(b.NpcFormKey.ID);
+                    }
+
                     break;
                 case NpcSortProperty.FormID:
                 default:
@@ -3608,15 +3918,25 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     bool aInLoadOrder = !string.IsNullOrEmpty(a.FormIdString);
                     bool bInLoadOrder = !string.IsNullOrEmpty(b.FormIdString);
 
-                    if (aInLoadOrder && !bInLoadOrder) comparison = -1;
-                    else if (!aInLoadOrder && bInLoadOrder) comparison = 1;
+                    if (aInLoadOrder && !bInLoadOrder)
+                    {
+                        comparison = -1;
+                    }
+                    else if (!aInLoadOrder && bInLoadOrder)
+                    {
+                        comparison = 1;
+                    }
                     else if (aInLoadOrder) // both in LO
+                    {
                         comparison = string.Compare(a.FormIdString, b.FormIdString, StringComparison.Ordinal);
+                    }
                     else // both not in LO
                     {
                         comparison = string.Compare(a.NpcFormKey.ModKey.FileName, b.NpcFormKey.ModKey.FileName, StringComparison.OrdinalIgnoreCase);
                         if (comparison == 0)
+                        {
                             comparison = string.Compare(a.NpcFormKey.IDString(), b.NpcFormKey.IDString(), StringComparison.OrdinalIgnoreCase);
+                        }
                     }
                     break;
             }
@@ -3625,7 +3945,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         });
 
         FilteredNpcs.Clear();
-        foreach (var npc in ArrangeTemplateTree(results, npcToPreserve))
+        foreach (NpcsMenuSelectionViewModel npc in ArrangeTemplateTree(results, npcToPreserve))
         {
             FilteredNpcs.Add(npc);
         }
@@ -3645,7 +3965,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // Standard selection logic if not navigating programmatically
-        var previouslySelectedNpcKey = npcToPreserve?.NpcFormKey;
+        FormKey? previouslySelectedNpcKey = npcToPreserve?.NpcFormKey;
         NpcsMenuSelectionViewModel? newSelection = null;
 
         if (previouslySelectedNpcKey != null)
@@ -3680,14 +4000,18 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private int CountVisibleAppearanceOptions(NpcsMenuSelectionViewModel npc,
         IReadOnlyDictionary<string, ModSettingViewModel> modsByName)
     {
-        _hiddenModsPerNpc.TryGetValue(npc.NpcFormKey, out var npcHiddenMods);
+        _hiddenModsPerNpc.TryGetValue(npc.NpcFormKey, out HashSet<string>? npcHiddenMods);
 
         var seen = new HashSet<(string, FormKey)>();
         int count = 0;
-        foreach (var source in LocalAppearanceSources(npc))
+        foreach ((string ModName, FormKey SourceKey, string? OverrideName, string Category) source in LocalAppearanceSources(npc))
         {
-            if (!seen.Add((source.ModName.ToLowerInvariant(), source.SourceKey))) continue;
-            modsByName.TryGetValue(source.ModName, out var mod);
+            if (!seen.Add((source.ModName.ToLowerInvariant(), source.SourceKey)))
+            {
+                continue;
+            }
+
+            modsByName.TryGetValue(source.ModName, out ModSettingViewModel? mod);
             bool hasInstalledData = mod != null && (mod.CorrespondingFolderPaths.Any() || mod.IsAutoGenerated);
             if (IsAppearanceOptionVisible(source.ModName, hasInstalledData, ShowHiddenMods,
                     ShowUninstalledMods, _hiddenModNames, npcHiddenMods))
@@ -3713,7 +4037,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private bool CheckSelectionState(NpcsMenuSelectionViewModel npcMenu, SelectionStateFilterType filterState)
     {
         // 1. Get the selection tuple. A selection is considered "made" if a ModName exists.
-        var selection = _consistencyProvider.GetSelectedMod(npcMenu.NpcFormKey);
+        (string? ModName, FormKey SourceNpcFormKey) selection = _consistencyProvider.GetSelectedMod(npcMenu.NpcFormKey);
         bool isSelected = !string.IsNullOrEmpty(selection.ModName);
 
         // 2. Determine the desired state from the filter.
@@ -3730,13 +4054,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return null;
         }
 
-        return npc => _settings.NpcGroupAssignments.TryGetValue(npc.NpcFormKey, out var groups) &&
+        return npc => _settings.NpcGroupAssignments.TryGetValue(npc.NpcFormKey, out HashSet<string>? groups) &&
                       groups != null &&
                       groups.Contains(selectedGroup);
     }
-    
+
     private bool CheckShareStatus(
-        NpcsMenuSelectionViewModel npcMenu, 
+        NpcsMenuSelectionViewModel npcMenu,
         ShareStatusFilterType filterType,
         HashSet<FormKey> allShareSources,
         HashSet<FormKey> allSelectedShareSources)
@@ -3745,7 +4069,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         bool isGuest = _settings.GuestAppearances.ContainsKey(npcMenu.NpcFormKey);
 
         // Check if the NPC's currently selected appearance is a guest appearance.
-        var selection = _consistencyProvider.GetSelectedMod(npcMenu.NpcFormKey);
+        (string? ModName, FormKey SourceNpcFormKey) selection = _consistencyProvider.GetSelectedMod(npcMenu.NpcFormKey);
         bool isGuestSelected = isGuest && selection.ModName != null && !selection.SourceNpcFormKey.Equals(npcMenu.NpcFormKey);
 
         switch (filterType)
@@ -3774,7 +4098,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 return true;
         }
     }
-    
+
     private bool CheckUniqueness(NpcsMenuSelectionViewModel npcMenu, UniquenessFilterType filterType)
     {
         switch (filterType)
@@ -3824,7 +4148,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             case TemplateFilterType.AppModsHaveTemplate:
                 // At least one appearance mod for this NPC has a template notification
                 return npcMenu.AppearanceMods.Any(mod =>
-                    mod.NpcFormKeysToNotifications.TryGetValue(npcMenu.NpcFormKey, out var notification) &&
+                    mod.NpcFormKeysToNotifications.TryGetValue(npcMenu.NpcFormKey, out (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey) notification) &&
                     notification.IssueType == NpcIssueType.Template);
 
             case TemplateFilterType.AppModsUseAsTemplate:
@@ -3857,7 +4181,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 return npc =>
                     npc.AppearanceMods.Any(m =>
                         m.DisplayName.Contains(searchText, StringComparison.OrdinalIgnoreCase)) ||
-                    (_downloadedMugshotData.TryGetValue(npc.NpcFormKey, out var mugshots) &&
+                    (_downloadedMugshotData.TryGetValue(npc.NpcFormKey, out List<(string ModName, string ImagePath)>? mugshots) &&
                      mugshots.Any(m => m.ModName.Contains(searchText, StringComparison.OrdinalIgnoreCase)));
             case NpcSearchType.ChosenInMod:
                 return npc =>
@@ -3869,20 +4193,27 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             case NpcSearchType.FormKey:
                 return npc => npc.NpcFormKey.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase);
             case NpcSearchType.Race:
-            {
-                var (term, exact) = Auxilliary.ParseRaceSearchTerm(searchText);
-                if (string.IsNullOrEmpty(term)) return null;
-                // One race-info cache per filter pass, shared across all NPCs. Cheap:
-                // there are only a few dozen distinct races, so each resolves once.
-                var raceInfoCache = new Dictionary<FormKey, (string? Name, string? EditorId)>();
-                return npc =>
                 {
-                    var raceKey = npc.NpcData?.RaceFormKey;
-                    if (raceKey == null || raceKey.Value.IsNull) return false;
-                    var info = GetRaceInfo(raceKey.Value, raceInfoCache);
-                    return Auxilliary.RaceMatches(info.Name, info.EditorId, term, exact);
-                };
-            }
+                    (string? term, bool exact) = Auxilliary.ParseRaceSearchTerm(searchText);
+                    if (string.IsNullOrEmpty(term))
+                    {
+                        return null;
+                    }
+                    // One race-info cache per filter pass, shared across all NPCs. Cheap:
+                    // there are only a few dozen distinct races, so each resolves once.
+                    var raceInfoCache = new Dictionary<FormKey, (string? Name, string? EditorId)>();
+                    return npc =>
+                    {
+                        FormKey? raceKey = npc.NpcData?.RaceFormKey;
+                        if (raceKey == null || raceKey.Value.IsNull)
+                        {
+                            return false;
+                        }
+
+                        (string? Name, string? EditorId) info = GetRaceInfo(raceKey.Value, raceInfoCache);
+                        return Auxilliary.RaceMatches(info.Name, info.EditorId, term, exact);
+                    };
+                }
             default:
                 return null;
         }
@@ -3893,10 +4224,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private (string? Name, string? EditorId) GetRaceInfo(
         FormKey raceKey, Dictionary<FormKey, (string? Name, string? EditorId)> cache)
     {
-        if (cache.TryGetValue(raceKey, out var cached)) return cached;
+        if (cache.TryGetValue(raceKey, out (string? Name, string? EditorId) cached))
+        {
+            return cached;
+        }
+
         (string? Name, string? EditorId) result = (null, null);
-        if (_environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceKey, out var race))
+        if (_environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(raceKey, out IRaceGetter? race))
+        {
             result = (race.Name?.String, race.EditorID);
+        }
+
         cache[raceKey] = result;
         return result;
     }
@@ -3907,7 +4245,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private List<string> ComputeRaceFilterOptions()
     {
         var cache = new Dictionary<FormKey, (string? Name, string? EditorId)>();
-        var pairs = AllNpcs
+        IEnumerable<(string? Name, string? EditorId)> pairs = AllNpcs
             .Select(n => n.NpcData?.RaceFormKey)
             .Where(k => k != null && !k.Value.IsNull)
             .Select(k => k!.Value)
@@ -3919,19 +4257,22 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private async Task<ObservableCollection<NpcsMenuMugshotViewModel>> CreateMugShotViewModelsAsync(NpcsMenuSelectionViewModel selectionVm,
         Dictionary<FormKey, List<(string ModName, string ImagePath)>> mugshotData)
     {
-        if (selectionVm == null) return new ObservableCollection<NpcsMenuMugshotViewModel>();
+        if (selectionVm == null)
+        {
+            return new ObservableCollection<NpcsMenuMugshotViewModel>();
+        }
 
         Debug.WriteLine($"[NpcPerf] T+{SelectionPerfSw.ElapsedMilliseconds}ms CreateMugShotViewModelsAsync ENTER");
 
         _eventLogger.LogHeader($"Resolving Appearances for: {selectionVm.DisplayName} [{selectionVm.NpcFormKey}]");
 
         var finalModVMs = new Dictionary<(string ModName, FormKey SourceKey), NpcsMenuMugshotViewModel>();
-        var targetNpcFormKey = selectionVm.NpcFormKey;
+        FormKey targetNpcFormKey = selectionVm.NpcFormKey;
 
         // Helper function to centralize VM creation and prevent duplicates.
         void CreateVmIfNotExists(string modName, FormKey sourceNpcKey, string? overrideSourceNpc = null, string sourceCategory = "Unknown")
         {
-            var vmKey = (modName.ToLowerInvariant(), sourceNpcKey);
+            (string, FormKey sourceNpcKey) vmKey = (modName.ToLowerInvariant(), sourceNpcKey);
             if (finalModVMs.ContainsKey(vmKey))
             {
                 _eventLogger.Log($"Duplicate prevented: {modName} (Source: {sourceCategory}) already exists.");
@@ -3939,13 +4280,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             }
 
             // Find an associated mod setting if it exists. This is optional.
-            var modSettingVM = _lazyModsVm.Value.AllModSettings.FirstOrDefault(m => m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
+            ModSettingViewModel? modSettingVM = _lazyModsVm.Value.AllModSettings.FirstOrDefault(m => m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
             _eventLogger.Log($"Adding: '{modName}' via [{sourceCategory}]", "MUGSHOT");
-            
-            string? imagePath = GetImagePathForNpc(modSettingVM, sourceNpcKey, mugshotData, targetNpcFormKey);
-            var specificPluginKey = GetPluginKeyForNpc(modSettingVM, sourceNpcKey);
 
-            var appearanceVM = _appearanceModFactory(
+            string? imagePath = GetImagePathForNpc(modSettingVM, sourceNpcKey, mugshotData, targetNpcFormKey);
+            ModKey? specificPluginKey = GetPluginKeyForNpc(modSettingVM, sourceNpcKey);
+
+            NpcsMenuMugshotViewModel appearanceVM = _appearanceModFactory(
                 modName,
                 selectionVm.DisplayName,
                 targetNpcFormKey,
@@ -3953,9 +4294,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 specificPluginKey,
                 imagePath
             );
-            
+
             // Add issue notifications if the mod setting exists and has them.
-            if (modSettingVM != null && modSettingVM.NpcFormKeysToNotifications.TryGetValue(sourceNpcKey, out var notif))
+            if (modSettingVM != null && modSettingVM.NpcFormKeysToNotifications.TryGetValue(sourceNpcKey, out (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey) notif))
             {
                 appearanceVM.HasIssueNotification = true;
                 appearanceVM.IssueType = notif.IssueType;
@@ -3989,7 +4330,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     }
                     else if (notif.ReferencedFormKey != null)
                     {
-                        var assignment = _consistencyProvider.GetSelectedMod(notif.ReferencedFormKey.Value);
+                        (string? ModName, FormKey SourceNpcFormKey) assignment = _consistencyProvider.GetSelectedMod(notif.ReferencedFormKey.Value);
                         if (assignment.ModName != null)
                         {
                             appearanceVM.IssueNotificationText += "\n" + $"The template NPC is currently set to: {assignment.ModName}";
@@ -4006,7 +4347,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     }
                 }
             }
-            
+
             // Add the name of the original NPC, if different from source
             if (overrideSourceNpc is not null)
             {
@@ -4020,11 +4361,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // appearances from settings (LocalAppearanceSources, shared with the next-NPC prewarm) ---
         int source1Count = 0;
         int source2Count = 0;
-        foreach (var source in LocalAppearanceSources(selectionVm))
+        foreach ((string ModName, FormKey SourceKey, string? OverrideName, string Category) source in LocalAppearanceSources(selectionVm))
         {
             CreateVmIfNotExists(source.ModName, source.SourceKey, source.OverrideName, sourceCategory: source.Category);
-            if (source.Category == GuestSourceCategory) source2Count++;
-            else source1Count++;
+            if (source.Category == GuestSourceCategory)
+            {
+                source2Count++;
+            }
+            else
+            {
+                source1Count++;
+            }
         }
         _eventLogger.Log($"Found {source1Count} saved appearance mods.", "SOURCE 1");
         _eventLogger.Log($"Found {source2Count} guest appearance assignments.", "SOURCE 2");
@@ -4032,9 +4379,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // --- Source 3: All other mugshots from the cache for this NPC ---
         // This corrected section ensures mugshot-only mods are always included.
         int source3Count = 0;
-        if (mugshotData.TryGetValue(targetNpcFormKey, out var allMugshotsForNpc))
+        if (mugshotData.TryGetValue(targetNpcFormKey, out List<(string ModName, string ImagePath)>? allMugshotsForNpc))
         {
-            foreach (var mugshotInfo in allMugshotsForNpc)
+            foreach ((string ModName, string ImagePath) mugshotInfo in allMugshotsForNpc)
             {
                 // The source NPC for a standard mugshot is the target NPC itself.
                 if (_lazyModsVm.Value.AllModSettings.Any(m => m.DisplayName.Equals(mugshotInfo.ModName, StringComparison.OrdinalIgnoreCase)))
@@ -4058,19 +4405,19 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             }
         }
         _eventLogger.Log($"Scanned {source3Count} directory mugshots (some may have been native matches).", "SOURCE 3");
-        
+
         // --- NEW: Source 4: FaceFinder fallback ---
         if (_settings.UseFaceFinderFallback)
         {
             _eventLogger.Log("FaceFinder fallback is enabled. Querying API...", "SOURCE 4");
             // --- NEW: Create a reverse lookup for efficient checking ---
             var serverToLocalMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var mapping in _settings.FaceFinderModNameMappings) //
+            foreach (KeyValuePair<string, List<string>> mapping in _settings.FaceFinderModNameMappings) //
             {
-                var localName = mapping.Key;
-                foreach (var serverName in mapping.Value)
+                string localName = mapping.Key;
+                foreach (string serverName in mapping.Value)
                 {
-                    if (!serverToLocalMap.TryGetValue(serverName, out var localNames))
+                    if (!serverToLocalMap.TryGetValue(serverName, out List<string>? localNames))
                     {
                         localNames = new List<string>();
                         serverToLocalMap[serverName] = localNames;
@@ -4081,22 +4428,22 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
             // Uses the v2 search endpoint by default; drops back to the v1 amalgamation hack when
             // FaceFinderSearchFallback.txt is present next to the exe (see SearchFacesForNpcAsync).
-            var faceFinderResults = await _faceFinderClient.SearchFacesForNpcAsync(targetNpcFormKey);
+            List<FaceFinderNpcResult> faceFinderResults = await _faceFinderClient.SearchFacesForNpcAsync(targetNpcFormKey);
 
             var preLogging = faceFinderResults.Select(x => x.ModName + ": " + x.ImageUrl).ToList();
-            string indexedList = String.Empty;
+            string indexedList = string.Empty;
             for (int i = 0; i < preLogging.Count; i++)
             {
-                indexedList += i+1 + ": " + preLogging[i] + Environment.NewLine;
+                indexedList += i + 1 + ": " + preLogging[i] + Environment.NewLine;
             }
             _eventLogger.Log($"Received the following appearance mod list from FaceFinder server: {preLogging.Count}" + Environment.NewLine + indexedList, "FACEFINDER");
 
             int ffCount = 0;
-            foreach (var serverResult in faceFinderResults)
+            foreach (FaceFinderNpcResult serverResult in faceFinderResults)
             {
                 bool alreadyExists = false;
-                var serverModName = serverResult.ModName;
-                var vmKey = (serverModName, targetNpcFormKey);
+                string serverModName = serverResult.ModName;
+                (string serverModName, FormKey targetNpcFormKey) vmKey = (serverModName, targetNpcFormKey);
 
                 // Check 1: Does a VM with the exact server name already exist?
                 if (finalModVMs.ContainsKey(vmKey))
@@ -4105,9 +4452,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     alreadyExists = true;
                 }
                 // Check 2: If not, is this server name mapped to any local mods that already exist?
-                else if (serverToLocalMap.TryGetValue(serverModName, out var linkedLocalNames))
+                else if (serverToLocalMap.TryGetValue(serverModName, out List<string>? linkedLocalNames))
                 {
-                    foreach (var localName in linkedLocalNames)
+                    foreach (string localName in linkedLocalNames)
                     {
                         if (finalModVMs.ContainsKey((localName, targetNpcFormKey)))
                         {
@@ -4117,7 +4464,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         }
                     }
                 }
-                
+
                 // Only create the new VM if no existing local version (direct or linked) was found.
                 if (!alreadyExists)
                 {
@@ -4132,11 +4479,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             _eventLogger.Log("FaceFinder fallback is disabled.", "SOURCE 4");
         }
-        
+
         _eventLogger.Log($"Final count: {finalModVMs.Count} appearance options generated.", "SUMMARY");
 
         // --- Finalize: Sort, configure, and set the current selection ---
-        var npcSourcePlugin = targetNpcFormKey.ModKey;
+        ModKey npcSourcePlugin = targetNpcFormKey.ModKey;
         var sortedVMs = finalModVMs.Values
                         // Primary sort: Use OrderByDescending on a boolean to put the "native" mod first.
                         .OrderByDescending(vm => vm.AssociatedModSetting?.CorrespondingModKeys.Contains(npcSourcePlugin) ?? false)
@@ -4145,21 +4492,21 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         // Tertiary sort: For guest appearances from the same mod, sort by source NPC.
                         .ThenBy(vm => vm.SourceNpcFormKey.ToString())
                         .ToList();
-        
+
         // Configure IsSetHidden and IsCheckedForCompare properties
-        foreach (var m in sortedVMs)
+        foreach (NpcsMenuMugshotViewModel? m in sortedVMs)
         {
             bool isGloballyHidden = _hiddenModNames.Contains(m.ModName);
-            bool isPerNpcHidden = _hiddenModsPerNpc.TryGetValue(targetNpcFormKey, out var hiddenSet) && hiddenSet.Contains(m.ModName);
+            bool isPerNpcHidden = _hiddenModsPerNpc.TryGetValue(targetNpcFormKey, out HashSet<string>? hiddenSet) && hiddenSet.Contains(m.ModName);
             m.IsSetHidden = isGloballyHidden || isPerNpcHidden;
             m.IsCheckedForCompare = false;
         }
 
         // Set the currently selected item's border
-        var (selectedModName, selectedSourceKey) = _consistencyProvider.GetSelectedMod(targetNpcFormKey);
+        (string? selectedModName, FormKey selectedSourceKey) = _consistencyProvider.GetSelectedMod(targetNpcFormKey);
         if (!string.IsNullOrEmpty(selectedModName))
         {
-            var selectedVmInstance = sortedVMs.FirstOrDefault(x =>
+            NpcsMenuMugshotViewModel? selectedVmInstance = sortedVMs.FirstOrDefault(x =>
                 x.ModName.Equals(selectedModName, StringComparison.OrdinalIgnoreCase) && x.SourceNpcFormKey.Equals(selectedSourceKey));
             if (selectedVmInstance != null)
             {
@@ -4190,20 +4537,30 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     private bool TemplateChainWillBeFlattened(ModSettingViewModel? modSettingVM, FormKey? templateFormKey)
     {
-        var mode = _settings.ResolveTemplateHandlingMode(modSettingVM?.OverrideTemplateHandlingMode);
+        TemplateHandlingMode mode = _settings.ResolveTemplateHandlingMode(modSettingVM?.OverrideTemplateHandlingMode);
 
         // Gathering the facts costs a link-cache resolve per tile, so the cheap gate goes first —
         // in the default (inherit) mode nothing below is consulted at all.
-        if (mode != TemplateHandlingMode.GiveEachNpcOwnCopy) return false;
-        if (templateFormKey == null || templateFormKey.Value.IsNull) return false;
+        if (mode != TemplateHandlingMode.GiveEachNpcOwnCopy)
+        {
+            return false;
+        }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return false;
+        if (templateFormKey == null || templateFormKey.Value.IsNull)
+        {
+            return false;
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return false;
+        }
 
         // A template link resolving to a Leveled NPC rather than an NPC IS the levelled terminus;
         // otherwise walk on (Auxilliary caches the verdict per session).
         bool levelled = linkCache.TryResolve<ILeveledNpcGetter>(templateFormKey.Value, out _)
-                        || !linkCache.TryResolve<INpcGetter>(templateFormKey.Value, out var templateNpc)
+                        || !linkCache.TryResolve<INpcGetter>(templateFormKey.Value, out INpcGetter? templateNpc)
                         || _auxilliary.TemplateChainTerminatesInLeveledNpc(templateNpc);
 
         return ShouldTreatTemplateAsPerNpc(mode, hasTemplate: true, chainIsLevelled: levelled);
@@ -4274,28 +4631,37 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     // You will also need this helper method if you don't have it already.
     private ModKey? GetPluginKeyForNpc(ModSettingViewModel? modSetting, FormKey npcFormKey)
     {
-        if (modSetting == null) return null;
+        if (modSetting == null)
+        {
+            return null;
+        }
 
-        if (modSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var mappedSourceKey))
+        if (modSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey mappedSourceKey))
         {
             return mappedSourceKey;
         }
-        
-        if (modSetting.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out var candidatePlugins) && candidatePlugins.Any())
+
+        if (modSetting.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out List<ModKey>? candidatePlugins) && candidatePlugins.Any())
         {
             return candidatePlugins.First();
         }
-        
+
         return modSetting.CorrespondingModKeys.FirstOrDefault();
     }
-    
+
     // Helper method to look up image paths for any NPC
     private string? GetImagePathForNpc(ModSettingViewModel modSetting, FormKey npcFormKey, Dictionary<FormKey, List<(string ModName, string ImagePath)>> mugshotData, FormKey? targetNpcFormKey = null)
     {
-        if (modSetting == null || !modSetting.MugShotFolderPaths.Any()) return null;
+        if (modSetting == null || !modSetting.MugShotFolderPaths.Any())
+        {
+            return null;
+        }
 
-        var path = TryFindImagePathForKey(modSetting, npcFormKey, mugshotData);
-        if (path != null) return path;
+        string? path = TryFindImagePathForKey(modSetting, npcFormKey, mugshotData);
+        if (path != null)
+        {
+            return path;
+        }
 
         // SkyPatcher surrogate fallback: when the appearance source is a SkyPatcher
         // donor/template NPC, also try looking up mugshots keyed by the target NPC,
@@ -4312,14 +4678,20 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private static string? TryFindImagePathForKey(ModSettingViewModel modSetting, FormKey npcFormKey, Dictionary<FormKey, List<(string ModName, string ImagePath)>> mugshotData)
     {
-        if (!mugshotData.TryGetValue(npcFormKey, out var availableMugshotsForNpc)) return null;
-
-        foreach (var path in modSetting.MugShotFolderPaths)
+        if (!mugshotData.TryGetValue(npcFormKey, out List<(string ModName, string ImagePath)>? availableMugshotsForNpc))
         {
-            if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) continue;
+            return null;
+        }
+
+        foreach (string path in modSetting.MugShotFolderPaths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            {
+                continue;
+            }
 
             string mugshotDirName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            var mugshotInfo = availableMugshotsForNpc.FirstOrDefault(m => m.ModName.Equals(mugshotDirName, StringComparison.OrdinalIgnoreCase));
+            (string ModName, string ImagePath) mugshotInfo = availableMugshotsForNpc.FirstOrDefault(m => m.ModName.Equals(mugshotDirName, StringComparison.OrdinalIgnoreCase));
 
             if (mugshotInfo != default && !string.IsNullOrWhiteSpace(mugshotInfo.ImagePath) && File.Exists(mugshotInfo.ImagePath))
             {
@@ -4328,19 +4700,22 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
         return null;
     }
-    
+
     public string? GetMugshotPathForNpc(string modName, FormKey npcFormKey, FormKey? targetNpcFormKey = null)
     {
         // Find the mod setting associated with the given mod name.
-        var modSetting = _lazyModsVm.Value.AllModSettings.FirstOrDefault(m => m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
+        ModSettingViewModel? modSetting = _lazyModsVm.Value.AllModSettings.FirstOrDefault(m => m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
         if (modSetting == null)
         {
             // If no mod setting exists (e.g., a mugshot-only entry not yet linked),
             // we can still try to find a direct match in the raw mugshot data.
-            if (_downloadedMugshotData.TryGetValue(npcFormKey, out var mugshots))
+            if (_downloadedMugshotData.TryGetValue(npcFormKey, out List<(string ModName, string ImagePath)>? mugshots))
             {
-                var match = mugshots.FirstOrDefault(m => m.ModName.Equals(modName, StringComparison.OrdinalIgnoreCase));
-                if (match != default) return match.ImagePath;
+                (string ModName, string ImagePath) match = mugshots.FirstOrDefault(m => m.ModName.Equals(modName, StringComparison.OrdinalIgnoreCase));
+                if (match != default)
+                {
+                    return match.ImagePath;
+                }
             }
             return null;
         }
@@ -4358,16 +4733,19 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// their original relative order.</summary>
     public List<MugshotSourceType> GetEffectiveMugshotPriority()
     {
-        var basePriority = _settings.MugshotSourcePriority;
+        List<MugshotSourceType> basePriority = _settings.MugshotSourcePriority;
         if (MugshotSourceOverride == MugshotSourceType.None)
         {
             return basePriority;
         }
 
         var result = new List<MugshotSourceType>(basePriority.Count) { MugshotSourceOverride };
-        foreach (var src in basePriority)
+        foreach (MugshotSourceType src in basePriority)
         {
-            if (src != MugshotSourceOverride) result.Add(src);
+            if (src != MugshotSourceOverride)
+            {
+                result.Add(src);
+            }
         }
         return result;
     }
@@ -4418,9 +4796,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// reload — would resolve straight back to the file that was just deleted.</summary>
     public void ForgetCuratedMugshotPath(string imagePath)
     {
-        if (string.IsNullOrWhiteSpace(imagePath)) return;
+        if (string.IsNullOrWhiteSpace(imagePath))
+        {
+            return;
+        }
 
-        foreach (var entry in _downloadedMugshotData)
+        foreach (KeyValuePair<FormKey, List<(string ModName, string ImagePath)>> entry in _downloadedMugshotData)
         {
             entry.Value.RemoveAll(m => string.Equals(m.ImagePath, imagePath, StringComparison.OrdinalIgnoreCase));
         }
@@ -4462,8 +4843,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// <summary>Starts auto-advance if idle, stops it if already running (Ctrl+Shift+A toggle).</summary>
     public void ToggleAutoAdvance()
     {
-        if (IsAutoAdvancing) StopAutoAdvance();
-        else _ = RunAutoAdvanceAsync();
+        if (IsAutoAdvancing)
+        {
+            StopAutoAdvance();
+        }
+        else
+        {
+            _ = RunAutoAdvanceAsync();
+        }
     }
 
     /// <summary>Stops the auto-advance loop (Escape).</summary>
@@ -4481,10 +4868,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     private async Task RunAutoAdvanceAsync()
     {
-        if (IsAutoAdvancing) return;
+        if (IsAutoAdvancing)
+        {
+            return;
+        }
+
         _autoAdvanceCts?.Cancel();
         _autoAdvanceCts = new CancellationTokenSource();
-        var token = _autoAdvanceCts.Token;
+        CancellationToken token = _autoAdvanceCts.Token;
         IsAutoAdvancing = true;
         try
         {
@@ -4503,21 +4894,30 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 await WaitUntilAsync(
                     () =>
                     {
-                        var tiles = CurrentNpcAppearanceMods;
+                        ObservableCollection<NpcsMenuMugshotViewModel>? tiles = CurrentNpcAppearanceMods;
                         return tiles != null && (tiles.Count == 0 || tiles.All(t => !t.IsLoading));
                     },
                     maxMs: 30000, token);
-                if (!IsAutoAdvancing || token.IsCancellationRequested) break;
+                if (!IsAutoAdvancing || token.IsCancellationRequested)
+                {
+                    break;
+                }
 
                 // Brief dwell so the fully-loaded state (and its memory sample) settles before moving on.
                 await Task.Delay(300, token);
-                if (!IsAutoAdvancing || token.IsCancellationRequested) break;
+                if (!IsAutoAdvancing || token.IsCancellationRequested)
+                {
+                    break;
+                }
 
                 // Reached the last NPC in the filtered list? (same index logic NavigateNextNpcCommand uses.)
-                var idx = SelectedNpc != null ? FilteredNpcs.IndexOf(SelectedNpc) : -1;
-                if (idx < 0 || idx >= FilteredNpcs.Count - 1) break;
+                int idx = SelectedNpc != null ? FilteredNpcs.IndexOf(SelectedNpc) : -1;
+                if (idx < 0 || idx >= FilteredNpcs.Count - 1)
+                {
+                    break;
+                }
 
-                var before = CurrentNpcAppearanceMods;
+                ObservableCollection<NpcsMenuMugshotViewModel>? before = CurrentNpcAppearanceMods;
                 await NavigateNextNpcCommand.Execute();
 
                 // 2. Wait for the rebuild to swap in the next NPC's tile collection before we poll again.
@@ -4533,7 +4933,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         var sw = Stopwatch.StartNew();
         while (!condition() && sw.ElapsedMilliseconds < maxMs && !token.IsCancellationRequested)
+        {
             await Task.Delay(100, token);
+        }
     }
 
     private const string GuestSourceCategory = "Guest/Shared";
@@ -4545,12 +4947,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private IEnumerable<(string ModName, FormKey SourceKey, string? OverrideName, string Category)>
         LocalAppearanceSources(NpcsMenuSelectionViewModel selectionVm)
     {
-        foreach (var modSetting in selectionVm.AppearanceMods)
-            yield return (modSetting.DisplayName, selectionVm.NpcFormKey, null, "Saved Mod Setting");
-        if (_settings.GuestAppearances.TryGetValue(selectionVm.NpcFormKey, out var guestList))
+        foreach (ModSettingViewModel modSetting in selectionVm.AppearanceMods)
         {
-            foreach (var guest in guestList)
+            yield return (modSetting.DisplayName, selectionVm.NpcFormKey, null, "Saved Mod Setting");
+        }
+
+        if (_settings.GuestAppearances.TryGetValue(selectionVm.NpcFormKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestList))
+        {
+            foreach ((string ModName, FormKey NpcFormKey, string NpcDisplayName) guest in guestList)
+            {
                 yield return (guest.ModName, guest.NpcFormKey, guest.NpcDisplayName, GuestSourceCategory);
+            }
         }
     }
 
@@ -4560,18 +4967,34 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// autogen / FaceFinder images per tile.</summary>
     private List<PrewarmTile> NextNpcPrewarmTiles(NpcsMenuSelectionViewModel next)
     {
-        var target = next.NpcFormKey;
-        _hiddenModsPerNpc.TryGetValue(target, out var hiddenForNpc);
+        FormKey target = next.NpcFormKey;
+        _hiddenModsPerNpc.TryGetValue(target, out HashSet<string>? hiddenForNpc);
         var seen = new HashSet<(string, FormKey)>();
         var candidates = new List<(PrewarmTile Tile, bool Native)>();
-        foreach (var source in LocalAppearanceSources(next))
+        foreach ((string ModName, FormKey SourceKey, string? OverrideName, string Category) source in LocalAppearanceSources(next))
         {
-            if (!seen.Add((source.ModName.ToLowerInvariant(), source.SourceKey))) continue;
-            if (_hiddenModNames.Contains(source.ModName) || (hiddenForNpc?.Contains(source.ModName) ?? false)) continue;
-            var mod = _lazyModsVm.Value.AllModSettings.FirstOrDefault(
+            if (!seen.Add((source.ModName.ToLowerInvariant(), source.SourceKey)))
+            {
+                continue;
+            }
+
+            if (_hiddenModNames.Contains(source.ModName) || (hiddenForNpc?.Contains(source.ModName) ?? false))
+            {
+                continue;
+            }
+
+            ModSettingViewModel? mod = _lazyModsVm.Value.AllModSettings.FirstOrDefault(
                 m => m.DisplayName.Equals(source.ModName, StringComparison.OrdinalIgnoreCase));
-            if (mod == null) continue;
-            if (GetImagePathForNpc(mod, source.SourceKey, _downloadedMugshotData, target) != null) continue;
+            if (mod == null)
+            {
+                continue;
+            }
+
+            if (GetImagePathForNpc(mod, source.SourceKey, _downloadedMugshotData, target) != null)
+            {
+                continue;
+            }
+
             candidates.Add((new PrewarmTile(source.SourceKey, mod, target),
                 mod.CorrespondingModKeys.Contains(target.ModKey)));
         }
@@ -4589,11 +5012,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         try
         {
-            var prewarmer = _lazyPrewarmer.Value;
+            NpcMugshotPrewarmer prewarmer = _lazyPrewarmer.Value;
             prewarmer.WarmUpOnce();
-            var current = SelectedNpc;
+            NpcsMenuSelectionViewModel? current = SelectedNpc;
             int idx = current != null ? FilteredNpcs.IndexOf(current) : -1;
-            var next = idx >= 0 && idx < FilteredNpcs.Count - 1 ? FilteredNpcs[idx + 1] : null;
+            NpcsMenuSelectionViewModel? next = idx >= 0 && idx < FilteredNpcs.Count - 1 ? FilteredNpcs[idx + 1] : null;
             prewarmer.Schedule(next != null ? NextNpcPrewarmTiles(next) : Array.Empty<PrewarmTile>());
         }
         catch (Exception ex)
@@ -4630,7 +5053,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             return;
         }
-        var token = _mugshotGenerationCts.Token;
+        CancellationToken token = _mugshotGenerationCts.Token;
 
         Debug.WriteLine("ImagePacker has completed. Triggering background mugshot generation.");
 
@@ -4645,7 +5068,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         int skippedHasMugshot = 0;
         int skippedInvisible = 0;
         int skippedInFlight = 0;
-        foreach (var mugshotVM in CurrentNpcAppearanceMods)
+        foreach (NpcsMenuMugshotViewModel mugshotVM in CurrentNpcAppearanceMods)
         {
             if (!mugshotVM.IsVisible) { skippedInvisible++; continue; }
             // Live tiles render themselves — no image generation applies.
@@ -4664,7 +5087,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // would suppress the delegate entirely, leaving the in-flight latch
             // set forever. GenerateMugshotAsync checks the token internally and
             // its finally clears the latch.
-            var vmCapture = mugshotVM;
+            NpcsMenuMugshotViewModel vmCapture = mugshotVM;
             _ = Task.Run(() => vmCapture.GenerateMugshotAsync(token));
             kicked++;
         }
@@ -4684,20 +5107,31 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// Curated / FaceFinder tiles are left untouched; non-displayed NPC = no-op.</para></summary>
     public void RegenerateAutogenMugshotsIfDisplayed(FormKey npcFormKey)
     {
-        if (SelectedNpc == null || !SelectedNpc.NpcFormKey.Equals(npcFormKey)) return;
-        var tiles = CurrentNpcAppearanceMods;
-        if (tiles == null) return;
+        if (SelectedNpc == null || !SelectedNpc.NpcFormKey.Equals(npcFormKey))
+        {
+            return;
+        }
+
+        ObservableCollection<NpcsMenuMugshotViewModel>? tiles = CurrentNpcAppearanceMods;
+        if (tiles == null)
+        {
+            return;
+        }
 
         // Cancel the in-flight batch and start a fresh token, mirroring
         // TriggerAsyncMugshotGeneration, so a rapid re-toggle doesn't stack renders.
         _mugshotGenerationCts?.Cancel();
         _mugshotGenerationCts = new CancellationTokenSource();
-        var token = _mugshotGenerationCts.Token;
+        CancellationToken token = _mugshotGenerationCts.Token;
 
-        foreach (var tile in tiles)
+        foreach (NpcsMenuMugshotViewModel tile in tiles)
         {
-            if (!tile.IsVisible || !tile.IsShowingAutoGenImage) continue;
-            var capture = tile;
+            if (!tile.IsVisible || !tile.IsShowingAutoGenImage)
+            {
+                continue;
+            }
+
+            NpcsMenuMugshotViewModel capture = tile;
             _ = Task.Run(() => capture.RegenerateAsync(token), token);
         }
     }
@@ -4706,22 +5140,22 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         // The appearance's own source NPC is excluded from the picker: sharing an NPC with
         // itself produces an entry that can never be unshared (see AddGuestAppearance).
-        var selectorVm = new NpcShareTargetSelectorViewModel(this.AllNpcs, mugshotToShare.SourceNpcFormKey);
-        var owner = Application.Current.Windows.OfType<Window>().SingleOrDefault(x => x.IsActive);
-        
-        var selectorView = new NpcShareTargetSelectorView 
-        { 
+        var selectorVm = new NpcShareTargetSelectorViewModel(AllNpcs, mugshotToShare.SourceNpcFormKey);
+        Window? owner = Application.Current.Windows.OfType<Window>().SingleOrDefault(x => x.IsActive);
+
+        var selectorView = new NpcShareTargetSelectorView
+        {
             DataContext = selectorVm,
             Owner = owner
         };
-        
+
         selectorView.ShowDialog();
 
-        var result = selectorVm.ReturnStatus;
+        ShareReturn result = selectorVm.ReturnStatus;
 
         if ((result == ShareReturn.ShareAndSelect || result == ShareReturn.Share) && selectorVm.SelectedNpc != null)
         {
-            var targetNpcKey = selectorVm.SelectedNpc.NpcFormKey;
+            FormKey targetNpcKey = selectorVm.SelectedNpc.NpcFormKey;
             AddGuestAppearance(targetNpcKey, mugshotToShare.ModName, mugshotToShare.SourceNpcFormKey, mugshotToShare.TargetDisplayName);
 
             if (result == ShareReturn.ShareAndSelect)
@@ -4749,7 +5183,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return;
         }
 
-        if (!_settings.GuestAppearances.TryGetValue(targetNpcKey, out var guestSet))
+        if (!_settings.GuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet))
         {
             guestSet = new HashSet<(string, FormKey, string)>();
             _settings.GuestAppearances[targetNpcKey] = guestSet;
@@ -4763,15 +5197,15 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             }
         }
     }
-    
+
     private void HandleUnshareAppearanceRequest(NpcsMenuMugshotViewModel mugshotToUnshare)
     {
         // The mugshot carries all the necessary information.
         // The target is the currently selected NPC.
-        var targetNpcKey = this.SelectedNpc.NpcFormKey;
-        var guestModName = mugshotToUnshare.ModName;
-        var guestNpcKey = mugshotToUnshare.SourceNpcFormKey;
-        var guestNpcDisplayName = mugshotToUnshare.OriginalTargetName;
+        FormKey targetNpcKey = SelectedNpc.NpcFormKey;
+        string guestModName = mugshotToUnshare.ModName;
+        FormKey guestNpcKey = mugshotToUnshare.SourceNpcFormKey;
+        string guestNpcDisplayName = mugshotToUnshare.OriginalTargetName;
 
         RemoveGuestAppearance(targetNpcKey, guestModName, guestNpcKey, guestNpcDisplayName);
     }
@@ -4780,20 +5214,20 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         // Keep the randomized-share tracking in sync: if this guest was randomizer-created,
         // drop it from the tracking set too (also covers manual unshares of a randomized face).
-        if (_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out var randomizedSet)
+        if (_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? randomizedSet)
             && randomizedSet.Remove((guestModName, guestNpcKey, guestDisplayStr))
             && randomizedSet.Count == 0)
         {
             _settings.RandomizedGuestAppearances.Remove(targetNpcKey);
         }
 
-        if (_settings.GuestAppearances.TryGetValue(targetNpcKey, out var guestSet))
+        if (_settings.GuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet))
         {
-            var guestToRemove = (guestModName, guestNpcKey, guestDisplayStr);
+            (string guestModName, FormKey guestNpcKey, string guestDisplayStr) guestToRemove = (guestModName, guestNpcKey, guestDisplayStr);
             if (guestSet.Remove(guestToRemove))
             {
                 // Check if the removed guest was the active selection for the target NPC.
-                var currentSelection = _consistencyProvider.GetSelectedMod(targetNpcKey);
+                (string? ModName, FormKey SourceNpcFormKey) currentSelection = _consistencyProvider.GetSelectedMod(targetNpcKey);
                 if (currentSelection.ModName == guestModName && currentSelection.SourceNpcFormKey.Equals(guestNpcKey))
                 {
                     // If it was, clear the selection to prevent a dangling reference.
@@ -4801,7 +5235,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     Debug.WriteLine($"Cleared active selection for NPC {targetNpcKey} because its guest appearance was removed.");
                 }
                 Debug.WriteLine($"Removed guest appearance {guestToRemove} from NPC {targetNpcKey}");
-                
+
                 // If this was the last guest for this NPC, remove the entry entirely.
                 if (!guestSet.Any())
                 {
@@ -4852,29 +5286,37 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         // Snapshot first: RemoveGuestAppearance mutates GuestAppearances mid-enumeration otherwise.
         var staleGuests = new List<(FormKey TargetKey, string ModName, FormKey DonorKey, string DonorDisplay)>();
-        foreach (var (targetKey, guestSet) in _settings.GuestAppearances)
+        foreach ((FormKey targetKey, HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet) in _settings.GuestAppearances)
         {
-            foreach (var (guestModName, donorKey, donorDisplay) in guestSet)
+            foreach ((string? guestModName, FormKey donorKey, string? donorDisplay) in guestSet)
             {
-                if (!guestModName.Equals(modName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!guestModName.Equals(modName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 bool donorExists = liveDonorKeys.Contains(donorKey) || freshDonorKeys.Contains(donorKey);
                 bool carrierRepointed = freshImportPairs != null
                                         && freshImportTargets!.Contains(targetKey)
                                         && _settings.CachedSkyPatcherTemplates.Contains(donorKey)
                                         && !freshImportPairs.Contains((targetKey, donorKey));
-                if (donorExists && !carrierRepointed) continue;
+                if (donorExists && !carrierRepointed)
+                {
+                    continue;
+                }
+
                 staleGuests.Add((targetKey, guestModName, donorKey, donorDisplay));
             }
         }
 
-        foreach (var (targetKey, guestModName, donorKey, donorDisplay) in staleGuests)
+        foreach ((FormKey targetKey, string? guestModName, FormKey donorKey, string? donorDisplay) in staleGuests)
         {
             RemoveGuestAppearance(targetKey, guestModName, donorKey, donorDisplay);
         }
 
         // The template flag exists to hide a donor-only NPC from the list while shares point
         // at it; once the last share is gone it would orphan-hide the FormKey indefinitely.
-        foreach (var donorKey in staleGuests.Select(g => g.DonorKey).Distinct())
+        foreach (FormKey donorKey in staleGuests.Select(g => g.DonorKey).Distinct())
         {
             bool stillReferenced = _settings.GuestAppearances.Values
                 .Any(set => set.Any(g => g.NpcFormKey.Equals(donorKey)));
@@ -4914,8 +5356,15 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// <returns>Number of selections cleared.</returns>
     public int ClearSelectionsFromMod(string modName, IReadOnlySet<FormKey>? onlyFromSources = null)
     {
-        if (string.IsNullOrWhiteSpace(modName)) return 0;
-        if (onlyFromSources is { Count: 0 }) return 0;
+        if (string.IsNullOrWhiteSpace(modName))
+        {
+            return 0;
+        }
+
+        if (onlyFromSources is { Count: 0 })
+        {
+            return 0;
+        }
 
         // Snapshot first: ClearSelectedMod mutates SelectedAppearanceMods.
         var toClear = _settings.SelectedAppearanceMods
@@ -4924,12 +5373,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Select(kvp => kvp.Key)
             .ToList();
 
-        foreach (var npcKey in toClear)
+        foreach (FormKey npcKey in toClear)
         {
             _consistencyProvider.ClearSelectedMod(npcKey);
         }
 
-        foreach (var (npcKey, randomized) in _settings.RandomizedSelections.ToList())
+        foreach ((FormKey npcKey, (string ModName, FormKey NpcFormKey) randomized) in _settings.RandomizedSelections.ToList())
         {
             if (randomized.ModName.Equals(modName, StringComparison.OrdinalIgnoreCase) &&
                 (onlyFromSources == null || onlyFromSources.Contains(randomized.NpcFormKey)))
@@ -4953,7 +5402,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     public (int Selections, int Shares) CountNpcStateFromMod(string modName)
     {
-        if (string.IsNullOrWhiteSpace(modName)) return (0, 0);
+        if (string.IsNullOrWhiteSpace(modName))
+        {
+            return (0, 0);
+        }
 
         int selections = _settings.SelectedAppearanceMods
             .Count(kvp => kvp.Value.ModName.Equals(modName, StringComparison.OrdinalIgnoreCase));
@@ -4969,7 +5421,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private void AddRandomizedGuestAppearance(FormKey targetNpcKey, string guestModName, FormKey guestNpcKey, string guestDisplayStr)
     {
         AddGuestAppearance(targetNpcKey, guestModName, guestNpcKey, guestDisplayStr);
-        if (!_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out var set))
+        if (!_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? set))
         {
             set = new HashSet<(string, FormKey, string)>();
             _settings.RandomizedGuestAppearances[targetNpcKey] = set;
@@ -4981,8 +5433,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// curated shares are left untouched). Used at re-randomize time to avoid spamming options.</summary>
     private void ClearRandomizedGuestAppearancesForNpc(FormKey targetNpcKey)
     {
-        if (!_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out var set)) return;
-        foreach (var (modName, sourceKey, display) in set.ToList())
+        if (!_settings.RandomizedGuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? set))
+        {
+            return;
+        }
+
+        foreach ((string? modName, FormKey sourceKey, string? display) in set.ToList())
         {
             RemoveGuestAppearance(targetNpcKey, modName, sourceKey, display);
         }
@@ -5001,7 +5457,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var toDeselect = _settings.RandomizedSelections
             .Where(kvp =>
             {
-                var current = _consistencyProvider.GetSelectedMod(kvp.Key);
+                (string? ModName, FormKey SourceNpcFormKey) current = _consistencyProvider.GetSelectedMod(kvp.Key);
                 return current.ModName == kvp.Value.ModName &&
                        current.SourceNpcFormKey.Equals(kvp.Value.NpcFormKey);
             })
@@ -5031,14 +5487,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // Deselect the still-randomized NPCs, then forget all tracked randomized selections.
-        foreach (var key in toDeselect)
+        foreach (FormKey key in toDeselect)
         {
             _consistencyProvider.ClearSelectedMod(key);
         }
         _settings.RandomizedSelections.Clear();
 
         // Remove every randomized shared option (also clears any that were still selected).
-        foreach (var npcKey in _settings.RandomizedGuestAppearances.Keys.ToList())
+        foreach (FormKey npcKey in _settings.RandomizedGuestAppearances.Keys.ToList())
         {
             ClearRandomizedGuestAppearancesForNpc(npcKey);
         }
@@ -5051,11 +5507,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     public void RefreshCurrentNpcAppearanceSources()
     {
         Debug.WriteLine("NpcSelectionBarViewModel: Refreshing appearance sources after drop...");
-        var currentNpc = this.SelectedNpc;
+        NpcsMenuSelectionViewModel? currentNpc = SelectedNpc;
         if (currentNpc != null)
         {
-            this.SelectedNpc = null;
-            this.SelectedNpc = currentNpc;
+            SelectedNpc = null;
+            SelectedNpc = currentNpc;
         }
     }
 
@@ -5064,7 +5520,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void HideSelectedMod(NpcsMenuMugshotViewModel referenceMod, bool applyNpcFilter)
     {
-        if (referenceMod == null) return;
+        if (referenceMod == null)
+        {
+            return;
+        }
+
         referenceMod.IsSetHidden = true;
 
         if (SelectedNpc != null)
@@ -5089,9 +5549,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void UnhideSelectedMod(NpcsMenuMugshotViewModel referenceMod, bool applyNpcFilter)
     {
-        if (referenceMod == null) return;
+        if (referenceMod == null)
+        {
+            return;
+        }
+
         referenceMod.IsSetHidden = false;
-        if (SelectedNpc != null && _hiddenModsPerNpc.TryGetValue(SelectedNpc.NpcFormKey, out var hiddenSet))
+        if (SelectedNpc != null && _hiddenModsPerNpc.TryGetValue(SelectedNpc.NpcFormKey, out HashSet<string>? hiddenSet))
         {
             if (hiddenSet.Remove(referenceMod.ModName))
             {
@@ -5108,7 +5572,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             ApplyFilter(false);
         }
     }
-    
+
     /// <summary>
     /// Core validation logic for template chains. Returns validation result, failure reason,
     /// the complete template chain, and NPCs that only exist in the link cache.
@@ -5124,26 +5588,26 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         var emptyChain = new List<(FormKey, string)>();
         var emptyLinkCache = new List<FormKey>();
-        
+
         // Check if this is a mugshot-only mod (no actual game data)
         if (!modSetting.CorrespondingFolderPaths.Any() && !modSetting.IsAutoGenerated)
         {
-            var npcName = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey))?.DisplayName ?? npcFormKey.ToString();
+            string npcName = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey))?.DisplayName ?? npcFormKey.ToString();
             return (true, string.Empty, false, emptyChain, emptyLinkCache);
         }
 
-        var targetNpcName = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey))?.DisplayName ?? npcFormKey.ToString();
+        string targetNpcName = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(npcFormKey))?.DisplayName ?? npcFormKey.ToString();
 
         // Trace the template chain
         int maxCycleCount = 50;
         List<(FormKey formKey, string displayName)> templateChain = new();
         List<FormKey> fromLinkCacheOnly = new();
-        
+
         Dictionary<ModKey, ISkyrimModGetter> plugins = new();
-        foreach (var modKey in modSetting.CorrespondingModKeys)
+        foreach (ModKey modKey in modSetting.CorrespondingModKeys)
         {
-            if (_lazyModsVm.Value.GetPluginProvider().TryGetPlugin(modKey, 
-                modSetting.CorrespondingFolderPaths.ToHashSet(), out var plugin) && plugin != null)
+            if (_lazyModsVm.Value.GetPluginProvider().TryGetPlugin(modKey,
+                modSetting.CorrespondingFolderPaths.ToHashSet(), out ISkyrimModGetter? plugin) && plugin != null)
             {
                 plugins.Add(modKey, plugin);
             }
@@ -5156,25 +5620,25 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         while (cycleCount < maxCycleCount)
         {
-            var availablePlugins = modSetting.AvailablePluginsForNpcs.TryGetValue(currentFormKey);
-            
+            List<ModKey>? availablePlugins = modSetting.AvailablePluginsForNpcs.TryGetValue(currentFormKey);
+
             if (availablePlugins != null && availablePlugins.Any())
             {
                 if (availablePlugins.Count == 1)
                 {
                     if (!plugins.TryGetValue(availablePlugins.First(), out sourcePlugin))
                     {
-                        var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                        string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                         return (false, $"{targetNpcName}: Could not find plugin {availablePlugins.First()}" +
                                       (templateChain.Any() ? $"\n  Template chain: {chainStr} -> {currentFormKey}" : ""), true,
                                       templateChain, fromLinkCacheOnly);
                     }
                 }
-                else if (modSetting.NpcPluginDisambiguation.TryGetValue(currentFormKey, out var disambiguation))
+                else if (modSetting.NpcPluginDisambiguation.TryGetValue(currentFormKey, out ModKey disambiguation))
                 {
                     if (!plugins.TryGetValue(disambiguation, out sourcePlugin))
                     {
-                        var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                        string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                         return (false, $"{targetNpcName}: Could not find disambiguated plugin {disambiguation}" +
                                       (templateChain.Any() ? $"\n  Template chain: {chainStr} -> {currentFormKey}" : ""), true,
                                       templateChain, fromLinkCacheOnly);
@@ -5182,7 +5646,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 }
                 else
                 {
-                    var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                    string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                     return (false, $"{targetNpcName}: Could not determine source plugin (multiple options)" +
                                   (templateChain.Any() ? $"\n  Template chain: {chainStr} -> {currentFormKey}" : ""), true,
                                   templateChain, fromLinkCacheOnly);
@@ -5194,16 +5658,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 fromLinkCacheOnly.Add(currentFormKey);
                 sourcePlugin = null;
             }
-            else if (_environmentStateProvider.LinkCache.TryResolve<ILeveledNpcGetter>(currentFormKey, out var leveledNpcGetter))
+            else if (_environmentStateProvider.LinkCache.TryResolve<ILeveledNpcGetter>(currentFormKey, out ILeveledNpcGetter? leveledNpcGetter))
             {
                 templateChain.Add((leveledNpcGetter.FormKey, Auxilliary.GetLogString(leveledNpcGetter, _settings.LocalizationLanguage, true)));
-                var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                 return (false, $"{targetNpcName}: Template chain ends with Leveled NPC\n  Template chain: {chainStr}", true,
                         templateChain, fromLinkCacheOnly);
             }
             else
             {
-                var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                 return (false, $"{targetNpcName}: Template {currentFormKey} not found in load order" +
                               (templateChain.Any() ? $"\n  Template chain: {chainStr} -> {currentFormKey}" : ""), true,
                               templateChain, fromLinkCacheOnly);
@@ -5214,17 +5678,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 if (sourcePlugin != null)
                 {
                     currentNpcGetter = sourcePlugin.Npcs.FirstOrDefault(x => x.FormKey.Equals(currentFormKey));
-                    
+
                     if (currentNpcGetter == null)
                     {
-                        var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                        string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                         return (false, $"{targetNpcName}: Template {currentFormKey} not found in plugin {sourcePlugin.ModKey.FileName}" +
                                       (templateChain.Any() ? $"\n  Template chain: {chainStr} -> {currentFormKey}" : ""), true,
                                       templateChain, fromLinkCacheOnly);
                     }
                 }
 
-                var newEntry = (currentNpcGetter.FormKey, Auxilliary.GetLogString(currentNpcGetter, _settings.LocalizationLanguage, true));
+                (FormKey FormKey, string) newEntry = (currentNpcGetter.FormKey, Auxilliary.GetLogString(currentNpcGetter, _settings.LocalizationLanguage, true));
                 templateChain.Add(newEntry);
 
                 if (Auxilliary.HasTraitsFlag(currentNpcGetter))
@@ -5251,7 +5715,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                             !_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(currentFormKey, out _) &&
                             !_environmentStateProvider.LinkCache.TryResolve<ILeveledNpcGetter>(currentFormKey, out _))
                         {
-                            var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+                            string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
                             return (false, $"{targetNpcName}: Template {currentFormKey} is not in the game load order (NPC2 cannot add new NPCs to the world)" +
                                           $"\n  Template chain: {chainStr} -> {currentFormKey}", true,
                                     templateChain, fromLinkCacheOnly);
@@ -5269,8 +5733,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         if (cycleCount >= maxCycleCount)
         {
-            var chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
-            return (false, $"{targetNpcName}: Template chain exceeded maximum depth of {maxCycleCount}\n  Template chain: {chainStr}", 
+            string chainStr = string.Join(" -> ", templateChain.Select(x => $"{x.displayName} ({x.formKey})"));
+            return (false, $"{targetNpcName}: Template chain exceeded maximum depth of {maxCycleCount}\n  Template chain: {chainStr}",
                     true, templateChain, fromLinkCacheOnly);
         }
 
@@ -5283,13 +5747,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     public (bool isValid, string failureReason) ValidateSelection(FormKey npcFormKey, ModSettingViewModel modSetting)
     {
-        var (isValid, reason, wasValidated, _, _) = ValidateTemplateChain(npcFormKey, modSetting);
-    
+        (bool isValid, string? reason, bool wasValidated, List<(FormKey formKey, string displayName)> _, List<FormKey> _) = ValidateTemplateChain(npcFormKey, modSetting);
+
         if (isValid && !wasValidated)
         {
             return (true, "Selection allowed (mugshot-only mod, validation skipped)");
         }
-    
+
         return (isValid, reason);
     }
 
@@ -5319,7 +5783,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         bool requireLoadOrderResolvable = false,
         IReadOnlySet<FormKey>? decidedNpcs = null)
     {
-        var (isValid, failureReason, wasValidated, templateChain, fromLinkCacheOnly) =
+        (bool isValid, string? failureReason, bool wasValidated, List<(FormKey formKey, string displayName)>? templateChain, List<FormKey>? fromLinkCacheOnly) =
             ValidateTemplateChain(npcFormKey, modSetting,
                 requireLoadOrderResolvable: requireLoadOrderResolvable || enforceRandomizerRules);
 
@@ -5334,8 +5798,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             for (int i = 1; i < templateChain.Count; i++)
             {
-                var (refKey, refName) = templateChain[i];
-                var (selectedModName, _) = _consistencyProvider.GetSelectedMod(refKey);
+                (FormKey refKey, string? refName) = templateChain[i];
+                (string? selectedModName, FormKey _) = _consistencyProvider.GetSelectedMod(refKey);
 
                 if (!string.IsNullOrEmpty(selectedModName))
                 {
@@ -5370,12 +5834,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         if (templateChain.Count > 1) // More than just the original NPC
         {
             Debug.WriteLine($"Batch operation: Applying {modSetting.DisplayName} to template chain for NPC {npcFormKey}");
-            
+
             // Set selections for all NPCs in the chain (except the first, which caller will handle)
             for (int i = 1; i < templateChain.Count; i++)
             {
-                var templateFormKey = templateChain[i].formKey;
-                
+                FormKey templateFormKey = templateChain[i].formKey;
+
                 // Skip if this template was only found in link cache (no FaceGen)
                 if (fromLinkCacheOnly.Contains(templateFormKey))
                 {
@@ -5386,7 +5850,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 // Apply the selection
                 _consistencyProvider.SetSelectedMod(templateFormKey, modSetting.DisplayName, templateFormKey);
                 affectedNpcs.Add(templateFormKey);
-                
+
                 Debug.WriteLine($"  - Also set template: {templateChain[i].displayName}");
             }
         }
@@ -5422,12 +5886,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             sourcePlugin = npcFormKey.ModKey;
         }
         else if (candidate.NpcPluginDisambiguation != null &&
-                 candidate.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var disambiguatedPlugin))
+                 candidate.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey disambiguatedPlugin))
         {
             sourcePlugin = disambiguatedPlugin;
         }
         else if (candidate.AvailablePluginsForNpcs != null &&
-                 candidate.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out var availablePlugins) &&
+                 candidate.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out List<ModKey>? availablePlugins) &&
                  availablePlugins.Any())
         {
             sourcePlugin = availablePlugins.FirstOrDefault();
@@ -5438,21 +5902,24 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return true; // Nothing plugin-backed to check.
         }
 
-        if (!masterCache.TryGetValue(sourcePlugin.Value, out var masters))
+        if (!masterCache.TryGetValue(sourcePlugin.Value, out HashSet<ModKey>? masters))
         {
             masters = _pluginProvider.GetMasterPlugins(sourcePlugin.Value, candidate.CorrespondingFolderPaths);
             masterCache[sourcePlugin.Value] = masters;
         }
 
-        foreach (var master in masters)
+        foreach (ModKey master in masters)
         {
-            if (loadOrderKeys.Contains(master) || implicitMasters.Contains(master)) continue;
+            if (loadOrderKeys.Contains(master) || implicitMasters.Contains(master))
+            {
+                continue;
+            }
 
             if (candidate.CorrespondingModKeys.Contains(master))
             {
                 // The Validator's judgment, not just "bundled = fine": the bundled plugin only
                 // substitutes for the master if its records are set to merge into the output.
-                if (!mergeSnapshotsByName.TryGetValue(candidate.DisplayName, out var ownerSnapshot))
+                if (!mergeSnapshotsByName.TryGetValue(candidate.DisplayName, out ModSetting? ownerSnapshot))
                 {
                     ownerSnapshot = candidate.ToMergeEligibilitySnapshot();
                 }
@@ -5498,7 +5965,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         out string failureReason)
     {
         failureReason = string.Empty;
-        if (candidate == null) return true;
+        if (candidate == null)
+        {
+            return true;
+        }
 
         // FaceGen-only appearances (whole-mod FaceGen entries, or record-less FaceGen NPCs
         // inside a plugin-backed mod) never merge dependency records — the NPC's links keep
@@ -5508,7 +5978,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // against.
         if (candidate.IsFaceGenOnlyEntry || candidate.FaceGenOnlyNpcFormKeys.Contains(donorNpcFormKey))
         {
-            var faceGenLinkCache = _environmentStateProvider.LinkCache;
+            ILinkCache<ISkyrimMod, ISkyrimModGetter>? faceGenLinkCache = _environmentStateProvider.LinkCache;
             if (faceGenLinkCache != null &&
                 !faceGenLinkCache.TryResolve<INpcGetter>(donorNpcFormKey, out _, ResolveTarget.Origin))
             {
@@ -5518,18 +5988,24 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             }
             return true;
         }
-        if (!candidate.CorrespondingFolderPaths.Any() && !candidate.IsAutoGenerated) return true;
+        if (!candidate.CorrespondingFolderPaths.Any() && !candidate.IsAutoGenerated)
+        {
+            return true;
+        }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return true;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return true;
+        }
 
-        var modKeyList = candidate.CorrespondingModKeys;
+        ObservableCollection<ModKey> modKeyList = candidate.CorrespondingModKeys;
         var modKeySet = modKeyList.ToHashSet();
         var folderPaths = candidate.CorrespondingFolderPaths.ToHashSet();
 
         var donorLink = new FormLink<INpcGetter>(donorNpcFormKey);
         if (!_recordHandler.TryGetRecordFromMods(donorLink, modKeyList, folderPaths,
-                RecordHandler.RecordLookupFallBack.None, out var donorRecord) || donorRecord == null)
+                RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? donorRecord) || donorRecord == null)
         {
             failureReason =
                 $"could not load NPC record {donorNpcFormKey} from '{candidate.DisplayName}'s plugins to validate its dependencies";
@@ -5546,26 +6022,40 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // own merge walkers skip this same set (PatcherExtensions.AddAllLinks), so screening must too;
         // otherwise a scripted NPC whose VMAD points at PlayerRef (Miraak, DLC2MiraakSoulSteal) is
         // rejected for a missing master that would never have happened.
-        var implicitRecords = Implicits.Get(_environmentStateProvider.SkyrimVersion.ToGameRelease())
+        IReadOnlyCollection<FormKey> implicitRecords = Implicits.Get(_environmentStateProvider.SkyrimVersion.ToGameRelease())
             .RecordFormKeys;
 
         while (queue.Count > 0)
         {
-            var rec = queue.Dequeue();
-            foreach (var link in rec.EnumerateFormLinks())
+            IMajorRecordGetter rec = queue.Dequeue();
+            foreach (IFormLinkGetter link in rec.EnumerateFormLinks())
             {
-                if (link.FormKey.IsNull || !visited.Add(link.FormKey)) continue;
-                if (visited.Count > MaxScreenedDependencyRecords) return true;
-                if (implicitRecords.Contains(link.FormKey)) continue;
+                if (link.FormKey.IsNull || !visited.Add(link.FormKey))
+                {
+                    continue;
+                }
+
+                if (visited.Count > MaxScreenedDependencyRecords)
+                {
+                    return true;
+                }
+
+                if (implicitRecords.Contains(link.FormKey))
+                {
+                    continue;
+                }
 
                 // Resolvable in the load order: patching leaves the reference as-is.
-                if (linkCache.TryResolve(link, out _)) continue;
+                if (linkCache.TryResolve(link, out _))
+                {
+                    continue;
+                }
 
                 // Not in the load order: patching must merge it in from the mod's own plugins.
                 bool mergeable = modKeySet.Contains(link.FormKey.ModKey) || candidate.HandleInjectedRecords;
                 if (mergeable &&
                     _recordHandler.TryGetRecordFromMods(link, modKeyList, folderPaths,
-                        RecordHandler.RecordLookupFallBack.None, out var mergeSource) &&
+                        RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? mergeSource) &&
                     mergeSource != null)
                 {
                     queue.Enqueue(mergeSource);
@@ -5602,7 +6092,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // First, find all NPCs this mod can supply: its own records, or the targets its
         // SkyPatcher/Recast replacer rules point a carrier at (see ResolveBatchAppearanceSource).
         var validationFailures = new List<string>();
-        var applicableNpcs = ResolveBatchTargets(AllNpcs, referenceMod, onlyAvailable, validationFailures);
+        List<(NpcsMenuSelectionViewModel Npc, FormKey SourceKey, bool IsCarrierGuest)> applicableNpcs = ResolveBatchTargets(AllNpcs, referenceMod, onlyAvailable, validationFailures);
 
         if (!applicableNpcs.Any())
         {
@@ -5611,7 +6101,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // Add a confirmation dialog for this potentially large-scale change.
-        var confirmationMessage =
+        string confirmationMessage =
             $"This will set the appearance for {applicableNpcs.Count} NPC(s) to '{targetModName}'.\n\n";
 
         if (referenceMod.AssociatedModSetting == null ||
@@ -5644,7 +6134,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             int processedCount = 0;
             // Process each applicable NPC
-            foreach (var (npcVM, sourceKey, isCarrierGuest) in applicableNpcs)
+            foreach ((NpcsMenuSelectionViewModel? npcVM, FormKey sourceKey, bool isCarrierGuest) in applicableNpcs)
             {
                 if (!processedNpcs.Contains(npcVM.NpcFormKey))
                 {
@@ -5654,7 +6144,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     // load order (NPC2 never adds new NPCs to the world). Failures skip the
                     // NPC and are reported instead of poisoning the output plugin at save.
                     if (!TryApplyBatchSelection(npcVM, sourceKey, isCarrierGuest, referenceMod,
-                            out var failureReason, out var affectedNpcs))
+                            out string? failureReason, out List<FormKey>? affectedNpcs))
                     {
                         validationFailures.Add(failureReason);
                     }
@@ -5664,7 +6154,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         totalAffectedCount += affectedNpcs.Count;
 
                         // Mark all affected NPCs (including templates) as processed
-                        foreach (var affectedKey in affectedNpcs)
+                        foreach (FormKey affectedKey in affectedNpcs)
                         {
                             processedNpcs.Add(affectedKey);
                         }
@@ -5699,17 +6189,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             resultMessage.AppendLine($"Successfully set '{targetModName}' for {successCount} NPC(s).");
         }
-        
+
         if (validationFailures.Any())
         {
             resultMessage.AppendLine();
             resultMessage.AppendLine($"{validationFailures.Count} NPC(s) were skipped due to validation issues:");
             resultMessage.AppendLine();
-            foreach (var failure in validationFailures)
+            foreach (string failure in validationFailures)
             {
                 resultMessage.AppendLine($"• {failure}");
             }
-            
+
             ScrollableMessageBox.ShowWarning(resultMessage.ToString(), "Bulk Selection Complete with Warnings");
         }
         else
@@ -5717,7 +6207,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             Debug.WriteLine($"Finished processing. Set '{targetModName}' for {successCount} NPCs (total including templates: {totalAffectedCount}).");
         }
     }
-    
+
     public async Task SelectVisibleFromMod(NpcsMenuMugshotViewModel referenceMod, bool onlyAvailable)
     {
         if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName))
@@ -5729,7 +6219,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         string targetModName = referenceMod.ModName;
 
         var validationFailures = new List<string>();
-        var applicableNpcs = ResolveBatchTargets(FilteredNpcs, referenceMod, onlyAvailable, validationFailures);
+        List<(NpcsMenuSelectionViewModel Npc, FormKey SourceKey, bool IsCarrierGuest)> applicableNpcs = ResolveBatchTargets(FilteredNpcs, referenceMod, onlyAvailable, validationFailures);
 
         if (!applicableNpcs.Any())
         {
@@ -5741,7 +6231,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // The confirmation message is customized based on the action
-        var confirmationMessage =
+        string confirmationMessage =
             $"This will set the appearance for {applicableNpcs.Count} NPC(s) to '{targetModName}'.\n\n";
 
         if (referenceMod.AssociatedModSetting == null ||
@@ -5772,7 +6262,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         try
         {
             int processedCount = 0;
-            foreach (var (npcVM, sourceKey, isCarrierGuest) in applicableNpcs)
+            foreach ((NpcsMenuSelectionViewModel? npcVM, FormKey sourceKey, bool isCarrierGuest) in applicableNpcs)
             {
                 if (!processedNpcs.Contains(npcVM.NpcFormKey))
                 {
@@ -5782,7 +6272,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     // load order (NPC2 never adds new NPCs to the world). Failures skip the
                     // NPC and are reported instead of poisoning the output plugin at save.
                     if (!TryApplyBatchSelection(npcVM, sourceKey, isCarrierGuest, referenceMod,
-                            out var failureReason, out var affectedNpcs))
+                            out string? failureReason, out List<FormKey>? affectedNpcs))
                     {
                         validationFailures.Add(failureReason);
                     }
@@ -5792,7 +6282,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                         totalAffectedCount += affectedNpcs.Count;
 
                         // Mark all affected NPCs (including templates) as processed
-                        foreach (var affectedKey in affectedNpcs)
+                        foreach (FormKey affectedKey in affectedNpcs)
                         {
                             processedNpcs.Add(affectedKey);
                         }
@@ -5826,17 +6316,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             resultMessage.AppendLine($"Successfully set '{targetModName}' for {successCount} visible NPC(s).");
         }
-        
+
         if (validationFailures.Any())
         {
             resultMessage.AppendLine();
             resultMessage.AppendLine($"{validationFailures.Count} NPC(s) were skipped due to validation issues:");
             resultMessage.AppendLine();
-            foreach (var failure in validationFailures)
+            foreach (string failure in validationFailures)
             {
                 resultMessage.AppendLine($"• {failure}");
             }
-            
+
             ScrollableMessageBox.ShowWarning(resultMessage.ToString(), "Bulk Selection Complete with Warnings");
         }
         else
@@ -5844,7 +6334,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             Debug.WriteLine($"Finished processing. Set '{targetModName}' for {successCount} visible NPCs (total including templates: {totalAffectedCount}). (onlyAvailable={onlyAvailable})");
         }
     }
-    
+
     public void UnselectAllFromMod(NpcsMenuMugshotViewModel referenceMod)
     {
         if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName))
@@ -5875,14 +6365,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // If confirmed, clear the selection for each applicable NPC.
-        foreach (var npcKey in npcsToUnselect)
+        foreach (FormKey npcKey in npcsToUnselect)
         {
             _consistencyProvider.ClearSelectedMod(npcKey);
         }
 
         Debug.WriteLine($"Finished processing. Cleared '{targetModName}' as the selected appearance for {npcsToUnselect.Count} NPC(s).");
     }
-    
+
     public void UnselectVisibleFromMod(NpcsMenuMugshotViewModel referenceMod)
     {
         if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName))
@@ -5895,8 +6385,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         // Find all VISIBLE NPCs that currently have this mod selected.
         var npcsToUnselect = FilteredNpcs
-            .Where(npc => {
-                var selection = _consistencyProvider.GetSelectedMod(npc.NpcFormKey);
+            .Where(npc =>
+            {
+                (string? ModName, FormKey SourceNpcFormKey) selection = _consistencyProvider.GetSelectedMod(npc.NpcFormKey);
                 return selection.ModName != null && selection.ModName.Equals(targetModName, StringComparison.OrdinalIgnoreCase);
             })
             .Select(npc => npc.NpcFormKey)
@@ -5916,7 +6407,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // If confirmed, clear the selection for each applicable NPC.
-        foreach (var npcKey in npcsToUnselect)
+        foreach (FormKey npcKey in npcsToUnselect)
         {
             _consistencyProvider.ClearSelectedMod(npcKey);
         }
@@ -5944,10 +6435,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         bool isNative = referenceMod.AssociatedModSetting != null &&
                         npc.AppearanceMods.Contains(referenceMod.AssociatedModSetting);
 
-        if (isNative && _settings.CachedSkyPatcherTemplates.Contains(npc.NpcFormKey)) return null;
-        if (isNative) return (npc.NpcFormKey, false, null);
+        if (isNative && _settings.CachedSkyPatcherTemplates.Contains(npc.NpcFormKey))
+        {
+            return null;
+        }
 
-        if (_settings.GuestAppearances.TryGetValue(npc.NpcFormKey, out var guests))
+        if (isNative)
+        {
+            return (npc.NpcFormKey, false, null);
+        }
+
+        if (_settings.GuestAppearances.TryGetValue(npc.NpcFormKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guests))
         {
             var carriers = guests
                 .Where(g => g.ModName.Equals(referenceMod.ModName, StringComparison.OrdinalIgnoreCase)
@@ -5955,7 +6453,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 .Select(g => g.NpcFormKey)
                 .Distinct()
                 .ToList();
-            if (carriers.Count == 1) return (carriers[0], true, null);
+            if (carriers.Count == 1)
+            {
+                return (carriers[0], true, null);
+            }
+
             if (carriers.Count > 1)
             {
                 return (default, true,
@@ -5976,12 +6478,24 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         List<string> failures)
     {
         var targets = new List<(NpcsMenuSelectionViewModel, FormKey, bool)>();
-        foreach (var npc in scope)
+        foreach (NpcsMenuSelectionViewModel npc in scope)
         {
-            if (npc == null) continue;
-            if (onlyAvailable && _consistencyProvider.DoesNpcHaveSelection(npc.NpcFormKey)) continue;
-            var resolved = ResolveBatchAppearanceSource(npc, referenceMod);
-            if (resolved == null) continue;
+            if (npc == null)
+            {
+                continue;
+            }
+
+            if (onlyAvailable && _consistencyProvider.DoesNpcHaveSelection(npc.NpcFormKey))
+            {
+                continue;
+            }
+
+            (FormKey SourceKey, bool IsCarrierGuest, string? Ambiguity)? resolved = ResolveBatchAppearanceSource(npc, referenceMod);
+            if (resolved == null)
+            {
+                continue;
+            }
+
             if (resolved.Value.Ambiguity != null)
             {
                 failures.Add(resolved.Value.Ambiguity);
@@ -6001,7 +6515,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         affectedNpcs = new List<FormKey> { npcVM.NpcFormKey };
         if (!CandidateAppearanceDependenciesAreResolvable(sourceKey,
-                referenceMod.AssociatedModSetting, out var dependencyFailure))
+                referenceMod.AssociatedModSetting, out string? dependencyFailure))
         {
             failureReason = $"{npcVM.DisplayName}: {dependencyFailure}";
             return false;
@@ -6013,7 +6527,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 npcVM.NpcFormKey,
                 referenceMod.AssociatedModSetting,
                 requireLoadOrderResolvable: true);
-            if (!isValid) return false;
+            if (!isValid)
+            {
+                return false;
+            }
         }
 
         // Templates (if any) were already set by the helper.
@@ -6025,7 +6542,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private bool IsModAnAppearanceSourceForNpc(NpcsMenuSelectionViewModel npcSelectionVm, NpcsMenuMugshotViewModel referenceMod)
     {
         if (npcSelectionVm == null || referenceMod == null || string.IsNullOrEmpty(referenceMod.ModName))
+        {
             return false;
+        }
 
         if (referenceMod.AssociatedModSetting != null &&
             npcSelectionVm.AppearanceMods.Contains(referenceMod.AssociatedModSetting))
@@ -6033,7 +6552,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return true;
         }
 
-        if (_downloadedMugshotData.TryGetValue(npcSelectionVm.NpcFormKey, out var mugshots))
+        if (_downloadedMugshotData.TryGetValue(npcSelectionVm.NpcFormKey, out List<(string ModName, string ImagePath)>? mugshots))
         {
             if (mugshots.Any(m => m.ModName.Equals(referenceMod.ModName, StringComparison.OrdinalIgnoreCase)))
             {
@@ -6046,12 +6565,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     public void HideAllFromMod(NpcsMenuMugshotViewModel referenceMod)
     {
-        if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName)) return;
+        if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName))
+        {
+            return;
+        }
+
         if (_hiddenModNames.Add(referenceMod.ModName))
         {
             if (CurrentNpcAppearanceMods != null)
             {
-                foreach (var modVM in CurrentNpcAppearanceMods)
+                foreach (NpcsMenuMugshotViewModel modVM in CurrentNpcAppearanceMods)
                 {
                     if (modVM.ModName.Equals(referenceMod.ModName, StringComparison.OrdinalIgnoreCase))
                     {
@@ -6067,18 +6590,22 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     public void UnhideAllFromMod(NpcsMenuMugshotViewModel referenceMod)
     {
-        if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName)) return;
+        if (referenceMod == null || string.IsNullOrWhiteSpace(referenceMod.ModName))
+        {
+            return;
+        }
+
         if (_hiddenModNames.Remove(referenceMod.ModName))
         {
             if (CurrentNpcAppearanceMods != null)
             {
-                foreach (var modVM in CurrentNpcAppearanceMods)
+                foreach (NpcsMenuMugshotViewModel modVM in CurrentNpcAppearanceMods)
                 {
                     if (modVM.ModName.Equals(referenceMod.ModName, StringComparison.OrdinalIgnoreCase))
                     {
                         bool isHiddenPerNpc = SelectedNpc != null &&
                                               _hiddenModsPerNpc.TryGetValue(SelectedNpc.NpcFormKey,
-                                                  out var hiddenSet) &&
+                                                  out HashSet<string>? hiddenSet) &&
                                               hiddenSet.Contains(modVM.ModName);
                         modVM.IsSetHidden = isHiddenPerNpc;
                     }
@@ -6092,13 +6619,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     public void ToggleModVisibility()
     {
-        if (CurrentNpcAppearanceMods == null || !CurrentNpcAppearanceMods.Any()) return;
+        if (CurrentNpcAppearanceMods == null || !CurrentNpcAppearanceMods.Any())
+        {
+            return;
+        }
 
         bool needsRefresh = false;
-        var npcSpecificHidden =
+        HashSet<string>? npcSpecificHidden =
             SelectedNpc != null ? _hiddenModsPerNpc.GetValueOrDefault(SelectedNpc.NpcFormKey) : null;
 
-        foreach (var mod in CurrentNpcAppearanceMods)
+        foreach (NpcsMenuMugshotViewModel mod in CurrentNpcAppearanceMods)
         {
             bool isGloballyHidden = _hiddenModNames.Contains(mod.ModName);
             bool isSpecificallyHidden = npcSpecificHidden?.Contains(mod.ModName) ?? false;
@@ -6121,11 +6651,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     // --- NPC Group Methods ---
     private bool AddCurrentNpcToGroup()
     {
-        if (SelectedNpc == null || string.IsNullOrWhiteSpace(SelectedGroupName)) return false;
-        
-        var npcKey = SelectedNpc.NpcFormKey;
-        var groupName = SelectedGroupName.Trim();
-        if (!_settings.NpcGroupAssignments.TryGetValue(npcKey, out var groups))
+        if (SelectedNpc == null || string.IsNullOrWhiteSpace(SelectedGroupName))
+        {
+            return false;
+        }
+
+        FormKey npcKey = SelectedNpc.NpcFormKey;
+        string groupName = SelectedGroupName.Trim();
+        if (!_settings.NpcGroupAssignments.TryGetValue(npcKey, out HashSet<string>? groups))
         {
             groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _settings.NpcGroupAssignments[npcKey] = groups;
@@ -6149,10 +6682,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private bool RemoveCurrentNpcFromGroup()
     {
-        if (SelectedNpc == null || string.IsNullOrWhiteSpace(SelectedGroupName)) return false;
-        var npcKey = SelectedNpc.NpcFormKey;
-        var groupName = SelectedGroupName.Trim();
-        if (_settings.NpcGroupAssignments.TryGetValue(npcKey, out var groups))
+        if (SelectedNpc == null || string.IsNullOrWhiteSpace(SelectedGroupName))
+        {
+            return false;
+        }
+
+        FormKey npcKey = SelectedNpc.NpcFormKey;
+        string groupName = SelectedGroupName.Trim();
+        if (_settings.NpcGroupAssignments.TryGetValue(npcKey, out HashSet<string>? groups))
         {
             if (groups.Remove(groupName))
             {
@@ -6185,27 +6722,67 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private bool AreAnyFiltersActive()
     {
         if (SearchType1 != NpcSearchType.SelectionState && SearchType1 != NpcSearchType.Group &&
-            !string.IsNullOrWhiteSpace(SearchText1)) return true;
+            !string.IsNullOrWhiteSpace(SearchText1))
+        {
+            return true;
+        }
+
         if (SearchType2 != NpcSearchType.SelectionState && SearchType2 != NpcSearchType.Group &&
-            !string.IsNullOrWhiteSpace(SearchText2)) return true;
+            !string.IsNullOrWhiteSpace(SearchText2))
+        {
+            return true;
+        }
+
         if (SearchType3 != NpcSearchType.SelectionState && SearchType3 != NpcSearchType.Group &&
-            !string.IsNullOrWhiteSpace(SearchText3)) return true;
-        if (SearchType1 == NpcSearchType.SelectionState) return true;
-        if (SearchType2 == NpcSearchType.SelectionState) return true;
-        if (SearchType3 == NpcSearchType.SelectionState) return true;
-        if (SearchType1 == NpcSearchType.Group && !string.IsNullOrWhiteSpace(SelectedGroupFilter1)) return true;
-        if (SearchType2 == NpcSearchType.Group && !string.IsNullOrWhiteSpace(SelectedGroupFilter2)) return true;
-        if (SearchType3 == NpcSearchType.Group && !string.IsNullOrWhiteSpace(SelectedGroupFilter3)) return true;
+            !string.IsNullOrWhiteSpace(SearchText3))
+        {
+            return true;
+        }
+
+        if (SearchType1 == NpcSearchType.SelectionState)
+        {
+            return true;
+        }
+
+        if (SearchType2 == NpcSearchType.SelectionState)
+        {
+            return true;
+        }
+
+        if (SearchType3 == NpcSearchType.SelectionState)
+        {
+            return true;
+        }
+
+        if (SearchType1 == NpcSearchType.Group && !string.IsNullOrWhiteSpace(SelectedGroupFilter1))
+        {
+            return true;
+        }
+
+        if (SearchType2 == NpcSearchType.Group && !string.IsNullOrWhiteSpace(SelectedGroupFilter2))
+        {
+            return true;
+        }
+
+        if (SearchType3 == NpcSearchType.Group && !string.IsNullOrWhiteSpace(SelectedGroupFilter3))
+        {
+            return true;
+        }
+
         return false;
     }
 
     private bool IsNpcInGroup(FormKey npcKey, string groupName) =>
-        _settings.NpcGroupAssignments.TryGetValue(npcKey, out var groups) && groups.Contains(groupName);
+        _settings.NpcGroupAssignments.TryGetValue(npcKey, out HashSet<string>? groups) && groups.Contains(groupName);
 
     private bool AddAllVisibleNpcsToGroup()
     {
-        if (FilteredNpcs.Count == 0 || string.IsNullOrWhiteSpace(SelectedGroupName)) return false;
-        var groupName = SelectedGroupName.Trim();
+        if (FilteredNpcs.Count == 0 || string.IsNullOrWhiteSpace(SelectedGroupName))
+        {
+            return false;
+        }
+
+        string groupName = SelectedGroupName.Trim();
         // Count only the NPCs the add would change: the prompt used to offer to add NPCs that were
         // already members, which read as if the group were about to gain duplicates.
         int count = FilteredNpcs.Count(npc => !IsNpcInGroup(npc.NpcFormKey, groupName));
@@ -6240,9 +6817,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         int addedCount = 0;
         bool groupListChanged = false;
-        foreach (var npc in FilteredNpcs)
+        foreach (NpcsMenuSelectionViewModel npc in FilteredNpcs)
         {
-            if (!_settings.NpcGroupAssignments.TryGetValue(npc.NpcFormKey, out var groups))
+            if (!_settings.NpcGroupAssignments.TryGetValue(npc.NpcFormKey, out HashSet<string>? groups))
             {
                 groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 _settings.NpcGroupAssignments[npc.NpcFormKey] = groups;
@@ -6268,8 +6845,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private bool RemoveAllVisibleNpcsFromGroup()
     {
-        if (FilteredNpcs.Count == 0 || string.IsNullOrWhiteSpace(SelectedGroupName)) return false;
-        var groupName = SelectedGroupName.Trim();
+        if (FilteredNpcs.Count == 0 || string.IsNullOrWhiteSpace(SelectedGroupName))
+        {
+            return false;
+        }
+
+        string groupName = SelectedGroupName.Trim();
         int count = FilteredNpcs.Count(npc => IsNpcInGroup(npc.NpcFormKey, groupName));
         if (count == 0)
         {
@@ -6301,9 +6882,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         int removedCount = 0;
         bool groupListMayNeedUpdate = false;
-        foreach (var npc in FilteredNpcs)
+        foreach (NpcsMenuSelectionViewModel npc in FilteredNpcs)
         {
-            if (_settings.NpcGroupAssignments.TryGetValue(npc.NpcFormKey, out var groups))
+            if (_settings.NpcGroupAssignments.TryGetValue(npc.NpcFormKey, out HashSet<string>? groups))
             {
                 if (groups.Remove(groupName))
                 {
@@ -6333,11 +6914,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var distinctGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (_settings.NpcGroupAssignments != null)
         {
-            foreach (var groupSet in _settings.NpcGroupAssignments.Values)
+            foreach (HashSet<string> groupSet in _settings.NpcGroupAssignments.Values)
             {
                 if (groupSet != null)
                 {
-                    foreach (var groupName in groupSet)
+                    foreach (string groupName in groupSet)
                     {
                         if (!string.IsNullOrWhiteSpace(groupName))
                         {
@@ -6353,7 +6934,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         bool selectionStillExists = false;
         AvailableNpcGroups.Clear();
         AvailableNpcGroups.Add(AllNpcsGroup);
-        foreach (var group in sortedGroups)
+        foreach (string? group in sortedGroups)
         {
             AvailableNpcGroups.Add(group);
             if (group.Equals(currentSelection, StringComparison.OrdinalIgnoreCase))
@@ -6383,35 +6964,39 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return;
         }
 
-        var targetMod = _lazyModsVm.Value.AllModSettings.FirstOrDefault(x => x.DisplayName == toModName);
+        ModSettingViewModel? targetMod = _lazyModsVm.Value.AllModSettings.FirstOrDefault(x => x.DisplayName == toModName);
         if (targetMod == null)
         {
             return;
         }
 
         var npcsToUpdate = AllNpcs
-            .Where(npc => {
-                var selection = _consistencyProvider.GetSelectedMod(npc.NpcFormKey);
+            .Where(npc =>
+            {
+                (string? ModName, FormKey SourceNpcFormKey) selection = _consistencyProvider.GetSelectedMod(npc.NpcFormKey);
                 return string.Equals(selection.ModName, fromModName, StringComparison.OrdinalIgnoreCase) && targetMod.AvailablePluginsForNpcs.ContainsKey(npc.NpcFormKey);
             })
             .ToList();
 
-        if (!npcsToUpdate.Any()) return;
+        if (!npcsToUpdate.Any())
+        {
+            return;
+        }
 
-        var confirmationMessage = $"This will change the selected appearance for {npcsToUpdate.Count} NPC(s) from '{fromModName} ({fromNpcKey})' to '{toModName} ({toNpcKey})'. Proceed?";
+        string confirmationMessage = $"This will change the selected appearance for {npcsToUpdate.Count} NPC(s) from '{fromModName} ({fromNpcKey})' to '{toModName} ({toNpcKey})'. Proceed?";
         string imagePath = @"Resources\Replace Selected Mod.png";
         if (ScrollableMessageBox.Confirm(confirmationMessage, "Confirm Mass Update", displayImagePath: imagePath))
         {
-            foreach (var npc in npcsToUpdate)
+            foreach (NpcsMenuSelectionViewModel? npc in npcsToUpdate)
             {
                 _consistencyProvider.SetSelectedMod(npc.NpcFormKey, toModName, toNpcKey);
             }
         }
     }
-    
+
     public OutfitOverride GetNpcOutfitOverride(FormKey npcFormKey)
     {
-        if (_settings.NpcOutfitOverrides.TryGetValue(npcFormKey, out var storedOverride))
+        if (_settings.NpcOutfitOverrides.TryGetValue(npcFormKey, out OutfitOverride storedOverride))
         {
             return storedOverride;
         }
@@ -6434,7 +7019,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             Debug.WriteLine($"Set outfit override for NPC {npcFormKey} to {newOverride}.");
         }
     }
-    
+
 
     // --- Template Source Indicator Recalculation ---
 
@@ -6458,13 +7043,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var selectedRefs = new List<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>();
         var unselectedRefs = new List<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>();
 
-        foreach (var entry in vm.AppModTemplateReferences)
+        foreach ((string ModName, FormKey NpcFormKey, string NpcDisplayName) entry in vm.AppModTemplateReferences)
         {
-            var selection = _consistencyProvider.GetSelectedMod(entry.NpcFormKey);
+            (string? ModName, FormKey SourceNpcFormKey) selection = _consistencyProvider.GetSelectedMod(entry.NpcFormKey);
             if (string.Equals(selection.ModName, entry.ModName, StringComparison.OrdinalIgnoreCase))
+            {
                 selectedRefs.Add(entry);
+            }
             else
+            {
                 unselectedRefs.Add(entry);
+            }
         }
 
         bool anySelected = selectedRefs.Count > 0;
@@ -6475,15 +7064,23 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         if (selectedRefs.Any())
         {
             sb.Append("Currently selected as template source for:");
-            foreach (var r in selectedRefs)
+            foreach ((string ModName, FormKey NpcFormKey, string NpcDisplayName) r in selectedRefs)
+            {
                 sb.Append($"\n  {r.NpcDisplayName} ({r.NpcFormKey}) in [{r.ModName}]");
+            }
         }
         if (unselectedRefs.Any())
         {
-            if (sb.Length > 0) sb.Append("\n\n");
+            if (sb.Length > 0)
+            {
+                sb.Append("\n\n");
+            }
+
             sb.Append("Referenced as template source by (not currently selected):");
-            foreach (var r in unselectedRefs)
+            foreach ((string ModName, FormKey NpcFormKey, string NpcDisplayName) r in unselectedRefs)
+            {
                 sb.Append($"\n  {r.NpcDisplayName} ({r.NpcFormKey}) in [{r.ModName}]");
+            }
         }
         vm.AppModTemplateTooltip = sb.ToString();
 
@@ -6491,10 +7088,10 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // but this NPC has a DIFFERENT mod selected for itself
         if (anySelected)
         {
-            var thisSelection = _consistencyProvider.GetSelectedMod(vm.NpcFormKey);
+            (string? ModName, FormKey SourceNpcFormKey) thisSelection = _consistencyProvider.GetSelectedMod(vm.NpcFormKey);
             if (!string.IsNullOrEmpty(thisSelection.ModName))
             {
-                var conflicting = SelectTemplateConflicts(thisSelection.ModName, selectedRefs,
+                List<(string ModName, FormKey NpcFormKey, string NpcDisplayName)> conflicting = SelectTemplateConflicts(thisSelection.ModName, selectedRefs,
                     modName => TemplateChainWillBeFlattened(
                         _lazyModsVm.Value.AllModSettings.FirstOrDefault(m =>
                             m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase)),
@@ -6520,10 +7117,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     public void RecalculateAllAppModTemplateIndicators()
     {
-        foreach (var vm in _npcVmLookup.Values)
+        foreach (NpcsMenuSelectionViewModel vm in _npcVmLookup.Values)
         {
             if (vm.AppModTemplateReferences.Count > 0)
+            {
                 RecalculateAppModTemplateIndicators(vm);
+            }
         }
     }
 
@@ -6554,8 +7153,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         var sb = new StringBuilder();
         sb.Append($"This NPC has [{thisModName}] selected, but these NPCs copy their face from it " +
                   "and have a different mod selected:");
-        foreach (var c in conflicting)
+        foreach ((string ModName, FormKey NpcFormKey, string NpcDisplayName) c in conflicting)
+        {
             sb.Append($"\n  {c.NpcDisplayName} ({c.NpcFormKey}) → [{c.ModName}]");
+        }
+
         sb.Append($"\n\nIn game they will wear this NPC's face from [{thisModName}], not the face picked for them. " +
                   "To change that, select the same mod for both, or set \"Templated NPCs\" to " +
                   $"\"{HandlingModeDisplay.ToDisplayString(TemplateHandlingMode.GiveEachNpcOwnCopy)}\" " +
@@ -6574,8 +7176,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// highlight.</summary>
     private void InitFaceGenCoordinator()
     {
-        var vmSettings = _lazyVmSettings.Value;
-        var triggers = Observable.Merge(
+        SettingsViewModel vmSettings = _lazyVmSettings.Value;
+        IObservable<Unit> triggers = Observable.Merge(
             this.WhenAnyValue(x => x.CurrentNpcAppearanceMods).Select(_ => Unit.Default),
             vmSettings.WhenAnyValue(
                     x => x.EnableFaceGenAnalysis,
@@ -6624,8 +7226,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(_ =>
             {
-                if (CurrentNpcAppearanceMods == null) return;
-                foreach (var tile in CurrentNpcAppearanceMods)
+                if (CurrentNpcAppearanceMods == null)
+                {
+                    return;
+                }
+
+                foreach (NpcsMenuMugshotViewModel tile in CurrentNpcAppearanceMods)
                 {
                     tile.TriggerFaceGenAnalysisAsync();
                 }
@@ -6635,26 +7241,32 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void RecomputeFaceGenOverlays()
     {
-        var tiles = CurrentNpcAppearanceMods;
-        if (tiles == null || tiles.Count == 0) return;
+        ObservableCollection<NpcsMenuMugshotViewModel>? tiles = CurrentNpcAppearanceMods;
+        if (tiles == null || tiles.Count == 0)
+        {
+            return;
+        }
 
-        var s = _settings;
-        var vmSettings = _lazyVmSettings.Value;
-        var highlight = vmSettings.FaceGenHighlightColor;
-        var normal = vmSettings.FaceGenNoHighlightColor;
+        Settings s = _settings;
+        SettingsViewModel vmSettings = _lazyVmSettings.Value;
+        SolidColorBrush highlight = vmSettings.FaceGenHighlightColor;
+        SolidColorBrush normal = vmSettings.FaceGenNoHighlightColor;
 
         // Push per-line text / visibility / font-size into every tile (cheap;
         // these reads are POCO field reads and reactive setters short-circuit
         // unchanged values).
-        foreach (var tile in tiles)
+        foreach (NpcsMenuMugshotViewModel tile in tiles)
         {
             tile.RefreshFaceGenOverlayState();
         }
 
         if (!s.EnableFaceGenAnalysis)
         {
-            foreach (var tile in tiles)
+            foreach (NpcsMenuMugshotViewModel tile in tiles)
+            {
                 tile.ApplyFaceGenOutlierColors(false, false, false, highlight, normal);
+            }
+
             return;
         }
 
@@ -6662,14 +7274,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // that have non-null stats — failed-analysis tiles are excluded so
         // they don't skew the mean/stddev.
         var withStats = tiles.Where(t => t.FaceGenStats.HasValue).ToList();
-        if (withStats.Count == 0) return;
+        if (withStats.Count == 0)
+        {
+            return;
+        }
 
         if (s.FaceGenHighlightCriterion == FaceGenHighlightCriterion.Spectrum)
         {
-            var lowC = vmSettings.FaceGenSpectrumLowColor.Color;
-            var midC = vmSettings.FaceGenSpectrumMidColor.Color;
-            var highC = vmSettings.FaceGenSpectrumHighColor.Color;
-            var midBrush = vmSettings.FaceGenSpectrumMidColor;
+            Color lowC = vmSettings.FaceGenSpectrumLowColor.Color;
+            Color midC = vmSettings.FaceGenSpectrumMidColor.Color;
+            Color highC = vmSettings.FaceGenSpectrumHighColor.Color;
+            SolidColorBrush midBrush = vmSettings.FaceGenSpectrumMidColor;
 
             double[] sizeT = NormalizeMetric(withStats, t => t.FaceGenStats!.Value.FileSizeBytes);
             double[] polyT = NormalizeMetric(withStats, t => t.FaceGenStats!.Value.TotalTriangles);
@@ -6677,26 +7292,28 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
             for (int i = 0; i < withStats.Count; i++)
             {
-                var sizeBrush = s.ReportFaceGenSize ? InterpolateSpectrumColor(sizeT[i], lowC, midC, highC) : midBrush;
-                var polyBrush = s.ReportFaceGenPolys ? InterpolateSpectrumColor(polyT[i], lowC, midC, highC) : midBrush;
-                var vertBrush = s.ReportFaceGenVerts ? InterpolateSpectrumColor(vertT[i], lowC, midC, highC) : midBrush;
+                SolidColorBrush sizeBrush = s.ReportFaceGenSize ? InterpolateSpectrumColor(sizeT[i], lowC, midC, highC) : midBrush;
+                SolidColorBrush polyBrush = s.ReportFaceGenPolys ? InterpolateSpectrumColor(polyT[i], lowC, midC, highC) : midBrush;
+                SolidColorBrush vertBrush = s.ReportFaceGenVerts ? InterpolateSpectrumColor(vertT[i], lowC, midC, highC) : midBrush;
 
                 // Indicator dot = average of the enabled metrics' positions.
                 double sum = 0; int count = 0;
-                if (s.ReportFaceGenSize)  { sum += sizeT[i]; count++; }
+                if (s.ReportFaceGenSize) { sum += sizeT[i]; count++; }
                 if (s.ReportFaceGenPolys) { sum += polyT[i]; count++; }
                 if (s.ReportFaceGenVerts) { sum += vertT[i]; count++; }
                 double avg = count > 0 ? sum / count : 0.5;
-                var indicatorBrush = InterpolateSpectrumColor(avg, lowC, midC, highC);
+                SolidColorBrush indicatorBrush = InterpolateSpectrumColor(avg, lowC, midC, highC);
 
                 withStats[i].ApplyFaceGenSpectrumColors(sizeBrush, polyBrush, vertBrush, indicatorBrush);
             }
 
             // Tiles without stats get the mid color (no info to place them on the spectrum).
-            foreach (var tile in tiles)
+            foreach (NpcsMenuMugshotViewModel tile in tiles)
             {
                 if (!tile.FaceGenStats.HasValue)
+                {
                     tile.ApplyFaceGenSpectrumColors(midBrush, midBrush, midBrush, midBrush);
+                }
             }
             return;
         }
@@ -6715,32 +7332,53 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // Tiles without stats get the no-highlight color (default text).
-        foreach (var tile in tiles)
+        foreach (NpcsMenuMugshotViewModel tile in tiles)
         {
             if (!tile.FaceGenStats.HasValue)
+            {
                 tile.ApplyFaceGenOutlierColors(false, false, false, highlight, normal);
+            }
         }
     }
 
     private static double[] NormalizeMetric(List<NpcsMenuMugshotViewModel> tiles, Func<NpcsMenuMugshotViewModel, double> metric)
     {
         int n = tiles.Count;
-        var values = new double[n];
-        for (int i = 0; i < n; i++) values[i] = metric(tiles[i]);
+        double[] values = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            values[i] = metric(tiles[i]);
+        }
+
         double min = double.PositiveInfinity, max = double.NegativeInfinity;
         for (int i = 0; i < n; i++)
         {
-            if (values[i] < min) min = values[i];
-            if (values[i] > max) max = values[i];
+            if (values[i] < min)
+            {
+                min = values[i];
+            }
+
+            if (values[i] > max)
+            {
+                max = values[i];
+            }
         }
         double range = max - min;
-        var t = new double[n];
+        double[] t = new double[n];
         if (range <= 0)
         {
-            for (int i = 0; i < n; i++) t[i] = 0.5;
+            for (int i = 0; i < n; i++)
+            {
+                t[i] = 0.5;
+            }
+
             return t;
         }
-        for (int i = 0; i < n; i++) t[i] = (values[i] - min) / range;
+        for (int i = 0; i < n; i++)
+        {
+            t[i] = (values[i] - min) / range;
+        }
+
         return t;
     }
 
@@ -6749,7 +7387,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         t = Math.Clamp(t, 0.0, 1.0);
         Color a, b; double localT;
         if (t < 0.5) { a = low; b = mid; localT = t * 2.0; }
-        else         { a = mid; b = high; localT = (t - 0.5) * 2.0; }
+        else { a = mid; b = high; localT = (t - 0.5) * 2.0; }
         byte R = (byte)Math.Round(a.R + (b.R - a.R) * localT);
         byte G = (byte)Math.Round(a.G + (b.G - a.G) * localT);
         byte B = (byte)Math.Round(a.B + (b.B - a.B) * localT);
@@ -6761,33 +7399,64 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private static bool[] FlagOutliers(List<NpcsMenuMugshotViewModel> tiles, Func<NpcsMenuMugshotViewModel, double> metric, Settings s)
     {
         int n = tiles.Count;
-        var flags = new bool[n];
-        if (n == 0) return flags;
-        var values = new double[n];
-        for (int i = 0; i < n; i++) values[i] = metric(tiles[i]);
+        bool[] flags = new bool[n];
+        if (n == 0)
+        {
+            return flags;
+        }
+
+        double[] values = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            values[i] = metric(tiles[i]);
+        }
 
         if (s.FaceGenHighlightCriterion == FaceGenHighlightCriterion.TopPercent)
         {
             // Mark the top ceil(threshold% * n) tiles. Single tile never
             // self-highlights — flagging 1-of-1 is just visual noise.
-            if (n < 2) return flags;
+            if (n < 2)
+            {
+                return flags;
+            }
+
             int topCount = (int)Math.Ceiling(n * (s.FaceGenHighlightThreshold / 100.0));
             topCount = Math.Clamp(topCount, 0, n);
-            if (topCount == 0) return flags;
-            var sortedIndices = Enumerable.Range(0, n).OrderByDescending(i => values[i]).Take(topCount);
-            foreach (var idx in sortedIndices) flags[idx] = true;
+            if (topCount == 0)
+            {
+                return flags;
+            }
+
+            IEnumerable<int> sortedIndices = Enumerable.Range(0, n).OrderByDescending(i => values[i]).Take(topCount);
+            foreach (int idx in sortedIndices)
+            {
+                flags[idx] = true;
+            }
         }
         else // StdDevAbove
         {
-            if (n < 2) return flags;
+            if (n < 2)
+            {
+                return flags;
+            }
+
             double mean = values.Average();
             double sumSq = 0;
             for (int i = 0; i < n; i++) { double d = values[i] - mean; sumSq += d * d; }
             double std = Math.Sqrt(sumSq / n);
-            if (std <= 0) return flags;
+            if (std <= 0)
+            {
+                return flags;
+            }
+
             double cutoff = mean + s.FaceGenHighlightThreshold * std;
             for (int i = 0; i < n; i++)
-                if (values[i] > cutoff) flags[i] = true;
+            {
+                if (values[i] > cutoff)
+                {
+                    flags[i] = true;
+                }
+            }
         }
         return flags;
     }
@@ -6799,11 +7468,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private void RecalculateTemplateIndicatorsForSelection(FormKey changedNpcFormKey)
     {
         // 1. This NPC might be referenced by template sources — recalculate those
-        if (_npcToAffectedTemplateSources.TryGetValue(changedNpcFormKey, out var affectedSources))
+        if (_npcToAffectedTemplateSources.TryGetValue(changedNpcFormKey, out HashSet<FormKey>? affectedSources))
         {
-            foreach (var templateSourceFk in affectedSources)
+            foreach (FormKey templateSourceFk in affectedSources)
             {
-                if (_npcVmLookup.TryGetValue(templateSourceFk, out var sourceVm))
+                if (_npcVmLookup.TryGetValue(templateSourceFk, out NpcsMenuSelectionViewModel? sourceVm))
                 {
                     RecalculateAppModTemplateIndicators(sourceVm);
                 }
@@ -6811,7 +7480,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         // 2. This NPC might itself be a template source — its red ! depends on its own selection
-        if (_npcVmLookup.TryGetValue(changedNpcFormKey, out var thisVm) &&
+        if (_npcVmLookup.TryGetValue(changedNpcFormKey, out NpcsMenuSelectionViewModel? thisVm) &&
             thisVm.AppModTemplateReferences.Count > 0)
         {
             RecalculateAppModTemplateIndicators(thisVm);
@@ -6851,7 +7520,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         if (tree == null || !IsListGrouped)
         {
-            foreach (var npc in sorted)
+            foreach (NpcsMenuSelectionViewModel npc in sorted)
             {
                 npc.ShowTreeGutter = false;
                 npc.TreeIndent = 0;
@@ -6862,8 +7531,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             return sorted;
         }
 
-        var rows = NpcListTree.Build(sorted, TreeParentOf(tree), n => n.IsTreeExpanded);
-        foreach (var row in rows)
+        List<NpcListTree.Row<NpcsMenuSelectionViewModel>> rows = NpcListTree.Build(sorted, TreeParentOf(tree), n => n.IsTreeExpanded);
+        foreach (NpcListTree.Row<NpcsMenuSelectionViewModel> row in rows)
         {
             row.Node.ShowTreeGutter = true;
             row.Node.TreeIndent = row.Depth * TreeIndentPerLevel;
@@ -6884,9 +7553,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     private Func<NpcsMenuSelectionViewModel, NpcsMenuSelectionViewModel?> TreeParentOf(TemplateTreeResolver tree) => npc =>
     {
-        if (GroupTemplatedNpcsInList && tree.ParentOf(npc) is { } templateParent) return templateParent;
+        if (GroupTemplatedNpcsInList && tree.ParentOf(npc) is { } templateParent)
+        {
+            return templateParent;
+        }
+
         if (GroupSameNameNpcsInList && tree.NameGroupKey(npc) is { } key &&
-            _nameGroupLeaders.TryGetValue(key, out var leader) && !ReferenceEquals(leader, npc))
+            _nameGroupLeaders.TryGetValue(key, out NpcsMenuSelectionViewModel? leader) && !ReferenceEquals(leader, npc))
         {
             return leader;
         }
@@ -6898,10 +7571,16 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     {
         bool exempt = ReferenceEquals(npc, keepVisible) || ReferenceEquals(npc, SelectedNpc) ||
                       (_revealNpcKey.HasValue && _revealNpcKey.Value.Equals(npc.NpcFormKey));
-        if (exempt) return false;
+        if (exempt)
+        {
+            return false;
+        }
 
-        var terminus = NpcListTree.FindChainTerminus(npc, tree.ParentOf);
-        if (terminus == null) return false;
+        NpcsMenuSelectionViewModel? terminus = NpcListTree.FindChainTerminus(npc, tree.ParentOf);
+        if (terminus == null)
+        {
+            return false;
+        }
 
         return ShouldHideInheritingNpc(
             terminusOwnsFace: tree.TemplateLinkOf(terminus).IsNull,
@@ -6922,16 +7601,20 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
     private void ToggleNpcTreeExpanded(NpcsMenuSelectionViewModel? npc)
     {
-        if (npc == null) return;
+        if (npc == null)
+        {
+            return;
+        }
+
         npc.IsTreeExpanded = !npc.IsTreeExpanded;
 
         // Collapsing over the selected NPC would drop it from the list and ApplyFilter would jump
         // the selection to the top; move it onto the collapsed row instead.
         if (!npc.IsTreeExpanded && SelectedNpc != null && !ReferenceEquals(SelectedNpc, npc))
         {
-            var parentOf = TreeParentOf(new TemplateTreeResolver(this));
+            Func<NpcsMenuSelectionViewModel, NpcsMenuSelectionViewModel?> parentOf = TreeParentOf(new TemplateTreeResolver(this));
             var seen = new HashSet<NpcsMenuSelectionViewModel>(ReferenceEqualityComparer.Instance);
-            for (var a = parentOf(SelectedNpc); a != null && seen.Add(a); a = parentOf(a))
+            for (NpcsMenuSelectionViewModel? a = parentOf(SelectedNpc); a != null && seen.Add(a); a = parentOf(a))
             {
                 if (ReferenceEquals(a, npc))
                 {
@@ -6951,14 +7634,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     public bool EnsureNpcVisible(NpcsMenuSelectionViewModel target)
     {
-        if (FilteredNpcs.Contains(target)) return true;
+        if (FilteredNpcs.Contains(target))
+        {
+            return true;
+        }
 
         _revealNpcKey = target.NpcFormKey;
         if (IsListGrouped)
         {
-            var parentOf = TreeParentOf(new TemplateTreeResolver(this));
+            Func<NpcsMenuSelectionViewModel, NpcsMenuSelectionViewModel?> parentOf = TreeParentOf(new TemplateTreeResolver(this));
             var seen = new HashSet<NpcsMenuSelectionViewModel>(ReferenceEqualityComparer.Instance);
-            for (var a = parentOf(target); a != null && seen.Add(a); a = parentOf(a))
+            for (NpcsMenuSelectionViewModel? a = parentOf(target); a != null && seen.Add(a); a = parentOf(a))
             {
                 a.IsTreeExpanded = true;
             }
@@ -6987,7 +7673,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             _bar = bar;
             _useSelectedModRecord = bar._settings.PatchingMode == PatchingMode.Create && !bar._settings.UsesSurrogates;
-            foreach (var mod in bar._lazyModsVm.Value.AllModSettings)
+            foreach (ModSettingViewModel mod in bar._lazyModsVm.Value.AllModSettings)
             {
                 _modsByName.TryAdd(mod.DisplayName, mod);
             }
@@ -7007,17 +7693,20 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         public ModSettingViewModel? SelectedModOf(NpcsMenuSelectionViewModel npc)
         {
-            var modName = _bar._consistencyProvider.GetSelectedMod(npc.NpcFormKey).ModName;
-            return !string.IsNullOrEmpty(modName) && _modsByName.TryGetValue(modName, out var mod) ? mod : null;
+            string? modName = _bar._consistencyProvider.GetSelectedMod(npc.NpcFormKey).ModName;
+            return !string.IsNullOrEmpty(modName) && _modsByName.TryGetValue(modName, out ModSettingViewModel? mod) ? mod : null;
         }
 
         private (FormKey Link, NpcsMenuSelectionViewModel? Parent) Resolve(NpcsMenuSelectionViewModel npc)
         {
-            if (_cache.TryGetValue(npc, out var hit)) return hit;
+            if (_cache.TryGetValue(npc, out (FormKey Link, NpcsMenuSelectionViewModel? Parent) hit))
+            {
+                return hit;
+            }
 
-            var link = FindTemplateLink(npc);
+            FormKey link = FindTemplateLink(npc);
             NpcsMenuSelectionViewModel? parent =
-                !link.IsNull && _bar._npcVmLookup.TryGetValue(link, out var p) && !ReferenceEquals(p, npc)
+                !link.IsNull && _bar._npcVmLookup.TryGetValue(link, out NpcsMenuSelectionViewModel? p) && !ReferenceEquals(p, npc)
                     ? p
                     : null;
             return _cache[npc] = (link, parent);
@@ -7027,12 +7716,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             if (_useSelectedModRecord)
             {
-                var (modName, sourceNpc) = _bar._consistencyProvider.GetSelectedMod(npc.NpcFormKey);
-                if (!string.IsNullOrEmpty(modName) && _modsByName.TryGetValue(modName, out var mod))
+                (string? modName, FormKey sourceNpc) = _bar._consistencyProvider.GetSelectedMod(npc.NpcFormKey);
+                if (!string.IsNullOrEmpty(modName) && _modsByName.TryGetValue(modName, out ModSettingViewModel? mod))
                 {
                     // A shared appearance carries the source NPC's record, not the target's.
-                    var recordKey = sourceNpc.IsNull ? npc.NpcFormKey : sourceNpc;
-                    return mod.NpcFormKeysToNotifications.TryGetValue(recordKey, out var notification) &&
+                    FormKey recordKey = sourceNpc.IsNull ? npc.NpcFormKey : sourceNpc;
+                    return mod.NpcFormKeysToNotifications.TryGetValue(recordKey, out (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey) notification) &&
                            notification.IssueType == NpcIssueType.Template &&
                            notification.ReferencedFormKey.HasValue
                         ? notification.ReferencedFormKey.Value
@@ -7052,9 +7741,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     private void JumpToTemplateReference(FormKey targetNpcFormKey)
     {
-        if (targetNpcFormKey.IsNull) return;
+        if (targetNpcFormKey.IsNull)
+        {
+            return;
+        }
 
-        var targetVm = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(targetNpcFormKey));
+        NpcsMenuSelectionViewModel? targetVm = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(targetNpcFormKey));
         if (targetVm == null)
         {
             Debug.WriteLine($"JumpToTemplateReference: NPC {targetNpcFormKey} not found in AllNpcs.");
@@ -7084,7 +7776,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             Debug.WriteLine($"JumpToTemplateReference: NPC {targetVm.DisplayName} still not visible after clearing filters.");
         }
     }
-    
+
     /// <summary>
     /// After a version migration has removed NPC FormKeys from mod-level collections,
     /// this method synchronizes the NPC selection bar by:
@@ -7095,13 +7787,19 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     /// </summary>
     public void PruneRemovedNpcs(HashSet<FormKey> prunedFormKeys)
     {
-        if (prunedFormKeys == null || prunedFormKeys.Count == 0) return;
+        if (prunedFormKeys == null || prunedFormKeys.Count == 0)
+        {
+            return;
+        }
 
         // Step 1: For each pruned NPC, remove mods whose NpcFormKeys no longer contain it
-        foreach (var fk in prunedFormKeys)
+        foreach (FormKey fk in prunedFormKeys)
         {
-            var npcVm = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(fk));
-            if (npcVm == null) continue;
+            NpcsMenuSelectionViewModel? npcVm = AllNpcs.FirstOrDefault(n => n.NpcFormKey.Equals(fk));
+            if (npcVm == null)
+            {
+                continue;
+            }
 
             for (int i = npcVm.AppearanceMods.Count - 1; i >= 0; i--)
             {
@@ -7115,7 +7813,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // Step 2: Remove NPC VMs that have no remaining appearance sources
         for (int i = AllNpcs.Count - 1; i >= 0; i--)
         {
-            var npc = AllNpcs[i];
+            NpcsMenuSelectionViewModel npc = AllNpcs[i];
             if (!npc.AppearanceMods.Any() && !_downloadedMugshotData.ContainsKey(npc.NpcFormKey))
             {
                 _npcVmLookup.Remove(npc.NpcFormKey);
@@ -7146,7 +7844,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         {
             var vmsToDispose = CurrentNpcAppearanceMods.ToList();
             CurrentNpcAppearanceMods.Clear();
-            foreach (var vm in vmsToDispose)
+            foreach (NpcsMenuMugshotViewModel? vm in vmsToDispose)
             {
                 vm.Dispose();
             }

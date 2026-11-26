@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Windows;
 using NPC2.Core.Services;
 using NPC2.Gui.ViewModels;
@@ -39,7 +37,7 @@ public partial class InvalidSelectionsWindow : Window
     {
         try
         {
-            var owner = Application.Current?.MainWindow
+            Window? owner = Application.Current?.MainWindow
                         ?? Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
             if (owner != null && owner != window && owner.IsLoaded)
             {

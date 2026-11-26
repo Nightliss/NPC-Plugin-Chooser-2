@@ -1,6 +1,6 @@
-using System.Linq;
 using System.Reflection;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 
 namespace NPC2.Gui.Tests.Integration.GoldenOutput;
@@ -21,8 +21,11 @@ internal static class NpcAppearanceComparer
     public static Dictionary<FormKey, string?> BuildEditorIdMap(ISkyrimModGetter mod)
     {
         var map = new Dictionary<FormKey, string?>();
-        foreach (var rec in mod.EnumerateMajorRecords())
+        foreach (IMajorRecordGetter rec in mod.EnumerateMajorRecords())
+        {
             map[rec.FormKey] = rec.EditorID;
+        }
+
         return map;
     }
 
@@ -36,7 +39,9 @@ internal static class NpcAppearanceComparer
         var refHp = reference.HeadParts.Select(h => ResolveKey(h.FormKey, refEids)).OrderBy(x => x).ToList();
         var freshHp = fresh.HeadParts.Select(h => ResolveKey(h.FormKey, freshEids)).OrderBy(x => x).ToList();
         if (!refHp.SequenceEqual(freshHp))
+        {
             diffs.Add($"HeadParts: ref=[{string.Join(",", refHp)}] fresh=[{string.Join(",", freshHp)}]");
+        }
 
         CompareLink("WornArmor", reference.WornArmor.FormKey, refEids, fresh.WornArmor.FormKey, freshEids, diffs);
         CompareLink("HeadTexture", reference.HeadTexture.FormKey, refEids, fresh.HeadTexture.FormKey, freshEids, diffs);
@@ -45,12 +50,22 @@ internal static class NpcAppearanceComparer
         // is duplicated into the output under IncludeAsNew, so its FormKey legitimately differs run-to-run.
         CompareLink("Race", reference.Race.FormKey, refEids, fresh.Race.FormKey, freshEids, diffs);
 
-        if (!FloatEq(reference.Height, fresh.Height)) diffs.Add($"Height: ref={reference.Height} fresh={fresh.Height}");
-        if (!FloatEq(reference.Weight, fresh.Weight)) diffs.Add($"Weight: ref={reference.Weight} fresh={fresh.Weight}");
+        if (!FloatEq(reference.Height, fresh.Height))
+        {
+            diffs.Add($"Height: ref={reference.Height} fresh={fresh.Height}");
+        }
+
+        if (!FloatEq(reference.Weight, fresh.Weight))
+        {
+            diffs.Add($"Weight: ref={reference.Weight} fresh={fresh.Weight}");
+        }
 
         bool refFemale = reference.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
         bool freshFemale = fresh.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
-        if (refFemale != freshFemale) diffs.Add($"Female flag: ref={refFemale} fresh={freshFemale}");
+        if (refFemale != freshFemale)
+        {
+            diffs.Add($"Female flag: ref={refFemale} fresh={freshFemale}");
+        }
 
         CompareNumericMembers("FaceMorph", reference.FaceMorph, fresh.FaceMorph, diffs);
         CompareNumericMembers("FaceParts", reference.FaceParts, fresh.FaceParts, diffs);
@@ -62,37 +77,58 @@ internal static class NpcAppearanceComparer
     private static void CompareLink(string name, FormKey refFk, Dictionary<FormKey, string?> refEids,
         FormKey freshFk, Dictionary<FormKey, string?> freshEids, List<string> diffs)
     {
-        var a = ResolveKey(refFk, refEids);
-        var b = ResolveKey(freshFk, freshEids);
-        if (a != b) diffs.Add($"{name}: ref={a} fresh={b}");
+        string a = ResolveKey(refFk, refEids);
+        string b = ResolveKey(freshFk, freshEids);
+        if (a != b)
+        {
+            diffs.Add($"{name}: ref={a} fresh={b}");
+        }
     }
 
     /// <summary>A record duplicated into the output plugin resolves to "eid:&lt;EditorID&gt;"; an external
     /// (master) reference - identical FormKey in both runs - resolves to "ext:&lt;FormKey&gt;".</summary>
     private static string ResolveKey(FormKey fk, Dictionary<FormKey, string?> eids)
     {
-        if (fk.IsNull) return "null";
-        if (eids.TryGetValue(fk, out var eid) && !string.IsNullOrEmpty(eid)) return "eid:" + eid;
+        if (fk.IsNull)
+        {
+            return "null";
+        }
+
+        if (eids.TryGetValue(fk, out string? eid) && !string.IsNullOrEmpty(eid))
+        {
+            return "eid:" + eid;
+        }
+
         return "ext:" + fk;
     }
 
     private static void CompareNumericMembers(string label, object? refObj, object? freshObj, List<string> diffs)
     {
-        if (refObj == null && freshObj == null) return;
+        if (refObj == null && freshObj == null)
+        {
+            return;
+        }
+
         if (refObj == null || freshObj == null)
         {
             diffs.Add($"{label}: ref-null={refObj == null} fresh-null={freshObj == null}");
             return;
         }
-        foreach (var prop in refObj.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        foreach (PropertyInfo prop in refObj.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (prop.GetIndexParameters().Length > 0) continue;
+            if (prop.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
             object? rv, fv;
             try { rv = prop.GetValue(refObj); fv = prop.GetValue(freshObj); } catch { continue; }
             if (rv is float or double && fv is float or double)
             {
                 if (!FloatEq(Convert.ToDouble(rv), Convert.ToDouble(fv)))
+                {
                     diffs.Add($"{label}.{prop.Name}: ref={rv} fresh={fv}");
+                }
             }
         }
     }
@@ -104,7 +140,9 @@ internal static class NpcAppearanceComparer
         var refLayers = reference.TintLayers.Select(Sig).OrderBy(x => x).ToList();
         var freshLayers = fresh.TintLayers.Select(Sig).OrderBy(x => x).ToList();
         if (!refLayers.SequenceEqual(freshLayers))
+        {
             diffs.Add($"TintLayers: ref({refLayers.Count})=[{string.Join(";", refLayers)}] fresh({freshLayers.Count})=[{string.Join(";", freshLayers)}]");
+        }
     }
 
     private static bool FloatEq(double a, double b) => Math.Abs(a - b) <= FloatTolerance;

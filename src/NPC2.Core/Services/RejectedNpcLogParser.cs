@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Text.RegularExpressions;
 
 namespace NPC2.Core.Services;
@@ -72,9 +69,9 @@ public static class RejectedNpcLogParser
         var records = new List<RejectedNpcRecord>();
         RejectedNpcRecord current = null;
 
-        foreach (var rawLine in lines)
+        foreach (string rawLine in lines)
         {
-            var line = (rawLine ?? string.Empty).TrimEnd();
+            string line = (rawLine ?? string.Empty).TrimEnd();
             if (line.Length == 0)
             {
                 continue;
@@ -112,13 +109,13 @@ public static class RejectedNpcLogParser
 
         if (line.StartsWith(DiscardedPrefix, StringComparison.Ordinal))
         {
-            var body = line.Substring(DiscardedPrefix.Length);
+            string body = line.Substring(DiscardedPrefix.Length);
 
             // Both the NPC name and the mod name can themselves contain " from " / " because ",
             // so split on the last occurrence of each — the writer appends them in that order.
             // (The mod boundary gets a better answer than "last" when the file name is known.)
             string head;
-            var becauseIndex = body.LastIndexOf(BecauseToken, StringComparison.Ordinal);
+            int becauseIndex = body.LastIndexOf(BecauseToken, StringComparison.Ordinal);
             if (becauseIndex >= 0)
             {
                 head = body.Substring(0, becauseIndex);
@@ -130,7 +127,7 @@ public static class RejectedNpcLogParser
                 record.Reason = "(no reason recorded)";
             }
 
-            var fromIndex = FindModSplitIndex(head, modNameHint);
+            int fromIndex = FindModSplitIndex(head, modNameHint);
             if (fromIndex >= 0)
             {
                 record.ModName = head.Substring(fromIndex + FromToken.Length);
@@ -144,11 +141,11 @@ public static class RejectedNpcLogParser
             record.ModName = ExtractQuoted(line);
 
             const string npcToken = ": NPC ";
-            var npcIndex = line.IndexOf(npcToken, StringComparison.Ordinal);
+            int npcIndex = line.IndexOf(npcToken, StringComparison.Ordinal);
             if (npcIndex >= 0)
             {
-                var rest = line.Substring(npcIndex + npcToken.Length);
-                var space = rest.IndexOf(' ');
+                string rest = line.Substring(npcIndex + npcToken.Length);
+                int space = rest.IndexOf(' ');
                 ApplyIdentifier(record, space > 0 ? rest.Substring(0, space) : rest);
                 record.Reason = NormalizeReason(space > 0 ? rest.Substring(space + 1) : rest);
             }
@@ -188,7 +185,7 @@ public static class RejectedNpcLogParser
     private static int FindModSplitIndex(string head, string modNameHint)
     {
         var candidates = new List<int>();
-        for (var i = head.IndexOf(FromToken, StringComparison.Ordinal);
+        for (int i = head.IndexOf(FromToken, StringComparison.Ordinal);
              i >= 0;
              i = head.IndexOf(FromToken, i + 1, StringComparison.Ordinal))
         {
@@ -202,9 +199,9 @@ public static class RejectedNpcLogParser
 
         if (!string.IsNullOrEmpty(modNameHint))
         {
-            for (var i = candidates.Count - 1; i >= 0; i--)
+            for (int i = candidates.Count - 1; i >= 0; i--)
             {
-                var suffix = head.Substring(candidates[i] + FromToken.Length);
+                string suffix = head.Substring(candidates[i] + FromToken.Length);
                 if (string.Equals(Auxilliary.MakeStringPathSafe(suffix), modNameHint,
                         StringComparison.OrdinalIgnoreCase))
                 {
@@ -230,9 +227,9 @@ public static class RejectedNpcLogParser
         }
 
         var parts = new List<string>();
-        foreach (var part in identifier.Split('|'))
+        foreach (string part in identifier.Split('|'))
         {
-            var trimmed = part.Trim();
+            string trimmed = part.Trim();
             if (trimmed.Length > 0)
             {
                 parts.Add(trimmed);
@@ -273,9 +270,13 @@ public static class RejectedNpcLogParser
 
     private static string ExtractQuoted(string line)
     {
-        var open = line.IndexOf('\'');
-        if (open < 0) return string.Empty;
-        var close = line.IndexOf('\'', open + 1);
+        int open = line.IndexOf('\'');
+        if (open < 0)
+        {
+            return string.Empty;
+        }
+
+        int close = line.IndexOf('\'', open + 1);
         return close > open ? line.Substring(open + 1, close - open - 1) : string.Empty;
     }
 

@@ -1,4 +1,4 @@
-﻿<!-- NpcsView.xaml -->
+<!-- NpcsView.xaml -->
 <reactiveui:ReactiveUserControl x:Class="NPC2.Gui.Views.NpcsView"
              x:Name="NpcsViewRoot"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

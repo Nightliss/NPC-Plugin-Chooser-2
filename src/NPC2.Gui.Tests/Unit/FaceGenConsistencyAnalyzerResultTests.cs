@@ -40,7 +40,7 @@ public class FaceGenConsistencyAnalyzerResultTests
     public void HeadPartRef_Deconstructs()
     {
         var r = new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "MouthHumanoidDefault");
-        var (fk, edid) = r;
+        (FormKey fk, string? edid) = r;
         fk.Should().Be(HpB);
         edid.Should().Be("MouthHumanoidDefault");
     }
@@ -347,7 +347,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "Floater" },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("dark-face bug");
         reason.Should().Contain("Likely cause(s)");
@@ -361,7 +361,7 @@ public class FaceGenConsistencyAnalyzerResultTests
         {
             MissingBakedShapes = new[] { new FaceGenConsistencyAnalyzer.HeadPartRef(HpA, "MaleHeadNord") },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("'MaleHeadNord'");
         reason.Should().Contain(HpA.ToString());
@@ -391,7 +391,7 @@ public class FaceGenConsistencyAnalyzerResultTests
         {
             MissingBakedShapes = new[] { new FaceGenConsistencyAnalyzer.HeadPartRef(HpA, "BrowsMaleHumanoid04") },
         };
-        var reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.LoadOrder,
+        string reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.LoadOrder,
             subjectSuppliesRecord: true);
 
         reason.Should().Contain("ships both the plugin record and the FaceGen .nif");
@@ -415,7 +415,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                     FormKey.Factory("0C710A:Skyrim.esm"), "BrowsMaleHumanoid04"),
             },
         };
-        var reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.LoadOrder,
+        string reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.LoadOrder,
             subjectSuppliesRecord: false);
 
         reason.Should().Contain("no plugin record for this NPC");
@@ -466,7 +466,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                     { BakedSameTypeShapes = new[] { "BrowsMaleHumanoid01" } },
             },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("the .nif has 'BrowsMaleHumanoid01' instead");
     }
@@ -486,7 +486,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "HairFemaleOrc04", "SomeExtraShape" },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("the .nif has 'HairFemaleOrc04' instead");
         reason.Should().Contain("\n • SomeExtraShape");
@@ -550,7 +550,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "PAN_AbeloneHair", "PAN_AbeloneHairline" },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().NotContain("different version");
         reason.Should().Contain("different set of head parts than the NPC's .esp plugin record");
@@ -561,7 +561,7 @@ public class FaceGenConsistencyAnalyzerResultTests
         // so it read as a plugin conflict that wasn't happening. Winning Source names the winner.
         // (The headline legitimately says "not coming from the same appearance mod", so this is
         // asserted against the remedy section alone.)
-        var remedies = reason[reason.IndexOf("Likely cause(s)", StringComparison.Ordinal)..];
+        string remedies = reason[reason.IndexOf("Likely cause(s)", StringComparison.Ordinal)..];
         remedies.Should().NotContain("coming from");
         remedies.Should().NotContain("Skyrim.esm");
     }
@@ -579,13 +579,13 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "HairLine"),
             },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("Plugin conflict");
         reason.Should().Contain("Asset conflict");
         // 'HeadParts.esp' may still appear in the EVIDENCE list (the FormKeys), but never in the
         // remedies. Check the remedy section alone.
-        var remedies = reason[reason.IndexOf("Likely cause(s)", StringComparison.Ordinal)..];
+        string remedies = reason[reason.IndexOf("Likely cause(s)", StringComparison.Ordinal)..];
         remedies.Should().NotContain("HeadParts.esp");
         remedies.Should().NotContain("vanilla Skyrim");
     }
@@ -605,7 +605,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "HairLine"),
             },
         };
-        var reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.SelectedMod);
+        string reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.SelectedMod);
 
         // "This is an authoring issue" is not stated: in a mod scan that is obvious, so
         // the conclusion is just the mod-page pointer (user wording).
@@ -633,7 +633,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(FormKey.Factory("0510BB:Skyrim.esm"), "HairLineFemaleNord07"),
             },
         };
-        var reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.SelectedMod);
+        string reason = r.BuildReason(scope: FaceGenConsistencyAnalyzer.ReasonScope.SelectedMod);
 
         reason.Should().NotContain("all vanilla Skyrim ones");
         reason.Should().NotContain("source NPC");
@@ -665,7 +665,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "ChildMouth") { FromRaceDefaults = true },
             },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("'ChildMouth' (" + HpB + ") (race default)");
         reason.Should().NotContain("'Hair' (" + HpA + ") (race default)");
@@ -682,7 +682,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "HairLine"),
             },
         };
-        var reason = r.BuildReason(
+        string reason = r.BuildReason(
             fidelity: FaceGenConsistencyAnalyzer.DeliveryFidelity.SelectedModOwnData);
 
         // The delivery is proven faithful: no conflict accusations, and no "different mods"
@@ -707,7 +707,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "MaleEyesHumanVampire" },
         };
-        var reason = r.BuildReason(
+        string reason = r.BuildReason(
             fidelity: FaceGenConsistencyAnalyzer.DeliveryFidelity.VanillaOwnData);
 
         reason.Should().Contain("base game's own files");
@@ -727,7 +727,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "HumanBeard02"),
             },
         };
-        var reason = r.BuildReason(
+        string reason = r.BuildReason(
             fidelity: FaceGenConsistencyAnalyzer.DeliveryFidelity.SelectedModMeshOnly);
 
         reason.Should().Contain("supplies only FaceGen files");
@@ -752,7 +752,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "0RCOChildMouth" },
         };
-        var reason = r.BuildReason(
+        string reason = r.BuildReason(
             fidelity: FaceGenConsistencyAnalyzer.DeliveryFidelity.SelectedModOwnData);
 
         reason.Should().Contain("Every mismatched part is a RACE default");
@@ -774,7 +774,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "HairLineMaleRedguard4" },
         };
-        var reason = r.BuildReason(
+        string reason = r.BuildReason(
             fidelity: FaceGenConsistencyAnalyzer.DeliveryFidelity.SelectedModOwnData);
 
         reason.Should().Contain("renamed head part");
@@ -794,7 +794,7 @@ public class FaceGenConsistencyAnalyzerResultTests
                 new FaceGenConsistencyAnalyzer.HeadPartRef(HpB, "HairLine"),
             },
         };
-        var reason = r.BuildReason(
+        string reason = r.BuildReason(
             scope: FaceGenConsistencyAnalyzer.ReasonScope.SelectedMod,
             fidelity: FaceGenConsistencyAnalyzer.DeliveryFidelity.SelectedModOwnData);
 
@@ -806,7 +806,7 @@ public class FaceGenConsistencyAnalyzerResultTests
     public void BuildReason_NullLinks_ReportsCountAndFix()
     {
         var r = new FaceGenConsistencyAnalyzer.Result { NullHeadPartLinks = 4 };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
         reason.Should().Contain("4 empty entry(s)");
         reason.Should().Contain("clean it in xEdit");
     }
@@ -818,7 +818,7 @@ public class FaceGenConsistencyAnalyzerResultTests
         {
             UnresolvedHeadParts = new[] { HpC },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
         reason.Should().Contain(HpC.ToString());
         reason.Should().Contain("no plugin in your load order has them");
         reason.Should().Contain("Install and enable the mod that owns these head parts");
@@ -835,7 +835,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             UnresolvedHeadParts = new[] { HpC },
             OrphanBakedShapes = new[] { "Orphan1" },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.Should().Contain("'Brows'");
         reason.Should().Contain("2 empty entry(s)");
@@ -847,13 +847,13 @@ public class FaceGenConsistencyAnalyzerResultTests
     public void BuildReason_MissingBakedShapes_TruncatesWithAndNMore()
     {
         // 10 missing parts, cap of 3 -> 3 shown + an "…and 7 more" tail line.
-        var missing = Enumerable.Range(0, 10)
+        FaceGenConsistencyAnalyzer.HeadPartRef[] missing = Enumerable.Range(0, 10)
             .Select(i => new FaceGenConsistencyAnalyzer.HeadPartRef(
                 FormKey.Factory($"00{i:D4}:HeadParts.esp"), "HP_" + i))
             .ToArray();
         var r = new FaceGenConsistencyAnalyzer.Result { MissingBakedShapes = missing };
 
-        var reason = r.BuildReason(maxPerCategory: 3);
+        string reason = r.BuildReason(maxPerCategory: 3);
 
         reason.Should().Contain("HP_0");
         reason.Should().Contain("HP_2");
@@ -865,13 +865,13 @@ public class FaceGenConsistencyAnalyzerResultTests
     public void BuildReason_MissingBakedShapes_ExactlyAtCap_NoTruncationTail()
     {
         // Count == cap: every entry shown, no "…and N more" tail (the tail uses strict >).
-        var missing = Enumerable.Range(0, 3)
+        FaceGenConsistencyAnalyzer.HeadPartRef[] missing = Enumerable.Range(0, 3)
             .Select(i => new FaceGenConsistencyAnalyzer.HeadPartRef(
                 FormKey.Factory($"00{i:D4}:HeadParts.esp"), "HP_" + i))
             .ToArray();
         var r = new FaceGenConsistencyAnalyzer.Result { MissingBakedShapes = missing };
 
-        var reason = r.BuildReason(maxPerCategory: 3);
+        string reason = r.BuildReason(maxPerCategory: 3);
 
         reason.Should().Contain("HP_0").And.Contain("HP_1").And.Contain("HP_2");
         reason.Should().NotContain("more head part(s) with no baked shape");
@@ -880,12 +880,12 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void BuildReason_UnresolvedHeadParts_TruncatesWithAndNMore()
     {
-        var unresolved = Enumerable.Range(0, 6)
+        FormKey[] unresolved = Enumerable.Range(0, 6)
             .Select(i => FormKey.Factory($"00{i:D4}:Missing.esp"))
             .ToArray();
         var r = new FaceGenConsistencyAnalyzer.Result { UnresolvedHeadParts = unresolved };
 
-        var reason = r.BuildReason(maxPerCategory: 2);
+        string reason = r.BuildReason(maxPerCategory: 2);
 
         reason.Should().Contain("…and 4 more unresolved head part(s).");
     }
@@ -898,14 +898,14 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void BuildReason_OrphanBakedShapes_TruncatesWithAndNMore()
     {
-        var orphans = Enumerable.Range(0, 7).Select(i => "Orphan" + i).ToArray();
+        string[] orphans = Enumerable.Range(0, 7).Select(i => "Orphan" + i).ToArray();
         var r = new FaceGenConsistencyAnalyzer.Result
         {
             MissingBakedShapes = OneMissing,
             OrphanBakedShapes = orphans,
         };
 
-        var reason = r.BuildReason(maxPerCategory: 2);
+        string reason = r.BuildReason(maxPerCategory: 2);
 
         reason.Should().Contain("\n • Orphan0");
         reason.Should().Contain("\n • Orphan1");
@@ -923,7 +923,7 @@ public class FaceGenConsistencyAnalyzerResultTests
         };
         // Bullet format matching the .esp list (user feedback 2026-08-16); under the
         // default cap (8) all three are shown, no "…and N more".
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
         reason.Should().Contain("\n • A\n • B\n • C");
         reason.Should().NotContain("more");
     }
@@ -932,7 +932,7 @@ public class FaceGenConsistencyAnalyzerResultTests
     public void BuildReason_HeaderAlwaysPrecedesDetail()
     {
         var r = new FaceGenConsistencyAnalyzer.Result { NullHeadPartLinks = 1 };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
         reason.Should().StartWith("Broken head part references (a common cause of the in-game dark-face bug):");
     }
 
@@ -948,7 +948,7 @@ public class FaceGenConsistencyAnalyzerResultTests
             },
             OrphanBakedShapes = new[] { "Orphan1" },
         };
-        var reason = r.BuildReason();
+        string reason = r.BuildReason();
 
         reason.IndexOf("in the .esp but not the .nif", StringComparison.Ordinal)
             .Should().BeLessThan(reason.IndexOf("in the .nif but not the .esp", StringComparison.Ordinal));
@@ -960,7 +960,7 @@ public class FaceGenConsistencyAnalyzerResultTests
     public void BuildReason_DefaultCap_IsEight()
     {
         // 9 missing parts with the DEFAULT cap (8) -> "…and 1 more".
-        var missing = Enumerable.Range(0, 9)
+        FaceGenConsistencyAnalyzer.HeadPartRef[] missing = Enumerable.Range(0, 9)
             .Select(i => new FaceGenConsistencyAnalyzer.HeadPartRef(
                 FormKey.Factory($"00{i:D4}:HeadParts.esp"), "HP_" + i))
             .ToArray();
@@ -1046,14 +1046,14 @@ public class FaceGenConsistencyAnalyzerResultTests
 
     private static Func<FormKey, IHeadPartGetter?> Resolver(params HeadPart[] parts)
     {
-        var map = parts.ToDictionary(p => p.FormKey, p => (IHeadPartGetter)p);
-        return fk => map.TryGetValue(fk, out var hp) ? hp : null;
+        Dictionary<FormKey, IHeadPartGetter> map = parts.ToDictionary(p => p.FormKey, p => (IHeadPartGetter)p);
+        return fk => map.TryGetValue(fk, out IHeadPartGetter? hp) ? hp : null;
     }
 
     private static HeadPart NewHeadPart(
         SkyrimMod mod, string editorId, HeadPart.TypeEnum? type)
     {
-        var hp = mod.HeadParts.AddNew();
+        HeadPart hp = mod.HeadParts.AddNew();
         hp.EditorID = editorId;
         hp.Type = type;
         return hp;
@@ -1062,17 +1062,17 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void CollectShapeNamesOfType_CollectsTypedPartAndItsExtraParts_ExcludesOtherTypes()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var eyes = NewHeadPart(mod, "FoxGloveEyeMesh", HeadPart.TypeEnum.Eyes);
-        var extra = NewHeadPart(mod, "FoxGloveEyeExtra", null); // Extra Parts are typically untyped
-        var hair = NewHeadPart(mod, "HairShape", HeadPart.TypeEnum.Hair);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        HeadPart eyes = NewHeadPart(mod, "FoxGloveEyeMesh", HeadPart.TypeEnum.Eyes);
+        HeadPart extra = NewHeadPart(mod, "FoxGloveEyeExtra", null); // Extra Parts are typically untyped
+        HeadPart hair = NewHeadPart(mod, "HairShape", HeadPart.TypeEnum.Hair);
         eyes.ExtraParts.Add(extra.FormKey.ToLink<IHeadPartGetter>());
 
-        var npc = MutagenFixtures.NewNpc(mod);
+        Npc npc = MutagenFixtures.NewNpc(mod);
         npc.HeadParts.Add(eyes.FormKey.ToLink<IHeadPartGetter>());
         npc.HeadParts.Add(hair.FormKey.ToLink<IHeadPartGetter>());
 
-        var names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
+        HashSet<string> names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
             npc, Resolver(eyes, extra, hair), _ => null, HeadPart.TypeEnum.Eyes);
 
         names.Should().BeEquivalentTo(new[] { "FoxGloveEyeMesh", "FoxGloveEyeExtra" });
@@ -1082,18 +1082,18 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void CollectShapeNamesOfType_FallsBackToRaceDefault_WhenNpcLacksSlot()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var raceEyes = NewHeadPart(mod, "RaceEyesDefault", HeadPart.TypeEnum.Eyes);
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        HeadPart raceEyes = NewHeadPart(mod, "RaceEyesDefault", HeadPart.TypeEnum.Eyes);
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
         var headData = new HeadData();
         var hpRef = new HeadPartReference();
         hpRef.Head.SetTo(raceEyes.FormKey);
         headData.HeadParts.Add(hpRef);
         race.HeadData = new GenderedItem<HeadData?>(headData, null);
 
-        var npc = MutagenFixtures.NewNpc(mod, race: race); // male by default, no own eyes
+        Npc npc = MutagenFixtures.NewNpc(mod, race: race); // male by default, no own eyes
 
-        var names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
+        HashSet<string> names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
             npc, Resolver(raceEyes), _ => race, HeadPart.TypeEnum.Eyes);
 
         names.Should().BeEquivalentTo(new[] { "RaceEyesDefault" });
@@ -1102,20 +1102,20 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void CollectShapeNamesOfType_SkipsRaceDefault_WhenNpcOccupiesSlot()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npcEyes = NewHeadPart(mod, "NpcEyes", HeadPart.TypeEnum.Eyes);
-        var raceEyes = NewHeadPart(mod, "RaceEyesDefault", HeadPart.TypeEnum.Eyes);
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        HeadPart npcEyes = NewHeadPart(mod, "NpcEyes", HeadPart.TypeEnum.Eyes);
+        HeadPart raceEyes = NewHeadPart(mod, "RaceEyesDefault", HeadPart.TypeEnum.Eyes);
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
         var headData = new HeadData();
         var hpRef = new HeadPartReference();
         hpRef.Head.SetTo(raceEyes.FormKey);
         headData.HeadParts.Add(hpRef);
         race.HeadData = new GenderedItem<HeadData?>(headData, null);
 
-        var npc = MutagenFixtures.NewNpc(mod, race: race);
+        Npc npc = MutagenFixtures.NewNpc(mod, race: race);
         npc.HeadParts.Add(npcEyes.FormKey.ToLink<IHeadPartGetter>());
 
-        var names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
+        HashSet<string> names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
             npc, Resolver(npcEyes, raceEyes), _ => race, HeadPart.TypeEnum.Eyes);
 
         names.Should().BeEquivalentTo(new[] { "NpcEyes" });
@@ -1124,14 +1124,14 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void CollectShapeNamesOfType_CircularExtraParts_Terminates()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var eyes = NewHeadPart(mod, "LoopingEyes", HeadPart.TypeEnum.Eyes);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        HeadPart eyes = NewHeadPart(mod, "LoopingEyes", HeadPart.TypeEnum.Eyes);
         eyes.ExtraParts.Add(eyes.FormKey.ToLink<IHeadPartGetter>()); // self-referencing Extra Part
 
-        var npc = MutagenFixtures.NewNpc(mod);
+        Npc npc = MutagenFixtures.NewNpc(mod);
         npc.HeadParts.Add(eyes.FormKey.ToLink<IHeadPartGetter>());
 
-        var names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
+        HashSet<string> names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
             npc, Resolver(eyes), _ => null, HeadPart.TypeEnum.Eyes);
 
         names.Should().BeEquivalentTo(new[] { "LoopingEyes" });
@@ -1140,14 +1140,14 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void CollectShapeNamesOfType_UnresolvableAndNullLinks_AreSkipped()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var eyes = NewHeadPart(mod, "GoodEyes", HeadPart.TypeEnum.Eyes);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        HeadPart eyes = NewHeadPart(mod, "GoodEyes", HeadPart.TypeEnum.Eyes);
 
-        var npc = MutagenFixtures.NewNpc(mod);
+        Npc npc = MutagenFixtures.NewNpc(mod);
         npc.HeadParts.Add(eyes.FormKey.ToLink<IHeadPartGetter>());
         npc.HeadParts.Add(MutagenFixtures.Fk("0DEAD0:Missing.esp").ToLink<IHeadPartGetter>());
 
-        var names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
+        HashSet<string> names = FaceGenConsistencyAnalyzer.CollectShapeNamesOfType(
             npc, Resolver(eyes), _ => null, HeadPart.TypeEnum.Eyes);
 
         names.Should().BeEquivalentTo(new[] { "GoodEyes" });
@@ -1171,7 +1171,7 @@ public class FaceGenConsistencyAnalyzerResultTests
     {
         // Top-level parts reconcile by NAME (rule 1); the presence predicate must not
         // excuse them even when orphans exist.
-        var hair = TopLevel(HpA, "HairFemaleNord15", @"meshes\hair\hair15.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef hair = TopLevel(HpA, "HairFemaleNord15", @"meshes\hair\hair15.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 hair, anyOrphans: true, new[] { hair }, Baked())
             .Should().BeFalse();
@@ -1182,8 +1182,8 @@ public class FaceGenConsistencyAnalyzerResultTests
     {
         // Gaiden Shinji / Brand-Shei: a renamed hairline's shape is present under another
         // name (an orphan), which satisfies the extra.
-        var hair = TopLevel(HpA, "HairMaleRedguard4", @"meshes\hair\hair4.nif");
-        var hairline = ExtraOf(HpA, HpB, "HairLineMaleRedguard3", @"meshes\hair\hairline3.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef hair = TopLevel(HpA, "HairMaleRedguard4", @"meshes\hair\hair4.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef hairline = ExtraOf(HpA, HpB, "HairLineMaleRedguard3", @"meshes\hair\hairline3.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 hairline, anyOrphans: true, new[] { hair, hairline }, Baked("HairMaleRedguard4"))
             .Should().BeTrue();
@@ -1192,9 +1192,9 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void ExtraPresence_BakedSiblingExtra_Satisfies()
     {
-        var hair = TopLevel(HpA, "Hair", @"meshes\hair\hair.nif");
-        var lineA = ExtraOf(HpA, HpB, "HairLineA", @"meshes\hair\lineA.nif");
-        var lineB = ExtraOf(HpA, HpC, "HairLineB", @"meshes\hair\lineB.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef hair = TopLevel(HpA, "Hair", @"meshes\hair\hair.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef lineA = ExtraOf(HpA, HpB, "HairLineA", @"meshes\hair\lineA.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef lineB = ExtraOf(HpA, HpC, "HairLineB", @"meshes\hair\lineB.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 lineA, anyOrphans: false, new[] { hair, lineA, lineB }, Baked("Hair", "HairLineB"))
             .Should().BeTrue();
@@ -1206,8 +1206,8 @@ public class FaceGenConsistencyAnalyzerResultTests
         // Matrix variant A7: the hairline is DISTINCT geometry — its ancestor hair being
         // baked does NOT satisfy it, and its absence dark-faces in game. Regression guard
         // for the shared-model clause staying narrow.
-        var hair = TopLevel(HpA, "HairFemaleNord15", @"meshes\hair\hair15.nif");
-        var hairline = ExtraOf(HpA, HpB, "HairLineFemaleNord15", @"meshes\hair\hairline15.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef hair = TopLevel(HpA, "HairFemaleNord15", @"meshes\hair\hair15.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef hairline = ExtraOf(HpA, HpB, "HairLineFemaleNord15", @"meshes\hair\hairline15.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 hairline, anyOrphans: false, new[] { hair, hairline }, Baked("HairFemaleNord15"))
             .Should().BeFalse();
@@ -1219,9 +1219,9 @@ public class FaceGenConsistencyAnalyzerResultTests
         // MQ304Ulfric / Men of Winter (in-game verified 2026-08-17): the "_1bit" beard twin
         // references its parent's own mesh, so the parent's baked shape already carries its
         // geometry — engine-inert.
-        var beard = TopLevel(HpA, "111BeardUlfric",
+        FaceGenConsistencyAnalyzer.HeadPartRef beard = TopLevel(HpA, "111BeardUlfric",
             @"Meshes\actors\character\character assets\beards\humanbeardmedium09.nif");
-        var twin = ExtraOf(HpA, HpB, "111BeardUlfric_1bit",
+        FaceGenConsistencyAnalyzer.HeadPartRef twin = ExtraOf(HpA, HpB, "111BeardUlfric_1bit",
             @"Meshes\actors\character\character assets\beards\humanbeardmedium09.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 twin, anyOrphans: false, new[] { beard, twin }, Baked("111BeardUlfric"))
@@ -1233,8 +1233,8 @@ public class FaceGenConsistencyAnalyzerResultTests
     {
         // The twin is only carried by its parent's GEOMETRY — an unbaked parent satisfies
         // nothing (the parent's own top-level row dominates that case anyway).
-        var beard = TopLevel(HpA, "Beard", @"meshes\beards\beard.nif");
-        var twin = ExtraOf(HpA, HpB, "Beard_1bit", @"meshes\beards\beard.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef beard = TopLevel(HpA, "Beard", @"meshes\beards\beard.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef twin = ExtraOf(HpA, HpB, "Beard_1bit", @"meshes\beards\beard.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 twin, anyOrphans: false, new[] { beard, twin }, Baked("SomethingElse"))
             .Should().BeFalse();
@@ -1243,8 +1243,8 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void ExtraPresence_SharedModel_ToleratesSeparatorAndCaseDrift()
     {
-        var beard = TopLevel(HpA, "Beard", "meshes/beards/Beard.NIF");
-        var twin = ExtraOf(HpA, HpB, "Beard_1bit", @"Meshes\Beards\beard.nif");
+        FaceGenConsistencyAnalyzer.HeadPartRef beard = TopLevel(HpA, "Beard", "meshes/beards/Beard.NIF");
+        FaceGenConsistencyAnalyzer.HeadPartRef twin = ExtraOf(HpA, HpB, "Beard_1bit", @"Meshes\Beards\beard.nif");
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 twin, anyOrphans: false, new[] { beard, twin }, Baked("Beard"))
             .Should().BeTrue();
@@ -1255,8 +1255,8 @@ public class FaceGenConsistencyAnalyzerResultTests
     {
         // Null/empty model paths must not read as "equal" — a modelless pairing proves
         // nothing about shared geometry.
-        var beard = TopLevel(HpA, "Beard", model: null);
-        var twin = ExtraOf(HpA, HpB, "Beard_1bit", model: null);
+        FaceGenConsistencyAnalyzer.HeadPartRef beard = TopLevel(HpA, "Beard", model: null);
+        FaceGenConsistencyAnalyzer.HeadPartRef twin = ExtraOf(HpA, HpB, "Beard_1bit", model: null);
         FaceGenConsistencyAnalyzer.IsExtraPresenceSatisfied(
                 twin, anyOrphans: false, new[] { beard, twin }, Baked("Beard"))
             .Should().BeFalse();
@@ -1272,7 +1272,7 @@ public class FaceGenConsistencyAnalyzerResultTests
     [Fact]
     public void SurplusSingularExtra_OccupiedSingularSlot_IsSurplus()
     {
-        var occupied = Baked("FacialHair", "Eyebrows"); // reuse the case-insensitive set helper
+        IReadOnlySet<string> occupied = Baked("FacialHair", "Eyebrows"); // reuse the case-insensitive set helper
         // Men of Winter's "_1bit" beard twin behind the baked beard (in-game verified inert).
         FaceGenConsistencyAnalyzer.IsSurplusSingularExtra(HeadPart.TypeEnum.FacialHair, occupied)
             .Should().BeTrue();

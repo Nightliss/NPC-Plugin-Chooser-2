@@ -48,34 +48,34 @@ public class SurrogateUnderMergeTests
     {
         using var fx = new WigRouteFixture("surrogate");
 
-        var npcA = fx.AddBaseNpc(EidNpcA);
-        var npcB = fx.AddBaseNpc(EidNpcB);
-        var npcKeyA = npcA.FormKey;
-        var npcKeyB = npcB.FormKey;
+        Npc npcA = fx.AddBaseNpc(EidNpcA);
+        Npc npcB = fx.AddBaseNpc(EidNpcB);
+        FormKey npcKeyA = npcA.FormKey;
+        FormKey npcKeyB = npcB.FormKey;
 
         // --- everything the donor contributes lives in the resource plugin ---------------------
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
 
-        var headTxst = fx.ResMod.TextureSets.AddNew();
+        TextureSet headTxst = fx.ResMod.TextureSets.AddNew();
         headTxst.EditorID = "NPC2Route_HeadTXST";
         headTxst.Diffuse = "textures/npc2route/head.dds";
 
-        var hairColor = fx.ResMod.Colors.AddNew();
+        ColorRecord hairColor = fx.ResMod.Colors.AddNew();
         hairColor.EditorID = "NPC2Route_HairCLFM";
         hairColor.Color = System.Drawing.Color.FromArgb(0x20, 0x30, 0x40);
 
         // Head part with its own TextureSet and an ExtraPart, so the diff also covers recursion
         // one level below the NPC's direct links.
-        var hairLine = fx.ResMod.HeadParts.AddNew();
+        HeadPart hairLine = fx.ResMod.HeadParts.AddNew();
         hairLine.EditorID = "NPC2Route_HairLine";
         hairLine.Type = HeadPart.TypeEnum.Hair;
 
-        var hpTxst = fx.ResMod.TextureSets.AddNew();
+        TextureSet hpTxst = fx.ResMod.TextureSets.AddNew();
         hpTxst.EditorID = "NPC2Route_HairTXST";
         hpTxst.Diffuse = "textures/npc2route/hair.dds";
 
-        var donorHair = fx.ResMod.HeadParts.AddNew();
+        HeadPart donorHair = fx.ResMod.HeadParts.AddNew();
         donorHair.EditorID = "NPC2Route_DonorHair";
         donorHair.Type = HeadPart.TypeEnum.Hair;
         donorHair.TextureSet.SetTo(hpTxst);
@@ -85,9 +85,9 @@ public class SurrogateUnderMergeTests
         // Sharing every record is the point: by the time the second NPC is patched, each of these
         // keys is already in the duplicate-in mapping, which is the only state in which the early
         // return can fire.
-        foreach (var baseNpc in new[] { npcA, npcB })
+        foreach (Npc? baseNpc in new[] { npcA, npcB })
         {
-            var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(baseNpc);
+            Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(baseNpc);
             modNpc.WornArmor.SetTo(skin);
             modNpc.HeadTexture.SetTo(headTxst);
             modNpc.HairColor.SetTo(hairColor);
@@ -101,11 +101,11 @@ public class SurrogateUnderMergeTests
 
         // --- run both modes -----------------------------------------------------------------------
         var identities = new Dictionary<bool, HashSet<string>>();
-        foreach (var skyPatcherMode in new[] { false, true })
+        foreach (bool skyPatcherMode in new[] { false, true })
         {
-            var label = skyPatcherMode ? "skypatcher" : "record";
-            var settings = fx.NewSettings(skyPatcherMode, label);
-            var modSetting = fx.NewModSetting();
+            string label = skyPatcherMode ? "skypatcher" : "record";
+            Settings settings = fx.NewSettings(skyPatcherMode, label);
+            ModSetting modSetting = fx.NewModSetting();
             settings.ModSettings = new List<ModSetting> { modSetting };
             settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
             {
@@ -113,8 +113,11 @@ public class SurrogateUnderMergeTests
                 [npcKeyB] = (WigRouteFixture.ModName, npcKeyB),
             };
 
-            using var run = await fx.RunAsync(settings, _output, label);
-            if (run == null) return; // no Skyrim install
+            using RouteRun? run = await fx.RunAsync(settings, _output, label);
+            if (run == null)
+            {
+                return; // no Skyrim install
+            }
 
             run.Log.Should().NotContain("FATAL SAVE ERROR", $"[{label}] the plugin must be writable");
             run.PluginExists.Should().BeTrue($"[{label}] the patcher must write an output plugin");
@@ -128,9 +131,9 @@ public class SurrogateUnderMergeTests
             // the second one is the one that goes through the early return.
             var outNpcs = run.Output.Npcs.ToList();
             outNpcs.Should().HaveCount(2, $"[{label}] both NPCs are patched");
-            foreach (var outNpc in outNpcs)
+            foreach (INpcGetter? outNpc in outNpcs)
             {
-                var who = $"[{label}] {outNpc.EditorID}";
+                string who = $"[{label}] {outNpc.EditorID}";
                 outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey, $"{who} WornArmor merged");
                 outNpc.HeadTexture.FormKey.ModKey.Should().Be(run.Output.ModKey, $"{who} HeadTexture merged");
                 outNpc.HairColor.FormKey.ModKey.Should().Be(run.Output.ModKey, $"{who} HairColor merged");
@@ -165,7 +168,7 @@ public class SurrogateUnderMergeTests
         identities[true].Except(identities[false]).OrderBy(s => s).ToList().Should().BeEmpty(
             "neither mode should merge records the other does not");
 
-        foreach (var expected in new[]
+        foreach (string? expected in new[]
                  {
                      "Armor 'NPC2Route_Skin'",
                      "ArmorAddon 'NPC2Route_BodyAA'",
@@ -199,24 +202,24 @@ public class SurrogateUnderMergeTests
     public async Task SkyPatcherSurrogate_CarriesNoOutfitWhenIncludeOutfitIsOff()
     {
         using var fx = new WigRouteFixture("surrogate-outfit");
-        var npc = fx.AddBaseNpc("NPC2Route_OutfitBleed");
+        Npc npc = fx.AddBaseNpc("NPC2Route_OutfitBleed");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var dress = fx.AddResArmor("NPC2Route_Dress", bodyArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", dress);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        Armor dress = fx.AddResArmor("NPC2Route_Dress", bodyArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", dress);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
 
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
         var merged = new Dictionary<bool, HashSet<string>>();
-        foreach (var skyPatcherMode in new[] { false, true })
+        foreach (bool skyPatcherMode in new[] { false, true })
         {
-            var label = skyPatcherMode ? "skypatcher" : "record";
-            var settings = fx.NewSettings(skyPatcherMode, label);
-            var modSetting = fx.NewModSetting();
+            string label = skyPatcherMode ? "skypatcher" : "record";
+            Settings settings = fx.NewSettings(skyPatcherMode, label);
+            ModSetting modSetting = fx.NewModSetting();
             modSetting.IncludeOutfits = false;
             settings.ModSettings = new List<ModSetting> { modSetting };
             settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
@@ -224,8 +227,11 @@ public class SurrogateUnderMergeTests
                 [npc.FormKey] = (WigRouteFixture.ModName, npc.FormKey),
             };
 
-            using var run = await fx.RunAsync(settings, _output, label);
-            if (run == null) return;
+            using RouteRun? run = await fx.RunAsync(settings, _output, label);
+            if (run == null)
+            {
+                return;
+            }
 
             run.Log.Should().NotContain("FATAL SAVE ERROR");
             OutputLinkSweep.DumpRecords(run.Output, _output, label);
@@ -236,9 +242,9 @@ public class SurrogateUnderMergeTests
             merged[skyPatcherMode] = OutputLinkSweep.MergedRecordIdentities(run.Output);
         }
 
-        foreach (var mode in new[] { false, true })
+        foreach (bool mode in new[] { false, true })
         {
-            var label = mode ? "skypatcher" : "record";
+            string label = mode ? "skypatcher" : "record";
             merged[mode].Should().NotContain("Outfit 'NPC2Route_DonorOutfit'",
                 $"[{label}] Include Outfit is off, so the donor's outfit must not reach the output");
             merged[mode].Should().NotContain("Armor 'NPC2Route_Dress'",

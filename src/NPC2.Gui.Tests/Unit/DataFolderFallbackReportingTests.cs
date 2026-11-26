@@ -1,9 +1,6 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
+using SkyRender;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -72,11 +69,11 @@ public class DataFolderFallbackReportingTests : IDisposable
     [Fact]
     public void Tier2Hit_IsFlagged_AndReported()
     {
-        using var scopes = PushRenderScopes();
+        using IDisposable scopes = PushRenderScopes();
         var reported = new List<string>();
-        using var sink = _resolver.PushDataFolderFallbackSink(reported.Add);
+        using IDisposable sink = _resolver.PushDataFolderFallbackSink(reported.Add);
 
-        var source = _resolver.ResolveAssetSource(DepPath);
+        AssetSource source = _resolver.ResolveAssetSource(DepPath);
 
         source.Kind.Should().Be(AssetOriginKind.Loose);
         source.ViaDataFolderFallback.Should().BeTrue();
@@ -86,11 +83,11 @@ public class DataFolderFallbackReportingTests : IDisposable
     [Fact]
     public void ModScopeHit_IsNotFlagged_AndNotReported()
     {
-        using var scopes = PushRenderScopes();
+        using IDisposable scopes = PushRenderScopes();
         var reported = new List<string>();
-        using var sink = _resolver.PushDataFolderFallbackSink(reported.Add);
+        using IDisposable sink = _resolver.PushDataFolderFallbackSink(reported.Add);
 
-        var source = _resolver.ResolveAssetSource(OwnPath);
+        AssetSource source = _resolver.ResolveAssetSource(OwnPath);
 
         source.Kind.Should().Be(AssetOriginKind.Loose);
         source.ViaDataFolderFallback.Should().BeFalse();
@@ -100,11 +97,11 @@ public class DataFolderFallbackReportingTests : IDisposable
     [Fact]
     public void WarmCacheHit_ReportsAgain()
     {
-        using var scopes = PushRenderScopes();
+        using IDisposable scopes = PushRenderScopes();
         _resolver.ResolveAssetSource(DepPath); // cold — populates the scoped resolve cache
 
         var reported = new List<string>();
-        using var sink = _resolver.PushDataFolderFallbackSink(reported.Add);
+        using IDisposable sink = _resolver.PushDataFolderFallbackSink(reported.Add);
         _resolver.ResolveAssetSource(DepPath); // warm
 
         reported.Should().ContainSingle().Which.Should().Be(DepPath);
@@ -113,9 +110,9 @@ public class DataFolderFallbackReportingTests : IDisposable
     [Fact]
     public void Suppression_MutesReporting_ButKeepsTheFlag()
     {
-        using var scopes = PushRenderScopes();
+        using IDisposable scopes = PushRenderScopes();
         var reported = new List<string>();
-        using var sink = _resolver.PushDataFolderFallbackSink(reported.Add);
+        using IDisposable sink = _resolver.PushDataFolderFallbackSink(reported.Add);
 
         AssetSource suppressed;
         using (_resolver.PushDataFolderFallbackReportSuppression())

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.RegularExpressions;
 using GameFinder.RegistryUtils;
 using GameFinder.StoreHandlers.Steam;
@@ -41,7 +40,7 @@ public sealed class EnvironmentProbe
         try
         {
             var gameRelease = release.ToGameRelease();
-            string? mutagenFolder = GameLocations.TryGetGameFolder(gameRelease, out var folder) ? folder.Path : null;
+            string? mutagenFolder = GameLocations.TryGetGameFolder(gameRelease, out DirectoryPath folder) ? folder.Path : null;
             if (gameRelease is not (GameRelease.EnderalLE or GameRelease.EnderalSE or GameRelease.EnderalSEGog))
             {
                 return mutagenFolder;
@@ -64,7 +63,11 @@ public sealed class EnvironmentProbe
 
     private static string? FindSteamGameFolder(uint appId)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
         var steam = new SteamHandler(NexusMods.Paths.FileSystem.Shared, WindowsRegistry.Shared, null);
         return steam.FindOneGameById(AppId.From(appId), out _)?.Path.GetFullPath();
     }
@@ -73,7 +76,7 @@ public sealed class EnvironmentProbe
     {
         try
         {
-            var builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(release.ToGameRelease());
+            GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(release.ToGameRelease());
             if (!dataFolder.IsNullOrWhitespace() && Directory.Exists(dataFolder))
             {
                 builder = builder.WithTargetDataFolder(dataFolder);
@@ -81,7 +84,7 @@ public sealed class EnvironmentProbe
             builder = EnvironmentStateProvider.WithCreationClubListingsPath(builder,
                 EnvironmentStateProvider.FindCreationClubListingsNextTo(dataFolder));
 
-            using var env = builder
+            using IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env = builder
                 .TransformModListings(x => x.OnlyEnabledAndExisting())
                 .Build();
 
@@ -103,7 +106,7 @@ public sealed class EnvironmentProbe
 
     private static EnvironmentProbe FromEnvironment(SkyrimRelease release, IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env)
     {
-        var listed = env.LoadOrder?.ListedOrder?.ToList() ?? new();
+        List<IModListingGetter<ISkyrimModGetter>> listed = env.LoadOrder?.ListedOrder?.ToList() ?? new();
         string dataFolder = env.DataFolderPath;
         string? loadOrderFile = env.LoadOrderFilePath;
         string? cccFile = env.CreationClubListingsFilePath;
@@ -146,7 +149,7 @@ public sealed class EnvironmentProbe
         probe.Findings.Add(SetupFinding.Info($"Load order: {loadOrderFile} — {active.Count} active of {listed.Count} plugins."));
 
         var baseGame = Implicits.Get(release.ToGameRelease()).BaseMasters.ToHashSet();
-        var cc = ReadCreationClubPlugins(cccFile);
+        HashSet<ModKey> cc = ReadCreationClubPlugins(cccFile);
         if (EnvironmentStateProvider.IsVanillaOnlyLoadOrder(active, baseGame, cc, null))
         {
             probe.Findings.Add(SetupFinding.Warning(
@@ -178,12 +181,19 @@ public sealed class EnvironmentProbe
     private static HashSet<ModKey> ReadCreationClubPlugins(string? cccFile)
     {
         var set = new HashSet<ModKey>();
-        if (string.IsNullOrEmpty(cccFile) || !File.Exists(cccFile)) return set;
+        if (string.IsNullOrEmpty(cccFile) || !File.Exists(cccFile))
+        {
+            return set;
+        }
+
         try
         {
-            foreach (var line in File.ReadLines(cccFile))
+            foreach (string line in File.ReadLines(cccFile))
             {
-                if (ModKey.TryFromFileName(line.Trim(), out var key)) set.Add(key);
+                if (ModKey.TryFromFileName(line.Trim(), out ModKey key))
+                {
+                    set.Add(key);
+                }
             }
         }
         catch
@@ -213,7 +223,7 @@ public sealed class EnvironmentProbe
         string text = ExceptionLogger.GetExceptionStack(ex);
         string firstLine = (ex.GetBaseException().Message ?? ex.Message).Split('\n')[0].Trim();
 
-        var plugin = chain.OfType<ModGroupsMalformedException>()
+        string? plugin = chain.OfType<ModGroupsMalformedException>()
                          .Select(m => m.ModPath?.ModKey.FileName.ToString())
                          .Concat(chain.OfType<RecordException>().Select(r => r.ModKey?.FileName.ToString()))
                          .FirstOrDefault(n => !string.IsNullOrEmpty(n))
@@ -245,8 +255,12 @@ public sealed class EnvironmentProbe
         IEnumerable<Exception> children = ex is AggregateException agg
             ? agg.InnerExceptions
             : ex.InnerException is { } inner ? new[] { inner } : Array.Empty<Exception>();
-        foreach (var child in children)
-        foreach (var e in Flatten(child))
-            yield return e;
+        foreach (Exception child in children)
+        {
+            foreach (Exception e in Flatten(child))
+            {
+                yield return e;
+            }
+        }
     }
 }

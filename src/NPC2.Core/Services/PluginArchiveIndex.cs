@@ -1,9 +1,7 @@
-﻿using System.IO;
+using System.Collections.Concurrent;
 using Noggog;
 
 namespace NPC2.Core.Services;
-
-using System.Collections.Concurrent;
 
 public static class PluginArchiveIndex
 {
@@ -29,12 +27,12 @@ public static class PluginArchiveIndex
         {
             return new HashSet<string>();
         }
-        
-        var index = _cache.GetOrAdd(directory, dir => new Lazy<DirectoryIndex>(() => BuildIndex(dir))).Value;
+
+        DirectoryIndex index = _cache.GetOrAdd(directory, dir => new Lazy<DirectoryIndex>(() => BuildIndex(dir))).Value;
 
         string currentPluginBase = Path.GetFileNameWithoutExtension(modKey.FileName.ToString());
 
-        if (index.BsaByOwnerBase.TryGetValue(currentPluginBase, out var array))
+        if (index.BsaByOwnerBase.TryGetValue(currentPluginBase, out string[]? array))
         {
             // Return as HashSet for fast lookups, OrdinalIgnoreCase for Windows FS
             return new HashSet<string>(array, StringComparer.OrdinalIgnoreCase);
@@ -52,7 +50,7 @@ public static class PluginArchiveIndex
         {
             return new DirectoryIndex(new List<string>(), new Dictionary<string, string[]>());
         }
-        
+
         var allPluginBases = Auxilliary.ValidPluginExtensions
             .SelectMany(ext => Directory.EnumerateFiles(directory, $"*{ext}", SearchOption.TopDirectoryOnly))
             .Select(Path.GetFileNameWithoutExtension)
@@ -63,7 +61,7 @@ public static class PluginArchiveIndex
 
         var ownerToBsas = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var bsaPath in Directory.EnumerateFiles(directory, "*.bsa", SearchOption.TopDirectoryOnly))
+        foreach (string bsaPath in Directory.EnumerateFiles(directory, "*.bsa", SearchOption.TopDirectoryOnly))
         {
             string bsaBase = Path.GetFileNameWithoutExtension(bsaPath);
 
@@ -71,16 +69,20 @@ public static class PluginArchiveIndex
                 pluginBase => bsaBase.StartsWith(pluginBase, StringComparison.OrdinalIgnoreCase));
 
             if (ownerPluginBase is null)
+            {
                 continue;
+            }
 
             bool isExactMatch = bsaBase.Length == ownerPluginBase.Length;
             bool isSubArchiveMatch = bsaBase.Length > ownerPluginBase.Length
                                      && bsaBase[ownerPluginBase.Length] == ' ';
 
             if (!(isExactMatch || isSubArchiveMatch))
+            {
                 continue;
+            }
 
-            if (!ownerToBsas.TryGetValue(ownerPluginBase, out var list))
+            if (!ownerToBsas.TryGetValue(ownerPluginBase, out List<string>? list))
             {
                 list = new List<string>();
                 ownerToBsas[ownerPluginBase] = list;

@@ -1,23 +1,19 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
 using NPC2.Gui.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -287,7 +283,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         RefreshScanTargetNames();
         RebuildScanTargetOptions();
 
-        var canScan = Observable.CombineLatest(
+        IObservable<bool> canScan = Observable.CombineLatest(
             this.WhenAnyValue(x => x.IsScanning),
             runViewModel.WhenAnyValue(r => r.IsRunning),
             (scanning, patching) => !scanning && !patching);
@@ -311,7 +307,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         CopyNpcEditorIdCommand = ReactiveCommand.Create<IssueRow>(row => CopyNpcField(row, CopyField.EditorId));
         CopyNpcFormIdCommand = ReactiveCommand.Create<IssueRow>(row => CopyNpcField(row, CopyField.FormId));
         CopyNpcFormKeyCommand = ReactiveCommand.Create<IssueRow>(row => CopyNpcField(row, CopyField.FormKey));
-        foreach (var cmd in new IReactiveCommand[]
+        foreach (IReactiveCommand cmd in new IReactiveCommand[]
                      { RescanModCommand, ScanSingleModCommand, IgnoreFileCommand, IgnoreFileAllModsCommand,
                        IgnoreExactCommand, UnignoreCommand, CopyNpcNameCommand, CopyNpcEditorIdCommand,
                        CopyNpcFormIdCommand, CopyNpcFormKeyCommand })
@@ -339,7 +335,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             IsLoadingMugshots = false; // Set UI state immediately for responsiveness
         });
 
-        foreach (var cmd in new[] { ScanCommand, RescanAllCommand, CancelScanCommand, ExportCsvCommand, CancelMugshotLoadCommand })
+        foreach (ReactiveCommand<Unit, Unit>? cmd in new[] { ScanCommand, RescanAllCommand, CancelScanCommand, ExportCsvCommand, CancelMugshotLoadCommand })
         {
             cmd.ThrownExceptions
                 .Subscribe(ex => Debug.WriteLine($"ModIssuesViewModel command error: {ExceptionLogger.GetExceptionStack(ex)}"))
@@ -425,7 +421,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     /// background. Cheap on subsequent calls.</summary>
     public void EnsureLoaded()
     {
-        if (_ensureLoadedRan) return;
+        if (_ensureLoadedRan)
+        {
+            return;
+        }
+
         _ensureLoadedRan = true;
 
         // Mods discovered after construction (ModsViewModel population) should be
@@ -437,7 +437,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             try
             {
                 _cache.Load();
-                var raw = _cache.GetAllRaw();
+                IReadOnlyDictionary<string, ModIssueScanResult> raw = _cache.GetAllRaw();
                 Application.Current.Dispatcher.Invoke(() => RebuildEntries(raw));
                 MarkStaleEntries(raw);
             }
@@ -450,17 +450,20 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private void MarkStaleEntries(IReadOnlyDictionary<string, ModIssueScanResult> raw)
     {
-        foreach (var (displayName, result) in raw)
+        foreach ((string? displayName, ModIssueScanResult? result) in raw)
         {
-            var vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+            ModSettingViewModel? vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                 m.DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase));
-            if (vm == null) continue;
+            if (vm == null)
+            {
+                continue;
+            }
 
             bool stale;
             try
             {
-                var snapshot = vm.GenerateSnapshot();
-                var trees = ModIssuesCache.BuildLooseAssetTrees(vm.CorrespondingFolderPaths);
+                ModStateSnapshot? snapshot = vm.GenerateSnapshot();
+                List<LooseAssetTreeSnapshot> trees = ModIssuesCache.BuildLooseAssetTrees(vm.CorrespondingFolderPaths);
                 stale = !ModIssuesCache.IsEntryValid(result, snapshot, trees);
             }
             catch
@@ -468,12 +471,19 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 stale = true;
             }
 
-            if (!stale) continue;
+            if (!stale)
+            {
+                continue;
+            }
+
             Application.Current.Dispatcher.Invoke(() =>
             {
-                var entry = _allEntries.FirstOrDefault(e =>
+                ModIssueEntryViewModel? entry = _allEntries.FirstOrDefault(e =>
                     e.DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase));
-                if (entry != null) entry.IsStale = true;
+                if (entry != null)
+                {
+                    entry.IsStale = true;
+                }
             });
         }
     }
@@ -502,19 +512,26 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     /// or just the substring matches while the user is mid-search.</summary>
     private void RebuildScanTargetOptions()
     {
-        var text = ScanTargetText?.Trim() ?? string.Empty;
-        var visible = IsResolvedScanTarget(text)
+        string text = ScanTargetText?.Trim() ?? string.Empty;
+        List<string> visible = IsResolvedScanTarget(text)
             ? _scanTargetNames
             : _scanTargetNames.Where(n => n.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList();
 
         // Removing the ComboBox's selected item during Clear() can push an empty
         // string through the two-way Text binding (classic editable-combo filter
         // trap); snapshot and restore so the user's text survives the rebuild.
-        var keep = ScanTargetText;
+        string? keep = ScanTargetText;
         ScanTargetOptions.Clear();
         ScanTargetOptions.Add(AllModsScanTarget);
-        foreach (var name in visible) ScanTargetOptions.Add(name);
-        if (!string.Equals(ScanTargetText, keep, StringComparison.Ordinal)) ScanTargetText = keep;
+        foreach (string name in visible)
+        {
+            ScanTargetOptions.Add(name);
+        }
+
+        if (!string.Equals(ScanTargetText, keep, StringComparison.Ordinal))
+        {
+            ScanTargetText = keep;
+        }
     }
 
     /// <summary>Dropdown-open / tab-activation refresh: re-snapshot the eligible
@@ -532,7 +549,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     internal static IReadOnlyCollection<string>? ResolveScanTarget(
         string? scanTargetText, IReadOnlyList<string> eligibleModNames)
     {
-        var text = scanTargetText?.Trim();
+        string? text = scanTargetText?.Trim();
         if (string.IsNullOrEmpty(text) ||
             text.Equals(AllModsScanTarget, StringComparison.OrdinalIgnoreCase))
         {
@@ -542,7 +559,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         var exact = eligibleModNames
             .Where(n => n.Equals(text, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        if (exact.Count > 0) return exact;
+        if (exact.Count > 0)
+        {
+            return exact;
+        }
 
         return eligibleModNames
             .Where(n => n.Contains(text, StringComparison.OrdinalIgnoreCase))
@@ -585,21 +605,51 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     {
         var proposals = new List<PluginSwitchProposal>();
         var seen = new HashSet<(string Mod, FormKey Npc)>();
-        foreach (var (modName, result) in scannedResults)
+        foreach ((string? modName, ModIssueScanResult? result) in scannedResults)
         {
-            foreach (var issue in result.Issues)
+            foreach (ModIssue issue in result.Issues)
             {
-                if (issue.Type != ModIssueType.DarkFaceMismatch) continue;
-                if (issue.Severity != ModIssueSeverity.Issue) continue;
-                if (issue.NpcFormKey.IsNull) continue;
-                if (issue.RecordPlugins is not { Count: > 0 }) continue;
-                if (issue.CleanSiblingPlugins is not { Count: > 0 }) continue;
+                if (issue.Type != ModIssueType.DarkFaceMismatch)
+                {
+                    continue;
+                }
 
-                var pin = getCurrentPin(modName, issue.NpcFormKey);
-                if (pin == null) continue;
+                if (issue.Severity != ModIssueSeverity.Issue)
+                {
+                    continue;
+                }
+
+                if (issue.NpcFormKey.IsNull)
+                {
+                    continue;
+                }
+
+                if (issue.RecordPlugins is not { Count: > 0 })
+                {
+                    continue;
+                }
+
+                if (issue.CleanSiblingPlugins is not { Count: > 0 })
+                {
+                    continue;
+                }
+
+                ModKey? pin = getCurrentPin(modName, issue.NpcFormKey);
+                if (pin == null)
+                {
+                    continue;
+                }
+
                 string pinName = pin.Value.FileName.String;
-                if (!issue.RecordPlugins.Contains(pinName, StringComparer.OrdinalIgnoreCase)) continue;
-                if (!seen.Add((modName, issue.NpcFormKey))) continue;
+                if (!issue.RecordPlugins.Contains(pinName, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!seen.Add((modName, issue.NpcFormKey)))
+                {
+                    continue;
+                }
 
                 proposals.Add(new PluginSwitchProposal(modName, issue.NpcFormKey,
                     issue.NpcDisplayName ?? issue.NpcFormKey.ToString(),
@@ -623,15 +673,18 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     {
         try
         {
-            var proposals = BuildPluginSwitchProposals(results, (modName, npcKey) =>
+            List<PluginSwitchProposal> proposals = BuildPluginSwitchProposals(results, (modName, npcKey) =>
             {
-                var vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+                ModSettingViewModel? vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                     m.DisplayName.Equals(modName, StringComparison.OrdinalIgnoreCase));
-                return vm != null && vm.NpcPluginDisambiguation.TryGetValue(npcKey, out var pin)
+                return vm != null && vm.NpcPluginDisambiguation.TryGetValue(npcKey, out ModKey pin)
                     ? pin
                     : (ModKey?)null;
             });
-            if (proposals.Count == 0) return null;
+            if (proposals.Count == 0)
+            {
+                return null;
+            }
 
             // Announced in the status line BEFORE the dialog opens, so a declined
             // dialog still leaves a visible trace — and a dialog that fails to open
@@ -647,23 +700,30 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             // MainWindow resolves to the just-constructed dialog itself and
             // Owner-to-self throws. Null owner (app unfocused) is fine: the
             // dialog just opens unowned.
-            var owner = Application.Current?.Windows.OfType<Window>()
+            Window? owner = Application.Current?.Windows.OfType<Window>()
                 .FirstOrDefault(w => w.IsActive && !ReferenceEquals(w, window));
-            if (owner != null) window.Owner = owner;
-            if (window.ShowDialog() != true) return null;
+            if (owner != null)
+            {
+                window.Owner = owner;
+            }
+
+            if (window.ShowDialog() != true)
+            {
+                return null;
+            }
 
             int switched = 0, failed = 0;
             var switchedNpcsByMod = new Dictionary<string, HashSet<FormKey>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var proposal in dialogVm.CheckedProposals())
+            foreach (PluginSwitchProposal proposal in dialogVm.CheckedProposals())
             {
-                var vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+                ModSettingViewModel? vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                     m.DisplayName.Equals(proposal.ModDisplayName, StringComparison.OrdinalIgnoreCase));
                 if (vm != null &&
-                    ModKey.TryFromNameAndExtension(proposal.TargetPluginFileName, out var targetKey) &&
+                    ModKey.TryFromNameAndExtension(proposal.TargetPluginFileName, out ModKey targetKey) &&
                     vm.SetSingleNpcSourcePlugin(proposal.NpcFormKey, targetKey))
                 {
                     switched++;
-                    if (!switchedNpcsByMod.TryGetValue(proposal.ModDisplayName, out var npcSet))
+                    if (!switchedNpcsByMod.TryGetValue(proposal.ModDisplayName, out HashSet<FormKey>? npcSet))
                     {
                         npcSet = new HashSet<FormKey>();
                         switchedNpcsByMod[proposal.ModDisplayName] = npcSet;
@@ -675,7 +735,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                     failed++;
                 }
             }
-            if (switched > 0) _modsViewModel.SaveModSettingsToModel();
+            if (switched > 0)
+            {
+                _modsViewModel.SaveModSettingsToModel();
+            }
+
             ScanStatusMessage = failed == 0
                 ? $"Scan complete — switched {switched} NPC(s) to a clean source plugin."
                 : $"Scan complete — switched {switched} NPC(s); {failed} could not be switched (see debug log).";
@@ -698,7 +762,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     private async Task ScanFromToolbarAsync(bool ignoreCache)
     {
         RefreshScanTargetNames();
-        var onlyMods = ResolveScanTarget(ScanTargetText, _scanTargetNames);
+        IReadOnlyCollection<string>? onlyMods = ResolveScanTarget(ScanTargetText, _scanTargetNames);
         if (onlyMods is { Count: 0 })
         {
             ScanStatusMessage = $"No eligible mod matches '{ScanTargetText?.Trim()}' — nothing scanned.";
@@ -717,7 +781,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     {
         _scanCts?.Dispose();
         _scanCts = new CancellationTokenSource();
-        var ct = _scanCts.Token;
+        CancellationToken ct = _scanCts.Token;
         (int Switched, Dictionary<string, HashSet<FormKey>> ModNpcs)? appliedSwitches = null;
 
         IsScanning = true;
@@ -732,20 +796,20 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             _modsViewModel.SaveModSettingsToModel();
 
             // Snapshot generation enumerates mod folders — run off the UI thread.
-            var targets = await Task.Run(() =>
+            List<ModIssueScanner.ModScanTarget> targets = await Task.Run(() =>
             {
                 var list = new List<ModIssueScanner.ModScanTarget>();
-                foreach (var model in _settings.ModSettings
+                foreach (ModSetting? model in _settings.ModSettings
                              .Where(ModIssueScanner.IsEligible)
                              .Where(m => onlyMods == null ||
                                          onlyMods.Contains(m.DisplayName, StringComparer.OrdinalIgnoreCase))
                              .OrderBy(m => m.DisplayName, StringComparer.OrdinalIgnoreCase))
                 {
                     ct.ThrowIfCancellationRequested();
-                    var vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+                    ModSettingViewModel? vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                         m.DisplayName.Equals(model.DisplayName, StringComparison.OrdinalIgnoreCase));
                     IReadOnlySet<FormKey>? onlyNpcs =
-                        onlyNpcsByMod != null && onlyNpcsByMod.TryGetValue(model.DisplayName, out var npcSet)
+                        onlyNpcsByMod != null && onlyNpcsByMod.TryGetValue(model.DisplayName, out HashSet<FormKey>? npcSet)
                             ? npcSet
                             : null;
                     list.Add(new ModIssueScanner.ModScanTarget(model, vm?.GenerateSnapshot(), onlyNpcs));
@@ -774,15 +838,19 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                     // completed since the last report (per-NPC reports batch by
                     // 10; cache hits advance a whole mod at once).
                     double seconds = itemStopwatch.Elapsed.TotalSeconds / (p.Completed - lastCompleted);
-                    for (int i = lastCompleted; i < p.Completed; i++) eta.RecordItem(seconds);
+                    for (int i = lastCompleted; i < p.Completed; i++)
+                    {
+                        eta.RecordItem(seconds);
+                    }
+
                     lastCompleted = p.Completed;
                     itemStopwatch.Restart();
-                    var estimate = eta.Estimate(p.Total - p.Completed);
+                    TimeSpan? estimate = eta.Estimate(p.Total - p.Completed);
                     ScanEtaText = estimate.HasValue ? $"ETA: {estimate.Value:hh\\:mm\\:ss}" : string.Empty;
                 }
             });
 
-            var results = await _scanner.RunAsync(targets, ignoreCache, progress, ct,
+            Dictionary<string, ModIssueScanResult> results = await _scanner.RunAsync(targets, ignoreCache, progress, ct,
                 onModCompleted: (name, result) =>
                     Application.Current.Dispatcher.InvokeAsync(() => UpsertEntry(name, result)));
 
@@ -796,7 +864,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             // Scoped to this run's mods (results includes cache hits, so unfixed
             // candidates resurface each scan until switched, ignored, or declined
             // by closing the dialog for this session's run).
-            if (offerSwitches) appliedSwitches = OfferPluginSwitches(results);
+            if (offerSwitches)
+            {
+                appliedSwitches = OfferPluginSwitches(results);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -839,24 +910,37 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     {
         _lastResults = results;
         RefreshIgnoreLookup();
-        var previousSelection = SelectedEntry?.DisplayName;
+        string? previousSelection = SelectedEntry?.DisplayName;
 
         _allEntries.Clear();
         int scannedCount = 0;
         var totals = new VisibleTotals();
         DateTime? newestScan = null;
-        foreach (var (displayName, result) in results)
+        foreach ((string? displayName, ModIssueScanResult? result) in results)
         {
             scannedCount++;
-            if (newestScan == null || result.ScanTimeUtc > newestScan) newestScan = result.ScanTimeUtc;
-            if (result.Issues.Count == 0) continue;
+            if (newestScan == null || result.ScanTimeUtc > newestScan)
+            {
+                newestScan = result.ScanTimeUtc;
+            }
 
-            var vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+            if (result.Issues.Count == 0)
+            {
+                continue;
+            }
+
+            ModSettingViewModel? vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                 m.DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase));
-            if (vm == null) continue; // Mod removed since the scan.
+            if (vm == null)
+            {
+                continue; // Mod removed since the scan.
+            }
 
-            var visible = FilterVisible(displayName, result.Issues, ref totals);
-            if (visible.Count == 0) continue; // everything filtered out (severity tiers/ignored)
+            List<ModIssue> visible = FilterVisible(displayName, result.Issues, ref totals);
+            if (visible.Count == 0)
+            {
+                continue; // everything filtered out (severity tiers/ignored)
+            }
 
             _allEntries.Add(new ModIssueEntryViewModel(displayName, vm, result, visible, _modsViewModel));
         }
@@ -869,7 +953,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
         // Eligible mods absent from the results: absence must not read as clean.
         UnscannedModNames.Clear();
-        foreach (var name in _settings.ModSettings
+        foreach (string? name in _settings.ModSettings
                      .Where(ModIssueScanner.IsEligible)
                      .Select(m => m.DisplayName)
                      .Where(nm => !results.ContainsKey(nm))
@@ -911,12 +995,15 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         ref VisibleTotals totals)
     {
         var visible = new List<ModIssue>(issues.Count);
-        foreach (var issue in issues)
+        foreach (ModIssue issue in issues)
         {
             if (IsIgnored(modName, issue))
             {
                 totals.Ignored++;
-                if (!ShowIgnored) continue;
+                if (!ShowIgnored)
+                {
+                    continue;
+                }
             }
             else
             {
@@ -924,15 +1011,27 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 {
                     case ModIssueSeverity.Issue:
                         totals.Issues++;
-                        if (!ShowIssues) continue;
+                        if (!ShowIssues)
+                        {
+                            continue;
+                        }
+
                         break;
                     case ModIssueSeverity.Warning:
                         totals.Warnings++;
-                        if (!ShowWarnings) continue;
+                        if (!ShowWarnings)
+                        {
+                            continue;
+                        }
+
                         break;
                     case ModIssueSeverity.Note:
                         totals.Notes++;
-                        if (!ShowNotes) continue;
+                        if (!ShowNotes)
+                        {
+                            continue;
+                        }
+
                         break;
                 }
             }
@@ -950,21 +1049,24 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     }
 
     private bool IsIgnored(string modName, ModIssue issue)
-        => (_ignoreLookup.TryGetValue(modName, out var entries) &&
+        => (_ignoreLookup.TryGetValue(modName, out List<ModIssueIgnoreEntry>? entries) &&
             entries.Any(e => e.Matches(modName, issue))) ||
-           (_ignoreLookup.TryGetValue("*", out var globals) &&
+           (_ignoreLookup.TryGetValue("*", out List<ModIssueIgnoreEntry>? globals) &&
             globals.Any(e => e.Matches(modName, issue)));
 
     private void ApplyIgnore(IssueRow? row, bool exact, bool allMods = false)
     {
-        var entry = SelectedEntry;
-        if (row == null || entry == null || row.Issues.Count == 0) return;
+        ModIssueEntryViewModel? entry = SelectedEntry;
+        if (row == null || entry == null || row.Issues.Count == 0)
+        {
+            return;
+        }
 
         if (!exact)
         {
             // File scope: one entry per (type, path) — covers every NPC (and, with
             // allMods, every mod).
-            var first = row.Issues[0];
+            ModIssue first = row.Issues[0];
             var candidate = new ModIssueIgnoreEntry
             {
                 ModName = entry.DisplayName,
@@ -984,9 +1086,13 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         }
         else
         {
-            foreach (var issue in row.Issues)
+            foreach (ModIssue issue in row.Issues)
             {
-                if (IsIgnored(entry.DisplayName, issue)) continue;
+                if (IsIgnored(entry.DisplayName, issue))
+                {
+                    continue;
+                }
+
                 _settings.ModIssuesIgnored.Add(new ModIssueIgnoreEntry
                 {
                     ModName = entry.DisplayName,
@@ -1004,8 +1110,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private void Unignore(IssueRow? row)
     {
-        var entry = SelectedEntry;
-        if (row == null || entry == null || row.Issues.Count == 0) return;
+        ModIssueEntryViewModel? entry = SelectedEntry;
+        if (row == null || entry == null || row.Issues.Count == 0)
+        {
+            return;
+        }
 
         _settings.ModIssuesIgnored.RemoveAll(e =>
             row.Issues.Any(i => e.Matches(entry.DisplayName, i)));
@@ -1022,8 +1131,15 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     /// spawn-bat generator uses (ESL-aware).</summary>
     private void CopyNpcField(IssueRow? row, CopyField field)
     {
-        if (row == null || string.IsNullOrEmpty(row.NpcFormKey)) return;
-        if (!FormKey.TryFactory(row.NpcFormKey, out var fk)) return;
+        if (row == null || string.IsNullOrEmpty(row.NpcFormKey))
+        {
+            return;
+        }
+
+        if (!FormKey.TryFactory(row.NpcFormKey, out FormKey fk))
+        {
+            return;
+        }
 
         string? text = null;
         switch (field)
@@ -1037,16 +1153,16 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 break;
 
             case CopyField.EditorId:
-                if (_environmentStateProvider.LinkCache?.TryResolve<INpcGetter>(fk, out var npc) == true)
+                if (_environmentStateProvider.LinkCache?.TryResolve<INpcGetter>(fk, out INpcGetter? npc) == true)
                 {
                     text = npc?.EditorID;
                 }
                 break;
 
             case CopyField.FormId:
-                var indices = PatchVerifyRunner.BuildLoadOrderIndices(
+                Dictionary<ModKey, PatchVerifyRunner.LoadOrderIndex> indices = PatchVerifyRunner.BuildLoadOrderIndices(
                     _environmentStateProvider, new System.Text.StringBuilder());
-                if (indices.TryGetValue(fk.ModKey, out var idx))
+                if (indices.TryGetValue(fk.ModKey, out PatchVerifyRunner.LoadOrderIndex idx))
                 {
                     text = idx.IsLight
                         ? $"FE{idx.Index:X3}{fk.ID & 0xFFF:X3}"
@@ -1055,7 +1171,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 break;
         }
 
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
         try
         {
             Clipboard.SetText(text);
@@ -1075,7 +1195,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     /// </summary>
     private void UpsertEntry(string displayName, ModIssueScanResult result)
     {
-        var oldEntry = _allEntries.FirstOrDefault(e =>
+        ModIssueEntryViewModel? oldEntry = _allEntries.FirstOrDefault(e =>
             e.DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase));
         bool wasSelected = oldEntry != null && ReferenceEquals(SelectedEntry, oldEntry);
         if (oldEntry != null)
@@ -1087,10 +1207,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         ModIssueEntryViewModel? newEntry = null;
         if (result.Issues.Count > 0)
         {
-            var vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
+            ModSettingViewModel? vm = _modsViewModel.AllModSettings.FirstOrDefault(m =>
                 m.DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase));
             var totals = new VisibleTotals(); // per-mod throwaway; labels refresh on the final RebuildEntries
-            var visible = vm != null
+            List<ModIssue> visible = vm != null
                 ? FilterVisible(displayName, result.Issues, ref totals)
                 : new List<ModIssue>();
             if (vm != null && visible.Count > 0)
@@ -1099,8 +1219,14 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
                 int allIdx = _allEntries.FindIndex(e =>
                     string.Compare(e.DisplayName, displayName, StringComparison.OrdinalIgnoreCase) > 0);
-                if (allIdx < 0) _allEntries.Add(newEntry);
-                else _allEntries.Insert(allIdx, newEntry);
+                if (allIdx < 0)
+                {
+                    _allEntries.Add(newEntry);
+                }
+                else
+                {
+                    _allEntries.Insert(allIdx, newEntry);
+                }
 
                 if (EntryPassesFilters(newEntry))
                 {
@@ -1163,9 +1289,12 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         // Clearing the ObservableCollection makes the ListBox's two-way
         // SelectedItem binding push null into SelectedEntry, so capture the
         // selection first and restore it after repopulating.
-        var previousSelection = SelectedEntry;
+        ModIssueEntryViewModel? previousSelection = SelectedEntry;
         FilteredModEntries.Clear();
-        foreach (var entry in result) FilteredModEntries.Add(entry);
+        foreach (ModIssueEntryViewModel? entry in result)
+        {
+            FilteredModEntries.Add(entry);
+        }
 
         SelectedEntry = previousSelection != null && result.Contains(previousSelection)
             ? previousSelection
@@ -1184,7 +1313,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private void DisposeAndClearMugshots()
     {
-        foreach (var vm in CurrentModNpcMugshots) vm.Dispose();
+        foreach (ModsMenuMugshotViewModel vm in CurrentModNpcMugshots)
+        {
+            vm.Dispose();
+        }
+
         CurrentModNpcMugshots.Clear();
     }
 
@@ -1193,10 +1326,13 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         _mugshotLoadingCts?.Cancel();
         _mugshotLoadingCts?.Dispose();
         _mugshotLoadingCts = new CancellationTokenSource();
-        var token = _mugshotLoadingCts.Token;
+        CancellationToken token = _mugshotLoadingCts.Token;
 
         // Selecting a different mod invalidates any per-NPC table filter.
-        if (!ReferenceEquals(entry, _lastLoadedEntry)) TableNpcFilter = null;
+        if (!ReferenceEquals(entry, _lastLoadedEntry))
+        {
+            TableNpcFilter = null;
+        }
 
         _lastLoadedEntry = entry;
         _lastLoadedTypeFilter = SelectedIssueTypeFilter;
@@ -1213,9 +1349,12 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         }
 
         IsLoadingMugshots = true;
-        if (!IsZoomLocked) HasUserManuallyZoomed = false;
+        if (!IsZoomLocked)
+        {
+            HasUserManuallyZoomed = false;
+        }
 
-        var typeFilter = SelectedIssueTypeFilter?.Value;
+        ModIssueType? typeFilter = SelectedIssueTypeFilter?.Value;
         bool includeOutfitOnly = IncludeOutfitOnlyIssues;
 
         // Per-load auto-generation batch (ModsViewModel pattern): placeholder tiles
@@ -1232,7 +1371,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         {
             try
             {
-                var modSettingVm = entry.SourceVm;
+                ModSettingViewModel modSettingVm = entry.SourceVm;
 
                 // Affected NPCs (narrowed by the issue-type filter and, when the
                 // outfit toggle is off, to NPCs with at least one non-outfit
@@ -1244,18 +1383,21 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                         Issues: (IReadOnlyList<ModIssue>)(typeFilter == null
                             ? kv.Value
                             : kv.Value.Where(i => i.Type == typeFilter).ToList()),
-                        DisplayName: modSettingVm.NpcFormKeysToDisplayName.TryGetValue(kv.Key, out var dn)
+                        DisplayName: modSettingVm.NpcFormKeysToDisplayName.TryGetValue(kv.Key, out string? dn)
                             ? dn
                             : kv.Value.FirstOrDefault()?.NpcDisplayName ?? kv.Key.ToString()))
                     .OrderBy(t => t.DisplayName, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                if (token.IsCancellationRequested) return;
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
 
                 // Existing mugshot images for this mod, same source folders the
                 // Mods tab consults (curated + AutoGen + FaceFinder caches).
                 var existingMugshots = new Dictionary<FormKey, string>();
-                var candidateFolders = (modSettingVm.MugShotFolderPaths ?? Enumerable.Empty<string>())
+                IEnumerable<string> candidateFolders = (modSettingVm.MugShotFolderPaths ?? Enumerable.Empty<string>())
                     .Concat(new[]
                     {
                         BatchMugshotGenerator.GetAutoGenModFolder(_settings, modSettingVm.DisplayName),
@@ -1266,16 +1408,20 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Where(Directory.Exists);
 
-                foreach (var imagePath in candidateFolders
+                foreach (string? imagePath in candidateFolders
                              .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
                              .Where(f => ModsViewModel.MugshotNameRegex.IsMatch(Path.GetFileName(f))))
                 {
-                    if (token.IsCancellationRequested) return;
-                    var match = ModsViewModel.MugshotNameRegex.Match(Path.GetFileName(imagePath));
-                    var hexPart = match.Groups["hex"].Value;
-                    var pluginName = new DirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
-                    var tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
-                    if (FormKey.TryFactory($"{tail6}:{pluginName}", out var npcFormKey) &&
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    Match match = ModsViewModel.MugshotNameRegex.Match(Path.GetFileName(imagePath));
+                    string hexPart = match.Groups["hex"].Value;
+                    string pluginName = new DirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
+                    string tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
+                    if (FormKey.TryFactory($"{tail6}:{pluginName}", out FormKey npcFormKey) &&
                         !existingMugshots.ContainsKey(npcFormKey))
                     {
                         existingMugshots[npcFormKey] = imagePath;
@@ -1283,22 +1429,26 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 }
 
                 var vms = new List<ModsMenuMugshotViewModel>(affected.Count);
-                foreach (var (npcFormKey, issues, displayName) in affected)
+                foreach ((FormKey npcFormKey, IReadOnlyList<ModIssue>? issues, string? displayName) in affected)
                 {
-                    if (token.IsCancellationRequested) return;
-                    string imagePath = existingMugshots.TryGetValue(npcFormKey, out var path)
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    string imagePath = existingMugshots.TryGetValue(npcFormKey, out string? path)
                         ? path
                         : ModsViewModel.FullPlaceholderPath;
 
                     bool isAmbiguous = modSettingVm.AmbiguousNpcFormKeys.Contains(npcFormKey);
-                    var availableModKeys = modSettingVm.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out var keys)
+                    List<ModKey> availableModKeys = modSettingVm.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out List<ModKey>? keys)
                         ? keys
                         : new List<ModKey>();
-                    var currentSource = modSettingVm.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var source)
+                    ModKey? currentSource = modSettingVm.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey source)
                         ? (ModKey?)source
                         : availableModKeys.FirstOrDefault();
 
-                    var vm = _mugshotFactory(imagePath, npcFormKey, displayName, _modsViewModel,
+                    ModsMenuMugshotViewModel vm = _mugshotFactory(imagePath, npcFormKey, displayName, _modsViewModel,
                         isAmbiguous, availableModKeys, currentSource, modSettingVm, token);
                     // Multi-plugin mods: the caption's top line names the plugin(s)
                     // whose record verdicts hit this NPC (empty = line hidden).
@@ -1312,18 +1462,24 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                     // the scan text lists — and dark-face rows suppress the
                     // metadata's own FaceGen-mismatch paragraph (same analyzer,
                     // richer scan presentation).
-                    var baseIssues = ModIssueEntryViewModel.BadgeListedIssues(
+                    IReadOnlyList<ModIssue> baseIssues = ModIssueEntryViewModel.BadgeListedIssues(
                         issues.Where(i => !i.IsOutfitIssue).ToList());
-                    var outfitIssues = ModIssueEntryViewModel.BadgeListedIssues(
+                    IReadOnlyList<ModIssue> outfitIssues = ModIssueEntryViewModel.BadgeListedIssues(
                         issues.Where(i => i.IsOutfitIssue).ToList());
                     if (baseIssues.Count > 0)
+                    {
                         vm.ApplyScanIssueOverlay(ModIssueEntryViewModel.BuildNpcIssueText(baseIssues),
                             baseIssues.Select(i => i.AffectedPath),
                             coversDarkFace: baseIssues.Any(i =>
                                 i.Type is ModIssueType.DarkFaceMismatch or ModIssueType.MissingHeadPartPlugin));
+                    }
+
                     if (outfitIssues.Count > 0)
+                    {
                         vm.ApplyScanOutfitIssueOverlay(ModIssueEntryViewModel.BuildNpcIssueText(outfitIssues),
                             outfitIssues.Select(i => i.AffectedPath));
+                    }
+
                     vms.Add(vm);
                 }
 
@@ -1336,19 +1492,34 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                     .Throttle(TimeSpan.FromMilliseconds(300), RxApp.MainThreadScheduler)
                     .Subscribe(_ =>
                     {
-                        if (!token.IsCancellationRequested) _refreshMugshotSizesSubject.OnNext(Unit.Default);
+                        if (!token.IsCancellationRequested)
+                        {
+                            _refreshMugshotSizesSubject.OnNext(Unit.Default);
+                        }
                     });
 
                 // Add in dispatcher batches so a large broken mod stays responsive.
                 const int addBatchSize = 100;
                 for (int i = 0; i < vms.Count; i += addBatchSize)
                 {
-                    if (token.IsCancellationRequested) return;
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
                     var slice = vms.Skip(i).Take(addBatchSize).ToList();
                     await Application.Current.Dispatcher.InvokeAsync(() =>
                     {
-                        if (token.IsCancellationRequested) return;
-                        foreach (var vm in slice) CurrentModNpcMugshots.Add(vm);
+                        if (token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
+                        foreach (ModsMenuMugshotViewModel? vm in slice)
+                        {
+                            CurrentModNpcMugshots.Add(vm);
+                        }
+
                         _refreshMugshotSizesSubject.OnNext(Unit.Default);
                     }, System.Windows.Threading.DispatcherPriority.Background, token);
                 }
@@ -1366,7 +1537,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 Debug.WriteLine($"ModIssuesViewModel.LoadIssueMugshots failed: {ExceptionLogger.GetExceptionStack(ex)}");
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    if (!token.IsCancellationRequested) IsLoadingMugshots = false;
+                    if (!token.IsCancellationRequested)
+                    {
+                        IsLoadingMugshots = false;
+                    }
                 });
             }
         }, token);
@@ -1377,26 +1551,36 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     /// ModsViewModel.TriggerAsyncMugshotGeneration. UI thread.</summary>
     private void TriggerMugshotGeneration(IssueMugshotBatch batch)
     {
-        if (batch.Token.IsCancellationRequested) return;
+        if (batch.Token.IsCancellationRequested)
+        {
+            return;
+        }
 
         var newTiles = new List<ModsMenuMugshotViewModel>();
-        foreach (var vm in CurrentModNpcMugshots)
+        foreach (ModsMenuMugshotViewModel vm in CurrentModNpcMugshots)
         {
-            if (!vm.HasMugshot && batch.Kicked.Add(vm)) newTiles.Add(vm);
+            if (!vm.HasMugshot && batch.Kicked.Add(vm))
+            {
+                newTiles.Add(vm);
+            }
         }
 
         if (newTiles.Count == 0)
         {
-            if (Volatile.Read(ref batch.ActiveCount) == 0) IsLoadingMugshots = false;
+            if (Volatile.Read(ref batch.ActiveCount) == 0)
+            {
+                IsLoadingMugshots = false;
+            }
+
             return;
         }
 
         Interlocked.Add(ref batch.ActiveCount, newTiles.Count);
         IsLoadingMugshots = true;
 
-        foreach (var mugshotVm in newTiles)
+        foreach (ModsMenuMugshotViewModel mugshotVm in newTiles)
         {
-            var vmCapture = mugshotVm;
+            ModsMenuMugshotViewModel vmCapture = mugshotVm;
             _ = Task.Run(async () =>
             {
                 bool acquired = false;
@@ -1413,7 +1597,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 }
                 finally
                 {
-                    if (acquired) batch.Gate.Release();
+                    if (acquired)
+                    {
+                        batch.Gate.Release();
+                    }
+
                     OnTileGenerationComplete(batch);
                 }
             });
@@ -1422,12 +1610,23 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private void OnTileGenerationComplete(IssueMugshotBatch batch)
     {
-        if (Interlocked.Decrement(ref batch.ActiveCount) != 0) return;
+        if (Interlocked.Decrement(ref batch.ActiveCount) != 0)
+        {
+            return;
+        }
 
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
-            if (batch.Token.IsCancellationRequested) return;
-            if (Volatile.Read(ref batch.ActiveCount) != 0) return;
+            if (batch.Token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (Volatile.Read(ref batch.ActiveCount) != 0)
+            {
+                return;
+            }
+
             IsLoadingMugshots = false;
             _refreshMugshotSizesSubject.OnNext(Unit.Default);
         });
@@ -1441,7 +1640,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     {
         IssueTableRows.Clear();
 
-        var entry = SelectedEntry;
+        ModIssueEntryViewModel? entry = SelectedEntry;
         if (entry == null)
         {
             IssueTableHeaderText = string.Empty;
@@ -1449,11 +1648,23 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             return;
         }
 
-        var typeFilter = SelectedIssueTypeFilter?.Value;
+        ModIssueType? typeFilter = SelectedIssueTypeFilter?.Value;
         IEnumerable<ModIssue> filtered = entry.VisibleIssues;
-        if (typeFilter != null) filtered = filtered.Where(i => i.Type == typeFilter);
-        if (!IncludeOutfitOnlyIssues) filtered = filtered.Where(i => !i.IsOutfitIssue);
-        if (TableNpcFilter is { } npcFilter) filtered = filtered.Where(i => i.NpcFormKey.Equals(npcFilter));
+        if (typeFilter != null)
+        {
+            filtered = filtered.Where(i => i.Type == typeFilter);
+        }
+
+        if (!IncludeOutfitOnlyIssues)
+        {
+            filtered = filtered.Where(i => !i.IsOutfitIssue);
+        }
+
+        if (TableNpcFilter is { } npcFilter)
+        {
+            filtered = filtered.Where(i => i.NpcFormKey.Equals(npcFilter));
+        }
+
         var issues = filtered.ToList();
 
         // Grouped mode collapses to one row per distinct problem; a tile filter
@@ -1481,8 +1692,12 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(nm => nm, StringComparer.OrdinalIgnoreCase)
                         .ToList();
-                    var sample = string.Join(", ", names.Take(8));
-                    if (names.Count > 8) sample += $", … +{names.Count - 8} more";
+                    string sample = string.Join(", ", names.Take(8));
+                    if (names.Count > 8)
+                    {
+                        sample += $", … +{names.Count - 8} more";
+                    }
+
                     return sample;
                 }
 
@@ -1490,8 +1705,8 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 // FormKey is encoded in the filename — so several NPCs on one such path are
                 // by construction a Traits-template group. Say so, instead of a flat name
                 // list that reads like 14 independent problems.
-                var templateFk = TryParseFaceGenSubjectKey(issue.AffectedPath);
-                var ownerIssue = templateFk is { } tfk
+                FormKey? templateFk = TryParseFaceGenSubjectKey(issue.AffectedPath);
+                ModIssue? ownerIssue = templateFk is { } tfk
                     ? groupIssues.FirstOrDefault(i => i.NpcFormKey.Equals(tfk))
                     : null;
                 if (templateFk is { } templateKey && ownerIssue != null)
@@ -1510,7 +1725,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 {
                     detail = $"Affects {npcCount} NPCs: {Sample(groupIssues)}";
                 }
-                if (!string.IsNullOrEmpty(issue.Detail)) detail += "\n" + issue.Detail;
+                if (!string.IsNullOrEmpty(issue.Detail))
+                {
+                    detail += "\n" + issue.Detail;
+                }
             }
             else
             {
@@ -1524,7 +1742,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             // sibling set — records can differ per NPC, and a remedy that only applies
             // to SOME of the grouped NPCs would misdirect (flat/tile-filtered views
             // still show each NPC's own).
-            var remedyPlugins = issue.CleanSiblingPlugins;
+            List<string>? remedyPlugins = issue.CleanSiblingPlugins;
             if (remedyPlugins != null && groupIssues.Count > 1 &&
                 groupIssues.Any(i => i.CleanSiblingPlugins == null ||
                                      !i.CleanSiblingPlugins.SequenceEqual(remedyPlugins, StringComparer.OrdinalIgnoreCase)))
@@ -1589,7 +1807,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 .ThenBy(g => g.Key.Path, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             distinctProblems = groups.Count;
-            foreach (var g in groups)
+            foreach (IGrouping<(ModIssueSeverity Severity, ModIssueType Type, bool IsOutfitIssue, string Path, string Source, string Plugin), ModIssue>? g in groups)
             {
                 var members = g.ToList();
                 int npcCount = members
@@ -1602,7 +1820,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         }
         else
         {
-            foreach (var issue in issues
+            foreach (ModIssue? issue in issues
                          .OrderBy(i => i.Severity)
                          .ThenBy(i => i.NpcDisplayName, StringComparer.OrdinalIgnoreCase)
                          .ThenBy(i => i.Type)
@@ -1632,14 +1850,28 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     /// file" test too.</summary>
     internal static FormKey? TryParseFaceGenSubjectKey(string? affectedPath)
     {
-        if (string.IsNullOrWhiteSpace(affectedPath)) return null;
-        var m = System.Text.RegularExpressions.Regex.Match(affectedPath,
+        if (string.IsNullOrWhiteSpace(affectedPath))
+        {
+            return null;
+        }
+
+        Match m = System.Text.RegularExpressions.Regex.Match(affectedPath,
             @"facegendata[\\/](?:facegeom|facetint)[\\/]([^\\/]+)[\\/]([0-9a-fA-F]{8})\.(?:nif|dds)$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if (!m.Success) return null;
-        if (!ModKey.TryFromNameAndExtension(m.Groups[1].Value, out var modKey)) return null;
-        if (!uint.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.HexNumber, null, out var id))
+        if (!m.Success)
+        {
             return null;
+        }
+
+        if (!ModKey.TryFromNameAndExtension(m.Groups[1].Value, out ModKey modKey))
+        {
+            return null;
+        }
+
+        if (!uint.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.HexNumber, null, out uint id))
+        {
+            return null;
+        }
         // FaceGen filenames zero-pad the local FormID to 8 digits; mask off anything
         // above the 6-digit record ID (injected-record files carry a 00 prefix).
         return new FormKey(modKey, id & 0xFFFFFF);
@@ -1654,7 +1886,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             Filter = "CSV files (*.csv)|*.csv",
             FileName = $"ModIssues_{DateTime.Now:yyyyMMdd_HHmmss}.csv",
         };
-        if (dialog.ShowDialog() != true) return;
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
 
         try
         {
@@ -1662,12 +1897,15 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             // New columns appended at the END so existing spreadsheets/pivots
             // built on the original schema keep working.
             writer.WriteLine("Mod,Category,IssueType,NpcFormKey,NpcName,AffectedPath,Shape,Nif,Referencer,Detail,Severity,ProvidedBy,Ignored,RecordPlugin,CleanSiblingPlugins");
-            foreach (var (modName, result) in _lastResults.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+            foreach ((string? modName, ModIssueScanResult? result) in _lastResults.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
             {
-                foreach (var issue in result.Issues)
+                foreach (ModIssue issue in result.Issues)
                 {
                     bool ignored = IsIgnored(modName, issue);
-                    if (ignored && !ShowIgnored) continue; // export mirrors the display rule
+                    if (ignored && !ShowIgnored)
+                    {
+                        continue; // export mirrors the display rule
+                    }
 
                     writer.WriteLine(string.Join(",", new[]
                     {
@@ -1700,8 +1938,16 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private static string Csv(string s)
     {
-        if (string.IsNullOrEmpty(s)) return "";
-        if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0) return s;
+        if (string.IsNullOrEmpty(s))
+        {
+            return "";
+        }
+
+        if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
+        {
+            return s;
+        }
+
         return "\"" + s.Replace("\"", "\"\"") + "\"";
     }
 

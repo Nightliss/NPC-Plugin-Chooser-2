@@ -1,8 +1,7 @@
-using System.Collections.Generic;
-using System.Linq;
 using NPC2.Core.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SkyRender;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -79,7 +78,7 @@ public class FullScreen3DPreviewViewModel : ReactiveObject
         // if the user declines. Camera state (auto-mode framing + manual-mode
         // distance/azimuth/target) is deliberately excluded so per-preview
         // pose adjustments don't trigger the prompt.
-        var cfg = settings.InternalMugshot;
+        InternalMugshotSettings cfg = settings.InternalMugshot;
 
         _initialLayoutName = cfg.LightingLayoutName ?? string.Empty;
         _initialColorSchemeName = cfg.LightingColorSchemeName ?? string.Empty;
@@ -123,50 +122,169 @@ public class FullScreen3DPreviewViewModel : ReactiveObject
     /// whether to prompt the user to save the changes globally or revert.</summary>
     public bool RenderSettingsChanged()
     {
-        var cfg = _settings.InternalMugshot;
+        InternalMugshotSettings cfg = _settings.InternalMugshot;
 
         // Lighting selection
-        if ((cfg.LightingLayoutName ?? string.Empty) != _initialLayoutName) return true;
-        if ((cfg.LightingColorSchemeName ?? string.Empty) != _initialColorSchemeName) return true;
+        if ((cfg.LightingLayoutName ?? string.Empty) != _initialLayoutName)
+        {
+            return true;
+        }
+
+        if ((cfg.LightingColorSchemeName ?? string.Empty) != _initialColorSchemeName)
+        {
+            return true;
+        }
+
         if (!UserListsEqual(cfg.UserLightingLayouts, _initialUserLayouts,
-                (a, b) => a.Name == b.Name)) return true;
+                (a, b) => a.Name == b.Name))
+        {
+            return true;
+        }
+
         if (!UserListsEqual(cfg.UserLightingColorSchemes, _initialUserColorSchemes,
-                (a, b) => a.Name == b.Name)) return true;
+                (a, b) => a.Name == b.Name))
+        {
+            return true;
+        }
 
         // Background
-        if (cfg.BackgroundR != _initialBackgroundR) return true;
-        if (cfg.BackgroundG != _initialBackgroundG) return true;
-        if (cfg.BackgroundB != _initialBackgroundB) return true;
+        if (cfg.BackgroundR != _initialBackgroundR)
+        {
+            return true;
+        }
+
+        if (cfg.BackgroundG != _initialBackgroundG)
+        {
+            return true;
+        }
+
+        if (cfg.BackgroundB != _initialBackgroundB)
+        {
+            return true;
+        }
 
         // Render-quality flags
-        if (cfg.EnableToneMapping != _initialEnableToneMapping) return true;
-        if (cfg.EnableShadows != _initialEnableShadows) return true;
-        if (cfg.ExcludeHairShadowCaster != _initialExcludeHairShadowCaster) return true;
-        if (cfg.SoftenShadowEdges != _initialSoftenShadowEdges) return true;
-        if (cfg.ShadowPcfRadius != _initialShadowPcfRadius) return true;
-        if (cfg.TightShadowFrustum != _initialTightShadowFrustum) return true;
-        if (cfg.ShadowFrustumRadius != _initialShadowFrustumRadius) return true;
-        if (cfg.EnableAmbientOcclusion != _initialEnableAmbientOcclusion) return true;
-        if (cfg.EnableEyeCatchlight != _initialEnableEyeCatchlight) return true;
-        if (cfg.RenderMissingTextureAsWireframe != _initialRenderMissingTextureAsWireframe) return true;
+        if (cfg.EnableToneMapping != _initialEnableToneMapping)
+        {
+            return true;
+        }
+
+        if (cfg.EnableShadows != _initialEnableShadows)
+        {
+            return true;
+        }
+
+        if (cfg.ExcludeHairShadowCaster != _initialExcludeHairShadowCaster)
+        {
+            return true;
+        }
+
+        if (cfg.SoftenShadowEdges != _initialSoftenShadowEdges)
+        {
+            return true;
+        }
+
+        if (cfg.ShadowPcfRadius != _initialShadowPcfRadius)
+        {
+            return true;
+        }
+
+        if (cfg.TightShadowFrustum != _initialTightShadowFrustum)
+        {
+            return true;
+        }
+
+        if (cfg.ShadowFrustumRadius != _initialShadowFrustumRadius)
+        {
+            return true;
+        }
+
+        if (cfg.EnableAmbientOcclusion != _initialEnableAmbientOcclusion)
+        {
+            return true;
+        }
+
+        if (cfg.EnableEyeCatchlight != _initialEnableEyeCatchlight)
+        {
+            return true;
+        }
+
+        if (cfg.RenderMissingTextureAsWireframe != _initialRenderMissingTextureAsWireframe)
+        {
+            return true;
+        }
 
         // SSAO tunables
-        if (cfg.SsaoRadius != _initialSsaoRadius) return true;
-        if (cfg.SsaoBias != _initialSsaoBias) return true;
-        if (cfg.SsaoIntensity != _initialSsaoIntensity) return true;
+        if (cfg.SsaoRadius != _initialSsaoRadius)
+        {
+            return true;
+        }
+
+        if (cfg.SsaoBias != _initialSsaoBias)
+        {
+            return true;
+        }
+
+        if (cfg.SsaoIntensity != _initialSsaoIntensity)
+        {
+            return true;
+        }
 
         // Other render params
-        if (cfg.SubsurfaceStrength != _initialSubsurfaceStrength) return true;
-        if (cfg.VignetteRadius != _initialVignetteRadius) return true;
-        if (cfg.VignetteIntensity != _initialVignetteIntensity) return true;
-        if (cfg.SkinSaturationBoost != _initialSkinSaturationBoost) return true;
-        if (cfg.Exposure != _initialExposure) return true;
-        if (cfg.TonemapHairRelief != _initialTonemapHairRelief) return true;
-        if (cfg.HairAlbedoCompensate != _initialHairAlbedoCompensate) return true;
-        if (cfg.DaylightBoost != _initialDaylightBoost) return true;
-        if (cfg.DaylightBoostIntensity != _initialDaylightBoostIntensity) return true;
-        if (cfg.EnableBloom != _initialEnableBloom) return true;
-        if (cfg.BloomIntensity != _initialBloomIntensity) return true;
+        if (cfg.SubsurfaceStrength != _initialSubsurfaceStrength)
+        {
+            return true;
+        }
+
+        if (cfg.VignetteRadius != _initialVignetteRadius)
+        {
+            return true;
+        }
+
+        if (cfg.VignetteIntensity != _initialVignetteIntensity)
+        {
+            return true;
+        }
+
+        if (cfg.SkinSaturationBoost != _initialSkinSaturationBoost)
+        {
+            return true;
+        }
+
+        if (cfg.Exposure != _initialExposure)
+        {
+            return true;
+        }
+
+        if (cfg.TonemapHairRelief != _initialTonemapHairRelief)
+        {
+            return true;
+        }
+
+        if (cfg.HairAlbedoCompensate != _initialHairAlbedoCompensate)
+        {
+            return true;
+        }
+
+        if (cfg.DaylightBoost != _initialDaylightBoost)
+        {
+            return true;
+        }
+
+        if (cfg.DaylightBoostIntensity != _initialDaylightBoostIntensity)
+        {
+            return true;
+        }
+
+        if (cfg.EnableBloom != _initialEnableBloom)
+        {
+            return true;
+        }
+
+        if (cfg.BloomIntensity != _initialBloomIntensity)
+        {
+            return true;
+        }
 
         return false;
     }
@@ -175,14 +293,21 @@ public class FullScreen3DPreviewViewModel : ReactiveObject
     /// "Save these render changes globally?" prompt on close.</summary>
     public void RevertRenderSettingsToSnapshot()
     {
-        var cfg = _settings.InternalMugshot;
+        InternalMugshotSettings cfg = _settings.InternalMugshot;
 
         cfg.LightingLayoutName = _initialLayoutName;
         cfg.LightingColorSchemeName = _initialColorSchemeName;
         cfg.UserLightingLayouts.Clear();
-        foreach (var layout in _initialUserLayouts) cfg.UserLightingLayouts.Add(layout);
+        foreach (LightingLayout layout in _initialUserLayouts)
+        {
+            cfg.UserLightingLayouts.Add(layout);
+        }
+
         cfg.UserLightingColorSchemes.Clear();
-        foreach (var scheme in _initialUserColorSchemes) cfg.UserLightingColorSchemes.Add(scheme);
+        foreach (LightingColorScheme scheme in _initialUserColorSchemes)
+        {
+            cfg.UserLightingColorSchemes.Add(scheme);
+        }
 
         cfg.BackgroundR = _initialBackgroundR;
         cfg.BackgroundG = _initialBackgroundG;
@@ -218,10 +343,17 @@ public class FullScreen3DPreviewViewModel : ReactiveObject
 
     private static bool UserListsEqual<T>(IList<T> a, IList<T> b, System.Func<T, T, bool> eq)
     {
-        if (a.Count != b.Count) return false;
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+
         for (int i = 0; i < a.Count; i++)
         {
-            if (!eq(a[i], b[i])) return false;
+            if (!eq(a[i], b[i]))
+            {
+                return false;
+            }
         }
         return true;
     }

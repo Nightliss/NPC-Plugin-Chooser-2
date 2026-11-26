@@ -1,6 +1,5 @@
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 
 namespace NPC2.Gui.Tests.TestSupport;
@@ -39,13 +38,37 @@ public static class MutagenFixtures
         INpcGetter? template = null,
         IRaceGetter? race = null)
     {
-        var npc = mod.Npcs.AddNew();
-        if (editorId != null) npc.EditorID = editorId;
-        if (name != null) npc.Name = name;
-        if (female) npc.Configuration.Flags |= NpcConfiguration.Flag.Female;
-        if (traitsTemplate) npc.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
-        if (template != null) npc.Template.SetTo(template);
-        if (race != null) npc.Race.SetTo(race);
+        Npc npc = mod.Npcs.AddNew();
+        if (editorId != null)
+        {
+            npc.EditorID = editorId;
+        }
+
+        if (name != null)
+        {
+            npc.Name = name;
+        }
+
+        if (female)
+        {
+            npc.Configuration.Flags |= NpcConfiguration.Flag.Female;
+        }
+
+        if (traitsTemplate)
+        {
+            npc.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
+        }
+
+        if (template != null)
+        {
+            npc.Template.SetTo(template);
+        }
+
+        if (race != null)
+        {
+            npc.Race.SetTo(race);
+        }
+
         return npc;
     }
 
@@ -67,18 +90,30 @@ public static class MutagenFixtures
         HeadPart.TypeEnum? type = null,
         bool modeless = false)
     {
-        var hp = mod.HeadParts.AddNew();
+        HeadPart hp = mod.HeadParts.AddNew();
         hp.EditorID = editorId;
-        if (type != null) hp.Type = type;
-        if (!modeless) hp.Model = new Model { File = $@"actors\character\character assets\{editorId}.nif" };
+        if (type != null)
+        {
+            hp.Type = type;
+        }
+
+        if (!modeless)
+        {
+            hp.Model = new Model { File = $@"actors\character\character assets\{editorId}.nif" };
+        }
+
         return hp;
     }
 
     /// <summary>Adds a new race with the given EditorID.</summary>
     public static Race NewRace(SkyrimMod mod, string? editorId = null)
     {
-        var race = mod.Races.AddNew();
-        if (editorId != null) race.EditorID = editorId;
+        Race race = mod.Races.AddNew();
+        if (editorId != null)
+        {
+            race.EditorID = editorId;
+        }
+
         return race;
     }
 }

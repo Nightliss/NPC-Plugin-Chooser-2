@@ -1,21 +1,17 @@
-﻿using System.Diagnostics;
-using Mutagen.Bethesda.Plugins.Cache;
-using Mutagen.Bethesda.Plugins.Order;
-using Mutagen.Bethesda.Plugins.Order.DI;
-using Mutagen.Bethesda.Skyrim;
-using Mutagen.Bethesda.Environments;
-using Noggog;
-using NPC2.Core.Models;
-using System.IO;
 using System.Reactive;
 using System.Reactive.Subjects;
 using System.Reflection;
 using Mutagen.Bethesda;
+using Mutagen.Bethesda.Environments;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Allocators;
+using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Order;
+using Mutagen.Bethesda.Plugins.Order.DI;
+using Mutagen.Bethesda.Skyrim;
+using Noggog;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using YamlDotNet.RepresentationModel;
 
 namespace NPC2.Core.Services;
 
@@ -23,7 +19,7 @@ public class EnvironmentStateProvider : ReactiveObject
 {
     // "Core" state properties and fields
     private IGameEnvironment<ISkyrimMod, ISkyrimModGetter> _environment;
-    private static ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>> _emptyLoadOrder =
+    private static readonly ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>> _emptyLoadOrder =
         new LoadOrder<IModListingGetter<ISkyrimModGetter>>();
     // Set only by UseInMemoryLoadOrderForTest; null in production.
     private ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? _testLoadOrder;
@@ -40,7 +36,7 @@ public class EnvironmentStateProvider : ReactiveObject
     public HashSet<ModKey> BaseGamePlugins => Implicits.Get(SkyrimVersion.ToGameRelease()).BaseMasters.ToHashSet();
     public HashSet<ModKey> CreationClubPlugins { get; set; } = new();
     public ModKey AbsoluteBasePlugin = ModKey.FromFileName("Skyrim.esm");
-    
+
     public static string DefaultPluginName { get; } = "NPC";
     public string OutputPluginName { get; private set; }
     public string OutputPluginFileName => (OutputPluginName ?? DefaultPluginName) + ".esp";
@@ -53,7 +49,7 @@ public class EnvironmentStateProvider : ReactiveObject
 
     /// <summary>Plugins.txt-style load order file used in place of Mutagen's per-OS discovery.</summary>
     public string? LoadOrderFileOverride { get; set; }
-    
+
     // Additional properties (for logging and diagnostics)
     [Reactive] public string CreationClubListingsFilePath { get; set; } = string.Empty;
     [Reactive] public string LoadOrderFilePath { get; set; } = string.Empty;
@@ -96,12 +92,12 @@ public class EnvironmentStateProvider : ReactiveObject
         DataFolder, // found beside the configured Data folder and supplied to Mutagen
         Fallback    // found beside the Data folder after the build; CC plugins NOT in the load order
     }
-    
+
     // Additional fields to help other classes
     private readonly Dictionary<ModKey, string> _modKeyFormIdPrefixCache = new();
-    private SkyrimRelease _targetSkyrimRelease;
+    private readonly SkyrimRelease _targetSkyrimRelease;
     private string _targetDataFolderPath;
-    
+
     // 1. Create a private Subject to control the broadcast
     private readonly Subject<Unit> _environmentUpdatedSubject = new();
 
@@ -127,7 +123,7 @@ public class EnvironmentStateProvider : ReactiveObject
         {
             throw new Exception("Could not locate running assembly");
         }
-        
+
         ExtraSettingsDataPath = Path.Combine(exeLocation, "Settings");
         InternalDataPath = Path.Combine(exeLocation, "InternalData");
     }
@@ -178,20 +174,20 @@ public class EnvironmentStateProvider : ReactiveObject
     {
         EnvironmentBuilderError = string.Empty;
         Status = EnvironmentStatus.Pending;
-        
-        var builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
+
+        GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
         if (!_targetDataFolderPath.IsNullOrWhitespace() && Directory.Exists(_targetDataFolderPath))
         {
             builder = builder.WithTargetDataFolder(_targetDataFolderPath);
         }
         builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride);
 
-        var validatedName = Path.GetFileNameWithoutExtension(OutputPluginName);
-        
+        string validatedName = Path.GetFileNameWithoutExtension(OutputPluginName);
+
         OutputMod = null;
         OutputMod = new SkyrimMod(ModKey.FromName(validatedName, ModType.Plugin), SkyrimVersion);
 
-        var built = false;
+        bool built = false;
 
         try
         {
@@ -203,7 +199,7 @@ public class EnvironmentStateProvider : ReactiveObject
             // memory-maps the file, a map the environment then retains for its lifetime, locking the file
             // so the patcher can't overwrite it. Filtering here, at the pre-load listing stage (ModKey
             // only, no Mod materialization), means our output is never mapped and never locked.
-            var ownOutputModKeys = GetOwnOutputModKeys();
+            HashSet<ModKey> ownOutputModKeys = GetOwnOutputModKeys();
             if (ownOutputModKeys.Count > 0)
             {
                 StartupLogger.Log($"Excluding {ownOutputModKeys.Count} own output plugin(s) from the environment pre-load: {string.Join(", ", ownOutputModKeys.Select(k => k.FileName))}");
@@ -235,18 +231,18 @@ public class EnvironmentStateProvider : ReactiveObject
                 Status = EnvironmentStatus.Invalid;
                 return;
             }
-            
+
             // Mutagen 0.54 made IGameEnvironment.LoadOrderFilePath nullable (FilePath?), which no
             // longer exposes .Exists/.Path directly. Resolve it to its string path (the same
             // implicit conversion the field assignment below already relies on) and validate that.
             string loadOrderFilePath = _environment.LoadOrderFilePath;
             if (string.IsNullOrEmpty(loadOrderFilePath) || !File.Exists(loadOrderFilePath))
             {
-                EnvironmentBuilderError =  "Load order file path at " + loadOrderFilePath + " does not exist"; // prevent successful initialization in the wrong mode.
+                EnvironmentBuilderError = "Load order file path at " + loadOrderFilePath + " does not exist"; // prevent successful initialization in the wrong mode.
                 Status = EnvironmentStatus.Invalid;
                 return;
             }
-            
+
             LoadOrderFilePath = _environment.LoadOrderFilePath;
             LoadOrderFileExists = !string.IsNullOrEmpty(LoadOrderFilePath) && File.Exists(LoadOrderFilePath);
             DataFolderPath = _environment.DataFolderPath; // If a custom data folder path was provided it will not change. If no custom data folder path was provided, this will set it to the default path.
@@ -271,7 +267,7 @@ public class EnvironmentStateProvider : ReactiveObject
             EnvironmentBuilderError = ExceptionLogger.GetExceptionStack(ex);
             Status = EnvironmentStatus.Invalid;
         }
-        
+
         _environmentUpdatedSubject.OnNext(Unit.Default);
     }
 
@@ -283,14 +279,17 @@ public class EnvironmentStateProvider : ReactiveObject
     private HashSet<ModKey> GetOwnOutputModKeys()
     {
         var result = new HashSet<ModKey>();
-        var dir = OutputModFolderPath;
-        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return result;
+        string? dir = OutputModFolderPath;
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        {
+            return result;
+        }
 
         try
         {
-            foreach (var file in Directory.EnumerateFiles(dir))
+            foreach (string file in Directory.EnumerateFiles(dir))
             {
-                var ext = Path.GetExtension(file);
+                string ext = Path.GetExtension(file);
                 if (!ext.Equals(".esp", StringComparison.OrdinalIgnoreCase)
                     && !ext.Equals(".esm", StringComparison.OrdinalIgnoreCase)
                     && !ext.Equals(".esl", StringComparison.OrdinalIgnoreCase))
@@ -298,8 +297,11 @@ public class EnvironmentStateProvider : ReactiveObject
                     continue;
                 }
 
-                var mk = ModKey.TryFromFileName(Path.GetFileName(file));
-                if (mk != null) result.Add(mk.Value);
+                ModKey? mk = ModKey.TryFromFileName(Path.GetFileName(file));
+                if (mk != null)
+                {
+                    result.Add(mk.Value);
+                }
             }
         }
         catch
@@ -320,14 +322,17 @@ public class EnvironmentStateProvider : ReactiveObject
     {
         try
         {
-            var baseGame = BaseGamePlugins; // property re-derives from Implicits on each read
-            var creationClub = CreationClubPlugins;
-            var ownOutput = OutputMod?.ModKey;
+            HashSet<ModKey> baseGame = BaseGamePlugins; // property re-derives from Implicits on each read
+            HashSet<ModKey> creationClub = CreationClubPlugins;
+            ModKey? ownOutput = OutputMod?.ModKey;
 
             // Enabled-only: a disabled third-party plugin contributes nothing, so a load order whose
             // only mods are unticked is just as broken for our purposes as one with no mods at all.
-            var listed = LoadOrder?.ListedOrder;
-            if (listed == null) return false;
+            IEnumerable<IModListingGetter<ISkyrimModGetter>>? listed = LoadOrder?.ListedOrder;
+            if (listed == null)
+            {
+                return false;
+            }
 
             // Enabled-only: a disabled third-party plugin contributes nothing, so a load order whose
             // only mods are unticked is just as broken for our purposes as one with no mods at all.
@@ -354,7 +359,10 @@ public class EnvironmentStateProvider : ReactiveObject
         ModKey? ownOutputModKey)
     {
         var enabled = enabledModKeys.ToList();
-        if (enabled.Count == 0) return false; // an empty load order is already reported as Invalid
+        if (enabled.Count == 0)
+        {
+            return false; // an empty load order is already reported as Invalid
+        }
 
         // Our own output plugin is normally filtered out pre-load (GetOwnOutputModKeys), but a rename
         // between runs can leave a stale one listed - don't let that mask the warning.
@@ -381,16 +389,27 @@ public class EnvironmentStateProvider : ReactiveObject
     private static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithInjections(
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath, string? loadOrderFile)
     {
-        if (cccPath == null && loadOrderFile == null) return builder;
+        if (cccPath == null && loadOrderFile == null)
+        {
+            return builder;
+        }
 
         // The resolver is consulted for every DI component the builder constructs; returning
         // null for the others leaves Mutagen's defaults in place.
-        var cccInjection = cccPath == null ? null : new CreationClubListingsPathInjection(new FilePath(cccPath));
-        var loadOrderInjection = loadOrderFile == null ? null : new PluginListingsPathInjection(new FilePath(loadOrderFile));
+        CreationClubListingsPathInjection? cccInjection = cccPath == null ? null : new CreationClubListingsPathInjection(new FilePath(cccPath));
+        PluginListingsPathInjection? loadOrderInjection = loadOrderFile == null ? null : new PluginListingsPathInjection(new FilePath(loadOrderFile));
         return builder.WithResolver(type =>
         {
-            if (cccInjection != null && type == typeof(ICreationClubListingsPathProvider)) return cccInjection;
-            if (loadOrderInjection != null && type == typeof(IPluginListingsPathContext)) return loadOrderInjection;
+            if (cccInjection != null && type == typeof(ICreationClubListingsPathProvider))
+            {
+                return cccInjection;
+            }
+
+            if (loadOrderInjection != null && type == typeof(IPluginListingsPathContext))
+            {
+                return loadOrderInjection;
+            }
+
             return null;
         });
     }
@@ -400,12 +419,20 @@ public class EnvironmentStateProvider : ReactiveObject
 
     internal static string? FindCreationClubListingsNextTo(string? dataFolderPath)
     {
-        if (dataFolderPath.IsNullOrWhitespace()) return null;
+        if (dataFolderPath.IsNullOrWhitespace())
+        {
+            return null;
+        }
+
         try
         {
-            var parent = Directory.GetParent(dataFolderPath.TrimEnd('\\', '/'))?.FullName;
-            if (string.IsNullOrEmpty(parent)) return null;
-            var candidate = Path.Combine(parent, "Skyrim.ccc");
+            string? parent = Directory.GetParent(dataFolderPath.TrimEnd('\\', '/'))?.FullName;
+            if (string.IsNullOrEmpty(parent))
+            {
+                return null;
+            }
+
+            string candidate = Path.Combine(parent, "Skyrim.ccc");
             return File.Exists(candidate) ? candidate : null;
         }
         catch
@@ -420,12 +447,12 @@ public class EnvironmentStateProvider : ReactiveObject
     // registry-derived one still lacks a .ccc lookup.
     private void ResolveCreationClubListingsPath()
     {
-        var mutagenPath = _environment.CreationClubListingsFilePath ?? string.Empty;
+        FilePath mutagenPath = _environment.CreationClubListingsFilePath ?? string.Empty;
         if (!string.IsNullOrEmpty(mutagenPath) && File.Exists(mutagenPath))
         {
             CreationClubListingsFilePath = mutagenPath;
             CreationClubListingsFileExists = true;
-            var injected = FindCreationClubListingsNextToDataFolder();
+            string? injected = FindCreationClubListingsNextToDataFolder();
             CreationClubListingsSource = injected != null &&
                                          string.Equals(Path.GetFullPath(injected), Path.GetFullPath(mutagenPath), StringComparison.OrdinalIgnoreCase)
                 ? CreationClubListingsSourceKind.DataFolder
@@ -435,10 +462,10 @@ public class EnvironmentStateProvider : ReactiveObject
 
         try
         {
-            var parent = Directory.GetParent(_environment.DataFolderPath)?.FullName;
+            string? parent = Directory.GetParent(_environment.DataFolderPath)?.FullName;
             if (!string.IsNullOrEmpty(parent))
             {
-                var fallback = Path.Combine(parent, "Skyrim.ccc");
+                string fallback = Path.Combine(parent, "Skyrim.ccc");
                 if (File.Exists(fallback))
                 {
                     CreationClubListingsFilePath = fallback;
@@ -461,7 +488,7 @@ public class EnvironmentStateProvider : ReactiveObject
 
     public HashSet<ModKey> GetCreationClubPlugins()
     {
-        HashSet<ModKey> creationClubModKeys = new ();
+        HashSet<ModKey> creationClubModKeys = new();
 
         try // currently Implicits.Get doesn't seem to include creation club plugins
         {
@@ -469,9 +496,9 @@ public class EnvironmentStateProvider : ReactiveObject
             {
                 // ReadAllLines splits on \r\n and bare \n alike (as Mutagen's own reader does);
                 // splitting on Environment.NewLine turned an LF-only file into one unparseable line.
-                foreach (var line in File.ReadAllLines(CreationClubListingsFilePath))
+                foreach (string line in File.ReadAllLines(CreationClubListingsFilePath))
                 {
-                    var plugin = ModKey.TryFromFileName(line.Trim());
+                    ModKey? plugin = ModKey.TryFromFileName(line.Trim());
                     if (plugin != null && !creationClubModKeys.Contains(plugin.Value))
                     {
                         creationClubModKeys.Add(plugin.Value);
@@ -483,7 +510,7 @@ public class EnvironmentStateProvider : ReactiveObject
         {
             return new HashSet<ModKey>();
         }
-        
+
         return creationClubModKeys;
     }
 
@@ -493,7 +520,7 @@ public class EnvironmentStateProvider : ReactiveObject
     private void ComputeFormIdPrefixes()
     {
         _modKeyFormIdPrefixCache.Clear();
-        foreach (var (modKey, prefix) in Auxilliary.BuildFormIdPrefixes(LoadOrder.ListedOrder))
+        foreach ((ModKey modKey, string? prefix) in Auxilliary.BuildFormIdPrefixes(LoadOrder.ListedOrder))
         {
             _modKeyFormIdPrefixCache[modKey] = prefix;
         }
@@ -532,7 +559,7 @@ public class EnvironmentStateProvider : ReactiveObject
         error = null;
         try
         {
-            var builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
+            GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
             if (!_targetDataFolderPath.IsNullOrWhitespace() && Directory.Exists(_targetDataFolderPath))
             {
                 builder = builder.WithTargetDataFolder(_targetDataFolderPath);
@@ -542,7 +569,7 @@ public class EnvironmentStateProvider : ReactiveObject
             // Only OnlyEnabledAndExisting() — the set the game actually loads. No
             // TrimDependentPlugins, no WithOutputMod: the deployed output plugin and any
             // overrides of it stay in the link cache so winning records are the real ones.
-            var env = builder
+            IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env = builder
                 .TransformModListings(x => x.OnlyEnabledAndExisting())
                 .Build();
 

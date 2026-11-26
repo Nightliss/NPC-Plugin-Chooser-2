@@ -1,12 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Tests.TestSupport;
+using SkyRender.Character;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Harness;
@@ -49,7 +45,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     {
         // The game only loads an ENABLED plugin's archives, so a disabled listing's BSA
         // is exactly as invisible in game as it would be here.
-        var result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
+        HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[]
             {
                 (Mk("Skyrim.esm"), true),
@@ -65,7 +61,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     public void BaseGameAndCreationClub_AreFilteredOut()
     {
         // Their archives are indexed at startup via the synthetic ModSettings.
-        var result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
+        HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[]
             {
                 (Mk("Skyrim.esm"), true),
@@ -82,7 +78,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     [Fact]
     public void NullVanillaAndCcLists_AreTolerated()
     {
-        var result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
+        HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[] { (Mk("Armor.esp"), true) }, null, null);
 
         Names(result).Should().BeEquivalentTo("Armor.esp");
@@ -98,7 +94,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     [Fact]
     public void NullModKey_IsNeverReturned()
     {
-        var result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
+        HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[] { (ModKey.Null, true), (Mk("Armor.esp"), true) },
             Vanilla, null);
 
@@ -109,7 +105,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     [Fact]
     public void DuplicateListings_AreDeduplicated()
     {
-        var result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
+        HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[] { (Mk("Armor.esp"), true), (Mk("Armor.esp"), true) },
             Vanilla, null);
 
@@ -219,8 +215,8 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     public void DuplicatePathsAcrossOverrides_ReportOnce()
     {
         // Case-insensitive: one shared missing texture reports (and logs) once.
-        var a = Fallback(@"meshes\Geralt Prologue\boots_1.nif");
-        var b = Fallback(@"MESHES\Geralt Prologue\BOOTS_1.NIF");
+        MeshOverride a = Fallback(@"meshes\Geralt Prologue\boots_1.nif");
+        MeshOverride b = Fallback(@"MESHES\Geralt Prologue\BOOTS_1.NIF");
 
         NpcMeshResolver.CollectUnreachableFallbackAssetPaths(
                 new[] { a, b }, Nowhere, Nowhere)

@@ -1,9 +1,7 @@
-using System.Windows.Media;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
-using NPC2.Gui.Services;
 using NPC2.Core.Models;
+using NPC2.Gui.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -70,7 +68,7 @@ public class UpdateHandlerMigrationTests
     {
         var s = new Settings();
         s.InternalMugshot.SubsurfaceStrength = 2.0f;
-        var handler = Make(s);
+        UpdateHandler handler = Make(s);
 
         Reflect.InvokeVoid(handler, "UpdateTo2_1_7_Initial");
         Reflect.InvokeVoid(handler, "UpdateTo2_1_7_Initial");
@@ -132,7 +130,7 @@ public class UpdateHandlerMigrationTests
     {
         var s = new Settings();
         s.InternalMugshot.SubsurfaceStrength = 0.1f;
-        var handler = Make(s);
+        UpdateHandler handler = Make(s);
 
         Reflect.InvokeVoid(handler, "UpdateTo2_2_1_Initial");
         Reflect.InvokeVoid(handler, "UpdateTo2_2_1_Initial");
@@ -149,7 +147,7 @@ public class UpdateHandlerMigrationTests
         // (0.1 -> 1.0) in order, ending at 1.0.
         var s = new Settings();
         s.InternalMugshot.SubsurfaceStrength = 2.0f;
-        var handler = Make(s);
+        UpdateHandler handler = Make(s);
 
         Reflect.InvokeVoid(handler, "UpdateTo2_1_7_Initial");
         s.InternalMugshot.SubsurfaceStrength.Should().Be(0.1f);
@@ -260,7 +258,7 @@ public class UpdateHandlerMigrationTests
         Dictionary<FormKey, HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>> map,
         FormKey target, string modName, FormKey donor, string display)
     {
-        if (!map.TryGetValue(target, out var set))
+        if (!map.TryGetValue(target, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? set))
         {
             set = new HashSet<(string, FormKey, string)>();
             map[target] = set;
@@ -447,7 +445,7 @@ public class UpdateHandlerMigrationTests
 
         // Gate closed by version (2.2.2 is not < 2.2.2): the migration doesn't run, so the
         // null services are never dereferenced.
-        var act = () => Make(s).FinalCheckForUpdatesAndPatch(
+        Func<Task> act = () => Make(s).FinalCheckForUpdatesAndPatch(
             npcsVm: null!, modsVm: null!, pluginProvider: null!, aux: null!,
             environmentStateProvider: null!, splashReporter: null);
 
@@ -462,7 +460,7 @@ public class UpdateHandlerMigrationTests
         // Gate-open probe: with the version below 2.2.2, UpdateTo2_2_2_Final immediately
         // enumerates modsVm.AllModSettings, so the null modsVm faulting proves the gate fired
         // (the real scan belongs to the integration wave).
-        var act = () => Make(s).FinalCheckForUpdatesAndPatch(
+        Func<Task> act = () => Make(s).FinalCheckForUpdatesAndPatch(
             npcsVm: null!, modsVm: null!, pluginProvider: null!, aux: null!,
             environmentStateProvider: null!, splashReporter: null);
 
@@ -474,14 +472,14 @@ public class UpdateHandlerMigrationTests
     private static ModSetting MergeMod(string name, bool mergeIn, ModKey[] plugins,
         ModKey[]? resourceOnly = null, FormKey[]? npcs = null,
         Dictionary<ModKey, bool>? overrides = null) => new()
-    {
-        DisplayName = name,
-        MergeInDependencyRecords = mergeIn,
-        CorrespondingModKeys = plugins.ToList(),
-        ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? Array.Empty<ModKey>()),
-        NpcFormKeys = new HashSet<FormKey>(npcs ?? Array.Empty<FormKey>()),
-        PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
-    };
+        {
+            DisplayName = name,
+            MergeInDependencyRecords = mergeIn,
+            CorrespondingModKeys = plugins.ToList(),
+            ResourceOnlyModKeys = new HashSet<ModKey>(resourceOnly ?? Array.Empty<ModKey>()),
+            NpcFormKeys = new HashSet<FormKey>(npcs ?? Array.Empty<FormKey>()),
+            PluginMergeInOverrides = overrides ?? new Dictionary<ModKey, bool>(),
+        };
 
     private static readonly ModKey MergeNpcPlugin = ModKey.FromFileName("BanditWar.esp");
     private static readonly ModKey MergeResourcePlugin = ModKey.FromFileName("ProjectJaKhaJay.esp");
@@ -498,7 +496,7 @@ public class UpdateHandlerMigrationTests
 
         Reflect.InvokeVoid(Make(s), "MaterializeResourcePluginMergeToggles_Initial");
 
-        var overrides = s.ModSettings[0].PluginMergeInOverrides;
+        Dictionary<ModKey, bool> overrides = s.ModSettings[0].PluginMergeInOverrides;
         overrides.Should().ContainKey(MergeResourcePlugin);
         overrides[MergeResourcePlugin].Should().BeTrue("an unclaimed resource plugin defaults to merging");
         // NPC plugins must stay unset so they keep following the mod's own toggle.
@@ -545,7 +543,7 @@ public class UpdateHandlerMigrationTests
         var s = new Settings();
         s.ModSettings.Add(MergeMod("Plain", mergeIn: true, new[] { MergeNpcPlugin }, npcs: new[] { MergeNpcKey }));
 
-        var handler = Make(s);
+        UpdateHandler handler = Make(s);
         Reflect.InvokeVoid(handler, "MaterializeResourcePluginMergeToggles_Initial");
         Reflect.InvokeVoid(handler, "MaterializeResourcePluginMergeToggles_Initial");
 
@@ -571,7 +569,7 @@ public class UpdateHandlerMigrationTests
         s.InternalMugshot.SubsurfaceStrength = 0.1f;
         s.ProgramVersion = "2.0.0";
 
-        var handler = Make(s);
+        UpdateHandler handler = Make(s);
 
         handler.Should().NotBeNull();
         // Construction alone runs no migration.

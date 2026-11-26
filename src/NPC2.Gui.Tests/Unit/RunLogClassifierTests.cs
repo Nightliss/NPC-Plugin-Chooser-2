@@ -119,7 +119,7 @@ public class RunLogClassifierTests
     {
         // Success is only ever recognised per-line, never seeded as a fallback, so the detail
         // lines under a write confirmation stay plain.
-        var lines = RunLogClassifier.SplitIntoLines(new RunLogEntry(
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(new RunLogEntry(
             "Saved plugin: MyPatch.esp.\n  12 records written.", RunLogSeverity.Info));
 
         lines.Select(l => l.Severity).Should().Equal(RunLogSeverity.Success, RunLogSeverity.Info);
@@ -138,7 +138,7 @@ public class RunLogClassifierTests
     public void Classify_MarkerBeyondThePrefixWindow_IsIgnored()
     {
         // A passing mention deep in a sentence must not recolour an informational line.
-        var line = new string('x', 80) + " error";
+        string line = new string('x', 80) + " error";
         RunLogClassifier.Classify(line, RunLogSeverity.Info).Should().Be(RunLogSeverity.Info);
     }
 
@@ -166,7 +166,7 @@ public class RunLogClassifierTests
     [Fact]
     public void SplitIntoLines_SingleLine_ProducesOneEntry()
     {
-        var lines = RunLogClassifier.SplitIntoLines(new RunLogEntry("hello", RunLogSeverity.Info));
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(new RunLogEntry("hello", RunLogSeverity.Info));
 
         lines.Should().ContainSingle();
         lines[0].Text.Should().Be("hello");
@@ -180,7 +180,7 @@ public class RunLogClassifierTests
             "Finished processing.\nWARNING: 3 NPCs had no FaceGen.\nDone.",
             RunLogSeverity.Info);
 
-        var lines = RunLogClassifier.SplitIntoLines(message);
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(message);
 
         lines.Select(l => l.Severity).Should().Equal(
             RunLogSeverity.Info, RunLogSeverity.Warning, RunLogSeverity.Info);
@@ -195,7 +195,7 @@ public class RunLogClassifierTests
             "ERROR: Failed to copy file\n   at NPC2.Core.Services.AssetHandler.Copy()\n   at Patcher.Run()",
             RunLogSeverity.Error);
 
-        var lines = RunLogClassifier.SplitIntoLines(message);
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(message);
 
         lines.Should().HaveCount(3);
         lines.Should().OnlyContain(l => l.Severity == RunLogSeverity.Error);
@@ -204,7 +204,7 @@ public class RunLogClassifierTests
     [Fact]
     public void SplitIntoLines_StripsCarriageReturns()
     {
-        var lines = RunLogClassifier.SplitIntoLines(
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(
             new RunLogEntry("first\r\nsecond", RunLogSeverity.Info));
 
         lines.Select(l => l.Text).Should().Equal("first", "second");
@@ -215,7 +215,7 @@ public class RunLogClassifierTests
     {
         // Parity with the old StringBuilder.AppendLine("\nProcessed...") behaviour: the blank
         // spacer line the patcher relies on for readability must survive.
-        var lines = RunLogClassifier.SplitIntoLines(
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(
             new RunLogEntry("\nProcessed 5 NPC(s).", RunLogSeverity.Info));
 
         lines.Select(l => l.Text).Should().Equal("", "Processed 5 NPC(s).");
@@ -225,7 +225,7 @@ public class RunLogClassifierTests
     public void SplitIntoLines_EnvironmentNewLineOnly_ProducesTwoBlankLines()
     {
         // AppendLog(Environment.NewLine) used to render two blank lines via AppendLine; keep it.
-        var lines = RunLogClassifier.SplitIntoLines(
+        List<RunLogEntry> lines = RunLogClassifier.SplitIntoLines(
             new RunLogEntry(Environment.NewLine, RunLogSeverity.Info));
 
         lines.Select(l => l.Text).Should().Equal("", "");

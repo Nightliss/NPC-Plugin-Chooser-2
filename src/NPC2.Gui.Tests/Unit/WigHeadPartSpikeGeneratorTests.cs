@@ -1,13 +1,12 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
+using NiflySharp;
+using NiflySharp.Blocks;
+using NiflySharp.Structs;
 using NPC2.Core.Services;
 using Xunit;
 
@@ -79,9 +78,16 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public void GenerateRoundtripControlVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(RoundtripStagingDir)) Directory.Delete(RoundtripStagingDir, true);
+        if (Directory.Exists(RoundtripStagingDir))
+        {
+            Directory.Delete(RoundtripStagingDir, true);
+        }
+
         string faceGenDest = Path.Combine(RoundtripStagingDir, "meshes", FaceGenRelDir, "00000D63.NIF");
         Directory.CreateDirectory(Path.GetDirectoryName(faceGenDest)!);
         File.Copy(Path.Combine(FoxGloveModRoot, "meshes", FaceGenRelDir, "00000D63.NIF"), faceGenDest);
@@ -103,15 +109,22 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GenerateSingleShapeVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(SingleShapeStagingDir)) Directory.Delete(SingleShapeStagingDir, true);
+        if (Directory.Exists(SingleShapeStagingDir))
+        {
+            Directory.Delete(SingleShapeStagingDir, true);
+        }
+
         string meshesDir = Path.Combine(SingleShapeStagingDir, "meshes");
         Directory.CreateDirectory(meshesDir);
 
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        using var auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
-        var donorNpc = foxGlove.Npcs.First();
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
+        INpcGetter donorNpc = foxGlove.Npcs.First();
 
         string wigVariant = donorNpc.Weight >= 50f ? "22a_1.nif" : "22a_0.nif";
         string wigNifSource = Path.Combine(FoxGloveModRoot, "meshes", WigNifRelPath, wigVariant);
@@ -143,31 +156,31 @@ public class WigHeadPartSpikeGeneratorTests
         File.Copy(wigNifSource, wigNifDest);
 
         var spike = new SkyrimMod(ModKey.FromNameAndExtension(SpikePluginName), SkyrimRelease.SkyrimSE);
-        var hp = spike.HeadParts.AddNew();
+        HeadPart hp = spike.HeadParts.AddNew();
         hp.EditorID = renames[BisectShape];
         hp.Type = HeadPart.TypeEnum.Hair;
         hp.Flags = HeadPart.Flag.Male | HeadPart.Flag.Female;
         hp.ValidRaces.SetTo(HeadPartsAllRacesMinusBeastKey);
         hp.Model = new Model { File = Path.Combine(WigNifRelPath, wigVariant) };
 
-        var patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
+        Npc patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
         var headPartsByKey = foxGlove.HeadParts.Concat(auri.HeadParts)
             .GroupBy(h => h.FormKey).ToDictionary(g => g.Key, g => g.First());
         patchNpc.HeadParts.RemoveAll(l =>
-            l != null && headPartsByKey.TryGetValue(l.FormKey, out var rec) &&
+            l != null && headPartsByKey.TryGetValue(l.FormKey, out IHeadPartGetter? rec) &&
             rec.Type == HeadPart.TypeEnum.Hair).Should().BeGreaterThan(0);
         patchNpc.HeadParts.Add(hp.FormKey.ToLink<IHeadPartGetter>());
 
         var wigArmorKeys = foxGlove.Armors
             .Where(a => a.EditorID?.Contains("Wig", StringComparison.OrdinalIgnoreCase) == true)
             .Select(a => a.FormKey).ToHashSet();
-        var donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
+        IOutfitGetter? donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
             .FirstOrDefault(o => o.FormKey == donorNpc.DefaultOutfit.FormKey);
         if (donorOutfit != null)
         {
-            var outfitDup = spike.Outfits.AddNew();
+            Outfit outfitDup = spike.Outfits.AddNew();
             outfitDup.EditorID = "NPC2_WigSpike_Outfit";
-            foreach (var item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
             {
                 if (!wigArmorKeys.Contains(item.FormKey))
                 {
@@ -179,11 +192,14 @@ public class WigHeadPartSpikeGeneratorTests
         }
 
         var loadOrderKeys = new List<ModKey>();
-        foreach (var master in auri.ModHeader.MasterReferences.Select(m => m.Master)
+        foreach (ModKey master in auri.ModHeader.MasterReferences.Select(m => m.Master)
                      .Concat(foxGlove.ModHeader.MasterReferences.Select(m => m.Master))
                      .Append(auri.ModKey).Append(foxGlove.ModKey))
         {
-            if (!loadOrderKeys.Contains(master)) loadOrderKeys.Add(master);
+            if (!loadOrderKeys.Contains(master))
+            {
+                loadOrderKeys.Add(master);
+            }
         }
         await spike.BeginWrite.ToPath(Path.Combine(SingleShapeStagingDir, SpikePluginName))
             .WithLoadOrder(loadOrderKeys
@@ -209,15 +225,22 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GenerateSynthesizedPartitionVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(SynthPartitionStagingDir)) Directory.Delete(SynthPartitionStagingDir, true);
+        if (Directory.Exists(SynthPartitionStagingDir))
+        {
+            Directory.Delete(SynthPartitionStagingDir, true);
+        }
+
         string meshesDir = Path.Combine(SynthPartitionStagingDir, "meshes");
         Directory.CreateDirectory(meshesDir);
 
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        using var auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
-        var donorNpc = foxGlove.Npcs.First();
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
+        INpcGetter donorNpc = foxGlove.Npcs.First();
 
         string wigVariant = donorNpc.Weight >= 50f ? "22a_1.nif" : "22a_0.nif";
         string wigNifSource = Path.Combine(FoxGloveModRoot, "meshes", WigNifRelPath, wigVariant);
@@ -258,15 +281,15 @@ public class WigHeadPartSpikeGeneratorTests
         {
             var check = new NiflySharp.NifFile();
             check.Load(faceGenDest).Should().Be(0);
-            var bakedShape = check.GetShapes().FirstOrDefault(shape =>
+            INiShape? bakedShape = check.GetShapes().FirstOrDefault(shape =>
                 renames[BisectShape].Equals(shape.Name?.String, StringComparison.OrdinalIgnoreCase));
             bakedShape.Should().NotBeNull("the renamed wig shape must exist in the baked facegen");
             check.GetBlock<NiflySharp.Blocks.BSDismemberSkinInstance>(bakedShape!.SkinInstanceRef)
                 .Should().NotBeNull("the baked shape must carry a dismember skin instance");
-            NifEdit.GetShapePartitions(check, bakedShape, out var partitions)
+            NifEdit.GetShapePartitions(check, bakedShape, out List<BodyPartList>? partitions)
                 .Should().BeTrue("the baked shape must carry dismember partitions");
             partitions.Count.Should().BeGreaterThan(0);
-            foreach (var partition in partitions)
+            foreach (BodyPartList partition in partitions)
             {
                 ((int)partition.BodyPart).Should().Be(131, "every partition must be SBP_131_HAIR");
             }
@@ -279,31 +302,31 @@ public class WigHeadPartSpikeGeneratorTests
         File.Copy(wigNifSource, wigNifDest);
 
         var spike = new SkyrimMod(ModKey.FromNameAndExtension(SpikePluginName), SkyrimRelease.SkyrimSE);
-        var hp = spike.HeadParts.AddNew();
+        HeadPart hp = spike.HeadParts.AddNew();
         hp.EditorID = renames[BisectShape];
         hp.Type = HeadPart.TypeEnum.Hair;
         hp.Flags = HeadPart.Flag.Male | HeadPart.Flag.Female;
         hp.ValidRaces.SetTo(HeadPartsAllRacesMinusBeastKey);
         hp.Model = new Model { File = Path.Combine(WigNifRelPath, wigVariant) };
 
-        var patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
+        Npc patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
         var headPartsByKey = foxGlove.HeadParts.Concat(auri.HeadParts)
             .GroupBy(h => h.FormKey).ToDictionary(g => g.Key, g => g.First());
         patchNpc.HeadParts.RemoveAll(l =>
-            l != null && headPartsByKey.TryGetValue(l.FormKey, out var rec) &&
+            l != null && headPartsByKey.TryGetValue(l.FormKey, out IHeadPartGetter? rec) &&
             rec.Type == HeadPart.TypeEnum.Hair).Should().BeGreaterThan(0);
         patchNpc.HeadParts.Add(hp.FormKey.ToLink<IHeadPartGetter>());
 
         var wigArmorKeys = foxGlove.Armors
             .Where(a => a.EditorID?.Contains("Wig", StringComparison.OrdinalIgnoreCase) == true)
             .Select(a => a.FormKey).ToHashSet();
-        var donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
+        IOutfitGetter? donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
             .FirstOrDefault(o => o.FormKey == donorNpc.DefaultOutfit.FormKey);
         if (donorOutfit != null)
         {
-            var outfitDup = spike.Outfits.AddNew();
+            Outfit outfitDup = spike.Outfits.AddNew();
             outfitDup.EditorID = "NPC2_WigSpike_Outfit";
-            foreach (var item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
             {
                 if (!wigArmorKeys.Contains(item.FormKey))
                 {
@@ -315,11 +338,14 @@ public class WigHeadPartSpikeGeneratorTests
         }
 
         var loadOrderKeys = new List<ModKey>();
-        foreach (var master in auri.ModHeader.MasterReferences.Select(m => m.Master)
+        foreach (ModKey master in auri.ModHeader.MasterReferences.Select(m => m.Master)
                      .Concat(foxGlove.ModHeader.MasterReferences.Select(m => m.Master))
                      .Append(auri.ModKey).Append(foxGlove.ModKey))
         {
-            if (!loadOrderKeys.Contains(master)) loadOrderKeys.Add(master);
+            if (!loadOrderKeys.Contains(master))
+            {
+                loadOrderKeys.Add(master);
+            }
         }
         await spike.BeginWrite.ToPath(Path.Combine(SynthPartitionStagingDir, SpikePluginName))
             .WithLoadOrder(loadOrderKeys
@@ -353,16 +379,23 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GenerateWnamWigSpecimenModFolder()
     {
-        if (SpecimensMissing || !File.Exists(HpnoResourcesEsp)) return;
+        if (SpecimensMissing || !File.Exists(HpnoResourcesEsp))
+        {
+            return;
+        }
 
-        if (Directory.Exists(WnamSpecimenStagingDir)) Directory.Delete(WnamSpecimenStagingDir, true);
+        if (Directory.Exists(WnamSpecimenStagingDir))
+        {
+            Directory.Delete(WnamSpecimenStagingDir, true);
+        }
+
         string meshesDir = Path.Combine(WnamSpecimenStagingDir, "meshes");
         Directory.CreateDirectory(meshesDir);
 
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        using var auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
-        using var hpnoResources = SkyrimMod.CreateFromBinaryOverlay(HpnoResourcesEsp, SkyrimRelease.SkyrimSE);
-        var donorNpc = foxGlove.Npcs.First();
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter hpnoResources = SkyrimMod.CreateFromBinaryOverlay(HpnoResourcesEsp, SkyrimRelease.SkyrimSE);
+        INpcGetter donorNpc = foxGlove.Npcs.First();
 
         // Bald facegen: copy the donor FaceGen and strip its hair shapes —
         // exactly the state a WNAM-wig mod ships (nothing for the bake's
@@ -385,7 +418,7 @@ public class WigHeadPartSpikeGeneratorTests
 
         // Vanilla naked-body ARMA links, copied from a real HPNO wig skin (the
         // non-HighPoly_WigAA_ armature entries) — engine-proven references.
-        var hpnoWigSkin = hpnoResources.Armors.First(a =>
+        IArmorGetter hpnoWigSkin = hpnoResources.Armors.First(a =>
             a.Armature != null &&
             a.Armature.Any(l => l != null && !l.IsNull &&
                 hpnoResources.ArmorAddons.Any(ad => ad.FormKey == l.FormKey &&
@@ -401,7 +434,7 @@ public class WigHeadPartSpikeGeneratorTests
         var spike = new SkyrimMod(ModKey.FromNameAndExtension(WnamSpecimenPluginName), SkyrimRelease.SkyrimSE);
 
         // The wig as a skin-carried ARMA (hair slot, WorldModel = the wig NIF).
-        var wigArma = spike.ArmorAddons.AddNew();
+        ArmorAddon wigArma = spike.ArmorAddons.AddNew();
         wigArma.EditorID = "NPC2Spec_WigAA_Auri";
         wigArma.BodyTemplate = new BodyTemplate { FirstPersonFlags = BipedObjectFlag.Hair };
         wigArma.WorldModel = new GenderedItem<Model?>(
@@ -409,7 +442,7 @@ public class WigHeadPartSpikeGeneratorTests
 
         // The WNAM skin: vanilla body ARMAs + the wig ARMA, BOD2 widened to
         // cover the hair slot (the engine only dresses declared slots).
-        var skin = spike.Armors.AddNew();
+        Armor skin = spike.Armors.AddNew();
         skin.EditorID = "NPC2Spec_AuriSkin";
         skin.BodyTemplate = new BodyTemplate
         {
@@ -417,23 +450,27 @@ public class WigHeadPartSpikeGeneratorTests
                                BipedObjectFlag.Feet | BipedObjectFlag.Hair,
             ArmorType = ArmorType.Clothing,
         };
-        foreach (var bodyKey in bodyArmaLinks) skin.Armature.Add(bodyKey.ToLink<IArmorAddonGetter>());
+        foreach (FormKey bodyKey in bodyArmaLinks)
+        {
+            skin.Armature.Add(bodyKey.ToLink<IArmorAddonGetter>());
+        }
+
         skin.Armature.Add(wigArma.ToLink());
 
         // Modeless bald Hair head part (the HPNO HighPoly_HairBald pattern): an
         // NPC with NO Hair part back-fills a random race hair, so the donor
         // hair is REPLACED, not just removed.
-        var bald = spike.HeadParts.AddNew();
+        HeadPart bald = spike.HeadParts.AddNew();
         bald.EditorID = "NPC2Spec_HairBald";
         bald.Type = HeadPart.TypeEnum.Hair;
         bald.Flags = HeadPart.Flag.Male | HeadPart.Flag.Female;
         bald.ValidRaces.SetTo(HeadPartsAllRacesMinusBeastKey);
 
-        var patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
+        Npc patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
         var headPartsByKey = foxGlove.HeadParts.Concat(auri.HeadParts)
             .GroupBy(h => h.FormKey).ToDictionary(g => g.Key, g => g.First());
         patchNpc.HeadParts.RemoveAll(l =>
-            l != null && headPartsByKey.TryGetValue(l.FormKey, out var rec) &&
+            l != null && headPartsByKey.TryGetValue(l.FormKey, out IHeadPartGetter? rec) &&
             rec.Type == HeadPart.TypeEnum.Hair).Should().BeGreaterThan(0);
         patchNpc.HeadParts.Add(bald.FormKey.ToLink<IHeadPartGetter>());
         patchNpc.WornArmor.SetTo(skin);
@@ -442,13 +479,13 @@ public class WigHeadPartSpikeGeneratorTests
         var wigArmorKeys = foxGlove.Armors
             .Where(a => a.EditorID?.Contains("Wig", StringComparison.OrdinalIgnoreCase) == true)
             .Select(a => a.FormKey).ToHashSet();
-        var donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
+        IOutfitGetter? donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
             .FirstOrDefault(o => o.FormKey == donorNpc.DefaultOutfit.FormKey);
         if (donorOutfit != null)
         {
-            var outfitDup = spike.Outfits.AddNew();
+            Outfit outfitDup = spike.Outfits.AddNew();
             outfitDup.EditorID = "NPC2Spec_Outfit";
-            foreach (var item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
             {
                 if (!wigArmorKeys.Contains(item.FormKey))
                 {
@@ -461,18 +498,21 @@ public class WigHeadPartSpikeGeneratorTests
 
         // Sanity: the production scan must classify the specimen as a WNAM wig
         // (both the NPC-scoped slot pass and the keyword net reach it).
-        var scan = WigDetector.Scan(new ISkyrimModGetter[] { spike });
+        WigDetector.WigScanResult scan = WigDetector.Scan(new ISkyrimModGetter[] { spike });
         scan.WigArmatures.Should().Contain(wigArma.FormKey,
             "the specimen exists to exercise DetectedWigArmatures end-to-end");
         scan.Wigs.Should().BeEmpty("no outfit wig ARMO may remain");
 
         var loadOrderKeys = new List<ModKey>();
-        foreach (var master in auri.ModHeader.MasterReferences.Select(m => m.Master)
+        foreach (ModKey master in auri.ModHeader.MasterReferences.Select(m => m.Master)
                      .Concat(foxGlove.ModHeader.MasterReferences.Select(m => m.Master))
                      .Concat(hpnoResources.ModHeader.MasterReferences.Select(m => m.Master))
                      .Append(auri.ModKey).Append(foxGlove.ModKey).Append(hpnoResources.ModKey))
         {
-            if (!loadOrderKeys.Contains(master)) loadOrderKeys.Add(master);
+            if (!loadOrderKeys.Contains(master))
+            {
+                loadOrderKeys.Add(master);
+            }
         }
         await spike.BeginWrite.ToPath(Path.Combine(WnamSpecimenStagingDir, WnamSpecimenPluginName))
             .WithLoadOrder(loadOrderKeys
@@ -501,7 +541,11 @@ public class WigHeadPartSpikeGeneratorTests
         var doomed = nif.GetShapes()
             .Where(shape => !keepShape.Equals(shape.Name?.String, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        foreach (var shape in doomed) NifEdit.DeleteShape(nif, shape);
+        foreach (INiShape? shape in doomed)
+        {
+            NifEdit.DeleteShape(nif, shape);
+        }
+
         nif.Save(destPath).Should().Be(0);
     }
 
@@ -517,7 +561,11 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GenerateSplitModelVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
+
         await GenerateSingleShapeVariantCore(SplitModelStagingDir, stripDonorHair: true);
     }
 
@@ -530,19 +578,27 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GenerateAdditiveShapeVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
+
         await GenerateSingleShapeVariantCore(AdditiveStagingDir, stripDonorHair: false);
     }
 
     private static async Task GenerateSingleShapeVariantCore(string stagingDir, bool stripDonorHair)
     {
-        if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true);
+        if (Directory.Exists(stagingDir))
+        {
+            Directory.Delete(stagingDir, true);
+        }
+
         string meshesDir = Path.Combine(stagingDir, "meshes");
         Directory.CreateDirectory(meshesDir);
 
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        using var auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
-        var donorNpc = foxGlove.Npcs.First();
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
+        INpcGetter donorNpc = foxGlove.Npcs.First();
 
         string wigVariant = donorNpc.Weight >= 50f ? "22a_1.nif" : "22a_0.nif";
         string wigNifSource = Path.Combine(FoxGloveModRoot, "meshes", WigNifRelPath, wigVariant);
@@ -576,20 +632,20 @@ public class WigHeadPartSpikeGeneratorTests
             Path.Combine(meshesDir, SplitModelRelPath));
 
         var spike = new SkyrimMod(ModKey.FromNameAndExtension(SpikePluginName), SkyrimRelease.SkyrimSE);
-        var hp = spike.HeadParts.AddNew();
+        HeadPart hp = spike.HeadParts.AddNew();
         hp.EditorID = renames[BisectShape];
         hp.Type = stripDonorHair ? HeadPart.TypeEnum.Hair : HeadPart.TypeEnum.Misc;
         hp.Flags = HeadPart.Flag.Male | HeadPart.Flag.Female;
         hp.ValidRaces.SetTo(HeadPartsAllRacesMinusBeastKey);
         hp.Model = new Model { File = SplitModelRelPath };
 
-        var patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
+        Npc patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
         if (stripDonorHair)
         {
             var headPartsByKey = foxGlove.HeadParts.Concat(auri.HeadParts)
                 .GroupBy(h => h.FormKey).ToDictionary(g => g.Key, g => g.First());
             patchNpc.HeadParts.RemoveAll(l =>
-                l != null && headPartsByKey.TryGetValue(l.FormKey, out var rec) &&
+                l != null && headPartsByKey.TryGetValue(l.FormKey, out IHeadPartGetter? rec) &&
                 rec.Type == HeadPart.TypeEnum.Hair).Should().BeGreaterThan(0);
         }
         patchNpc.HeadParts.Add(hp.FormKey.ToLink<IHeadPartGetter>());
@@ -597,13 +653,13 @@ public class WigHeadPartSpikeGeneratorTests
         var wigArmorKeys = foxGlove.Armors
             .Where(a => a.EditorID?.Contains("Wig", StringComparison.OrdinalIgnoreCase) == true)
             .Select(a => a.FormKey).ToHashSet();
-        var donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
+        IOutfitGetter? donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
             .FirstOrDefault(o => o.FormKey == donorNpc.DefaultOutfit.FormKey);
         if (donorOutfit != null)
         {
-            var outfitDup = spike.Outfits.AddNew();
+            Outfit outfitDup = spike.Outfits.AddNew();
             outfitDup.EditorID = "NPC2_WigSpike_Outfit";
-            foreach (var item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
             {
                 if (!wigArmorKeys.Contains(item.FormKey))
                 {
@@ -615,11 +671,14 @@ public class WigHeadPartSpikeGeneratorTests
         }
 
         var loadOrderKeys = new List<ModKey>();
-        foreach (var master in auri.ModHeader.MasterReferences.Select(m => m.Master)
+        foreach (ModKey master in auri.ModHeader.MasterReferences.Select(m => m.Master)
                      .Concat(foxGlove.ModHeader.MasterReferences.Select(m => m.Master))
                      .Append(auri.ModKey).Append(foxGlove.ModKey))
         {
-            if (!loadOrderKeys.Contains(master)) loadOrderKeys.Add(master);
+            if (!loadOrderKeys.Contains(master))
+            {
+                loadOrderKeys.Add(master);
+            }
         }
         await spike.BeginWrite.ToPath(Path.Combine(stagingDir, SpikePluginName))
             .WithLoadOrder(loadOrderKeys
@@ -642,24 +701,34 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GeneratePureOverrideControlVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(PureOverrideStagingDir)) Directory.Delete(PureOverrideStagingDir, true);
+        if (Directory.Exists(PureOverrideStagingDir))
+        {
+            Directory.Delete(PureOverrideStagingDir, true);
+        }
+
         Directory.CreateDirectory(PureOverrideStagingDir);
 
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        using var auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
-        var donorNpc = foxGlove.Npcs.First();
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
+        INpcGetter donorNpc = foxGlove.Npcs.First();
 
         var spike = new SkyrimMod(ModKey.FromNameAndExtension(SpikePluginName), SkyrimRelease.SkyrimSE);
         spike.Npcs.GetOrAddAsOverride(donorNpc); // untouched copy
 
         var loadOrderKeys = new List<ModKey>();
-        foreach (var master in auri.ModHeader.MasterReferences.Select(m => m.Master)
+        foreach (ModKey master in auri.ModHeader.MasterReferences.Select(m => m.Master)
                      .Concat(foxGlove.ModHeader.MasterReferences.Select(m => m.Master))
                      .Append(auri.ModKey).Append(foxGlove.ModKey))
         {
-            if (!loadOrderKeys.Contains(master)) loadOrderKeys.Add(master);
+            if (!loadOrderKeys.Contains(master))
+            {
+                loadOrderKeys.Add(master);
+            }
         }
         await spike.BeginWrite.ToPath(Path.Combine(PureOverrideStagingDir, SpikePluginName))
             .WithLoadOrder(loadOrderKeys
@@ -680,14 +749,21 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public void GenerateMasqueradeVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(MasqueradeStagingDir)) Directory.Delete(MasqueradeStagingDir, true);
+        if (Directory.Exists(MasqueradeStagingDir))
+        {
+            Directory.Delete(MasqueradeStagingDir, true);
+        }
+
         string meshesDir = Path.Combine(MasqueradeStagingDir, "meshes");
         Directory.CreateDirectory(meshesDir);
 
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        var donorNpc = foxGlove.Npcs.First();
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        INpcGetter donorNpc = foxGlove.Npcs.First();
         string wigVariant = donorNpc.Weight >= 50f ? "22a_1.nif" : "22a_0.nif";
         string wigNifSource = Path.Combine(FoxGloveModRoot, "meshes", WigNifRelPath, wigVariant);
 
@@ -732,9 +808,16 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public void GenerateAdditionsOnlyVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(AdditionsOnlyStagingDir)) Directory.Delete(AdditionsOnlyStagingDir, true);
+        if (Directory.Exists(AdditionsOnlyStagingDir))
+        {
+            Directory.Delete(AdditionsOnlyStagingDir, true);
+        }
+
         string faceGenDest = Path.Combine(AdditionsOnlyStagingDir, "meshes", FaceGenRelDir, "00000D63.NIF");
         Directory.CreateDirectory(Path.GetDirectoryName(faceGenDest)!);
         File.Copy(Path.Combine(FoxGloveModRoot, "meshes", FaceGenRelDir, "00000D63.NIF"), faceGenDest);
@@ -772,15 +855,22 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public void GeneratePipelineRebakeVariant()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
-        if (Directory.Exists(PipelineRebakeStagingDir)) Directory.Delete(PipelineRebakeStagingDir, true);
+        if (Directory.Exists(PipelineRebakeStagingDir))
+        {
+            Directory.Delete(PipelineRebakeStagingDir, true);
+        }
+
         string faceGenDest = Path.Combine(PipelineRebakeStagingDir, "meshes", FaceGenRelDir, "00000D63.NIF");
         Directory.CreateDirectory(Path.GetDirectoryName(faceGenDest)!);
         string faceGenSource = Path.Combine(FoxGloveModRoot, "meshes", FaceGenRelDir, "00000D63.NIF");
         File.Copy(faceGenSource, faceGenDest);
 
-        var hairShapes = new[] { "FoxGloveHairMesh", "FoxGloveHairlineMesh", "FoxGloveHairScalp" };
+        string[] hairShapes = new[] { "FoxGloveHairMesh", "FoxGloveHairlineMesh", "FoxGloveHairScalp" };
 
         var dest = new NiflySharp.NifFile();
         dest.Load(faceGenDest).Should().Be(0);
@@ -790,19 +880,25 @@ public class WigHeadPartSpikeGeneratorTests
         // Source: keep ONLY the three hair shapes (under its skin node).
         var srcDoomed = src.GetShapes()
             .Where(s => !hairShapes.Contains(s.Name?.String, StringComparer.OrdinalIgnoreCase)).ToList();
-        foreach (var s in srcDoomed) NifEdit.DeleteShape(src, s);
+        foreach (INiShape? s in srcDoomed)
+        {
+            NifEdit.DeleteShape(src, s);
+        }
 
         // Dest: strip the three hair shapes.
         var destDoomed = dest.GetShapes()
             .Where(s => hairShapes.Contains(s.Name?.String, StringComparer.OrdinalIgnoreCase)).ToList();
-        foreach (var s in destDoomed) NifEdit.DeleteShape(dest, s);
+        foreach (INiShape? s in destDoomed)
+        {
+            NifEdit.DeleteShape(dest, s);
+        }
 
         var preCloneBlocks = new HashSet<NiflySharp.INiObject>(dest.Blocks, ReferenceEqualityComparer.Instance);
 
         // Clone the source skin node's children (now just the 3 hair shapes).
-        var srcSkin = src.Blocks.OfType<NiflySharp.Blocks.NiNode>()
+        NiNode? srcSkin = src.Blocks.OfType<NiflySharp.Blocks.NiNode>()
             .FirstOrDefault(n => n.Name?.String == NifHandler.FaceGenSkinNodeName);
-        var destSkin = dest.Blocks.OfType<NiflySharp.Blocks.NiNode>()
+        NiNode? destSkin = dest.Blocks.OfType<NiflySharp.Blocks.NiNode>()
             .FirstOrDefault(n => n.Name?.String == NifHandler.FaceGenSkinNodeName);
         srcSkin.Should().NotBeNull();
         destSkin.Should().NotBeNull();
@@ -813,25 +909,47 @@ public class WigHeadPartSpikeGeneratorTests
         // Attach clones under the dest skin node; remap bones by name.
         var nodeIdsByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < dest.Blocks.Count; i++)
+        {
             if (dest.Blocks[i] is NiflySharp.Blocks.NiNode n)
             {
-                var nm = n.Name?.String;
-                if (!string.IsNullOrEmpty(nm) && !nodeIdsByName.ContainsKey(nm)) nodeIdsByName[nm] = i;
+                string? nm = n.Name?.String;
+                if (!string.IsNullOrEmpty(nm) && !nodeIdsByName.ContainsKey(nm))
+                {
+                    nodeIdsByName[nm] = i;
+                }
             }
+        }
+
         dest.GetBlockIndex(dest.GetRootNode(), out int destRootId);
 
         int attached = 0;
         for (int slot = 0; slot < slots.Count; slot++)
         {
-            if (slots[slot] == NiflySharp.NiRef.NPOS) continue;
+            if (slots[slot] == NiflySharp.NiRef.NPOS)
+            {
+                continue;
+            }
+
             int destId = srcSkin.Children.GetBlockRef(slot);
-            var destBlock = dest.GetBlock(destId);
-            if (destBlock == null || preCloneBlocks.Contains(destBlock)) continue;
-            if (destBlock is not NiflySharp.INiShape destShape) continue;
+            INiObject destBlock = dest.GetBlock(destId);
+            if (destBlock == null || preCloneBlocks.Contains(destBlock))
+            {
+                continue;
+            }
+
+            if (destBlock is not NiflySharp.INiShape destShape)
+            {
+                continue;
+            }
+
             destSkin!.Children.AddBlockRef(destId);
             attached++;
 
-            if (src.GetBlock(slots[slot]) is not NiflySharp.INiShape srcShape) continue;
+            if (src.GetBlock(slots[slot]) is not NiflySharp.INiShape srcShape)
+            {
+                continue;
+            }
+
             var boneIds = new List<int>();
             foreach (string bn in src.GetShapeBoneNames(srcShape))
             {
@@ -841,8 +959,14 @@ public class WigHeadPartSpikeGeneratorTests
             NifEdit.SetShapeBoneIDList(dest, destShape, boneIds);
             if (dest.GetBlock<NiflySharp.Blocks.NiSkinInstance>(destShape.SkinInstanceRef) is { } si)
             {
-                if (si.SkeletonRoot is { } root) root.Index = destRootId;
-                else si.SkeletonRoot = new NiflySharp.NiBlockPtr<NiflySharp.Blocks.NiNode>(destRootId);
+                if (si.SkeletonRoot is { } root)
+                {
+                    root.Index = destRootId;
+                }
+                else
+                {
+                    si.SkeletonRoot = new NiflySharp.NiBlockPtr<NiflySharp.Blocks.NiNode>(destRootId);
+                }
             }
         }
         attached.Should().Be(3);
@@ -852,19 +976,26 @@ public class WigHeadPartSpikeGeneratorTests
     [Fact]
     public async Task GenerateSpikeModFolder()
     {
-        if (SpecimensMissing) return;
+        if (SpecimensMissing)
+        {
+            return;
+        }
 
         // ---- Fresh staging folder (ours alone; regenerated every run) ----
-        if (Directory.Exists(StagingModDir)) Directory.Delete(StagingModDir, true);
+        if (Directory.Exists(StagingModDir))
+        {
+            Directory.Delete(StagingModDir, true);
+        }
+
         string meshesDir = Path.Combine(StagingModDir, "meshes");
         Directory.CreateDirectory(meshesDir);
 
         // ---- Load the source plugins (explicit paths — no game environment,
         //      the FoxGlove mod lives outside the Steam Data folder) ----
-        using var foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
-        using var auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter foxGlove = SkyrimMod.CreateFromBinaryOverlay(FoxGloveEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter auri = SkyrimMod.CreateFromBinaryOverlay(AuriEsp, SkyrimRelease.SkyrimSE);
 
-        var donorNpc = foxGlove.Npcs.FirstOrDefault();
+        INpcGetter? donorNpc = foxGlove.Npcs.FirstOrDefault();
         donorNpc.Should().NotBeNull("FoxGloveAuri.esp carries exactly one NPC override (Auri)");
 
         // ---- Pick the weight-matched worn wig NIF (_0 / _1 pair) ----
@@ -873,7 +1004,7 @@ public class WigHeadPartSpikeGeneratorTests
         File.Exists(wigNifSource).Should().BeTrue();
 
         // ---- Rename map: NIF shape name -> minted HeadPart EditorID ----
-        var renderShapes = NifHandler.GetRenderShapeNames(wigNifSource);
+        IReadOnlyList<string> renderShapes = NifHandler.GetRenderShapeNames(wigNifSource);
         renderShapes.Should().HaveCount(13);
         var renames = renderShapes.ToDictionary(
             n => n,
@@ -920,9 +1051,9 @@ public class WigHeadPartSpikeGeneratorTests
         // addresses shapes by the same names via the rewritten XML).
         var mintedByShape = new Dictionary<string, HeadPart>();
         HeadPart? parent = null;
-        foreach (var srcName in renderShapes)
+        foreach (string srcName in renderShapes)
         {
-            var hp = spike.HeadParts.AddNew();
+            HeadPart hp = spike.HeadParts.AddNew();
             hp.EditorID = renames[srcName];
             hp.ValidRaces.SetTo(HeadPartsAllRacesMinusBeastKey);
             // EVERY part carries a Model — the engine's facegen reconciliation
@@ -949,11 +1080,11 @@ public class WigHeadPartSpikeGeneratorTests
         }
 
         // NPC override: replace the Hair-type head part(s) with the wig parent.
-        var patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
+        Npc patchNpc = spike.Npcs.GetOrAddAsOverride(donorNpc);
         var headPartsByKey = foxGlove.HeadParts.Concat(auri.HeadParts)
             .GroupBy(h => h.FormKey).ToDictionary(g => g.Key, g => g.First());
         int removedHair = patchNpc.HeadParts.RemoveAll(l =>
-            l != null && headPartsByKey.TryGetValue(l.FormKey, out var rec) &&
+            l != null && headPartsByKey.TryGetValue(l.FormKey, out IHeadPartGetter? rec) &&
             rec.Type == HeadPart.TypeEnum.Hair);
         removedHair.Should().BeGreaterThan(0, "Auri's FoxGlove hair must be replaced, not stacked under the wig");
         patchNpc.HeadParts.Add(parent!.FormKey.ToLink<IHeadPartGetter>());
@@ -966,14 +1097,14 @@ public class WigHeadPartSpikeGeneratorTests
             .ToHashSet();
         wigArmorKeys.Should().NotBeEmpty("FoxGloveAuri.esp defines the FoxGlove_Wig armor");
 
-        var donorOutfitKey = donorNpc.DefaultOutfit.FormKey;
-        var donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
+        FormKey donorOutfitKey = donorNpc.DefaultOutfit.FormKey;
+        IOutfitGetter? donorOutfit = foxGlove.Outfits.Concat(auri.Outfits)
             .FirstOrDefault(o => o.FormKey == donorOutfitKey);
         if (donorOutfit != null)
         {
-            var outfitDup = spike.Outfits.AddNew();
+            Outfit outfitDup = spike.Outfits.AddNew();
             outfitDup.EditorID = "NPC2_WigSpike_Outfit";
-            foreach (var item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items ?? Enumerable.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
             {
                 if (!wigArmorKeys.Contains(item.FormKey))
                 {
@@ -988,14 +1119,17 @@ public class WigHeadPartSpikeGeneratorTests
         // builder wants each master's style, and there's no data folder) —
         // union of the source mods' own masters plus the source mods.
         var loadOrderKeys = new List<ModKey>();
-        foreach (var master in auri.ModHeader.MasterReferences.Select(m => m.Master)
+        foreach (ModKey master in auri.ModHeader.MasterReferences.Select(m => m.Master)
                      .Concat(foxGlove.ModHeader.MasterReferences.Select(m => m.Master))
                      .Append(auri.ModKey)
                      .Append(foxGlove.ModKey))
         {
-            if (!loadOrderKeys.Contains(master)) loadOrderKeys.Add(master);
+            if (!loadOrderKeys.Contains(master))
+            {
+                loadOrderKeys.Add(master);
+            }
         }
-        var loadOrder = loadOrderKeys
+        ISkyrimModGetter[] loadOrder = loadOrderKeys
             .Select(mk => (ISkyrimModGetter)new SkyrimMod(mk, SkyrimRelease.SkyrimSE))
             .ToArray();
 
@@ -1005,24 +1139,24 @@ public class WigHeadPartSpikeGeneratorTests
             .WriteAsync();
 
         // ---- Verify the emitted plugin round-trips ----
-        using var reloaded = SkyrimMod.CreateFromBinaryOverlay(pluginPath, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter reloaded = SkyrimMod.CreateFromBinaryOverlay(pluginPath, SkyrimRelease.SkyrimSE);
         reloaded.HeadParts.Should().HaveCount(13);
 
-        var reloadedParent = reloaded.HeadParts.First(h => h.EditorID == renames[renderShapes[0]]);
+        IHeadPartGetter reloadedParent = reloaded.HeadParts.First(h => h.EditorID == renames[renderShapes[0]]);
         reloadedParent.Type.Should().Be(HeadPart.TypeEnum.Hair);
         reloadedParent.ExtraParts.Should().HaveCount(12);
         reloadedParent.Model.Should().NotBeNull();
         reloadedParent.Flags.Should().NotHaveFlag(HeadPart.Flag.IsExtraPart);
         reloadedParent.Flags.Should().NotHaveFlag(HeadPart.Flag.Playable);
 
-        foreach (var extra in reloaded.HeadParts.Where(h => h.FormKey != reloadedParent.FormKey))
+        foreach (IHeadPartGetter? extra in reloaded.HeadParts.Where(h => h.FormKey != reloadedParent.FormKey))
         {
             extra.Flags.Should().HaveFlag(HeadPart.Flag.IsExtraPart);
             extra.Model.Should().NotBeNull(
                 "every part must be geometry-bearing or the engine orphans its baked shape (dark face)");
         }
 
-        var reloadedNpc = reloaded.Npcs.Single();
+        INpcGetter reloadedNpc = reloaded.Npcs.Single();
         reloadedNpc.HeadParts.Select(l => l.FormKey).Should().Contain(reloadedParent.FormKey);
         reloadedNpc.HeadParts.Select(l => l.FormKey).Should().NotContain(
             headPartsByKey.Values.Where(h => h.Type == HeadPart.TypeEnum.Hair).Select(h => h.FormKey));

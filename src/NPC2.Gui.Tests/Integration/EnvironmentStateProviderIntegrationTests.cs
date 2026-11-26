@@ -22,14 +22,14 @@ public class EnvironmentStateProviderIntegrationTests
     [Fact]
     public void UpdateEnvironment_ResolvesValidEnvironment_WithVanillaMasters()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
         using (env)
         {
-            var p = env!.Provider;
+            EnvironmentStateProvider p = env!.Provider;
             p.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Valid);
             p.LoadOrder.Should().NotBeNull();
             p.LinkCache.Should().NotBeNull();
@@ -46,14 +46,14 @@ public class EnvironmentStateProviderIntegrationTests
     [Fact]
     public void BaseGamePlugins_ContainsVanillaMasters()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
         using (env)
         {
-            var baseGame = env!.Provider.BaseGamePlugins;
+            HashSet<ModKey> baseGame = env!.Provider.BaseGamePlugins;
             baseGame.Should().Contain(Skyrim);
             baseGame.Should().Contain(ModKey.FromFileName("Update.esm"));
             baseGame.Should().Contain(ModKey.FromFileName("Dawnguard.esm"));
@@ -65,7 +65,7 @@ public class EnvironmentStateProviderIntegrationTests
     [Fact]
     public void FormIdPrefix_SkyrimEsm_IsZeroZero()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
@@ -73,7 +73,7 @@ public class EnvironmentStateProviderIntegrationTests
         using (env)
         {
             // Skyrim.esm is the first full master in any valid Skyrim load order -> prefix "00".
-            env!.Provider.TryGetPluginIndex(Skyrim, out var prefix).Should().BeTrue();
+            env!.Provider.TryGetPluginIndex(Skyrim, out string? prefix).Should().BeTrue();
             prefix.Should().Be("00");
         }
     }
@@ -81,7 +81,7 @@ public class EnvironmentStateProviderIntegrationTests
     [Fact]
     public void TryGetPluginIndex_UnknownPlugin_ReturnsFalse()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
@@ -97,7 +97,7 @@ public class EnvironmentStateProviderIntegrationTests
     public void InvalidProvider_ReportsInvalidStatus_AndEmptyLoadOrder()
     {
         // No UpdateEnvironment call -> needs no game install.
-        var p = NpcChooserTestEnvironment.Invalid();
+        EnvironmentStateProvider p = NpcChooserTestEnvironment.Invalid();
         p.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Invalid);
         p.LinkCache.Should().BeNull();
         p.LoadOrder!.ListedOrder.Should().BeEmpty();

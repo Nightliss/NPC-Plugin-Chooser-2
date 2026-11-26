@@ -1,6 +1,7 @@
-﻿using System.IO;
+using System.Drawing;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
@@ -138,8 +139,12 @@ public class HeadPartWigConverter
 
     private bool RaceBuildsAFaceGenHead(FormKey raceKey)
     {
-        var lc = _environmentStateProvider.LinkCache;
-        if (lc == null || !lc.TryResolve<IRaceGetter>(raceKey, out var race) || race == null) return true;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? lc = _environmentStateProvider.LinkCache;
+        if (lc == null || !lc.TryResolve<IRaceGetter>(raceKey, out IRaceGetter? race) || race == null)
+        {
+            return true;
+        }
+
         return race.Flags.HasFlag(Race.Flag.FaceGenHead);
     }
 
@@ -252,11 +257,19 @@ public class HeadPartWigConverter
     private (float R, float G, float B)? ResolveHairColorRgb(
         INpcGetter appearanceNpc, ModSetting appearanceModSetting, HashSet<string> modFolderPaths)
     {
-        if (appearanceNpc.HairColor == null || appearanceNpc.HairColor.IsNull) return null;
-        var hclr = ResolveFromModsOrWinner<IColorRecordGetter>(appearanceNpc.HairColor,
+        if (appearanceNpc.HairColor == null || appearanceNpc.HairColor.IsNull)
+        {
+            return null;
+        }
+
+        IColorRecordGetter? hclr = ResolveFromModsOrWinner<IColorRecordGetter>(appearanceNpc.HairColor,
             appearanceModSetting.CorrespondingModKeys, modFolderPaths);
-        if (hclr == null) return null;
-        var c = hclr.Color;
+        if (hclr == null)
+        {
+            return null;
+        }
+
+        Color c = hclr.Color;
         return (c.R / 255f, c.G / 255f, c.B / 255f);
     }
 
@@ -306,23 +319,27 @@ public class HeadPartWigConverter
         INpcGetter? flattenTerminusNpc = null)
     {
         fallBackToForwardToSkin = false;
-        var faceGenKey = faceGenSubjectFormKey ?? donorNpc.FormKey;
+        FormKey faceGenKey = faceGenSubjectFormKey ?? donorNpc.FormKey;
 
         // The record whose Traits-governed appearance the OUTPUT will carry. Under a flatten that
         // is the terminus; otherwise the donor is its own. DefaultOutfit is NOT in this set — it is
         // Inventory-governed, and the patcher copies the donor's — so it keeps reading donorNpc.
-        var appearanceNpc = flattenTerminusNpc ?? donorNpc;
+        INpcGetter appearanceNpc = flattenTerminusNpc ?? donorNpc;
 
         // Applicable wigs = the donor outfit's direct items the scan classified
         // as wigs (same detection basis as WigForwarder — outfit-item based).
-        var donorOutfit = ResolveFromModsOrWinner<IOutfitGetter>(donorNpc.DefaultOutfit,
+        IOutfitGetter? donorOutfit = ResolveFromModsOrWinner<IOutfitGetter>(donorNpc.DefaultOutfit,
             appearanceModSetting.CorrespondingModKeys, modFolderPaths);
         var wigItemKeys = new List<FormKey>();
         if (donorOutfit?.Items != null)
         {
-            foreach (var item in donorOutfit.Items)
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in donorOutfit.Items)
             {
-                if (item == null || item.IsNull) continue;
+                if (item == null || item.IsNull)
+                {
+                    continue;
+                }
+
                 if (appearanceModSetting.DetectedWigArmors.Contains(item.FormKey) &&
                     !appearanceModSetting.DetectedAntlerArmors.Contains(item.FormKey))
                 {
@@ -335,11 +352,14 @@ public class HeadPartWigConverter
         // (the High Poly NPC Overhaul pattern). Collected regardless of which
         // source converts: when an outfit wig converts, a skin-carried wig ARMA
         // must still be stripped from the WNAM duplicate or both would render.
-        var wnamWigArmas = CollectWnamWigArmas(appearanceNpc, donorNpc, appearanceModSetting, modFolderPaths);
+        List<IArmorAddonGetter> wnamWigArmas = CollectWnamWigArmas(appearanceNpc, donorNpc, appearanceModSetting, modFolderPaths);
 
         if (wigItemKeys.Count == 0)
         {
-            if (wnamWigArmas.Count == 0) return null; // nothing to convert; not a fallback
+            if (wnamWigArmas.Count == 0)
+            {
+                return null; // nothing to convert; not a fallback
+            }
 
             // Every WNAM-source decline keeps fallBackToForwardToSkin=false: a
             // skin-carried wig is already in its ForwardToSkin end state, so a
@@ -357,8 +377,8 @@ public class HeadPartWigConverter
             return null;
         }
 
-        var wigKey = wigItemKeys[0];
-        var wigArmor = ResolveFromModsOrWinner<IArmorGetter>(wigKey.ToLink<IArmorGetter>(),
+        FormKey wigKey = wigItemKeys[0];
+        IArmorGetter? wigArmor = ResolveFromModsOrWinner<IArmorGetter>(wigKey.ToLink<IArmorGetter>(),
             appearanceModSetting.CorrespondingModKeys, modFolderPaths);
         if (wigArmor == null)
         {
@@ -394,7 +414,7 @@ public class HeadPartWigConverter
             return null;
         }
 
-        if (!Auxilliary.TryRegularizePath(wigNifRecordPath, out var wigNifDataRelPath))
+        if (!Auxilliary.TryRegularizePath(wigNifRecordPath, out string? wigNifDataRelPath))
         {
             appendLog($"      Wig conversion: could not regularize wig NIF path '{wigNifRecordPath}' for " +
                       $"{npcIdentifier}. Falling back to ForwardToSkin.", false, true);
@@ -416,7 +436,7 @@ public class HeadPartWigConverter
         //    is byte-identical). Without a strippable hair shape carrying
         //    dismember partitions the bake keeps source skin-instance types —
         //    dark-face risk — so fall back instead.
-        var (donorFaceGenRelPath, _) = Auxilliary.GetFaceGenSubPathStrings(faceGenKey, regularized: true);
+        (string? donorFaceGenRelPath, string _) = Auxilliary.GetFaceGenSubPathStrings(faceGenKey, regularized: true);
         string? donorFaceGenPath = MaterializeDataRelFile(donorFaceGenRelPath, appearanceModSetting);
         if (donorFaceGenPath == null)
         {
@@ -466,7 +486,10 @@ public class HeadPartWigConverter
         // A skin-carried wig ARMA alongside the converted outfit wig would
         // double-render against the baked shapes — strip it from the WNAM
         // duplicate.
-        foreach (var wnamArma in wnamWigArmas) result.WnamArmatureKeysToStrip.Add(wnamArma.FormKey);
+        foreach (IArmorAddonGetter wnamArma in wnamWigArmas)
+        {
+            result.WnamArmatureKeysToStrip.Add(wnamArma.FormKey);
+        }
 
         appendLog($"      Wig conversion: {npcIdentifier} → wig '{wigArmor.EditorID ?? wigKey.ToString()}' " +
                   $"as head parts ('{set.ParentEditorId}' + {set.ShapeRenames.Count - 1} extra(s)); " +
@@ -483,8 +506,12 @@ public class HeadPartWigConverter
     private List<IArmorAddonGetter> CollectWnamWigArmas(INpcGetter appearanceNpc, INpcGetter donorNpc,
         ModSetting appearanceModSetting, HashSet<string> modFolderPaths)
     {
-        if (appearanceNpc.WornArmor.IsNull) return new List<IArmorAddonGetter>();
-        var wnam = ResolveFromModsOrWinner<IArmorGetter>(appearanceNpc.WornArmor,
+        if (appearanceNpc.WornArmor.IsNull)
+        {
+            return new List<IArmorAddonGetter>();
+        }
+
+        IArmorGetter? wnam = ResolveFromModsOrWinner<IArmorGetter>(appearanceNpc.WornArmor,
             appearanceModSetting.CorrespondingModKeys, modFolderPaths);
 
         // No race filter here on purpose — ApplyWnamConversion applies it afterwards, and it needs
@@ -514,8 +541,8 @@ public class HeadPartWigConverter
         HashSet<string> modFolderPaths, string npcIdentifier, Action<string, bool, bool> appendLog,
         List<IArmorAddonGetter> wnamWigArmas, FormKey faceGenKey)
     {
-        var raceKey = appearanceNpc.Race.IsNull ? (FormKey?)null : appearanceNpc.Race.FormKey;
-        var armorRaceKey = ResolveArmorRaceKey(appearanceNpc,
+        FormKey? raceKey = appearanceNpc.Race.IsNull ? (FormKey?)null : appearanceNpc.Race.FormKey;
+        FormKey? armorRaceKey = ResolveArmorRaceKey(appearanceNpc,
             appearanceModSetting.CorrespondingModKeys, modFolderPaths);
         var applicable = wnamWigArmas.Where(a => IsArmatureForRace(a, raceKey, armorRaceKey)).ToList();
         if (applicable.Count == 0)
@@ -539,7 +566,7 @@ public class HeadPartWigConverter
             return null;
         }
 
-        var arma = applicable[0];
+        IArmorAddonGetter arma = applicable[0];
 
         // No FaceGen head, nothing to bake a head part into. Which races a given wig SUITS is the
         // ARMA's own filter to answer, and it already did so above.
@@ -561,9 +588,12 @@ public class HeadPartWigConverter
         string armaLabel = $"skin-carried wig ArmorAddon '{arma.EditorID ?? arma.FormKey.ToString()}'";
         string? wigNifRecordPath = ResolveArmaNifRecordPath(arma, appearanceNpc, appearanceModSetting,
             npcIdentifier, armaLabel, appendLog);
-        if (wigNifRecordPath == null) return null;
+        if (wigNifRecordPath == null)
+        {
+            return null;
+        }
 
-        if (!Auxilliary.TryRegularizePath(wigNifRecordPath, out var wigNifDataRelPath))
+        if (!Auxilliary.TryRegularizePath(wigNifRecordPath, out string? wigNifDataRelPath))
         {
             appendLog($"      Wig conversion: could not regularize wig NIF path '{wigNifRecordPath}' for " +
                       $"{npcIdentifier}. Leaving the skin-carried hair as-is.", false, true);
@@ -580,7 +610,7 @@ public class HeadPartWigConverter
         }
 
         // The donor FaceGen must exist — it is the bake target.
-        var (donorFaceGenRelPath, _) = Auxilliary.GetFaceGenSubPathStrings(faceGenKey, regularized: true);
+        (string? donorFaceGenRelPath, string _) = Auxilliary.GetFaceGenSubPathStrings(faceGenKey, regularized: true);
         string? donorFaceGenPath = MaterializeDataRelFile(donorFaceGenRelPath, appearanceModSetting);
         if (donorFaceGenPath == null)
         {
@@ -597,7 +627,10 @@ public class HeadPartWigConverter
         MintedWigSet? set = GetOrMintWigSet(arma.EditorID, arma.FormKey, wigNifSourcePath, wigNifDataRelPath,
             wigNifRecordPath, appearanceNpc.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female),
             raceKey, appearanceModSetting, npcIdentifier, appendLog);
-        if (set == null) return null;
+        if (set == null)
+        {
+            return null;
+        }
 
         var result = new Result
         {
@@ -674,7 +707,7 @@ public class HeadPartWigConverter
     public void FinalizeNpcRecord(Result result, Npc patchNpc, string npcIdentifier,
         Action<string, bool, bool> appendLog)
     {
-        var removeKeys = ExpandWithDuplicateMappings(result.DonorHairHeadPartKeys);
+        HashSet<FormKey> removeKeys = ExpandWithDuplicateMappings(result.DonorHairHeadPartKeys);
         int removed = patchNpc.HeadParts.RemoveAll(l => l != null && removeKeys.Contains(l.FormKey));
 
         if (patchNpc.HeadParts.All(l => l.FormKey != result.ParentHeadPartKey))
@@ -718,7 +751,10 @@ public class HeadPartWigConverter
         try
         {
             string dir = GetTempExtractDir();
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
         }
         catch
         {
@@ -743,7 +779,7 @@ public class HeadPartWigConverter
             _multiWigSkinSkips.Clear();
 
             appendLog("\nThe following NPCs have a skin containing multiple wig ArmorAddons:", false, true);
-            foreach (var npc in npcs)
+            foreach (string? npc in npcs)
             {
                 appendLog($"  - {npc}", false, true);
             }
@@ -761,7 +797,7 @@ public class HeadPartWigConverter
 
             appendLog("\nWig conversion: the following NPCs' skin-carried wig ArmorAddon(s) are not " +
                       "applicable to their race — leaving the wigs as-is:", false, true);
-            foreach (var npc in npcs)
+            foreach (string? npc in npcs)
             {
                 appendLog($"  - {npc}", false, true);
             }
@@ -801,11 +837,14 @@ public class HeadPartWigConverter
         {
             // Multiple hair ARMAs are usually per-race variants; keep the ones
             // applicable to the race the output record will carry.
-            var raceKey = appearanceNpc.Race.IsNull ? (FormKey?)null : appearanceNpc.Race.FormKey;
-            var armorRaceKey = ResolveArmorRaceKey(appearanceNpc,
+            FormKey? raceKey = appearanceNpc.Race.IsNull ? (FormKey?)null : appearanceNpc.Race.FormKey;
+            FormKey? armorRaceKey = ResolveArmorRaceKey(appearanceNpc,
                 appearanceModSetting.CorrespondingModKeys, modFolderPaths);
             var raceMatched = hairArmas.Where(a => IsArmatureForRace(a, raceKey, armorRaceKey)).ToList();
-            if (raceMatched.Count > 0) hairArmas = raceMatched;
+            if (raceMatched.Count > 0)
+            {
+                hairArmas = raceMatched;
+            }
         }
 
         if (hairArmas.Count > 1)
@@ -843,9 +882,9 @@ public class HeadPartWigConverter
         // interpolation, an accepted limitation). Fall back to whichever
         // variant actually exists; a suffix-less path is a single-weight mesh.
         string preferred = SwapWeightSuffix(recordPath, appearanceNpc.Weight >= 50f);
-        foreach (var candidate in new[] { preferred, recordPath, SwapWeightSuffix(recordPath, appearanceNpc.Weight < 50f) })
+        foreach (string? candidate in new[] { preferred, recordPath, SwapWeightSuffix(recordPath, appearanceNpc.Weight < 50f) })
         {
-            if (Auxilliary.TryRegularizePath(candidate, out var rel) && DataRelFileExists(rel, appearanceModSetting))
+            if (Auxilliary.TryRegularizePath(candidate, out string? rel) && DataRelFileExists(rel, appearanceModSetting))
             {
                 return candidate;
             }
@@ -858,7 +897,7 @@ public class HeadPartWigConverter
 
     private static string? GetWorldModelRecordPath(IArmorAddonGetter arma, bool female)
     {
-        var model = female ? arma.WorldModel?.Female : arma.WorldModel?.Male;
+        IModelGetter? model = female ? arma.WorldModel?.Female : arma.WorldModel?.Male;
         string? path = model?.File?.GivenPath;
         return string.IsNullOrWhiteSpace(path) ? null : path;
     }
@@ -869,7 +908,11 @@ public class HeadPartWigConverter
     {
         string want = wantHighWeight ? "_1.nif" : "_0.nif";
         string other = wantHighWeight ? "_0.nif" : "_1.nif";
-        if (nifPath.EndsWith(want, StringComparison.OrdinalIgnoreCase)) return nifPath;
+        if (nifPath.EndsWith(want, StringComparison.OrdinalIgnoreCase))
+        {
+            return nifPath;
+        }
+
         if (nifPath.EndsWith(other, StringComparison.OrdinalIgnoreCase))
         {
             return nifPath.Substring(0, nifPath.Length - other.Length) + want;
@@ -882,8 +925,16 @@ public class HeadPartWigConverter
     /// Race is treated as universal.</summary>
     private static bool IsArmatureForRace(IArmorAddonGetter arma, FormKey? npcRaceKey, FormKey? armorRaceKey)
     {
-        if (npcRaceKey == null) return true;
-        if (arma.Race.IsNull && (arma.AdditionalRaces == null || arma.AdditionalRaces.Count == 0)) return true;
+        if (npcRaceKey == null)
+        {
+            return true;
+        }
+
+        if (arma.Race.IsNull && (arma.AdditionalRaces == null || arma.AdditionalRaces.Count == 0))
+        {
+            return true;
+        }
+
         return Auxilliary.ArmaNamesRace(arma, npcRaceKey, armorRaceKey);
     }
 
@@ -894,7 +945,11 @@ public class HeadPartWigConverter
     private FormKey? ResolveArmorRaceKey(INpcGetter npc, IEnumerable<ModKey> modKeys,
         HashSet<string> modFolderPaths)
     {
-        if (npc.Race.IsNull) return null;
+        if (npc.Race.IsNull)
+        {
+            return null;
+        }
+
         return Auxilliary.GetArmorRaceKey(
             ResolveFromModsOrWinner<IRaceGetter>(npc.Race, modKeys, modFolderPaths));
     }
@@ -926,7 +981,7 @@ public class HeadPartWigConverter
     {
         lock (_lock)
         {
-            if (_mintedSets.TryGetValue((wigKey, wigNifSourcePath, female), out var existing))
+            if (_mintedSets.TryGetValue((wigKey, wigNifSourcePath, female), out MintedWigSet? existing))
             {
                 // Reuse still has to widen ValidRaces: one set is shared by every NPC wearing the
                 // wig, so the list must cover all their races, not just the first one's.
@@ -935,7 +990,7 @@ public class HeadPartWigConverter
             }
         }
 
-        var renderShapes = RenderShapeNamesProvider(wigNifSourcePath);
+        IReadOnlyList<string> renderShapes = RenderShapeNamesProvider(wigNifSourcePath);
         if (renderShapes.Count == 0)
         {
             appendLog($"      Wig conversion: wig NIF '{wigNifDataRelPath}' contains no render shapes " +
@@ -962,7 +1017,7 @@ public class HeadPartWigConverter
         string prefix = MintedEditorIdPrefix + wigId + "_";
         lock (_lock)
         {
-            if (_renamePrefixOwners.TryGetValue(prefix, out var owner) &&
+            if (_renamePrefixOwners.TryGetValue(prefix, out string? owner) &&
                 !string.Equals(owner, wigNifSourcePath, StringComparison.OrdinalIgnoreCase))
             {
                 prefix = MintedEditorIdPrefix + wigId + "_" + wigKey.ID.ToString("X8") + "_";
@@ -990,7 +1045,7 @@ public class HeadPartWigConverter
                     false, false);
             }
 
-            if (AssetHandler.TryNormalizePhysicsXmlPath(xmlRefs[0], wigNifDataRelPath, out var normalizedRel))
+            if (AssetHandler.TryNormalizePhysicsXmlPath(xmlRefs[0], wigNifDataRelPath, out string? normalizedRel))
             {
                 xmlSourcePath = MaterializeDataRelFile(normalizedRel, appearanceModSetting);
                 if (xmlSourcePath != null)
@@ -1033,17 +1088,17 @@ public class HeadPartWigConverter
 
         lock (_lock)
         {
-            var outputMod = _environmentStateProvider.OutputMod;
+            ISkyrimMod outputMod = _environmentStateProvider.OutputMod;
             // Single-gender + UseSolidTint — vanilla hair-part parity. Both
             // gender bits set at once makes the part invisible to the engine's
             // gender-filtered hair lookup, which silently disables headgear
             // hair suppression (see the method doc).
-            var genderFlag = female ? HeadPart.Flag.Female : HeadPart.Flag.Male;
-            var validRacesKey = Auxilliary.GetOrCreateMintedHeadPartValidRaces(outputMod, raceKey);
+            HeadPart.Flag genderFlag = female ? HeadPart.Flag.Female : HeadPart.Flag.Male;
+            FormKey validRacesKey = Auxilliary.GetOrCreateMintedHeadPartValidRaces(outputMod, raceKey);
             HeadPart? parent = null;
-            foreach (var srcName in renderShapes)
+            foreach (string srcName in renderShapes)
             {
-                var hp = outputMod.HeadParts.AddNew();
+                HeadPart hp = outputMod.HeadParts.AddNew();
                 hp.EditorID = renames[srcName];
                 hp.ValidRaces.SetTo(validRacesKey);
                 hp.Model = new Model { File = wigNifRecordPath };
@@ -1065,7 +1120,10 @@ public class HeadPartWigConverter
 
             set.ParentKey = parent!.FormKey;
             set.ParentEditorId = parent.EditorID ?? string.Empty;
-            foreach (var kvp in renames) set.ShapeRenames[kvp.Key] = kvp.Value;
+            foreach (KeyValuePair<string, string> kvp in renames)
+            {
+                set.ShapeRenames[kvp.Key] = kvp.Value;
+            }
 
             _mintedSets[(wigKey, wigNifSourcePath, female)] = set;
         }
@@ -1084,7 +1142,11 @@ public class HeadPartWigConverter
     /// everything else becomes '_'.</summary>
     internal static string? SanitizeForEditorId(string? raw)
     {
-        if (string.IsNullOrEmpty(raw)) return null;
+        if (string.IsNullOrEmpty(raw))
+        {
+            return null;
+        }
+
         return new string(raw.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray());
     }
 
@@ -1108,12 +1170,19 @@ public class HeadPartWigConverter
     private void CollectHairRemoval(INpcGetter appearanceNpc, ModSetting appearanceModSetting,
         HashSet<string> modFolderPaths, HashSet<FormKey> donorHairKeys, HashSet<string> stripNames)
     {
-        foreach (var hpLink in appearanceNpc.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in appearanceNpc.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            var hpRec = ResolveFromModsOrWinner<IHeadPartGetter>(hpLink,
+            if (hpLink == null || hpLink.IsNull)
+            {
+                continue;
+            }
+
+            IHeadPartGetter? hpRec = ResolveFromModsOrWinner<IHeadPartGetter>(hpLink,
                 appearanceModSetting.CorrespondingModKeys, modFolderPaths);
-            if (hpRec?.Type != HeadPart.TypeEnum.Hair) continue;
+            if (hpRec?.Type != HeadPart.TypeEnum.Hair)
+            {
+                continue;
+            }
 
             var partNames = new List<string>();
             if (!string.IsNullOrEmpty(hpRec.EditorID) && FaceGenConsistencyAnalyzer.BearsBakedGeometry(hpRec))
@@ -1123,10 +1192,14 @@ public class HeadPartWigConverter
 
             if (hpRec.ExtraParts != null)
             {
-                foreach (var extraLink in hpRec.ExtraParts)
+                foreach (IFormLinkGetter<IHeadPartGetter> extraLink in hpRec.ExtraParts)
                 {
-                    if (extraLink == null || extraLink.IsNull) continue;
-                    var extraRec = ResolveFromModsOrWinner<IHeadPartGetter>(extraLink,
+                    if (extraLink == null || extraLink.IsNull)
+                    {
+                        continue;
+                    }
+
+                    IHeadPartGetter? extraRec = ResolveFromModsOrWinner<IHeadPartGetter>(extraLink,
                         appearanceModSetting.CorrespondingModKeys, modFolderPaths);
                     if (!string.IsNullOrEmpty(extraRec?.EditorID) &&
                         FaceGenConsistencyAnalyzer.BearsBakedGeometry(extraRec))
@@ -1150,9 +1223,12 @@ public class HeadPartWigConverter
     private HashSet<FormKey> ExpandWithDuplicateMappings(HashSet<FormKey> donorKeys)
     {
         var set = new HashSet<FormKey>(donorKeys);
-        foreach (var donorKey in donorKeys)
+        foreach (FormKey donorKey in donorKeys)
         {
-            if (_recordHandler.TryGetDuplicateMapping(donorKey, out var mapped)) set.Add(mapped);
+            if (_recordHandler.TryGetDuplicateMapping(donorKey, out FormKey mapped))
+            {
+                set.Add(mapped);
+            }
         }
         return set;
     }
@@ -1167,7 +1243,10 @@ public class HeadPartWigConverter
     {
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            if (File.Exists(Path.Combine(modSetting.CorrespondingFolderPaths[i], dataRelPath))) return true;
+            if (File.Exists(Path.Combine(modSetting.CorrespondingFolderPaths[i], dataRelPath)))
+            {
+                return true;
+            }
         }
         return _bsaHandler.FileExists(dataRelPath, modSetting.CorrespondingModKeys, out _, out _);
     }
@@ -1181,18 +1260,28 @@ public class HeadPartWigConverter
     {
         for (int i = modSetting.CorrespondingFolderPaths.Count - 1; i >= 0; i--)
         {
-            var candidate = Path.Combine(modSetting.CorrespondingFolderPaths[i], dataRelPath);
-            if (File.Exists(candidate)) return candidate;
+            string candidate = Path.Combine(modSetting.CorrespondingFolderPaths[i], dataRelPath);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
         }
 
-        if (_bsaHandler.FileExists(dataRelPath, modSetting.CorrespondingModKeys, out _, out var bsaPath) &&
+        if (_bsaHandler.FileExists(dataRelPath, modSetting.CorrespondingModKeys, out _, out string? bsaPath) &&
             bsaPath != null)
         {
             string dest = Path.Combine(GetTempExtractDir(), dataRelPath);
-            if (File.Exists(dest)) return dest; // already extracted this run
-            var (ok, _) = _bsaHandler.ExtractFileAsync(bsaPath, dataRelPath, dest)
+            if (File.Exists(dest))
+            {
+                return dest; // already extracted this run
+            }
+
+            (bool ok, string _) = _bsaHandler.ExtractFileAsync(bsaPath, dataRelPath, dest)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
-            if (ok && File.Exists(dest)) return dest;
+            if (ok && File.Exists(dest))
+            {
+                return dest;
+            }
         }
 
         return null;
@@ -1215,15 +1304,23 @@ public class HeadPartWigConverter
         HashSet<string> modFolderPaths)
         where TGetter : class, IMajorRecordGetter
     {
-        if (link.IsNull) return null;
+        if (link.IsNull)
+        {
+            return null;
+        }
+
         if (_recordHandler.TryGetRecordFromMods(link, modKeys, modFolderPaths,
-                RecordHandler.RecordLookupFallBack.None, out var record) && record is TGetter typed)
+                RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? record) && record is TGetter typed)
         {
             return typed;
         }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return null;
-        return linkCache.TryResolve<TGetter>(link.FormKey, out var winner) ? winner : null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
+
+        return linkCache.TryResolve<TGetter>(link.FormKey, out TGetter? winner) ? winner : null;
     }
 }

@@ -57,11 +57,11 @@ internal sealed class Mo2ProfileEnvironment
         environment = null;
         failure = string.Empty;
 
-        var iniPath = Path.Combine(instanceRoot, "ModOrganizer.ini");
-        var profileDir = Path.Combine(instanceRoot, "profiles", profileName);
-        var modsDir = Path.Combine(instanceRoot, "mods");
-        var overwriteDir = Path.Combine(instanceRoot, "overwrite");
-        foreach (var required in new[] { iniPath, Path.Combine(profileDir, "modlist.txt"),
+        string iniPath = Path.Combine(instanceRoot, "ModOrganizer.ini");
+        string profileDir = Path.Combine(instanceRoot, "profiles", profileName);
+        string modsDir = Path.Combine(instanceRoot, "mods");
+        string overwriteDir = Path.Combine(instanceRoot, "overwrite");
+        foreach (string? required in new[] { iniPath, Path.Combine(profileDir, "modlist.txt"),
                      Path.Combine(profileDir, "plugins.txt"), Path.Combine(profileDir, "loadorder.txt") })
         {
             if (!File.Exists(required))
@@ -71,13 +71,13 @@ internal sealed class Mo2ProfileEnvironment
             }
         }
 
-        var gamePath = ReadGamePath(iniPath);
+        string? gamePath = ReadGamePath(iniPath);
         if (gamePath == null)
         {
             failure = $"No gamePath in {iniPath}";
             return false;
         }
-        var dataFolder = Path.Combine(gamePath, "Data");
+        string dataFolder = Path.Combine(gamePath, "Data");
         if (!Directory.Exists(dataFolder))
         {
             failure = $"MO2 gamePath Data folder does not exist: {dataFolder}";
@@ -91,37 +91,64 @@ internal sealed class Mo2ProfileEnvironment
             .Where(Directory.Exists)
             .ToList();
         var searchOrder = new List<string>();
-        if (Directory.Exists(overwriteDir)) searchOrder.Add(overwriteDir);
+        if (Directory.Exists(overwriteDir))
+        {
+            searchOrder.Add(overwriteDir);
+        }
+
         searchOrder.AddRange(enabledMods);
         searchOrder.Add(dataFolder);
 
         var active = new HashSet<ModKey>();
-        foreach (var raw in File.ReadAllLines(Path.Combine(profileDir, "plugins.txt")))
+        foreach (string raw in File.ReadAllLines(Path.Combine(profileDir, "plugins.txt")))
         {
-            var line = raw.Trim();
-            if (!line.StartsWith('*')) continue;
-            if (ModKey.TryFromFileName(line.Substring(1).Trim()) is { } key) active.Add(key);
+            string line = raw.Trim();
+            if (!line.StartsWith('*'))
+            {
+                continue;
+            }
+
+            if (ModKey.TryFromFileName(line.Substring(1).Trim()) is { } key)
+            {
+                active.Add(key);
+            }
         }
 
         var implicitKeys = Implicits.Get(GameRelease.SkyrimSE).BaseMasters.ToHashSet();
         var order = new List<ModKey>();
         var seen = new HashSet<ModKey>();
-        foreach (var raw in File.ReadAllLines(Path.Combine(profileDir, "loadorder.txt")))
+        foreach (string raw in File.ReadAllLines(Path.Combine(profileDir, "loadorder.txt")))
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#')) continue;
-            if (ModKey.TryFromFileName(line) is not { } key || !seen.Add(key)) continue;
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            if (ModKey.TryFromFileName(line) is not { } key || !seen.Add(key))
+            {
+                continue;
+            }
             // Implicit masters (base game) are always active; CC plugins follow the profile like any other.
-            if (implicitKeys.Contains(key) || active.Contains(key)) order.Add(key);
+            if (implicitKeys.Contains(key) || active.Contains(key))
+            {
+                order.Add(key);
+            }
         }
 
         var resolved = new List<(ModKey, string)>();
         var unresolved = new List<ModKey>();
-        foreach (var key in order)
+        foreach (ModKey key in order)
         {
-            var path = searchOrder.Select(dir => Path.Combine(dir, key.FileName)).FirstOrDefault(File.Exists);
-            if (path == null) unresolved.Add(key);
-            else resolved.Add((key, path));
+            string? path = searchOrder.Select(dir => Path.Combine(dir, key.FileName)).FirstOrDefault(File.Exists);
+            if (path == null)
+            {
+                unresolved.Add(key);
+            }
+            else
+            {
+                resolved.Add((key, path));
+            }
         }
 
         var outputKey = ModKey.FromFileName(Path.GetFileNameWithoutExtension(outputPluginName) + ".esp");
@@ -179,10 +206,14 @@ internal sealed class Mo2ProfileEnvironment
     /// <summary>Parses <c>gamePath=@ByteArray(C:\\Games\\...)</c> from ModOrganizer.ini's [General] section.</summary>
     private static string? ReadGamePath(string iniPath)
     {
-        foreach (var line in File.ReadLines(iniPath))
+        foreach (string line in File.ReadLines(iniPath))
         {
-            var m = Regex.Match(line, @"^gamePath\s*=\s*(?:@ByteArray\((?<v>.*)\)|(?<v>.*))\s*$");
-            if (!m.Success) continue;
+            Match m = Regex.Match(line, @"^gamePath\s*=\s*(?:@ByteArray\((?<v>.*)\)|(?<v>.*))\s*$");
+            if (!m.Success)
+            {
+                continue;
+            }
+
             return m.Groups["v"].Value.Replace(@"\\", @"\").Trim();
         }
         return null;

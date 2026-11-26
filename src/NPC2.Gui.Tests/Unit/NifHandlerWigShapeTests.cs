@@ -1,7 +1,6 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
 using FluentAssertions;
+using NiflySharp;
 using NPC2.Core.Services;
 using Xunit;
 
@@ -22,7 +21,10 @@ public class NifHandlerWigShapeTests
     [Fact]
     public void RemoveShapesByName_StripsHairShapes_AndPreservesTheRest()
     {
-        if (!File.Exists(FoxGloveFaceGenNif)) return; // specimen not installed on this machine
+        if (!File.Exists(FoxGloveFaceGenNif))
+        {
+            return; // specimen not installed on this machine
+        }
 
         string temp = Path.Combine(Path.GetTempPath(), "npc2-wigtest-" + Guid.NewGuid().ToString("N") + ".nif");
         File.Copy(FoxGloveFaceGenNif, temp);
@@ -39,10 +41,13 @@ public class NifHandlerWigShapeTests
             var nif = new NiflySharp.NifFile();
             nif.Load(temp).Should().Be(0, "the stripped NIF must remain loadable");
             var remaining = new List<string>();
-            foreach (var shape in nif.GetShapes())
+            foreach (INiShape? shape in nif.GetShapes())
             {
                 string? name = shape.Name?.String;
-                if (!string.IsNullOrEmpty(name)) remaining.Add(name);
+                if (!string.IsNullOrEmpty(name))
+                {
+                    remaining.Add(name);
+                }
             }
 
             remaining.Should().NotContain("FoxGloveHairMesh");

@@ -1,8 +1,5 @@
-using System;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using NPC2.Gui.Services.CharacterViewerHost;
 
@@ -38,7 +35,10 @@ public partial class MeshSurveyDialog : Window
         {
             // Marshaled to the UI thread by Progress<T>.
             if (info.Total > 0)
+            {
                 vm.PercentComplete = (double)info.Completed / info.Total * 100.0;
+            }
+
             StatusText.Text = info.Total > 0
                 ? $"[{info.Completed}/{info.Total}] {info.CurrentLabel}"
                 : info.CurrentLabel;
@@ -93,7 +93,11 @@ public partial class MeshSurveyDialog : Window
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_outputPath == null) return;
+        if (_outputPath == null)
+        {
+            return;
+        }
+
         try
         {
             // Open Explorer with the CSV pre-selected.
@@ -109,9 +113,11 @@ public partial class MeshSurveyDialog : Window
             // Fall back to opening the folder if /select fails.
             try
             {
-                var folder = Path.GetDirectoryName(_outputPath);
+                string? folder = Path.GetDirectoryName(_outputPath);
                 if (!string.IsNullOrEmpty(folder))
+                {
                     Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
+                }
             }
             catch { /* nothing else to do */ }
         }
@@ -141,7 +147,11 @@ public partial class MeshSurveyDialog : Window
             get => _pct;
             set
             {
-                if (_pct == value) return;
+                if (_pct == value)
+                {
+                    return;
+                }
+
                 _pct = value;
                 PropertyChanged?.Invoke(this,
                     new System.ComponentModel.PropertyChangedEventArgs(nameof(PercentComplete)));

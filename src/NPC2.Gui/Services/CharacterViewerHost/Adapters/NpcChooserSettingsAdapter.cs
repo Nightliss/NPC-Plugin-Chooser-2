@@ -1,11 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using SkyRender;
-using SkyRender.Character;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
+using SkyRender;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost.Adapters;
 
@@ -57,7 +55,11 @@ public sealed class NpcChooserSettingsAdapter : ICharacterViewerSettings
         get => _settings.InternalMugshot.LightingLayoutName ?? "";
         set
         {
-            if (_settings.InternalMugshot.LightingLayoutName == value) return;
+            if (_settings.InternalMugshot.LightingLayoutName == value)
+            {
+                return;
+            }
+
             _settings.InternalMugshot.LightingLayoutName = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CharacterViewerLightingLayout)));
             RequestSave();
@@ -69,7 +71,11 @@ public sealed class NpcChooserSettingsAdapter : ICharacterViewerSettings
         get => _settings.InternalMugshot.LightingColorSchemeName ?? "";
         set
         {
-            if (_settings.InternalMugshot.LightingColorSchemeName == value) return;
+            if (_settings.InternalMugshot.LightingColorSchemeName == value)
+            {
+                return;
+            }
+
             _settings.InternalMugshot.LightingColorSchemeName = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CharacterViewerLightingColorScheme)));
             RequestSave();
@@ -84,7 +90,11 @@ public sealed class NpcChooserSettingsAdapter : ICharacterViewerSettings
         get => _settings.InternalMugshot.VerboseLog;
         set
         {
-            if (_settings.InternalMugshot.VerboseLog == value) return;
+            if (_settings.InternalMugshot.VerboseLog == value)
+            {
+                return;
+            }
+
             _settings.InternalMugshot.VerboseLog = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CharacterViewerVerboseLog)));
             RequestSave();
@@ -98,7 +108,11 @@ public sealed class NpcChooserSettingsAdapter : ICharacterViewerSettings
         get => _settings.InternalMugshot.CacheMode;
         set
         {
-            if (_settings.InternalMugshot.CacheMode == value) return;
+            if (_settings.InternalMugshot.CacheMode == value)
+            {
+                return;
+            }
+
             _settings.InternalMugshot.CacheMode = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CacheMode)));
             RequestSave();

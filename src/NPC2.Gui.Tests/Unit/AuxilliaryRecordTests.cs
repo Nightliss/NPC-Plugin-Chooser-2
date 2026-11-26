@@ -1,7 +1,6 @@
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
@@ -22,16 +21,16 @@ public class AuxilliaryRecordTests
     [Fact]
     public void IsFemale_FemaleFlagSet_IsTrue()
     {
-        var mod = MutagenFixtures.NewMod("Gender.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Gender.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: true);
         Auxilliary.IsFemale(npc).Should().BeTrue();
     }
 
     [Fact]
     public void IsFemale_FemaleFlagUnset_IsFalse()
     {
-        var mod = MutagenFixtures.NewMod("Gender.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: false);
+        SkyrimMod mod = MutagenFixtures.NewMod("Gender.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: false);
         Auxilliary.IsFemale(npc).Should().BeFalse();
     }
 
@@ -39,8 +38,8 @@ public class AuxilliaryRecordTests
     public void IsFemale_OnlyChecksFemaleFlag_NotOtherConfigFlags()
     {
         // Setting an unrelated configuration flag must not flip IsFemale.
-        var mod = MutagenFixtures.NewMod("Gender.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: false);
+        SkyrimMod mod = MutagenFixtures.NewMod("Gender.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: false);
         npc.Configuration.Flags |= NpcConfiguration.Flag.Essential;
         Auxilliary.IsFemale(npc).Should().BeFalse();
 
@@ -53,8 +52,8 @@ public class AuxilliaryRecordTests
     [InlineData(false, Gender.Male)]
     public void GetGender_MapsFemaleFlagToGender(bool female, Gender expected)
     {
-        var mod = MutagenFixtures.NewMod("Gender.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: female);
+        SkyrimMod mod = MutagenFixtures.NewMod("Gender.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: female);
         Auxilliary.GetGender(npc).Should().Be(expected);
     }
 
@@ -63,16 +62,16 @@ public class AuxilliaryRecordTests
     [Fact]
     public void HasTraitsFlag_TraitsTemplateFlagSet_IsTrue()
     {
-        var mod = MutagenFixtures.NewMod("Traits.esp");
-        var npc = MutagenFixtures.NewNpc(mod, traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Traits.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, traitsTemplate: true);
         Auxilliary.HasTraitsFlag(npc).Should().BeTrue();
     }
 
     [Fact]
     public void HasTraitsFlag_NoTemplateFlags_IsFalse()
     {
-        var mod = MutagenFixtures.NewMod("Traits.esp");
-        var npc = MutagenFixtures.NewNpc(mod, traitsTemplate: false);
+        SkyrimMod mod = MutagenFixtures.NewMod("Traits.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, traitsTemplate: false);
         Auxilliary.HasTraitsFlag(npc).Should().BeFalse();
     }
 
@@ -80,8 +79,8 @@ public class AuxilliaryRecordTests
     public void HasTraitsFlag_DifferentTemplateFlagOnly_IsFalse()
     {
         // A template flag other than Traits must not count as "has traits".
-        var mod = MutagenFixtures.NewMod("Traits.esp");
-        var npc = MutagenFixtures.NewNpc(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Traits.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod);
         npc.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Stats;
         Auxilliary.HasTraitsFlag(npc).Should().BeFalse();
     }
@@ -97,9 +96,9 @@ public class AuxilliaryRecordTests
     [Fact]
     public void IsValidTemplatedNpc_TraitsFlagAndTemplateSet_IsTrue()
     {
-        var mod = MutagenFixtures.NewMod("Tmpl.esp");
-        var templateTarget = MutagenFixtures.NewNpc(mod, editorId: "TemplateTarget");
-        var npc = MutagenFixtures.NewNpc(mod, traitsTemplate: true, template: templateTarget);
+        SkyrimMod mod = MutagenFixtures.NewMod("Tmpl.esp");
+        Npc templateTarget = MutagenFixtures.NewNpc(mod, editorId: "TemplateTarget");
+        Npc npc = MutagenFixtures.NewNpc(mod, traitsTemplate: true, template: templateTarget);
         Auxilliary.IsValidTemplatedNpc(npc).Should().BeTrue();
     }
 
@@ -107,8 +106,8 @@ public class AuxilliaryRecordTests
     public void IsValidTemplatedNpc_TraitsFlagButNullTemplate_IsFalse()
     {
         // Traits flag present but the template link is null -> not a valid templated NPC.
-        var mod = MutagenFixtures.NewMod("Tmpl.esp");
-        var npc = MutagenFixtures.NewNpc(mod, traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Tmpl.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, traitsTemplate: true);
         npc.Template.IsNull.Should().BeTrue("no template was assigned");
         Auxilliary.IsValidTemplatedNpc(npc).Should().BeFalse();
     }
@@ -117,17 +116,17 @@ public class AuxilliaryRecordTests
     public void IsValidTemplatedNpc_TemplateSetButNoTraitsFlag_IsFalse()
     {
         // Template link present but Traits flag missing -> the template doesn't drive appearance.
-        var mod = MutagenFixtures.NewMod("Tmpl.esp");
-        var templateTarget = MutagenFixtures.NewNpc(mod, editorId: "TemplateTarget");
-        var npc = MutagenFixtures.NewNpc(mod, traitsTemplate: false, template: templateTarget);
+        SkyrimMod mod = MutagenFixtures.NewMod("Tmpl.esp");
+        Npc templateTarget = MutagenFixtures.NewNpc(mod, editorId: "TemplateTarget");
+        Npc npc = MutagenFixtures.NewNpc(mod, traitsTemplate: false, template: templateTarget);
         Auxilliary.IsValidTemplatedNpc(npc).Should().BeFalse();
     }
 
     [Fact]
     public void IsValidTemplatedNpc_NoFlagsNoTemplate_IsFalse()
     {
-        var mod = MutagenFixtures.NewMod("Tmpl.esp");
-        var npc = MutagenFixtures.NewNpc(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Tmpl.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod);
         Auxilliary.IsValidTemplatedNpc(npc).Should().BeFalse();
     }
 
@@ -138,10 +137,10 @@ public class AuxilliaryRecordTests
     {
         // No race/worn-armor/hair-color/head-parts set -> every string field is empty,
         // IsFemale reflects the (unset) flag.
-        var mod = MutagenFixtures.NewMod("Key.esp");
-        var npc = MutagenFixtures.NewNpc(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Key.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod);
 
-        var key = Auxilliary.BuildNpcGroupingKey(npc);
+        Auxilliary.NpcGroupingKey key = Auxilliary.BuildNpcGroupingKey(npc);
 
         key.IsFemale.Should().BeFalse();
         key.Race.Should().BeEmpty();
@@ -153,11 +152,11 @@ public class AuxilliaryRecordTests
     [Fact]
     public void BuildNpcGroupingKey_PopulatedFields_UsesFormKeyStrings()
     {
-        var mod = MutagenFixtures.NewMod("Key.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
-        var npc = MutagenFixtures.NewNpc(mod, female: true, race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("Key.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: true, race: race);
 
-        var key = Auxilliary.BuildNpcGroupingKey(npc);
+        Auxilliary.NpcGroupingKey key = Auxilliary.BuildNpcGroupingKey(npc);
 
         key.IsFemale.Should().BeTrue();
         key.Race.Should().Be(race.FormKey.ToString());
@@ -171,23 +170,23 @@ public class AuxilliaryRecordTests
     public void BuildNpcGroupingKey_HeadPartsHash_IsOrderIndependent()
     {
         // The same set of head parts in different orders must yield the same hash.
-        var mod = MutagenFixtures.NewMod("Key.esp");
-        var hp1 = mod.HeadParts.AddNew();
-        var hp2 = mod.HeadParts.AddNew();
-        var hp3 = mod.HeadParts.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Key.esp");
+        HeadPart hp1 = mod.HeadParts.AddNew();
+        HeadPart hp2 = mod.HeadParts.AddNew();
+        HeadPart hp3 = mod.HeadParts.AddNew();
 
-        var npcA = MutagenFixtures.NewNpc(mod, editorId: "A");
+        Npc npcA = MutagenFixtures.NewNpc(mod, editorId: "A");
         npcA.HeadParts.Add(hp1.ToLink());
         npcA.HeadParts.Add(hp2.ToLink());
         npcA.HeadParts.Add(hp3.ToLink());
 
-        var npcB = MutagenFixtures.NewNpc(mod, editorId: "B");
+        Npc npcB = MutagenFixtures.NewNpc(mod, editorId: "B");
         npcB.HeadParts.Add(hp3.ToLink());
         npcB.HeadParts.Add(hp1.ToLink());
         npcB.HeadParts.Add(hp2.ToLink());
 
-        var keyA = Auxilliary.BuildNpcGroupingKey(npcA);
-        var keyB = Auxilliary.BuildNpcGroupingKey(npcB);
+        Auxilliary.NpcGroupingKey keyA = Auxilliary.BuildNpcGroupingKey(npcA);
+        Auxilliary.NpcGroupingKey keyB = Auxilliary.BuildNpcGroupingKey(npcB);
 
         keyA.HeadPartsHash.Should().NotBeEmpty();
         keyA.HeadPartsHash.Should().Be(keyB.HeadPartsHash, "head-part order must not change the hash");
@@ -196,19 +195,19 @@ public class AuxilliaryRecordTests
     [Fact]
     public void BuildNpcGroupingKey_DifferentHeadPartSets_ProduceDifferentHashes()
     {
-        var mod = MutagenFixtures.NewMod("Key.esp");
-        var hp1 = mod.HeadParts.AddNew();
-        var hp2 = mod.HeadParts.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Key.esp");
+        HeadPart hp1 = mod.HeadParts.AddNew();
+        HeadPart hp2 = mod.HeadParts.AddNew();
 
-        var npcA = MutagenFixtures.NewNpc(mod, editorId: "A");
+        Npc npcA = MutagenFixtures.NewNpc(mod, editorId: "A");
         npcA.HeadParts.Add(hp1.ToLink());
 
-        var npcB = MutagenFixtures.NewNpc(mod, editorId: "B");
+        Npc npcB = MutagenFixtures.NewNpc(mod, editorId: "B");
         npcB.HeadParts.Add(hp1.ToLink());
         npcB.HeadParts.Add(hp2.ToLink());
 
-        var keyA = Auxilliary.BuildNpcGroupingKey(npcA);
-        var keyB = Auxilliary.BuildNpcGroupingKey(npcB);
+        Auxilliary.NpcGroupingKey keyA = Auxilliary.BuildNpcGroupingKey(npcA);
+        Auxilliary.NpcGroupingKey keyB = Auxilliary.BuildNpcGroupingKey(npcB);
 
         keyA.HeadPartsHash.Should().NotBe(keyB.HeadPartsHash);
     }
@@ -218,14 +217,14 @@ public class AuxilliaryRecordTests
     {
         // A null head-part link contributes nothing; the resulting hash matches the
         // single real part as if the null entry were absent.
-        var mod = MutagenFixtures.NewMod("Key.esp");
-        var hp1 = mod.HeadParts.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Key.esp");
+        HeadPart hp1 = mod.HeadParts.AddNew();
 
-        var withNull = MutagenFixtures.NewNpc(mod, editorId: "WithNull");
+        Npc withNull = MutagenFixtures.NewNpc(mod, editorId: "WithNull");
         withNull.HeadParts.Add(hp1.ToLink());
         withNull.HeadParts.Add(new FormLink<IHeadPartGetter>(FormKey.Null));
 
-        var withoutNull = MutagenFixtures.NewNpc(mod, editorId: "WithoutNull");
+        Npc withoutNull = MutagenFixtures.NewNpc(mod, editorId: "WithoutNull");
         withoutNull.HeadParts.Add(hp1.ToLink());
 
         Auxilliary.BuildNpcGroupingKey(withNull).HeadPartsHash
@@ -235,8 +234,8 @@ public class AuxilliaryRecordTests
     [Fact]
     public void BuildNpcGroupingKey_OnlyNullHeadPartLinks_HashIsEmpty()
     {
-        var mod = MutagenFixtures.NewMod("Key.esp");
-        var npc = MutagenFixtures.NewNpc(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Key.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod);
         npc.HeadParts.Add(new FormLink<IHeadPartGetter>(FormKey.Null));
 
         Auxilliary.BuildNpcGroupingKey(npc).HeadPartsHash.Should().BeEmpty();
@@ -252,8 +251,8 @@ public class AuxilliaryRecordTests
     [Fact]
     public void NpcGroupingKey_CompareTo_EqualKeys_ReturnZero()
     {
-        var a = Key(true, "r", "w", "h", "c");
-        var b = Key(true, "r", "w", "h", "c");
+        Auxilliary.NpcGroupingKey a = Key(true, "r", "w", "h", "c");
+        Auxilliary.NpcGroupingKey b = Key(true, "r", "w", "h", "c");
         a.CompareTo(b).Should().Be(0);
     }
 
@@ -261,8 +260,8 @@ public class AuxilliaryRecordTests
     public void NpcGroupingKey_CompareTo_IsFemaleIsPrimaryField()
     {
         // false (Male) sorts before true (Female): bool.CompareTo(false, true) < 0.
-        var male = Key(female: false, race: "zzz");
-        var female = Key(female: true, race: "aaa");
+        Auxilliary.NpcGroupingKey male = Key(female: false, race: "zzz");
+        Auxilliary.NpcGroupingKey female = Key(female: true, race: "aaa");
         male.CompareTo(female).Should().BeLessThan(0, "the IsFemale field dominates all later fields");
         female.CompareTo(male).Should().BeGreaterThan(0);
     }
@@ -271,16 +270,16 @@ public class AuxilliaryRecordTests
     public void NpcGroupingKey_CompareTo_FallsThroughFieldsInOrder()
     {
         // Equal IsFemale + Race; differ on WornArmor -> WornArmor decides.
-        var a = Key(false, "race", "armorA", "zzz", "zzz");
-        var b = Key(false, "race", "armorB", "aaa", "aaa");
+        Auxilliary.NpcGroupingKey a = Key(false, "race", "armorA", "zzz", "zzz");
+        Auxilliary.NpcGroupingKey b = Key(false, "race", "armorB", "aaa", "aaa");
         a.CompareTo(b).Should().BeLessThan(0);
     }
 
     [Fact]
     public void NpcGroupingKey_CompareTo_HeadPartsHashTieBrokenByHairColor()
     {
-        var a = Key(false, "race", "armor", "head", "colorA");
-        var b = Key(false, "race", "armor", "head", "colorB");
+        Auxilliary.NpcGroupingKey a = Key(false, "race", "armor", "head", "colorA");
+        Auxilliary.NpcGroupingKey b = Key(false, "race", "armor", "head", "colorB");
         a.CompareTo(b).Should().BeLessThan(0);
     }
 
@@ -288,17 +287,17 @@ public class AuxilliaryRecordTests
     public void NpcGroupingKey_CompareTo_UsesOrdinalComparison()
     {
         // Ordinal: uppercase 'B' (0x42) sorts before lowercase 'a' (0x61).
-        var upper = Key(race: "B");
-        var lower = Key(race: "a");
+        Auxilliary.NpcGroupingKey upper = Key(race: "B");
+        Auxilliary.NpcGroupingKey lower = Key(race: "a");
         upper.CompareTo(lower).Should().BeLessThan(0);
     }
 
     [Fact]
     public void NpcGroupingKey_SortingClustersByKey()
     {
-        var k1 = Key(false, "a");
-        var k2 = Key(false, "b");
-        var k3 = Key(true, "a");
+        Auxilliary.NpcGroupingKey k1 = Key(false, "a");
+        Auxilliary.NpcGroupingKey k2 = Key(false, "b");
+        Auxilliary.NpcGroupingKey k3 = Key(true, "a");
         var list = new List<Auxilliary.NpcGroupingKey> { k3, k2, k1 };
         list.Sort();
         list.Should().ContainInOrder(k1, k2, k3);
@@ -309,8 +308,8 @@ public class AuxilliaryRecordTests
     [Fact]
     public void GetLogString_NamedRecord_ReturnsNameByDefault()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId", name: "Display Name");
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId", name: "Display Name");
 
         Auxilliary.GetLogString(npc, language: null).Should().Be("Display Name");
     }
@@ -318,8 +317,8 @@ public class AuxilliaryRecordTests
     [Fact]
     public void GetLogString_NoName_FallsBackToEditorId()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId");
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId");
 
         // No trailing separator: in the short form nothing follows the EditorID.
         Auxilliary.GetLogString(npc, language: null).Should().Be("MyEditorId");
@@ -328,8 +327,8 @@ public class AuxilliaryRecordTests
     [Fact]
     public void GetLogString_NoNameNoEditorId_FallsBackToFormKey()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod);
 
         Auxilliary.GetLogString(npc, language: null).Should().Be(npc.FormKey.ToString());
     }
@@ -337,40 +336,40 @@ public class AuxilliaryRecordTests
     [Fact]
     public void GetLogString_FullString_ConcatenatesNameEditorIdAndFormKey()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId", name: "Display Name");
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId", name: "Display Name");
 
-        var expected = $"Display Name | MyEditorId | {npc.FormKey}";
+        string expected = $"Display Name | MyEditorId | {npc.FormKey}";
         Auxilliary.GetLogString(npc, language: null, fullString: true).Should().Be(expected);
     }
 
     [Fact]
     public void GetLogString_FullString_NoName_UsesNoNamePlaceholder()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId");
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId");
 
         // A Name-less NPC used to render its empty name slot as a leading " | ", which read as
         // a formatting glitch (the Miraak soul-steal specimen); the placeholder says what it is.
-        var expected = $"[No Name] | MyEditorId | {npc.FormKey}";
+        string expected = $"[No Name] | MyEditorId | {npc.FormKey}";
         Auxilliary.GetLogString(npc, language: null, fullString: true).Should().Be(expected);
     }
 
     [Fact]
     public void GetLogString_FullString_NoNameNoEditorId_UsesBothPlaceholders()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod);
 
-        var expected = $"[No Name] | [Blank EditorID] | {npc.FormKey}";
+        string expected = $"[No Name] | [Blank EditorID] | {npc.FormKey}";
         Auxilliary.GetLogString(npc, language: null, fullString: true).Should().Be(expected);
     }
 
     [Fact]
     public void GetLogString_WhitespaceName_TreatedAsNoName()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId", name: "   ");
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "MyEditorId", name: "   ");
 
         // Whitespace is as unreadable as absent: short form falls through to the EditorID,
         // full form gets the placeholder.
@@ -383,8 +382,8 @@ public class AuxilliaryRecordTests
     public void GetLogString_NonNamedRecord_UsesEditorIdThenFormKey()
     {
         // A Race is an IMajorRecordGetter but not ITranslatedNamedGetter -> name branch skipped.
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var race = MutagenFixtures.NewRace(mod, "TestRace");
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Race race = MutagenFixtures.NewRace(mod, "TestRace");
 
         Auxilliary.GetLogString(race, language: null).Should().Be("TestRace");
     }
@@ -392,8 +391,8 @@ public class AuxilliaryRecordTests
     [Fact]
     public void GetLogString_NonNamedRecordNoEditorId_UsesFormKey()
     {
-        var mod = MutagenFixtures.NewMod("Log.esp");
-        var race = MutagenFixtures.NewRace(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Log.esp");
+        Race race = MutagenFixtures.NewRace(mod);
 
         Auxilliary.GetLogString(race, language: null).Should().Be(race.FormKey.ToString());
     }
@@ -403,10 +402,10 @@ public class AuxilliaryRecordTests
     [Fact]
     public void TryGetName_NameSet_ReturnsTrueAndName()
     {
-        var mod = MutagenFixtures.NewMod("Name.esp");
-        var npc = MutagenFixtures.NewNpc(mod, name: "Lydia");
+        SkyrimMod mod = MutagenFixtures.NewMod("Name.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, name: "Lydia");
 
-        var ok = Auxilliary.TryGetName(npc, language: null, fixGarbled: false, out var name);
+        bool ok = Auxilliary.TryGetName(npc, language: null, fixGarbled: false, out string? name);
 
         ok.Should().BeTrue();
         name.Should().Be("Lydia");
@@ -415,11 +414,11 @@ public class AuxilliaryRecordTests
     [Fact]
     public void TryGetName_NameNull_ReturnsFalseAndEmpty()
     {
-        var mod = MutagenFixtures.NewMod("Name.esp");
-        var npc = MutagenFixtures.NewNpc(mod); // no name assigned -> Name getter null
+        SkyrimMod mod = MutagenFixtures.NewMod("Name.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod); // no name assigned -> Name getter null
 
         npc.Name.Should().BeNull("the fixture left the name unset");
-        var ok = Auxilliary.TryGetName(npc, language: null, fixGarbled: false, out var name);
+        bool ok = Auxilliary.TryGetName(npc, language: null, fixGarbled: false, out string? name);
 
         ok.Should().BeFalse();
         name.Should().BeEmpty();
@@ -429,10 +428,10 @@ public class AuxilliaryRecordTests
     public void TryGetName_PlainAsciiName_FixGarbledLeavesItUnchanged()
     {
         // FixMojibake must not corrupt well-formed ASCII names.
-        var mod = MutagenFixtures.NewMod("Name.esp");
-        var npc = MutagenFixtures.NewNpc(mod, name: "Brunhilda");
+        SkyrimMod mod = MutagenFixtures.NewMod("Name.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, name: "Brunhilda");
 
-        var ok = Auxilliary.TryGetName(npc, language: null, fixGarbled: true, out var name);
+        bool ok = Auxilliary.TryGetName(npc, language: null, fixGarbled: true, out string? name);
 
         ok.Should().BeTrue();
         name.Should().Be("Brunhilda");

@@ -1,8 +1,8 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using Xunit;
 using Xunit.Abstractions;
@@ -26,9 +26,9 @@ public sealed class GoldenEnvFixture : IDisposable
         _envOutputDir = Path.Combine(Path.GetTempPath(), "NpcGoldenEnv_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_envOutputDir);
 
-        if (!GoldenOutputConfig.TryLoad(out var config, out var skip)) { SkipReason = skip; return; }
+        if (!GoldenOutputConfig.TryLoad(out GoldenOutputConfig? config, out string? skip)) { SkipReason = skip; return; }
         Config = config;
-        if (!GoldenEnvironmentBuilder.TryBuild(config!, _envOutputDir, "NPC", out var env, out var envSkip))
+        if (!GoldenEnvironmentBuilder.TryBuild(config!, _envOutputDir, "NPC", out GoldenEnvironment? env, out string? envSkip))
         {
             SkipReason = envSkip;
             return;
@@ -40,7 +40,7 @@ public sealed class GoldenEnvFixture : IDisposable
 
     public void Dispose()
     {
-        try { if (Directory.Exists(_envOutputDir)) Directory.Delete(_envOutputDir, true); } catch { }
+        try { if (Directory.Exists(_envOutputDir)) { Directory.Delete(_envOutputDir, true); } } catch { }
     }
 }
 
@@ -74,11 +74,14 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
     /// </summary>
     private static string ReferenceArtifactDir(GoldenOutputConfig config, string folder)
     {
-        var committed = GoldenPaths.CommittedReferenceDir;
+        string? committed = GoldenPaths.CommittedReferenceDir;
         if (committed != null)
         {
-            var dir = Path.Combine(committed, folder);
-            if (File.Exists(Path.Combine(dir, "NPC.esp"))) return dir;
+            string dir = Path.Combine(committed, folder);
+            if (File.Exists(Path.Combine(dir, "NPC.esp")))
+            {
+                return dir;
+            }
         }
         return config.ReferenceComboDir(folder);
     }
@@ -88,28 +91,28 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
     public async Task Combo_MatchesReference(int comboIndex)
     {
         if (!_fixture.Available) { _output.WriteLine("SKIPPED: " + _fixture.SkipReason); return; }
-        var config = _fixture.Config!;
-        var combo = GoldenCombos.All.First(c => c.Index == comboIndex);
+        GoldenOutputConfig config = _fixture.Config!;
+        GoldenCombo combo = GoldenCombos.All.First(c => c.Index == comboIndex);
 
-        var refDir = ReferenceArtifactDir(config, combo.FolderName);     // plugin / token / ini / sel
-        var assetRefDir = config.ReferenceComboDir(combo.FolderName);    // assets (external only)
-        var refPlugin = Path.Combine(refDir, "NPC.esp");
+        string refDir = ReferenceArtifactDir(config, combo.FolderName);     // plugin / token / ini / sel
+        string assetRefDir = config.ReferenceComboDir(combo.FolderName);    // assets (external only)
+        string refPlugin = Path.Combine(refDir, "NPC.esp");
         if (!File.Exists(refPlugin)) { _output.WriteLine($"SKIPPED: reference plugin missing for '{combo.FolderName}'."); return; }
 
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcGolden_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcGolden_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
         try
         {
-            var settings = GoldenComboSettingsBuilder.Build(config, combo, outDir);
-            var run = await GoldenPatchRunner.RunAsync(_fixture.Env!.Provider, settings);
+            Settings settings = GoldenComboSettingsBuilder.Build(config, combo, outDir);
+            GoldenPatchResult run = await GoldenPatchRunner.RunAsync(_fixture.Env!.Provider, settings);
             _output.WriteLine($"[{combo.FolderName}] patched {run.PatchedTargets.Count}, invalid {run.InvalidSelections.Count}.");
 
-            using var freshHandle = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(outDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
-            using var refHandle = SkyrimMod.CreateFromBinaryOverlay(refPlugin, SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter freshHandle = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(outDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter refHandle = SkyrimMod.CreateFromBinaryOverlay(refPlugin, SkyrimRelease.SkyrimSE);
             ISkyrimModGetter fresh = freshHandle;
             ISkyrimModGetter reference = refHandle;
 
-            var expectedTargets = ReferenceToken.ProcessedTargets(refDir);
+            IReadOnlySet<FormKey> expectedTargets = ReferenceToken.ProcessedTargets(refDir);
             expectedTargets.Should().NotBeEmpty("the reference token lists the NPCs that combo processed");
 
             bool stale = GoldenCombos.IsStaleForChildClothesFix(combo);
@@ -119,7 +122,7 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
             // committed, so they are only compared when the external reference root holds them. ---
             if (Directory.Exists(Path.Combine(assetRefDir, "meshes")) || Directory.Exists(Path.Combine(assetRefDir, "textures")))
             {
-                var assets = AssetComparer.Compare(outDir, assetRefDir, combo.UseSkyPatcher);
+                AssetComparer.Result assets = AssetComparer.Compare(outDir, assetRefDir, combo.UseSkyPatcher);
                 var assetMissing = assets.MissingFromFresh.ToList();
                 var assetExtra = assets.ExtraInFresh.ToList();
 
@@ -132,12 +135,20 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                     // root — until the reference assets are regenerated.
                     bool IsolatedCounterpartExists(string rel)
                     {
-                        var slash = rel.IndexOf('/');
-                        if (slash <= 0) return false;
-                        var isoRoot = Path.Combine(outDir, rel.Substring(0, slash),
+                        int slash = rel.IndexOf('/');
+                        if (slash <= 0)
+                        {
+                            return false;
+                        }
+
+                        string isoRoot = Path.Combine(outDir, rel.Substring(0, slash),
                             AssetHandler.IsolationRootFolderName);
-                        if (!Directory.Exists(isoRoot)) return false;
-                        var rest = rel.Substring(slash + 1).Replace('/', Path.DirectorySeparatorChar);
+                        if (!Directory.Exists(isoRoot))
+                        {
+                            return false;
+                        }
+
+                        string rest = rel.Substring(slash + 1).Replace('/', Path.DirectorySeparatorChar);
                         return Directory.EnumerateDirectories(isoRoot)
                             .Any(tagDir => File.Exists(Path.Combine(tagDir, rest)));
                     }
@@ -147,8 +158,10 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                         "/" + AssetHandler.IsolationRootFolderName + "/",
                         StringComparison.OrdinalIgnoreCase));
                     if (relocated > 0 || isolatedExtra > 0)
+                    {
                         _output.WriteLine($"NOTE: '{combo.FolderName}' reference predates asset isolation; " +
                                           $"tolerated {relocated} relocated + {isolatedExtra} isolated-extra file(s).");
+                    }
                 }
 
                 if (GoldenCombos.IsStaleForSharedTintRewriteFix(combo))
@@ -159,8 +172,10 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                         ? TintRewriteTolerance.ApplySkyPatcher(outDir, assetRefDir, assetMissing, assetExtra)
                         : TintRewriteTolerance.ApplyPathStable(outDir, assetRefDir, assets.HashMismatches);
                     if (tinted > 0)
+                    {
                         _output.WriteLine($"NOTE: '{combo.FolderName}' reference predates the shared-FaceGen " +
                                           $"tint rewrite; verified + tolerated {tinted} re-pointed NIF(s).");
+                    }
                 }
 
                 // --- Face tints against their SOURCE files, read now (FaceTintSourceOracle). A tint
@@ -171,18 +186,21 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                 IReadOnlyDictionary<FormKey, FormKey>? refSurrogates = null;
                 if (combo.UseSkyPatcher)
                 {
-                    var freshIniPath = Path.Combine(outDir, SkyPatcherIniComparer.DefaultIniRelativePath);
-                    var refIniPath = Path.Combine(refDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+                    string freshIniPath = Path.Combine(outDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+                    string refIniPath = Path.Combine(refDir, SkyPatcherIniComparer.DefaultIniRelativePath);
                     freshSurrogates = File.Exists(freshIniPath)
                         ? SkyPatcherIniComparer.SurrogateByTarget(freshIniPath)
                         : new Dictionary<FormKey, FormKey>();
-                    if (File.Exists(refIniPath)) refSurrogates = SkyPatcherIniComparer.SurrogateByTarget(refIniPath);
+                    if (File.Exists(refIniPath))
+                    {
+                        refSurrogates = SkyPatcherIniComparer.SurrogateByTarget(refIniPath);
+                    }
                 }
 
-                var tintVerdicts = FaceTintSourceOracle.Check(
+                List<FaceTintSourceOracle.Verdict> tintVerdicts = FaceTintSourceOracle.Check(
                     config, _fixture.Env!.Provider.DataFolderPath.Path, outDir, freshSurrogates);
                 var superseded = new List<string>();
-                foreach (var v in tintVerdicts)
+                foreach (FaceTintSourceOracle.Verdict v in tintVerdicts)
                 {
                     if (v.Outcome == FaceTintSourceOracle.Outcome.Mismatch)
                     {
@@ -191,37 +209,57 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                                      $"(fresh {v.FreshHash![..12]}, source {v.SourceHash![..12]}).");
                         continue;
                     }
-                    if (v.Outcome != FaceTintSourceOracle.Outcome.Verified) continue;
+                    if (v.Outcome != FaceTintSourceOracle.Outcome.Verified)
+                    {
+                        continue;
+                    }
 
                     if (!combo.UseSkyPatcher)
                     {
                         if (assets.HashMismatches.RemoveAll(row =>
                                 row.StartsWith(v.FreshRel + "  ->", StringComparison.OrdinalIgnoreCase)) > 0)
+                        {
                             superseded.Add($"{v.FreshRel} = {v.Detail}");
+                        }
                     }
-                    else if (refSurrogates != null && refSurrogates.TryGetValue(v.Target, out var refSurrogate))
+                    else if (refSurrogates != null && refSurrogates.TryGetValue(v.Target, out FormKey refSurrogate))
                     {
                         // FaceGen is matched by content here, so a stale reference tint shows as one
                         // hash missing (the reference's) and one extra (the fresh, verified one).
-                        var refTint = Path.Combine(assetRefDir, FaceTintSourceOracle.TintRelPath(refSurrogate)
+                        string refTint = Path.Combine(assetRefDir, FaceTintSourceOracle.TintRelPath(refSurrogate)
                             .Replace('/', Path.DirectorySeparatorChar));
-                        if (!File.Exists(refTint)) continue;
-                        var refHash = FaceTintSourceOracle.HashFile(refTint);
-                        if (refHash == v.FreshHash) continue;
+                        if (!File.Exists(refTint))
+                        {
+                            continue;
+                        }
+
+                        string refHash = FaceTintSourceOracle.HashFile(refTint);
+                        if (refHash == v.FreshHash)
+                        {
+                            continue;
+                        }
 
                         int gone = assetMissing.RemoveAll(row => row.StartsWith($"(facegen content {refHash[..12]}, x1 ", StringComparison.Ordinal))
                                  + assetExtra.RemoveAll(row => row.StartsWith($"(facegen content {v.FreshHash![..12]}, x1 ", StringComparison.Ordinal));
-                        if (gone > 0) superseded.Add($"{v.FreshRel} = {v.Detail}");
+                        if (gone > 0)
+                        {
+                            superseded.Add($"{v.FreshRel} = {v.Detail}");
+                        }
                     }
                 }
 
                 int tintsVerified = tintVerdicts.Count(v => v.Outcome == FaceTintSourceOracle.Outcome.Verified);
                 _output.WriteLine($"NOTE: '{combo.FolderName}' face tints verified against their source files: " +
                                   $"{tintsVerified} of {tintVerdicts.Count(v => v.Outcome != FaceTintSourceOracle.Outcome.NotDelivered)} delivered.");
-                foreach (var s in superseded)
+                foreach (string s in superseded)
+                {
                     _output.WriteLine($"NOTE: stored reference copy is stale and was superseded by the source: {s}");
-                foreach (var v in tintVerdicts.Where(v => v.Outcome == FaceTintSourceOracle.Outcome.SourceUnresolved))
+                }
+
+                foreach (FaceTintSourceOracle.Verdict? v in tintVerdicts.Where(v => v.Outcome == FaceTintSourceOracle.Outcome.SourceUnresolved))
+                {
                     _output.WriteLine($"NOTE: no single source for {v.Target} ({v.Mod}, face of {v.Donor}): {v.Detail}; left to the reference comparison.");
+                }
 
                 if (assetMissing.Count > 0 || assets.HashMismatches.Count > 0
                     || (!stale && assetExtra.Count > 0))
@@ -242,31 +280,34 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
             }
 
             // --- Appearance / SkyPatcher directives (unaffected by the ChildClothes01 fix). ---
-            var refEids = NpcAppearanceComparer.BuildEditorIdMap(reference);
-            var freshEids = NpcAppearanceComparer.BuildEditorIdMap(fresh);
+            Dictionary<FormKey, string?> refEids = NpcAppearanceComparer.BuildEditorIdMap(reference);
+            Dictionary<FormKey, string?> freshEids = NpcAppearanceComparer.BuildEditorIdMap(fresh);
 
             if (!combo.UseSkyPatcher)
             {
-                foreach (var target in expectedTargets)
+                foreach (FormKey target in expectedTargets)
                 {
-                    var r = reference.Npcs.FirstOrDefault(n => n.FormKey == target);
-                    var f = fresh.Npcs.FirstOrDefault(n => n.FormKey == target);
+                    INpcGetter? r = reference.Npcs.FirstOrDefault(n => n.FormKey == target);
+                    INpcGetter? f = fresh.Npcs.FirstOrDefault(n => n.FormKey == target);
                     if (r == null || f == null)
                     {
                         failures.Add($"NPC {target}: reference={(r == null ? "MISSING" : "ok")} fresh={(f == null ? "MISSING" : "ok")}");
                         continue;
                     }
-                    var diffs = NpcAppearanceComparer.Compare(r, refEids, f, freshEids);
-                    if (diffs.Count > 0) failures.Add($"NPC {target} '{r.EditorID}':\n  " + string.Join("\n  ", diffs));
+                    List<string> diffs = NpcAppearanceComparer.Compare(r, refEids, f, freshEids);
+                    if (diffs.Count > 0)
+                    {
+                        failures.Add($"NPC {target} '{r.EditorID}':\n  " + string.Join("\n  ", diffs));
+                    }
                 }
             }
             else
             {
-                var refIni = Path.Combine(refDir, SkyPatcherIniComparer.DefaultIniRelativePath);
-                var freshIni = Path.Combine(outDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+                string refIni = Path.Combine(refDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+                string freshIni = Path.Combine(outDir, SkyPatcherIniComparer.DefaultIniRelativePath);
                 File.Exists(freshIni).Should().BeTrue("SkyPatcher mode must emit the .ini");
 
-                var ini = SkyPatcherIniComparer.Compare(refIni, freshIni, "NPC.esp");
+                SkyPatcherIniComparer.Result ini = SkyPatcherIniComparer.Compare(refIni, freshIni, "NPC.esp");
                 var iniDiffs = ini.Diffs.ToList();
 
                 // References for the IncludeAsNew+SkyPatcher combos predate the root-delivery fix
@@ -277,16 +318,18 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                 // regenerated.
                 if (GoldenCombos.IsStaleForRootDeliveryFix(combo))
                 {
-                    var freshDirs = SkyPatcherIniComparer.DirectivesByTarget(freshIni);
+                    Dictionary<FormKey, IReadOnlyDictionary<string, string>> freshDirs = SkyPatcherIniComparer.DirectivesByTarget(freshIni);
 
                     int toleratedRace = iniDiffs.RemoveAll(d =>
                         d.Contains("directive 'race' present ref=False fresh=True"));
                     if (toleratedRace > 0)
                     {
-                        bool delivered = freshDirs.Values.Any(d => d.TryGetValue("race", out var v)
+                        bool delivered = freshDirs.Values.Any(d => d.TryGetValue("race", out string? v)
                             && v.StartsWith("NPC.esp|", StringComparison.OrdinalIgnoreCase));
                         if (!delivered)
+                        {
                             iniDiffs.Add("stale-delivery tolerance: no fresh race= directive points at the output plugin.");
+                        }
                     }
 
                     int toleratedOutfit = iniDiffs.RemoveAll(d =>
@@ -294,36 +337,49 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
                         d.Contains("directive 'outfitSleep' present ref=False fresh=True"));
                     if (toleratedOutfit > 0)
                     {
-                        bool delivered = freshDirs.Values.Any(d => d.TryGetValue("outfitDefault", out var v)
+                        bool delivered = freshDirs.Values.Any(d => d.TryGetValue("outfitDefault", out string? v)
                             && v.StartsWith("NPC.esp|", StringComparison.OrdinalIgnoreCase));
                         if (!delivered)
+                        {
                             iniDiffs.Add("stale-delivery tolerance: no fresh outfitDefault= directive points at the output plugin.");
+                        }
                     }
 
                     if (toleratedRace > 0 || toleratedOutfit > 0)
+                    {
                         _output.WriteLine($"NOTE: '{combo.FolderName}' reference predates the root-delivery fix; " +
                                           $"tolerated {toleratedRace} race + {toleratedOutfit} outfit directive-presence " +
                                           "diff(s) after asserting the fresh ini delivers them into the output plugin.");
+                    }
                 }
 
                 if (iniDiffs.Count > 0)
+                {
                     failures.Add($"INI:\nSkyPatcher targets compared: {ini.TargetsCompared}. Diffs={iniDiffs.Count}.\n  " +
                                  string.Join("\n  ", iniDiffs));
+                }
 
-                var refSurr = SkyPatcherIniComparer.SurrogateByTarget(refIni);
-                var freshSurr = SkyPatcherIniComparer.SurrogateByTarget(freshIni);
-                foreach (var target in expectedTargets)
+                Dictionary<FormKey, FormKey> refSurr = SkyPatcherIniComparer.SurrogateByTarget(refIni);
+                Dictionary<FormKey, FormKey> freshSurr = SkyPatcherIniComparer.SurrogateByTarget(freshIni);
+                foreach (FormKey target in expectedTargets)
                 {
-                    if (!refSurr.TryGetValue(target, out var rSur) || !freshSurr.TryGetValue(target, out var fSur)) continue;
-                    var r = reference.Npcs.FirstOrDefault(n => n.FormKey == rSur);
-                    var f = fresh.Npcs.FirstOrDefault(n => n.FormKey == fSur);
+                    if (!refSurr.TryGetValue(target, out FormKey rSur) || !freshSurr.TryGetValue(target, out FormKey fSur))
+                    {
+                        continue;
+                    }
+
+                    INpcGetter? r = reference.Npcs.FirstOrDefault(n => n.FormKey == rSur);
+                    INpcGetter? f = fresh.Npcs.FirstOrDefault(n => n.FormKey == fSur);
                     if (r == null || f == null)
                     {
                         failures.Add($"Surrogate for {target}: reference={(r == null ? "MISSING" : "ok")} fresh={(f == null ? "MISSING" : "ok")}");
                         continue;
                     }
-                    var diffs = NpcAppearanceComparer.Compare(r, refEids, f, freshEids);
-                    if (diffs.Count > 0) failures.Add($"Surrogate {target} '{r.EditorID}':\n  " + string.Join("\n  ", diffs));
+                    List<string> diffs = NpcAppearanceComparer.Compare(r, refEids, f, freshEids);
+                    if (diffs.Count > 0)
+                    {
+                        failures.Add($"Surrogate {target} '{r.EditorID}':\n  " + string.Join("\n  ", diffs));
+                    }
                 }
             }
 
@@ -333,21 +389,31 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
             if (combo.OverrideMode == NPC2.Core.Models.RecordOverrideHandlingMode.Include)
             {
                 if (!ccFresh)
+                {
                     failures.Add("ChildClothes01 (0006D92C) override MISSING from fresh Include output (the bug).");
+                }
+
                 if (stale)
+                {
                     _output.WriteLine($"NOTE: '{combo.FolderName}' reference is pre-fix/stale (ccRef={ccRef}); " +
                                       "asserting the fix writes ChildClothes01 and tolerating extra-asset deviations.");
+                }
                 else if (!ccRef)
+                {
                     failures.Add("ChildClothes01 missing from the (non-stale) reference - unexpected.");
+                }
             }
 
             if (failures.Count > 0)
+            {
                 _output.WriteLine($"[{combo.FolderName}] FAILURES:\n" + string.Join("\n", failures));
+            }
+
             failures.Should().BeEmpty($"combo '{combo.FolderName}' output should match the reference");
         }
         finally
         {
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { }
+            try { if (Directory.Exists(outDir)) { Directory.Delete(outDir, true); } } catch { }
         }
     }
 
@@ -355,34 +421,34 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
     public void SpawnBatch_SelGroup_MatchesReferencePlaceAtMeLines()
     {
         if (!_fixture.Available) { _output.WriteLine("SKIPPED: " + _fixture.SkipReason); return; }
-        var config = _fixture.Config!;
+        GoldenOutputConfig config = _fixture.Config!;
 
         // A reference sel.txt (combo 02 has one). Compare the deterministic player.placeatme block.
-        var refSel = Path.Combine(ReferenceArtifactDir(config, "NPC 02 - CreateAndPatch - Include"), "sel.txt");
+        string refSel = Path.Combine(ReferenceArtifactDir(config, "NPC 02 - CreateAndPatch - Include"), "sel.txt");
         if (!File.Exists(refSel)) { _output.WriteLine("SKIPPED: reference sel.txt missing."); return; }
 
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcGoldenSel_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcGoldenSel_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
         try
         {
-            var settings = GoldenComboSettingsBuilder.Build(config, GoldenCombos.All.First(c => c.Index == 2), outDir);
+            Settings settings = GoldenComboSettingsBuilder.Build(config, GoldenCombos.All.First(c => c.Index == 2), outDir);
             using var harness = new NpcChooserHarness(_fixture.Env!.Provider, settings);
-            var aux = Autofac.ResolutionExtensions.Resolve<Auxilliary>(harness.Container);
+            Auxilliary aux = Autofac.ResolutionExtensions.Resolve<Auxilliary>(harness.Container);
 
             // The "sel" group is all 8 targets (NpcGroupAssignments), mirroring the spawn-batch flow.
             var selNpcs = GoldenComboSettingsBuilder.Selections.Select(s => FormKey.Factory(s.Target)).ToList();
-            var content = aux.BuildSpawnBatchContent(selNpcs, settings.BatFilePreCommands, settings.BatFilePostCommands,
-                out var _, out var unresolved);
+            string content = aux.BuildSpawnBatchContent(selNpcs, settings.BatFilePreCommands, settings.BatFilePostCommands,
+                out int _, out List<FormKey>? unresolved);
             unresolved.Should().BeEmpty("all 8 vanilla NPCs resolve to FormIDs");
 
-            var freshLines = PlaceAtMeLines(content);
-            var refLines = PlaceAtMeLines(File.ReadAllText(refSel));
+            HashSet<string> freshLines = PlaceAtMeLines(content);
+            HashSet<string> refLines = PlaceAtMeLines(File.ReadAllText(refSel));
             _output.WriteLine($"placeatme lines: fresh={freshLines.Count} ref={refLines.Count}");
             freshLines.Should().BeEquivalentTo(refLines, "the spawn-batch placeatme block must match the reference group");
         }
         finally
         {
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { }
+            try { if (Directory.Exists(outDir)) { Directory.Delete(outDir, true); } } catch { }
         }
     }
 

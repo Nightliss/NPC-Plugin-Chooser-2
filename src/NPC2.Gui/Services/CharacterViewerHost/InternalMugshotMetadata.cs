@@ -1,14 +1,11 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models;
 using NPC2.Core.Services.CharacterViewerHost;
+using SkyRender;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -314,7 +311,10 @@ public static class InternalMugshotMetadata
     {
         missingMeshes = new List<string>();
         missingTextures = new List<string>();
-        if (string.IsNullOrWhiteSpace(parametersJson)) return;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return;
+        }
 
         try
         {
@@ -338,7 +338,11 @@ public static class InternalMugshotMetadata
     public static List<string> TryReadPhysicsConfigNotices(string parametersJson)
     {
         var notices = new List<string>();
-        if (string.IsNullOrWhiteSpace(parametersJson)) return notices;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return notices;
+        }
+
         try
         {
             var obj = JObject.Parse(parametersJson);
@@ -361,7 +365,11 @@ public static class InternalMugshotMetadata
     public static List<string> TryReadMissingOutfitAssets(string parametersJson)
     {
         var assets = new List<string>();
-        if (string.IsNullOrWhiteSpace(parametersJson)) return assets;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return assets;
+        }
+
         try
         {
             var obj = JObject.Parse(parametersJson);
@@ -384,7 +392,11 @@ public static class InternalMugshotMetadata
     public static List<string> TryReadDataFolderAssets(string parametersJson)
     {
         var assets = new List<string>();
-        if (string.IsNullOrWhiteSpace(parametersJson)) return assets;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return assets;
+        }
+
         try
         {
             var obj = JObject.Parse(parametersJson);
@@ -410,9 +422,17 @@ public static class InternalMugshotMetadata
     /// mugshots costs seconds each and changes nothing.</para></summary>
     public static bool RecordsMissingInstallableAssets(string? parametersJson)
     {
-        if (string.IsNullOrWhiteSpace(parametersJson)) return false;
-        TryReadMissingAssets(parametersJson, out var missingMeshes, out var missingTextures);
-        if (missingMeshes.Count > 0 || missingTextures.Count > 0) return true;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return false;
+        }
+
+        TryReadMissingAssets(parametersJson, out List<string>? missingMeshes, out List<string>? missingTextures);
+        if (missingMeshes.Count > 0 || missingTextures.Count > 0)
+        {
+            return true;
+        }
+
         return TryReadMissingOutfitAssets(parametersJson).Count > 0;
     }
 
@@ -421,13 +441,17 @@ public static class InternalMugshotMetadata
     /// detected mismatch) or on any parse error.</summary>
     public static string? TryReadFaceGenMismatch(string parametersJson)
     {
-        if (string.IsNullOrWhiteSpace(parametersJson)) return null;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return null;
+        }
+
         try
         {
             var obj = JObject.Parse(parametersJson);
-            if (obj.TryGetValue(FaceGenMismatchKey, out var token))
+            if (obj.TryGetValue(FaceGenMismatchKey, out JToken? token))
             {
-                var s = token?.Value<string>();
+                string? s = token?.Value<string>();
                 return string.IsNullOrWhiteSpace(s) ? null : s;
             }
         }
@@ -440,12 +464,15 @@ public static class InternalMugshotMetadata
 
     private static void ReadStringArray(JObject obj, string key, List<string> dest)
     {
-        if (obj.TryGetValue(key, out var token) && token is JArray arr)
+        if (obj.TryGetValue(key, out JToken? token) && token is JArray arr)
         {
-            foreach (var entry in arr)
+            foreach (JToken entry in arr)
             {
-                var s = entry?.Value<string>();
-                if (!string.IsNullOrWhiteSpace(s)) dest.Add(s);
+                string? s = entry?.Value<string>();
+                if (!string.IsNullOrWhiteSpace(s))
+                {
+                    dest.Add(s);
+                }
             }
         }
     }
@@ -455,13 +482,17 @@ public static class InternalMugshotMetadata
     /// tiles rendered before the field existed.</summary>
     public static string? TryReadEffectiveOutfit(string parametersJson)
     {
-        if (string.IsNullOrWhiteSpace(parametersJson)) return null;
+        if (string.IsNullOrWhiteSpace(parametersJson))
+        {
+            return null;
+        }
+
         try
         {
             var obj = JObject.Parse(parametersJson);
-            if (obj.TryGetValue(EffectiveOutfitKey, out var token))
+            if (obj.TryGetValue(EffectiveOutfitKey, out JToken? token))
             {
-                var s = token?.Value<string>();
+                string? s = token?.Value<string>();
                 return string.IsNullOrWhiteSpace(s) ? null : s;
             }
         }
@@ -498,7 +529,7 @@ public static class InternalMugshotMetadata
         string? effectiveOutfitIdentity = null, string? textureUploadPolicyStamp = null)
     {
         var sb = new StringBuilder();
-        var inv = CultureInfo.InvariantCulture;
+        CultureInfo inv = CultureInfo.InvariantCulture;
         // === schema v0 fields (everything from before pipeline_schema existed) ===
         sb.Append(cfg.CameraMode).Append('|');
         sb.Append(cfg.HeadTopFraction.ToString("R", inv)).Append('|');
@@ -712,7 +743,7 @@ public static class InternalMugshotMetadata
         // saved preset must not re-stale the whole library.
         if (schemaVersion >= 18)
         {
-            var layout = LightingPresets.FindLayoutOrDefault(
+            LightingLayout layout = LightingPresets.FindLayoutOrDefault(
                 cfg.LightingLayoutName ?? "", cfg.UserLightingLayouts);
             sb.Append('|').Append(layout.Ambient.ToString("R", inv));
             sb.Append(',').Append(layout.KeyAzimuth.ToString("R", inv));
@@ -725,7 +756,7 @@ public static class InternalMugshotMetadata
             sb.Append(',').Append(layout.RimElevation.ToString("R", inv));
             sb.Append(',').Append(layout.RimIntensity.ToString("R", inv));
 
-            var scheme = LightingPresets.FindColorSchemeOrDefault(
+            LightingColorScheme scheme = LightingPresets.FindColorSchemeOrDefault(
                 cfg.LightingColorSchemeName ?? "", cfg.UserLightingColorSchemes);
             sb.Append('|').Append(scheme.KeyR.ToString("R", inv));
             sb.Append(',').Append(scheme.KeyG.ToString("R", inv));
@@ -747,9 +778,13 @@ public static class InternalMugshotMetadata
             sb.Append('|').Append(textureUploadPolicyStamp ?? TextureUploadPolicy.StampValue);
         }
 
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
+        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
         var hex = new StringBuilder(bytes.Length * 2);
-        foreach (var b in bytes) hex.Append(b.ToString("x2"));
+        foreach (byte b in bytes)
+        {
+            hex.Append(b.ToString("x2"));
+        }
+
         return hex.ToString();
     }
 }

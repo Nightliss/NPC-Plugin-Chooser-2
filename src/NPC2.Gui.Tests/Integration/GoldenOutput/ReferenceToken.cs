@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using System.Text.Json;
 using Mutagen.Bethesda.Plugins;
 
@@ -15,17 +14,23 @@ internal static class ReferenceToken
     /// <summary>The target NPC FormKeys recorded in the reference token's ProcessedNpcs map.</summary>
     public static IReadOnlySet<FormKey> ProcessedTargets(string comboDir)
     {
-        var path = Path.Combine(comboDir, "NPC_Token.json");
+        string path = Path.Combine(comboDir, "NPC_Token.json");
         var set = new HashSet<FormKey>();
-        if (!File.Exists(path)) return set;
+        if (!File.Exists(path))
+        {
+            return set;
+        }
 
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
-        if (doc.RootElement.TryGetProperty("ProcessedNpcs", out var processed)
+        if (doc.RootElement.TryGetProperty("ProcessedNpcs", out JsonElement processed)
             && processed.ValueKind == JsonValueKind.Object)
         {
-            foreach (var prop in processed.EnumerateObject())
+            foreach (JsonProperty prop in processed.EnumerateObject())
             {
-                if (TryParseFormKey(prop.Name, out var fk)) set.Add(fk);
+                if (TryParseFormKey(prop.Name, out FormKey fk))
+                {
+                    set.Add(fk);
+                }
             }
         }
         return set;

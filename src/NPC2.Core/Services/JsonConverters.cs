@@ -1,16 +1,13 @@
-﻿using Newtonsoft.Json.Converters;
-
-namespace NPC2.Core.Services;
-
-using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda.Plugins;
-using Models;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
-using System.Collections.Generic;
+using NPC2.Core.Models;
+
+namespace NPC2.Core.Services;
 
 public class FormKeyTypeConverter : TypeConverter
 {
@@ -41,7 +38,7 @@ public class FormKeyTypeConverter : TypeConverter
             }
 
             // Use a regex that expects the surrounding brackets.
-            var match = Regex.Match(s, @"^\[(?<key>[0-9A-Fa-f]{6}):(?<filename>.+)\.(?<ext>esp|esm|esl)\]$",
+            Match match = Regex.Match(s, @"^\[(?<key>[0-9A-Fa-f]{6}):(?<filename>.+)\.(?<ext>esp|esm|esl)\]$",
                                     RegexOptions.IgnoreCase | RegexOptions.Compiled);
             if (!match.Success)
             {
@@ -73,11 +70,11 @@ public class ModSettingConverter : JsonConverter
     public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
     {
         // Load the JSON for the ModSetting into a temporary object
-        JObject jo = JObject.Load(reader);
+        var jo = JObject.Load(reader);
 
         // Create the final ModSetting object that we will populate
-        ModSetting modSetting = new ModSetting();
-        
+        var modSetting = new ModSetting();
+
         // Use the default serializer to populate all matching properties automatically
         serializer.Populate(jo.CreateReader(), modSetting);
 
@@ -94,7 +91,7 @@ public class ModSettingConverter : JsonConverter
                 modSetting.MugShotFolderPaths = new List<string> { oldPath };
             }
         }
-        
+
         // Migrate MergeInLabelColor to HasAlteredMergeLogic
         // If the old color property exists and is not null, it implies the logic was altered.
         if (jo.TryGetValue("MergeInLabelColor", StringComparison.OrdinalIgnoreCase, out JToken mergeColorToken) && mergeColorToken.Type != JTokenType.Null)
@@ -107,7 +104,7 @@ public class ModSettingConverter : JsonConverter
         {
             modSetting.HasAlteredHandleInjectedRecordsLogic = true;
         }
-        
+
         return modSetting;
     }
 
@@ -131,7 +128,7 @@ public class ColorJsonConverter : JsonConverter<RgbaColor>
 
     public override RgbaColor ReadJson(JsonReader reader, Type objectType, RgbaColor existingValue, bool hasExistingValue, JsonSerializer serializer)
     {
-        var colorString = (string)reader.Value;
+        string? colorString = (string)reader.Value;
         return RgbaColor.Parse(colorString);
     }
 }
@@ -146,14 +143,14 @@ public class PortraitCameraModeConverter : StringEnumConverter
         if (reader.TokenType == JsonToken.String)
         {
             string? enumText = reader.Value?.ToString();
-            
+
             // Handle the migration from old enum name to new
             if (enumText == "Relative")
             {
                 return PortraitCameraMode.Portrait;
             }
         }
-        
+
         // For all other cases, use the default StringEnumConverter behavior
         return base.ReadJson(reader, objectType, existingValue, serializer);
     }

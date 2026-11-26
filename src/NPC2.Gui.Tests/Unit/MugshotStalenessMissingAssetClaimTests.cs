@@ -1,10 +1,9 @@
-using System.Collections.Generic;
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Models;
 using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -28,7 +27,7 @@ public class MugshotStalenessMissingAssetClaimTests
     private static void WriteOnePixelPng(string path)
     {
         var imgInfo = new Hjg.Pngcs.ImageInfo(1, 1, 8, true);
-        using var fs = File.Create(path);
+        using FileStream fs = File.Create(path);
         var writer = new Hjg.Pngcs.PngWriter(fs, imgInfo);
         writer.WriteRow(new Hjg.Pngcs.ImageLine(imgInfo), 0);
         writer.End();
@@ -78,7 +77,7 @@ public class MugshotStalenessMissingAssetClaimTests
     public void MissingAssetStamp_GradesStaleOncePerSession()
     {
         using var tmp = new TempDir();
-        var checker = MakeChecker(out var settings);
+        MugshotStalenessChecker checker = MakeChecker(out Settings? settings);
         string stamped = WriteStampedPng(tmp, settings, "stamped.png",
             missingTextures: new[] { @"textures\gone.dds" });
         string clean = WriteStampedPng(tmp, settings, "clean.png");
@@ -95,7 +94,7 @@ public class MugshotStalenessMissingAssetClaimTests
     public void ClaimIsSharedAcrossNpcAndOutfitStamps_AndResetRearms()
     {
         using var tmp = new TempDir();
-        var checker = MakeChecker(out var settings);
+        MugshotStalenessChecker checker = MakeChecker(out Settings? settings);
         string both = WriteStampedPng(tmp, settings, "both.png",
             missingTextures: new[] { @"textures\gone.dds" },
             missingOutfitAssets: new[] { @"Outfit texture not found: textures\outfit.dds" });

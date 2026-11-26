@@ -53,9 +53,9 @@ public class ModSettingDisposalTests
     /// </summary>
     private static ModSettingViewModel AddProbeEntry(FrontendVmHarness harness, string displayName)
     {
-        var modsVm = harness.ModsVm;
-        var factory = harness.Container.Resolve<ModSettingViewModel.FromModelFactory>();
-        var vm = factory(new ModSetting { DisplayName = displayName }, modsVm);
+        ModsViewModel modsVm = harness.ModsVm;
+        ModSettingViewModel.FromModelFactory factory = harness.Container.Resolve<ModSettingViewModel.FromModelFactory>();
+        ModSettingViewModel vm = factory(new ModSetting { DisplayName = displayName }, modsVm);
 
         Reflect.GetField<List<ModSettingViewModel>>(modsVm, "_allModSettingsInternal").Add(vm);
         return vm;
@@ -82,8 +82,8 @@ public class ModSettingDisposalTests
             FrontendVmHarness.InstallStaMainThreadScheduler();
             using var harness = new FrontendVmHarness(NpcChooserTestEnvironment.Invalid(), BuildSettings());
 
-            var modsVm = harness.ModsVm;
-            var vm = AddProbeEntry(harness, "Disposal Probe");
+            ModsViewModel modsVm = harness.ModsVm;
+            ModSettingViewModel vm = AddProbeEntry(harness, "Disposal Probe");
 
             IsDisposed(vm).Should().BeFalse("an entry still in the list must not be disposed");
 
@@ -116,8 +116,8 @@ public class ModSettingDisposalTests
             FrontendVmHarness.InstallStaMainThreadScheduler();
             using var harness = new FrontendVmHarness(NpcChooserTestEnvironment.Invalid(), BuildSettings());
 
-            var modsVm = harness.ModsVm;
-            var vm = AddProbeEntry(harness, "Re-add Probe");
+            ModsViewModel modsVm = harness.ModsVm;
+            ModSettingViewModel vm = AddProbeEntry(harness, "Re-add Probe");
 
             modsVm.RemoveModSetting(vm).Should().BeTrue();
 

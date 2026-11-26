@@ -1,7 +1,9 @@
-﻿namespace NPC2.Core.Services;
 
 using System.Text;
+using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Exceptions;
+
+namespace NPC2.Core.Services;
 
 public class ExceptionLogger
 {
@@ -17,7 +19,7 @@ public class ExceptionLogger
         // ReactiveUI's wrapper adds no application-specific information.
         if (e is not ReactiveUI.UnhandledErrorException || e.InnerException is null)
         {
-            var branchLabel = string.IsNullOrEmpty(branch) ? "" : $" (branch {branch})";
+            string branchLabel = string.IsNullOrEmpty(branch) ? "" : $" (branch {branch})";
             error.AppendLine().AppendLine($"======= Layer {layer}{branchLabel}:")
                 .AppendLine($"{e.GetType().FullName}: {e.Message}");
 
@@ -25,13 +27,24 @@ public class ExceptionLogger
             if (e is RecordException recordException)
             {
                 if (recordException.ModKey is { } modKey)
+                {
                     error.AppendLine($"Plugin: {modKey.FileName}");
+                }
+
                 if (recordException.FormKey is { } formKey)
+                {
                     error.AppendLine($"Record: {formKey}");
+                }
+
                 if (recordException.RecordType is { } recordType)
+                {
                     error.AppendLine($"Record type: {recordType.FullName}");
+                }
+
                 if (!string.IsNullOrWhiteSpace(recordException.EditorID))
+                {
                     error.AppendLine($"Editor ID: {recordException.EditorID}");
+                }
             }
 
             if (e is ModGroupsMalformedException { ModPath: { } modPath })
@@ -44,8 +57,10 @@ public class ExceptionLogger
             {
                 error.AppendLine($"Plugin: {tooManyMastersException.CurrentMod.FileName}")
                     .AppendLine("Current Masters:");
-                foreach (var master in tooManyMastersException.Masters)
+                foreach (ModKey master in tooManyMastersException.Masters)
+                {
                     error.AppendLine(master.FileName.ToString());
+                }
             }
 
             error.AppendLine(e.StackTrace).AppendLine();
@@ -55,9 +70,9 @@ public class ExceptionLogger
         {
             // InnerException exposes only the first failure. Walk every branch without
             // flattening away the wrappers that carry plugin context.
-            for (var i = 0; i < aggregateException.InnerExceptions.Count; i++)
+            for (int i = 0; i < aggregateException.InnerExceptions.Count; i++)
             {
-                var childBranch = string.IsNullOrEmpty(branch) ? $"{i + 1}" : $"{branch}.{i + 1}";
+                string childBranch = string.IsNullOrEmpty(branch) ? $"{i + 1}" : $"{branch}.{i + 1}";
                 AppendException(aggregateException.InnerExceptions[i], error, layer + 1, childBranch);
             }
         }

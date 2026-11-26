@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Xunit.Abstractions;
 
@@ -35,12 +36,20 @@ internal static class OutputLinkSweep
         allowed.Add(outMod.ModKey);
 
         var dangling = new List<string>();
-        foreach (var rec in outMod.EnumerateMajorRecords())
+        foreach (IMajorRecordGetter rec in outMod.EnumerateMajorRecords())
         {
-            foreach (var link in rec.EnumerateFormLinks())
+            foreach (IFormLinkGetter link in rec.EnumerateFormLinks())
             {
-                if (link.FormKey.IsNull) continue;
-                if (allowed.Contains(link.FormKey.ModKey)) continue;
+                if (link.FormKey.IsNull)
+                {
+                    continue;
+                }
+
+                if (allowed.Contains(link.FormKey.ModKey))
+                {
+                    continue;
+                }
+
                 dangling.Add(
                     $"{rec.Registration.Name} {rec.FormKey} '{rec.EditorID ?? "(no EditorID)"}' " +
                     $"-> {link.FormKey}");
@@ -50,7 +59,10 @@ internal static class OutputLinkSweep
         if (dangling.Count > 0)
         {
             output.WriteLine("--- DANGLING OUTPUT LINKS ---");
-            foreach (var d in dangling) output.WriteLine("  " + d);
+            foreach (string d in dangling)
+            {
+                output.WriteLine("  " + d);
+            }
         }
 
         dangling.Should().BeEmpty(
@@ -67,7 +79,7 @@ internal static class OutputLinkSweep
     public static void DumpRecords(ISkyrimModGetter outMod, ITestOutputHelper output, string label)
     {
         output.WriteLine($"--- OUTPUT RECORDS ({label}) ---");
-        foreach (var rec in outMod.EnumerateMajorRecords())
+        foreach (IMajorRecordGetter rec in outMod.EnumerateMajorRecords())
         {
             output.WriteLine($"  {rec.Registration.Name} {rec.FormKey} '{rec.EditorID ?? "(no EditorID)"}'");
         }

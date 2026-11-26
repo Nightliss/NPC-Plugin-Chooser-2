@@ -1,11 +1,7 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -114,7 +110,7 @@ public class ModIssuesCacheTests
         Assert.False(ModIssuesCache.IsEntryValid(MakeResult(), null, MakeTrees()));
 
         // Entry had no snapshot but one exists now.
-        var noSnapshotEntry = MakeResult();
+        ModIssueScanResult noSnapshotEntry = MakeResult();
         noSnapshotEntry.Snapshot = null;
         Assert.False(ModIssuesCache.IsEntryValid(noSnapshotEntry, MakeSnapshot(), MakeTrees()));
     }
@@ -123,7 +119,7 @@ public class ModIssuesCacheTests
     public async Task RoundTrip_PreservesEntriesAndValidity()
     {
         using var tempDir = new TempDir("ModIssuesCache");
-        var path = tempDir.Combine("ModIssuesCache.json");
+        string path = tempDir.Combine("ModIssuesCache.json");
 
         var cache = new ModIssuesCache(path);
         cache.Load();
@@ -133,9 +129,9 @@ public class ModIssuesCacheTests
         var reloaded = new ModIssuesCache(path);
         reloaded.Load();
 
-        Assert.True(reloaded.TryGetValid("My Mod", MakeSnapshot(), MakeTrees(), out var entry));
+        Assert.True(reloaded.TryGetValid("My Mod", MakeSnapshot(), MakeTrees(), out ModIssueScanResult? entry));
         Assert.Single(entry.Issues);
-        var issue = entry.Issues[0];
+        ModIssue issue = entry.Issues[0];
         Assert.Equal(ModIssueType.MissingNifTexture, issue.Type);
         Assert.Equal(FormKey.Factory("000ABC:Test.esp"), issue.NpcFormKey);
         Assert.Equal(@"textures\actors\character\missing.dds", issue.AffectedPath);
@@ -147,7 +143,7 @@ public class ModIssuesCacheTests
     public async Task VersionMismatch_DropsCacheOnLoad()
     {
         using var tempDir = new TempDir("ModIssuesCacheVer");
-        var path = tempDir.Combine("ModIssuesCache.json");
+        string path = tempDir.Combine("ModIssuesCache.json");
 
         var cache = new ModIssuesCache(path);
         cache.Load();
@@ -155,7 +151,7 @@ public class ModIssuesCacheTests
         await cache.SaveAsync();
 
         // Simulate a rule change: bump the version number inside the file.
-        var text = File.ReadAllText(path);
+        string text = File.ReadAllText(path);
         text = text.Replace($"\"Version\": {ModIssuesCacheFile.CurrentVersion}",
             $"\"Version\": {ModIssuesCacheFile.CurrentVersion + 1000}");
         File.WriteAllText(path, text);
@@ -176,7 +172,7 @@ public class ModIssuesCacheTests
 
         cache.Prune(new[] { "Alive Mod" });
 
-        var raw = cache.GetAllRaw();
+        IReadOnlyDictionary<string, ModIssueScanResult> raw = cache.GetAllRaw();
         Assert.True(raw.ContainsKey("Alive Mod"));
         Assert.False(raw.ContainsKey("Dead Mod"));
     }
@@ -195,7 +191,7 @@ public class ModIssuesCacheTests
     public void CorruptFile_YieldsEmptyCache()
     {
         using var tempDir = new TempDir("ModIssuesCacheCorrupt");
-        var path = tempDir.WriteText("ModIssuesCache.json", "{ not valid json !!");
+        string path = tempDir.WriteText("ModIssuesCache.json", "{ not valid json !!");
         var cache = new ModIssuesCache(path);
         cache.Load();
         Assert.Empty(cache.GetAllRaw());
@@ -205,24 +201,24 @@ public class ModIssuesCacheTests
     public void BuildLooseAssetTrees_AggregatesMeshesAndTextures()
     {
         using var tempDir = new TempDir("ModIssuesTrees");
-        var modFolder = tempDir.Dir("MyMod");
+        string modFolder = tempDir.Dir("MyMod");
         tempDir.WriteText(@"MyMod\meshes\armor\a.nif", "aaaa");
         tempDir.WriteText(@"MyMod\meshes\armor\b.nif", "bb");
         tempDir.WriteText(@"MyMod\textures\armor\a.dds", "cccccc");
         tempDir.WriteText(@"MyMod\scripts\ignored.pex", "x"); // outside meshes/textures
 
-        var trees = ModIssuesCache.BuildLooseAssetTrees(new[] { modFolder });
+        List<LooseAssetTreeSnapshot> trees = ModIssuesCache.BuildLooseAssetTrees(new[] { modFolder });
 
         Assert.Equal(2, trees.Count);
-        var meshes = trees.Single(t => t.Root.EndsWith("meshes", StringComparison.OrdinalIgnoreCase));
+        LooseAssetTreeSnapshot meshes = trees.Single(t => t.Root.EndsWith("meshes", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(2, meshes.FileCount);
         Assert.Equal(6, meshes.TotalBytes);
-        var textures = trees.Single(t => t.Root.EndsWith("textures", StringComparison.OrdinalIgnoreCase));
+        LooseAssetTreeSnapshot textures = trees.Single(t => t.Root.EndsWith("textures", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(1, textures.FileCount);
 
         // Editing a file changes the aggregates (invalidation signal).
         tempDir.WriteText(@"MyMod\meshes\armor\a.nif", "aaaaaaaa");
-        var treesAfter = ModIssuesCache.BuildLooseAssetTrees(new[] { modFolder });
+        List<LooseAssetTreeSnapshot> treesAfter = ModIssuesCache.BuildLooseAssetTrees(new[] { modFolder });
         Assert.False(treesAfter.Single(t => t.Root.EndsWith("meshes", StringComparison.OrdinalIgnoreCase))
             .Equals(meshes));
     }
@@ -230,7 +226,7 @@ public class ModIssuesCacheTests
     [Fact]
     public void BuildLooseAssetTrees_MissingFolder_YieldsNoEntries()
     {
-        var trees = ModIssuesCache.BuildLooseAssetTrees(new[] { @"C:\Definitely\Not\A\Real\Folder\XYZ" });
+        List<LooseAssetTreeSnapshot> trees = ModIssuesCache.BuildLooseAssetTrees(new[] { @"C:\Definitely\Not\A\Real\Folder\XYZ" });
         Assert.Empty(trees);
     }
 }

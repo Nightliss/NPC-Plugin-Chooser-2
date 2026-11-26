@@ -1,4 +1,3 @@
-using System;
 using System.Reflection;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
@@ -32,7 +31,7 @@ public class EnvironmentProbeTests
     public void BuildFailure_QuotedNameWithSpaces_IsKeptWhole()
     {
         var ex = new InvalidOperationException("Failed to parse 'Unofficial Skyrim Special Edition Patch.esp'");
-        var text = EnvironmentProbe.DescribeBuildFailure(ex);
+        string text = EnvironmentProbe.DescribeBuildFailure(ex);
         text.Should().Contain("because of Unofficial Skyrim Special Edition Patch.esp.");
         text.Should().NotContain("because of Failed");
     }
@@ -47,7 +46,7 @@ public class EnvironmentProbeTests
             "Malformed groups", new ArgumentException("Read in data that was not a GRUP"));
         var ex = new AggregateException(RecordException.Enrich(new TargetInvocationException(malformed), plugin));
 
-        var text = EnvironmentProbe.DescribeBuildFailure(ex);
+        string text = EnvironmentProbe.DescribeBuildFailure(ex);
         text.Should().Contain("because of Hand Ported Overlay.esp.");
         text.Should().Contain("LE (Oldrim)").And.Contain("verify your game files");
     }

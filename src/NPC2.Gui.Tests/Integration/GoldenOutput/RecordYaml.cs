@@ -4,7 +4,6 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
-using Mutagen.Bethesda.Serialization.Streams;
 using Mutagen.Bethesda.Serialization.Yaml;
 using Mutagen.Bethesda.Skyrim;
 using YamlDotNet.RepresentationModel;
@@ -30,7 +29,7 @@ internal static class RecordYaml
         var temp = new SkyrimMod(ModKey.FromName("oracle", ModType.Plugin), SkyrimRelease.SkyrimSE);
         ctx.GetOrAddAsOverride(temp);
 
-        var path = Path.Combine(Path.GetTempPath(), "recyaml_" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(Path.GetTempPath(), "recyaml_" + Guid.NewGuid().ToString("N"));
         string text;
         try
         {
@@ -39,7 +38,17 @@ internal static class RecordYaml
         }
         finally
         {
-            try { if (File.Exists(path)) File.Delete(path); else if (Directory.Exists(path)) Directory.Delete(path, true); }
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+                else if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+            }
             catch { /* best effort */ }
         }
 
@@ -62,14 +71,21 @@ internal static class RecordYaml
                 flat[path] = Normalize(scalar.Value, resolver);
                 break;
             case YamlMappingNode map:
-                foreach (var (k, v) in map.Children)
+                foreach ((YamlNode? k, YamlNode? v) in map.Children)
                 {
-                    var key = ((YamlScalarNode)k).Value ?? "";
+                    string key = ((YamlScalarNode)k).Value ?? "";
                     // Drop the serializing-mod header noise (identical across every record we serialize).
-                    if (topLevel && key is "ModKey" or "GameRelease" or "ModHeader") continue;
+                    if (topLevel && key is "ModKey" or "GameRelease" or "ModHeader")
+                    {
+                        continue;
+                    }
                     // An unset nullable serializes as explicit "Null" after the patcher's deep-copy round-trip
                     // but is omitted when reading the source directly; both mean "no value", so drop it.
-                    if (IsNull(v)) continue;
+                    if (IsNull(v))
+                    {
+                        continue;
+                    }
+
                     Flatten(v, path.Length == 0 ? key : path + "." + key, flat, resolver);
                 }
                 break;
@@ -81,7 +97,10 @@ internal static class RecordYaml
                     .OrderBy(c => Canonical(c, resolver), StringComparer.Ordinal)
                     .ToList();
                 for (int i = 0; i < ordered.Count; i++)
+                {
                     Flatten(ordered[i], $"{path}[{i}]", flat, resolver);
+                }
+
                 break;
         }
     }
@@ -111,13 +130,16 @@ internal static class RecordYaml
 
     private static string Normalize(string? value, Func<FormKey, string?> resolver)
     {
-        if (string.IsNullOrEmpty(value)) return value ?? "";
+        if (string.IsNullOrEmpty(value))
+        {
+            return value ?? "";
+        }
         // Fixed-size string fields keep trailing null padding in the source plugin that the patcher's
         // deep-copy round-trip trims (e.g. a Race movement-type code "WALK\0"); same value either way.
         value = value.TrimEnd('\0');
-        if (FormKeyPattern.IsMatch(value) && FormKey.TryFactory(value, out var fk))
+        if (FormKeyPattern.IsMatch(value) && FormKey.TryFactory(value, out FormKey fk))
         {
-            var eid = resolver(fk);
+            string? eid = resolver(fk);
             return string.IsNullOrEmpty(eid) ? "fk:" + value : "eid:" + eid;
         }
         return value;

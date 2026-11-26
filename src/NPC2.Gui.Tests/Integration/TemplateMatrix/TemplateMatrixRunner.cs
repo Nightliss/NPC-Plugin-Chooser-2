@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 
 namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
@@ -111,7 +111,7 @@ internal static class TemplateMatrixRunner
     {
         Directory.CreateDirectory(outputDirectory);
 
-        var settings = TemplateMatrixSettingsBuilder.Build(fixture, cell, outputDirectory, perModTemplateOverride);
+        Settings settings = TemplateMatrixSettingsBuilder.Build(fixture, cell, outputDirectory, perModTemplateOverride);
 
         // Process-global; reset per run or decisions from the previous cell leak into this one.
         FaceGenLadderDiag.Reset();
@@ -132,37 +132,43 @@ internal static class TemplateMatrixRunner
             .GroupBy(d => d.Inputs.TargetFormKey)
             .ToDictionary(g => g.Key, g => g.First());
 
-        var processed = ReferenceToken.ProcessedTargets(outputDirectory);
+        IReadOnlySet<FormKey> processed = ReferenceToken.ProcessedTargets(outputDirectory);
         var screened = run.PatchedTargets.ToHashSet();
-        var faceGen = EnumerateFaceGen(outputDirectory);
+        Dictionary<string, string> faceGen = EnumerateFaceGen(outputDirectory);
 
-        var outputPluginPath = Path.Combine(outputDirectory, "NPC.esp");
+        string outputPluginPath = Path.Combine(outputDirectory, "NPC.esp");
         Dictionary<FormKey, FormKey> surrogateByTarget = new();
         if (cell.UseSkyPatcher)
         {
-            var iniPath = Path.Combine(outputDirectory, SkyPatcherIniComparer.DefaultIniRelativePath);
-            if (File.Exists(iniPath)) surrogateByTarget = SkyPatcherIniComparer.SurrogateByTarget(iniPath);
+            string iniPath = Path.Combine(outputDirectory, SkyPatcherIniComparer.DefaultIniRelativePath);
+            if (File.Exists(iniPath))
+            {
+                surrogateByTarget = SkyPatcherIniComparer.SurrogateByTarget(iniPath);
+            }
         }
 
         var byRole = new Dictionary<string, SpecimenObservation>(StringComparer.Ordinal);
         var outputNpcEditorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // The overlay holds a memory map for the duration of this block only.
-        using (var outHandle = File.Exists(outputPluginPath)
+        using (ISkyrimModDisposableGetter? outHandle = File.Exists(outputPluginPath)
                    ? SkyrimMod.CreateFromBinaryOverlay(outputPluginPath, SkyrimRelease.SkyrimSE)
                    : null)
         {
             ISkyrimModGetter? outMod = outHandle;
-            var npcsByFormKey = outMod?.Npcs.ToDictionary(n => n.FormKey) ?? new Dictionary<FormKey, INpcGetter>();
+            Dictionary<FormKey, INpcGetter> npcsByFormKey = outMod?.Npcs.ToDictionary(n => n.FormKey) ?? new Dictionary<FormKey, INpcGetter>();
 
-            foreach (var npc in npcsByFormKey.Values)
+            foreach (INpcGetter? npc in npcsByFormKey.Values)
             {
-                if (!string.IsNullOrEmpty(npc.EditorID)) outputNpcEditorIds.Add(npc.EditorID!);
+                if (!string.IsNullOrEmpty(npc.EditorID))
+                {
+                    outputNpcEditorIds.Add(npc.EditorID!);
+                }
             }
 
-            foreach (var role in TemplateMatrixSettingsBuilder.SpecimenRoles)
+            foreach (string role in TemplateMatrixSettingsBuilder.SpecimenRoles)
             {
-                var target = fixture.Npc(role);
+                FormKey target = fixture.Npc(role);
                 var obs = new SpecimenObservation
                 {
                     Role = role,
@@ -176,7 +182,7 @@ internal static class TemplateMatrixRunner
                     InvalidReason = FindInvalidReason(run.InvalidSelections, target, fixture.EditorId(role), role),
                 };
 
-                ladderByTarget.TryGetValue(target, out var decision);
+                ladderByTarget.TryGetValue(target, out FaceGenLadderDecision? decision);
                 obs.Ladder = decision;
 
                 // Which output record represents this specimen, and which FaceGen path the engine reads.
@@ -184,7 +190,7 @@ internal static class TemplateMatrixRunner
                 if (cell.UseSkyPatcher)
                 {
                     obs.HasIniLine = surrogateByTarget.ContainsKey(target);
-                    if (surrogateByTarget.TryGetValue(target, out var surrogate))
+                    if (surrogateByTarget.TryGetValue(target, out FormKey surrogate))
                     {
                         obs.SurrogateFormKey = surrogate;
                         recordKey = surrogate;
@@ -199,7 +205,7 @@ internal static class TemplateMatrixRunner
                     recordKey = target;
                 }
 
-                if (!recordKey.IsNull && npcsByFormKey.TryGetValue(recordKey, out var rec))
+                if (!recordKey.IsNull && npcsByFormKey.TryGetValue(recordKey, out INpcGetter? rec))
                 {
                     Populate(obs, rec, provider.LinkCache!);
                 }
@@ -207,21 +213,21 @@ internal static class TemplateMatrixRunner
                 // FaceGen destinations.
                 if (!recordKey.IsNull)
                 {
-                    var (meshRel, _) = Auxilliary.GetFaceGenSubPathStrings(recordKey, regularized: true);
+                    (string? meshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(recordKey, regularized: true);
                     obs.OwnFaceGenRelPath = meshRel;
-                    if (faceGen.TryGetValue(Normalize(meshRel), out var hash))
+                    if (faceGen.TryGetValue(Normalize(meshRel), out string? hash))
                     {
                         obs.OwnFaceGenHash = hash;
                         obs.OwnFaceGenSource = IdentifySource(fixture, outputDirectory, Normalize(meshRel));
                     }
                 }
 
-                var subject = decision?.Inputs.SubjectFormKey;
+                FormKey? subject = decision?.Inputs.SubjectFormKey;
                 if (subject.HasValue && !subject.Value.IsNull && subject.Value != recordKey)
                 {
-                    var (subjMesh, _) = Auxilliary.GetFaceGenSubPathStrings(subject.Value, regularized: true);
+                    (string? subjMesh, string _) = Auxilliary.GetFaceGenSubPathStrings(subject.Value, regularized: true);
                     obs.SubjectFaceGenRelPath = subjMesh;
-                    if (faceGen.TryGetValue(Normalize(subjMesh), out var hash))
+                    if (faceGen.TryGetValue(Normalize(subjMesh), out string? hash))
                     {
                         obs.SubjectFaceGenHash = hash;
                         obs.SubjectFaceGenSource = IdentifySource(fixture, outputDirectory, Normalize(subjMesh));
@@ -277,8 +283,12 @@ internal static class TemplateMatrixRunner
 
     private static string Describe(FormKey formKey, ILinkCache linkCache)
     {
-        if (formKey.IsNull) return "(null)";
-        if (linkCache.TryResolve<ISkyrimMajorRecordGetter>(formKey, out var rec) && !string.IsNullOrEmpty(rec.EditorID))
+        if (formKey.IsNull)
+        {
+            return "(null)";
+        }
+
+        if (linkCache.TryResolve<ISkyrimMajorRecordGetter>(formKey, out ISkyrimMajorRecordGetter? rec) && !string.IsNullOrEmpty(rec.EditorID))
         {
             return rec.EditorID!;
         }
@@ -289,14 +299,22 @@ internal static class TemplateMatrixRunner
     private static Dictionary<string, string> EnumerateFaceGen(string outputDirectory)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var root in new[] { "meshes", "textures" })
+        foreach (string? root in new[] { "meshes", "textures" })
         {
-            var dir = Path.Combine(outputDirectory, root);
-            if (!Directory.Exists(dir)) continue;
-            foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            string dir = Path.Combine(outputDirectory, root);
+            if (!Directory.Exists(dir))
             {
-                var rel = Normalize(Path.GetRelativePath(outputDirectory, file));
-                if (!rel.Contains(@"facegendata\", StringComparison.OrdinalIgnoreCase)) continue;
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                string rel = Normalize(Path.GetRelativePath(outputDirectory, file));
+                if (!rel.Contains(@"facegendata\", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 map[rel] = ShortHash(file);
             }
         }
@@ -306,16 +324,20 @@ internal static class TemplateMatrixRunner
     /// <summary>Names the fixture mod whose placeholder bytes are sitting at a path, when they match one.</summary>
     private static string? IdentifySource(TemplateFixture fixture, string outputDirectory, string relPath)
     {
-        var full = Path.Combine(outputDirectory, relPath);
-        if (!File.Exists(full)) return null;
+        string full = Path.Combine(outputDirectory, relPath);
+        if (!File.Exists(full))
+        {
+            return null;
+        }
+
         string content;
         try { content = File.ReadAllText(full); } catch { return null; }
 
-        foreach (var mod in fixture.Mods)
+        foreach (TemplateFixtureMod mod in fixture.Mods)
         {
-            foreach (var role in TemplateFixtureBuilder.FaceGenSubjectsByMod[mod.DisplayName])
+            foreach (string role in TemplateFixtureBuilder.FaceGenSubjectsByMod[mod.DisplayName])
             {
-                foreach (var half in new[] { "nif", "dds" })
+                foreach (string? half in new[] { "nif", "dds" })
                 {
                     if (content == TemplateFixtureBuilder.FaceGenContent(mod.DisplayName, role, half))
                     {
@@ -330,7 +352,7 @@ internal static class TemplateMatrixRunner
     public static string ShortHash(string path)
     {
         using var sha = SHA256.Create();
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         return Convert.ToHexString(sha.ComputeHash(stream)).Substring(0, 12).ToLowerInvariant();
     }
 

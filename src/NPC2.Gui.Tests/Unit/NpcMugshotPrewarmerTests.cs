@@ -1,6 +1,6 @@
 using FluentAssertions;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;

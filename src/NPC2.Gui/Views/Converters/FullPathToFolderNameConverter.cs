@@ -1,26 +1,24 @@
-﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Windows.Data;
 
-namespace NPC2.Gui.Views
-{
-    public class FullPathToFolderNameConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            if (value is string path && !string.IsNullOrEmpty(path))
-            {
-                // This correctly returns the last folder/file name from a path.
-                return Path.GetFileName(path);
-            }
-            return value;
-        }
+namespace NPC2.Gui.Views;
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+public class FullPathToFolderNameConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is string path && !string.IsNullOrEmpty(path))
         {
-            // This method is not needed for this functionality.
-            throw new NotImplementedException();
+            // This correctly returns the last folder/file name from a path.
+            return Path.GetFileName(path);
         }
+        return value;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        // This method is not needed for this functionality.
+        throw new NotImplementedException();
     }
 }

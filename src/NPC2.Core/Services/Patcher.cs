@@ -1,19 +1,16 @@
-﻿using System.Diagnostics;
-using System.IO;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Allocators;
 using Mutagen.Bethesda.Plugins.Analysis;
 using Mutagen.Bethesda.Plugins.Assets;
-using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Plugins.Utility;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Core.Models;
+using NPC2.Core.Services.OutfitDistribution;
 
 namespace NPC2.Core.Services;
 
@@ -116,13 +113,13 @@ public class Patcher : OptionalUIModule
     // exactly as it did before the per-plugin merge existed.
     private Dictionary<ModKey, List<string>> _ownerFolderPathsByPlugin = new();
 
-    private Dictionary<string, IKeywordGetter> _generatedKeywords = new();
+    private readonly Dictionary<string, IKeywordGetter> _generatedKeywords = new();
 
-    private bool _clearOutputDirectoryOnRun = true;
+    private readonly bool _clearOutputDirectoryOnRun = true;
 
     // Accumulated token data across all patching cycles for unified JSON output
-    private Dictionary<FormKey, NpcAppearanceData> _accumulatedTokenData = new();
-    private List<ModKey> _generatedOutputPlugins = new();
+    private readonly Dictionary<FormKey, NpcAppearanceData> _accumulatedTokenData = new();
+    private readonly List<ModKey> _generatedOutputPlugins = new();
 
     // NPCs that had a selection this run did NOT patch, mapped to the reason: rejected by
     // pre-run screening (handed over by RunViewModel) or aborted by the FaceGen ladder. Written to
@@ -193,9 +190,9 @@ public class Patcher : OptionalUIModule
         await _bsaHandler.PopulateBsaContentPathsAsync(_settings.ModSettings,
             _environmentStateProvider.SkyrimVersion.ToGameRelease());
         AppendLog("Finished Pre-Indexing BSA file paths.", false, true);
-        
+
         _generatedKeywords.Clear();
-        
+
         // Clear accumulated token data at the start of a new patching session
         _accumulatedTokenData.Clear();
         _generatedOutputPlugins.Clear();
@@ -211,7 +208,7 @@ public class Patcher : OptionalUIModule
     /// </summary>
     public void RecordScreenedOutNpcs(IReadOnlyDictionary<FormKey, string> rejections)
     {
-        foreach (var (npcFormKey, reason) in rejections)
+        foreach ((FormKey npcFormKey, string? reason) in rejections)
         {
             _skippedTokenData[npcFormKey] = "Skipped before patching: " + reason;
         }
@@ -220,9 +217,9 @@ public class Patcher : OptionalUIModule
     private void RegisterRecordOwnership(FormKey npcFormKey, IMajorRecordGetter record,
         HashSet<FormKey> npcContributions)
     {
-        var formKey = record.FormKey;
+        FormKey formKey = record.FormKey;
         npcContributions.Add(formKey);
-        if (!_patchedRecordOwners.TryGetValue(formKey, out var owners))
+        if (!_patchedRecordOwners.TryGetValue(formKey, out HashSet<FormKey>? owners))
         {
             owners = new HashSet<FormKey>();
             _patchedRecordOwners[formKey] = owners;
@@ -234,7 +231,7 @@ public class Patcher : OptionalUIModule
     private void RegisterRecordOwnerships(FormKey npcFormKey, IEnumerable<IMajorRecordGetter> records,
         HashSet<FormKey> npcContributions)
     {
-        foreach (var rec in records)
+        foreach (IMajorRecordGetter rec in records)
         {
             RegisterRecordOwnership(npcFormKey, rec, npcContributions);
         }
@@ -243,13 +240,17 @@ public class Patcher : OptionalUIModule
     private int RollbackNpcContributions(FormKey npcFormKey, HashSet<FormKey> contributedRecordKeys)
     {
         int removedCount = 0;
-        foreach (var recordFormKey in contributedRecordKeys)
+        foreach (FormKey recordFormKey in contributedRecordKeys)
         {
-            if (!_patchedRecordOwners.TryGetValue(recordFormKey, out var owners)) continue;
+            if (!_patchedRecordOwners.TryGetValue(recordFormKey, out HashSet<FormKey>? owners))
+            {
+                continue;
+            }
+
             owners.Remove(npcFormKey);
             if (owners.Count == 0)
             {
-                if (_patchedRecordTypes.TryGetValue(recordFormKey, out var recordType))
+                if (_patchedRecordTypes.TryGetValue(recordFormKey, out Type? recordType))
                 {
                     try
                     {
@@ -290,51 +291,80 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private string BuildDuplicateFormKeyDiagnostics()
     {
-        var outputMod = _environmentStateProvider.OutputMod;
-        if (outputMod == null) return string.Empty;
+        ISkyrimMod outputMod = _environmentStateProvider.OutputMod;
+        if (outputMod == null)
+        {
+            return string.Empty;
+        }
 
         var duplicates = outputMod.EnumerateMajorRecords()
             .GroupBy(r => r.FormKey)
             .Where(g => g.Count() > 1)
             .ToList();
-        if (duplicates.Count == 0) return string.Empty;
+        if (duplicates.Count == 0)
+        {
+            return string.Empty;
+        }
 
         // Cells are the usual suspect: a worldspace's persistent cell (TopCell) is not inside the
         // block structure, so two routes into the worldspace can place the same cell twice.
         var cellLocations = new Dictionary<FormKey, List<string>>();
         void AddLocation(FormKey key, string where)
         {
-            if (!cellLocations.TryGetValue(key, out var list)) cellLocations[key] = list = new List<string>();
+            if (!cellLocations.TryGetValue(key, out List<string>? list))
+            {
+                cellLocations[key] = list = new List<string>();
+            }
+
             list.Add(where);
         }
-        foreach (var ws in outputMod.Worldspaces)
+        foreach (Worldspace ws in outputMod.Worldspaces)
         {
-            if (ws.TopCell != null) AddLocation(ws.TopCell.FormKey, $"persistent cell (TopCell) of worldspace {ws.EditorID ?? ws.FormKey.ToString()}");
-            foreach (var block in ws.SubCells)
-            foreach (var subBlock in block.Items)
-            foreach (var cell in subBlock.Items)
-                AddLocation(cell.FormKey, $"worldspace {ws.EditorID ?? ws.FormKey.ToString()} block ({block.BlockNumberX},{block.BlockNumberY}) sub-block ({subBlock.BlockNumberX},{subBlock.BlockNumberY})");
+            if (ws.TopCell != null)
+            {
+                AddLocation(ws.TopCell.FormKey, $"persistent cell (TopCell) of worldspace {ws.EditorID ?? ws.FormKey.ToString()}");
+            }
+
+            foreach (WorldspaceBlock block in ws.SubCells)
+            {
+                foreach (WorldspaceSubBlock subBlock in block.Items)
+                {
+                    foreach (Cell cell in subBlock.Items)
+                    {
+                        AddLocation(cell.FormKey, $"worldspace {ws.EditorID ?? ws.FormKey.ToString()} block ({block.BlockNumberX},{block.BlockNumberY}) sub-block ({subBlock.BlockNumberX},{subBlock.BlockNumberY})");
+                    }
+                }
+            }
         }
-        foreach (var block in outputMod.Cells)
-        foreach (var subBlock in block.SubBlocks)
-        foreach (var cell in subBlock.Cells)
-            AddLocation(cell.FormKey, $"interior cell block {block.BlockNumber} sub-block {subBlock.BlockNumber}");
+        foreach (CellBlock block in outputMod.Cells)
+        {
+            foreach (CellSubBlock subBlock in block.SubBlocks)
+            {
+                foreach (Cell cell in subBlock.Cells)
+                {
+                    AddLocation(cell.FormKey, $"interior cell block {block.BlockNumber} sub-block {subBlock.BlockNumber}");
+                }
+            }
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine();
         sb.AppendLine("======= Diagnosing duplicate-record save failure =======");
         sb.AppendLine($"{duplicates.Count} FormKey(s) occur more than once in the output plugin:");
-        foreach (var group in duplicates)
+        foreach (IGrouping<FormKey, IMajorRecord>? group in duplicates)
         {
             sb.AppendLine($"  • {group.Key}  ({string.Join(", ", group.Select(r => $"{r.Registration.Name} '{r.EditorID}'").Distinct())})");
-            if (cellLocations.TryGetValue(group.Key, out var locations))
+            if (cellLocations.TryGetValue(group.Key, out List<string>? locations))
             {
-                foreach (var where in locations) sb.AppendLine($"      at: {where}");
+                foreach (string where in locations)
+                {
+                    sb.AppendLine($"      at: {where}");
+                }
             }
-            if (_patchedRecordOwners.TryGetValue(group.Key, out var owners) && owners.Count > 0)
+            if (_patchedRecordOwners.TryGetValue(group.Key, out HashSet<FormKey>? owners) && owners.Count > 0)
             {
-                var names = owners.Take(10).Select(o =>
-                    _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(o, out var npc)
+                IEnumerable<string> names = owners.Take(10).Select(o =>
+                    _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(o, out INpcGetter? npc)
                         ? $"{npc.EditorID ?? o.ToString()} ({o})"
                         : o.ToString());
                 sb.AppendLine($"      pulled in while patching: {string.Join(", ", names)}{(owners.Count > 10 ? $" and {owners.Count - 10} more" : "")}");
@@ -349,8 +379,11 @@ public class Patcher : OptionalUIModule
 
     private string BuildDanglingMasterDiagnostics()
     {
-        var outputMod = _environmentStateProvider.OutputMod;
-        if (outputMod == null) return string.Empty;
+        ISkyrimMod outputMod = _environmentStateProvider.OutputMod;
+        if (outputMod == null)
+        {
+            return string.Empty;
+        }
 
         // Masters Mutagen will accept: everything in the sorted load order, plus the
         // output mod's own key (self-references are fine).
@@ -360,15 +393,22 @@ public class Patcher : OptionalUIModule
         var offenders = new Dictionary<FormKey, (IMajorRecordGetter Record, HashSet<FormKey> DanglingTargets)>();
         var allMissingMasters = new HashSet<ModKey>();
 
-        foreach (var record in outputMod.EnumerateMajorRecords())
+        foreach (IMajorRecord record in outputMod.EnumerateMajorRecords())
         {
-            foreach (var link in record.EnumerateFormLinks())
+            foreach (IFormLinkGetter link in record.EnumerateFormLinks())
             {
-                if (link.FormKey.IsNull) continue;
-                var refMod = link.FormKey.ModKey;
-                if (allowedMasters.Contains(refMod)) continue;
+                if (link.FormKey.IsNull)
+                {
+                    continue;
+                }
 
-                if (!offenders.TryGetValue(record.FormKey, out var entry))
+                ModKey refMod = link.FormKey.ModKey;
+                if (allowedMasters.Contains(refMod))
+                {
+                    continue;
+                }
+
+                if (!offenders.TryGetValue(record.FormKey, out (IMajorRecordGetter Record, HashSet<FormKey> DanglingTargets) entry))
                 {
                     entry = (record, new HashSet<FormKey>());
                     offenders[record.FormKey] = entry;
@@ -378,14 +418,17 @@ public class Patcher : OptionalUIModule
             }
         }
 
-        if (offenders.Count == 0) return string.Empty;
+        if (offenders.Count == 0)
+        {
+            return string.Empty;
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine();
         sb.AppendLine("======= Diagnosing missing-master save failure =======");
         sb.AppendLine(
             $"The output plugin references {allMissingMasters.Count} plugin(s) that are NOT in your active load order:");
-        foreach (var missing in allMissingMasters.OrderBy(m => m.FileName.String))
+        foreach (ModKey missing in allMissingMasters.OrderBy(m => m.FileName.String))
         {
             sb.AppendLine($"    {missing.FileName}{DescribeMissingPluginInstallState(missing)}");
         }
@@ -396,20 +439,20 @@ public class Patcher : OptionalUIModule
             "These were merged in as appearance dependencies but a reference was left dangling:");
         sb.AppendLine();
 
-        foreach (var kvp in offenders)
+        foreach (KeyValuePair<FormKey, (IMajorRecordGetter Record, HashSet<FormKey> DanglingTargets)> kvp in offenders)
         {
-            var record = kvp.Value.Record;
+            IMajorRecordGetter record = kvp.Value.Record;
             sb.AppendLine(
                 $"  • [{record.GetType().Name}] {record.FormKey}" +
                 (string.IsNullOrEmpty(record.EditorID) ? string.Empty : $"  (EditorID: {record.EditorID})"));
 
-            if (_recordHandler.TryGetMergedRecordOrigin(record.FormKey, out var origin))
+            if (_recordHandler.TryGetMergedRecordOrigin(record.FormKey, out RecordHandler.MergedRecordOrigin origin))
             {
                 sb.AppendLine(
                     $"      Merged in from source record: {origin.SourceFormKey}" +
                     (string.IsNullOrEmpty(origin.SourceEditorId) ? string.Empty : $" (EditorID: {origin.SourceEditorId})"));
             }
-            else if (_npcAppearanceSources.TryGetValue(record.FormKey, out var appearanceSource))
+            else if (_npcAppearanceSources.TryGetValue(record.FormKey, out (string ModName, ModKey SourcePlugin, bool MergeIn) appearanceSource))
             {
                 // Not merged in: this IS a patched NPC record, so the dangling link was
                 // carried over by the appearance copy itself rather than by a dependency walk.
@@ -423,10 +466,10 @@ public class Patcher : OptionalUIModule
                 sb.AppendLine("      (No merge-in provenance recorded — may be an originally-authored output record.)");
             }
 
-            if (_patchedRecordOwners.TryGetValue(record.FormKey, out var owners) && owners.Count > 0)
+            if (_patchedRecordOwners.TryGetValue(record.FormKey, out HashSet<FormKey>? owners) && owners.Count > 0)
             {
                 sb.AppendLine("      Pulled in while patching NPC(s):");
-                foreach (var ownerKey in owners)
+                foreach (FormKey ownerKey in owners)
                 {
                     sb.AppendLine($"         - {DescribeNpc(ownerKey)}");
                 }
@@ -436,10 +479,10 @@ public class Patcher : OptionalUIModule
             // and at what. Without it the user only learns that some plugin is missing, not
             // what in their setup depends on it.
             sb.AppendLine("      Dangling reference(s):");
-            var fieldNames = RecordFieldPathMapper.MapFieldNames(record, kvp.Value.DanglingTargets);
-            foreach (var target in kvp.Value.DanglingTargets.OrderBy(t => t.ToString()))
+            Dictionary<FormKey, List<string>> fieldNames = RecordFieldPathMapper.MapFieldNames(record, kvp.Value.DanglingTargets);
+            foreach (FormKey target in kvp.Value.DanglingTargets.OrderBy(t => t.ToString()))
             {
-                string field = fieldNames.TryGetValue(target, out var names) && names.Count > 0
+                string field = fieldNames.TryGetValue(target, out List<string>? names) && names.Count > 0
                     ? string.Join(" / ", names.OrderBy(n => n))
                     : "(field unknown)";
                 sb.AppendLine($"         - {field} = {target}");
@@ -478,7 +521,7 @@ public class Patcher : OptionalUIModule
                        "but NOT enabled in your load order";
             }
 
-            var dataPath = _environmentStateProvider.DataFolderPath;
+            DirectoryPath dataPath = _environmentStateProvider.DataFolderPath;
             if (!string.IsNullOrWhiteSpace(dataPath.Path) &&
                 File.Exists(Path.Combine(dataPath.Path, missing.FileName.String)))
             {
@@ -499,7 +542,7 @@ public class Patcher : OptionalUIModule
         try
         {
             if (_environmentStateProvider.LinkCache != null &&
-                _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out var npc) && npc != null)
+                _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out INpcGetter? npc) && npc != null)
             {
                 string label = npc.Name?.String ?? npc.EditorID ?? string.Empty;
                 return string.IsNullOrEmpty(label) ? npcFormKey.ToString() : $"{label} ({npcFormKey})";
@@ -536,20 +579,27 @@ public class Patcher : OptionalUIModule
         _npcProvidingOwnersByPlugin = MergeEligibility.BuildNpcProvidingOwnerIndex(_settings.ModSettings);
 
         _ownerFolderPathsByPlugin = new Dictionary<ModKey, List<string>>();
-        foreach (var mod in _settings.ModSettings)
+        foreach (ModSetting mod in _settings.ModSettings)
         {
-            if (mod?.CorrespondingModKeys == null || mod.CorrespondingFolderPaths == null) continue;
-            if (mod.CorrespondingFolderPaths.Count == 0) continue;
-
-            foreach (var key in mod.CorrespondingModKeys)
+            if (mod?.CorrespondingModKeys == null || mod.CorrespondingFolderPaths == null)
             {
-                if (!_ownerFolderPathsByPlugin.TryGetValue(key, out var folders))
+                continue;
+            }
+
+            if (mod.CorrespondingFolderPaths.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (ModKey key in mod.CorrespondingModKeys)
+            {
+                if (!_ownerFolderPathsByPlugin.TryGetValue(key, out List<string>? folders))
                 {
                     folders = new List<string>();
                     _ownerFolderPathsByPlugin[key] = folders;
                 }
 
-                foreach (var folder in mod.CorrespondingFolderPaths)
+                foreach (string folder in mod.CorrespondingFolderPaths)
                 {
                     if (!string.IsNullOrWhiteSpace(folder) && !folders.Contains(folder, StringComparer.OrdinalIgnoreCase))
                     {
@@ -570,9 +620,9 @@ public class Patcher : OptionalUIModule
         IEnumerable<ModKey> mergeEligiblePlugins)
     {
         var folders = new HashSet<string>(ownFolderPaths, StringComparer.OrdinalIgnoreCase);
-        foreach (var plugin in mergeEligiblePlugins)
+        foreach (ModKey plugin in mergeEligiblePlugins)
         {
-            if (_ownerFolderPathsByPlugin.TryGetValue(plugin, out var ownerFolders))
+            if (_ownerFolderPathsByPlugin.TryGetValue(plugin, out List<string>? ownerFolders))
             {
                 folders.UnionWith(ownerFolders);
             }
@@ -591,7 +641,7 @@ public class Patcher : OptionalUIModule
             $"  Merge-in eligibility for '{appearanceModSetting.DisplayName}' " +
             $"(mod-level Merge Dependencies = {(appearanceModSetting.MergeInDependencyRecords ? "ON" : "OFF")}):");
 
-        foreach (var key in appearanceModSetting.CorrespondingModKeys.Distinct())
+        foreach (ModKey key in appearanceModSetting.CorrespondingModKeys.Distinct())
         {
             bool eligible = mergeEligiblePlugins.Contains(key);
             string reason;
@@ -605,7 +655,7 @@ public class Patcher : OptionalUIModule
             {
                 reason = "not resource-only; follows the mod's own Merge Dependencies";
             }
-            else if (_npcProvidingOwnersByPlugin.TryGetValue(key, out var owner) &&
+            else if (_npcProvidingOwnersByPlugin.TryGetValue(key, out ModSetting? owner) &&
                      !MergeEligibility.IsSameModEntry(owner, appearanceModSetting))
             {
                 reason = $"resource-only; inherited from owning mod '{owner.DisplayName}'";
@@ -641,7 +691,7 @@ public class Patcher : OptionalUIModule
             ResetProgress();
             return;
         }
-        
+
         _environmentStateProvider.CurrentAllocator = new TextFileFormKeyAllocator(_environmentStateProvider.OutputMod, _environmentStateProvider.GetAllocatorPath());
         _environmentStateProvider.OutputMod.SetAllocator(_environmentStateProvider.CurrentAllocator);
 
@@ -780,7 +830,7 @@ public class Patcher : OptionalUIModule
             // overwrites it with the full ProcessedNpcs payload once all batches finish.
             if (isFirstIteration)
             {
-                if (WriteTokenFileToDisk(out var bootstrapEx))
+                if (WriteTokenFileToDisk(out string? bootstrapEx))
                 {
                     AppendLog("Wrote bootstrap NPC_Token.json marker.");
                 }
@@ -798,7 +848,7 @@ public class Patcher : OptionalUIModule
             }
             else
             {
-                var groupedSelections = selectionsToProcess
+                IOrderedEnumerable<IGrouping<string, KeyValuePair<FormKey, ScreeningResult>>> groupedSelections = selectionsToProcess
                     .GroupBy(kv => kv.Value.AppearanceModSetting?.DisplayName ?? "[FaceGen/No ModSetting]")
                     .OrderBy(g => g.Key);
 
@@ -806,11 +856,11 @@ public class Patcher : OptionalUIModule
                 int overallProgressCounter = 0;
                 int processedCount = 0;
 
-                foreach (var npcGroup in groupedSelections)
+                foreach (IGrouping<string, KeyValuePair<FormKey, ScreeningResult>>? npcGroup in groupedSelections)
                 {
                     ct.ThrowIfCancellationRequested();
 
-                    using var _ = ContextualPerformanceTracer.BeginContext(npcGroup.Key);
+                    using IDisposable _ = ContextualPerformanceTracer.BeginContext(npcGroup.Key);
 
                     AppendLog($"\n--- Loading resources for batch: {npcGroup.Key} ---", false, true);
 
@@ -832,7 +882,7 @@ public class Patcher : OptionalUIModule
                             // files aren't under this mod's folders. Add the owning entries'
                             // folders before loading, or the merge aborts at lookup time and the
                             // reference it was supposed to fix is left dangling.
-                            var batchEligiblePlugins = MergeEligibility.GetMergeEligiblePlugins(
+                            HashSet<ModKey> batchEligiblePlugins = MergeEligibility.GetMergeEligiblePlugins(
                                 currentModSetting, _npcProvidingOwnersByPlugin);
                             currentModFolderPaths = BuildMergeSourceFolderPaths(
                                 currentModSetting.CorrespondingFolderPaths.ToHashSet(), batchEligiblePlugins);
@@ -854,18 +904,18 @@ public class Patcher : OptionalUIModule
                     });
 
                     _recordDeltaPatcher.Reinitialize(false);
-                    HashSet<FormKey> searchedOverrideFormKeysForGroup = new HashSet<FormKey>();
+                    var searchedOverrideFormKeysForGroup = new HashSet<FormKey>();
 
                     var npcsInGroup = npcGroup.ToList();
                     for (int i = 0; i < npcsInGroup.Count; i++)
                     {
                         overallProgressCounter++;
-                        var kvp = npcsInGroup[i];
-                        var npcFormKey = kvp.Key;
-                        var result = kvp.Value;
-                        var winningNpcOverride = result.WinningNpcOverride;
-                        var appearanceModSetting = result.AppearanceModSetting;
-                        var appearanceNpcFormKey = kvp.Value.AppearanceNpcFormKey;
+                        KeyValuePair<FormKey, ScreeningResult> kvp = npcsInGroup[i];
+                        FormKey npcFormKey = kvp.Key;
+                        ScreeningResult result = kvp.Value;
+                        INpcGetter winningNpcOverride = result.WinningNpcOverride;
+                        ModSetting? appearanceModSetting = result.AppearanceModSetting;
+                        FormKey appearanceNpcFormKey = kvp.Value.AppearanceNpcFormKey;
 
                         string selectedModDisplayName = appearanceModSetting?.DisplayName ?? "N/A";
                         string npcIdentifier =
@@ -884,7 +934,7 @@ public class Patcher : OptionalUIModule
 
                         await Task.Run(async () =>
                         {
-                            using var _ = ContextualPerformanceTracer.Trace("Patcher.MainLoopIteration");
+                            using IDisposable _ = ContextualPerformanceTracer.Trace("Patcher.MainLoopIteration");
 
                             // Route this NPC's full patch trace (this AppendLog + every merge-in
                             // call below) to its per-NPC diagnostic file. AsyncLocal context set
@@ -909,11 +959,11 @@ public class Patcher : OptionalUIModule
                             bool correspondingRecordFound = false;
 
                             if (appearanceModSetting.NpcPluginDisambiguation.TryGetValue(appearanceNpcFormKey,
-                                    out var disambiguationKey) &&
+                                    out ModKey disambiguationKey) &&
                                 _recordHandler.TryGetRecordGetterFromMod(appearanceNpcFormKey.ToLink<INpcGetter>(),
                                     disambiguationKey,
                                     currentModFolderPaths,
-                                    RecordHandler.RecordLookupFallBack.None, out var disambiguatedRecord) &&
+                                    RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? disambiguatedRecord) &&
                                 disambiguatedRecord != null)
                             {
                                 appearanceNpcRecord = disambiguatedRecord as INpcGetter;
@@ -928,16 +978,16 @@ public class Patcher : OptionalUIModule
                                 {
                                     for (int i = appearanceModSetting.CorrespondingModKeys.Count - 1; i >= 0; i--) // iterate backwards; lowest in list is winner.
                                     {
-                                        var candidateKey = appearanceModSetting.CorrespondingModKeys[i];
+                                        ModKey candidateKey = appearanceModSetting.CorrespondingModKeys[i];
                                         if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidateKey))
                                         {
                                             continue;
                                         }
-                                        
+
                                         if (_recordHandler.TryGetRecordGetterFromMod(appearanceNpcFormKey.ToLink<INpcGetter>(),
                                                 candidateKey, currentModFolderPaths,
                                                 RecordHandler.RecordLookupFallBack.None,
-                                                out var record) &&
+                                                out IMajorRecordGetter? record) &&
                                             record != null)
                                         {
                                             appearanceNpcRecord = record as INpcGetter;
@@ -962,7 +1012,7 @@ public class Patcher : OptionalUIModule
                                 // (e.g. a Nord recipient + a Khajiit donor's head mesh) CTDs on spawn.
                                 // For a normal replacer donor == target, so this is unchanged.
                                 if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey,
-                                        out var baseNpcGetter, ResolveTarget.Origin))
+                                        out INpcGetter? baseNpcGetter, ResolveTarget.Origin))
                                 {
                                     AppendLog(
                                         $"    Source: No specific plugin record override found in '{selectedModDisplayName}'. Using the source plugin as the base for assets.");
@@ -992,21 +1042,21 @@ public class Patcher : OptionalUIModule
                             // resource-only plugins that don't (copy their records, or the output
                             // references an unwritable master). See MergeEligibility. An all-defaults
                             // mod resolves to all-or-nothing, exactly as before this was per-plugin.
-                            var mergeEligiblePlugins = appearanceModSetting != null
+                            HashSet<ModKey> mergeEligiblePlugins = appearanceModSetting != null
                                 ? MergeEligibility.GetMergeEligiblePlugins(appearanceModSetting,
                                     _npcProvidingOwnersByPlugin)
                                 : new HashSet<ModKey>();
-                            var mergeInDependencyRecords = mergeEligiblePlugins.Count > 0;
-                            var recordOverrideHandlingMode = appearanceModSetting?.ModRecordOverrideHandlingMode ??
+                            bool mergeInDependencyRecords = mergeEligiblePlugins.Count > 0;
+                            RecordOverrideHandlingMode recordOverrideHandlingMode = appearanceModSetting?.ModRecordOverrideHandlingMode ??
                                                              _settings.DefaultRecordOverrideHandlingMode;
-                            
+
                             // When mod setting uses "Default" mode (null), use the global defaults
                             // Otherwise use the mod-specific settings
-                            var useDefaultOverrideSettings = appearanceModSetting?.ModRecordOverrideHandlingMode == null;
-                            var maxNestedIntervalDepth = useDefaultOverrideSettings 
-                                ? _settings.DefaultMaxNestedIntervalDepth 
+                            bool useDefaultOverrideSettings = appearanceModSetting?.ModRecordOverrideHandlingMode == null;
+                            int maxNestedIntervalDepth = useDefaultOverrideSettings
+                                ? _settings.DefaultMaxNestedIntervalDepth
                                 : appearanceModSetting.MaxNestedIntervalDepth;
-                            var includeAllOverrides = useDefaultOverrideSettings
+                            bool includeAllOverrides = useDefaultOverrideSettings
                                 ? _settings.DefaultIncludeAllOverrides
                                 : appearanceModSetting.IncludeAllOverrides;
 
@@ -1048,7 +1098,7 @@ public class Patcher : OptionalUIModule
                                 // dependency records to roll back. This supersedes the old
                                 // missing-mesh warnings: the ladder covers the same cases and says
                                 // what it did about them rather than only that they exist.
-                                var faceGenPlan = await ComputeFaceGenDecisionAsync(
+                                FaceGenPlan faceGenPlan = await ComputeFaceGenDecisionAsync(
                                     npcFormKey, appearanceNpcRecord, appearanceModSetting,
                                     currentModFolderPaths, selectedModDisplayName, npcIdentifier,
                                     isFaceGenOnly);
@@ -1109,7 +1159,7 @@ public class Patcher : OptionalUIModule
                                 // Outfit inclusion is independent of the patching mode, so resolve it once
                                 // here for both the Create and Create-and-Patch branches.
                                 if (_settings.NpcOutfitOverrides.TryGetValue(npcFormKey,
-                                        out var outfitOverrideChoice))
+                                        out OutfitOverride outfitOverrideChoice))
                                 {
                                     includeOutfit = outfitOverrideChoice switch
                                     {
@@ -1132,7 +1182,7 @@ public class Patcher : OptionalUIModule
                                 // and correct again if the flag is cleared by other means.
                                 if (includeOutfit && RecordOutfitIsInert(winningNpcOverride, appearanceNpcRecord))
                                 {
-                                    var inertTemplate = (_settings.PatchingMode == PatchingMode.CreateAndPatch
+                                    string inertTemplate = (_settings.PatchingMode == PatchingMode.CreateAndPatch
                                         ? winningNpcOverride
                                         : appearanceNpcRecord).Template.FormKey.ToString();
                                     _inertOutfitNpcs.Add((npcIdentifier, selectedModDisplayName, inertTemplate));
@@ -1162,7 +1212,7 @@ public class Patcher : OptionalUIModule
                                 // Children's ChildClothes01 (0006D92C), part of Dorthe's outfit — must still have
                                 // that override carried in. includeOutfit governs whether the outfit is DELIVERED
                                 // (the SkyPatcher SetOutfit directive / the written record), never discovery.
-                                var discoveryRootFields = NpcRootFieldCatalog.Resolve(appearanceModSetting, _settings);
+                                IReadOnlySet<NpcRootField> discoveryRootFields = NpcRootFieldCatalog.Resolve(appearanceModSetting, _settings);
                                 List<IFormLinkGetter> discoveryRootLinks =
                                     NpcRootFieldCatalog.GetRootLinks(appearanceNpcRecord, discoveryRootFields);
 
@@ -1179,7 +1229,7 @@ public class Patcher : OptionalUIModule
                                 // minted wig) and pointed the forwarder's skin duplicate at the donor's
                                 // WornArmor instead of the terminus's. Both switch branches below reuse
                                 // this one local so the record flatten and the wig pass cannot disagree.
-                                var flattenTerminus = ResolveAppearanceTerminusRecord(faceGenDecision,
+                                INpcGetter? flattenTerminus = ResolveAppearanceTerminusRecord(faceGenDecision,
                                     appearanceModSetting, currentModFolderPaths, isFaceGenOnly);
 
                                 // Wig/antler forwarding (see WigHandlingMode). Runs BEFORE the
@@ -1201,7 +1251,7 @@ public class Patcher : OptionalUIModule
                                     _settings.WigOrAntlerHandlingActive(appearanceModSetting))
                                 {
                                     WigHandlingMode? wigModeOverride = null;
-                                    var effectiveWigMode = _settings.GetEffectiveWigMode(appearanceModSetting);
+                                    WigHandlingMode effectiveWigMode = _settings.GetEffectiveWigMode(appearanceModSetting);
 
                                     // ForwardToOutfit writes the wig into the NPC's DefaultOutfit, which
                                     // the engine ignores whenever the Inventory template flag is set —
@@ -1232,7 +1282,10 @@ public class Patcher : OptionalUIModule
 
                                             // The forwarder must now STRIP the wig from any forwarded
                                             // outfit rather than add it — the head parts carry it.
-                                            if (outfitFieldInert) wigModeOverride = WigHandlingMode.ConvertToHeadParts;
+                                            if (outfitFieldInert)
+                                            {
+                                                wigModeOverride = WigHandlingMode.ConvertToHeadParts;
+                                            }
                                         }
                                         // Any decline on the inert-outfit path goes to the skin, which IS
                                         // live: WornArmor is Traits data, not inventory. Declines on the
@@ -1328,7 +1381,7 @@ public class Patcher : OptionalUIModule
                                             }
                                         }
 
-                                        var mergedInAppearanceRecords = CopyAppearanceData(appearanceNpcRecord,
+                                        List<MajorRecord> mergedInAppearanceRecords = CopyAppearanceData(appearanceNpcRecord,
                                             patchNpc,
                                             appearanceModSetting, appearanceModKey.Value,
                                             currentModFolderPaths, npcIdentifier,
@@ -1359,7 +1412,7 @@ public class Patcher : OptionalUIModule
                                         if (mergeInDependencyRecords)
                                         {
                                             List<string> mergeInExceptions = new();
-                                            var mergedInRecords = _recordHandler.DuplicateFromOnlyReferencedGetters(
+                                            List<MajorRecord> mergedInRecords = _recordHandler.DuplicateFromOnlyReferencedGetters(
                                                 _environmentStateProvider.OutputMod, patchNpc,
                                                 mergeEligiblePlugins, appearanceModKey.Value, true,
                                                 appearanceModSetting.HandleInjectedRecords,
@@ -1389,335 +1442,335 @@ public class Patcher : OptionalUIModule
                                                 break;
 
                                             case RecordOverrideHandlingMode.Include:
-                                            {
-                                                AppendLog($"Searching for Overrides for {npcIdentifier}", false, true);
-
-                                                HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord,
-                                                    IMajorRecordGetter>> dependencyContexts;
-
-                                                if (includeAllOverrides)
                                                 {
-                                                    AppendLog(
-                                                        $"  Using 'Include All' mode - collecting all overrides from plugins",
-                                                        false, true);
-                                                    dependencyContexts = await Task.Run(() =>
-                                                        _recordHandler.GetAllOverriddenDependencyRecords(
-                                                            appearanceModSetting.CorrespondingModKeys,
-                                                            searchedOverrideFormKeysForGroup,
-                                                            currentModFolderPaths,
-                                                            ct));
-                                                }
-                                                else
-                                                {
-                                                    // Roots come from the mod's Override Roots selection in every
-                                                    // mode now; the record paths used to walk the NPC's whole link
-                                                    // set, which is how AI packages became discovery roots.
-                                                    dependencyContexts = await Task.Run(() =>
-                                                        _recordHandler.DeepGetOverriddenDependencyRecords(
-                                                            discoveryRootLinks,
-                                                            appearanceModSetting.CorrespondingModKeys,
-                                                            searchedOverrideFormKeysForGroup,
-                                                            currentModFolderPaths,
-                                                            maxNestedIntervalDepth,
-                                                            ct));
-                                                }
+                                                    AppendLog($"Searching for Overrides for {npcIdentifier}", false, true);
 
-                                                List<MajorRecord> deltaPatchedRecords = new();
-                                                foreach (var ctx in dependencyContexts)
-                                                {
-                                                    bool wasDeltaPatched = false;
-                                                    if (_recordHandler.TryGetRecordFromMod(ctx.Record.FormKey,
-                                                            ctx.Record.Type,
-                                                            ctx.Record.FormKey.ModKey,
-                                                            currentModFolderPaths,
-                                                            RecordHandler.RecordLookupFallBack.None,
-                                                            out var baseRecord) && baseRecord != null)
+                                                    HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord,
+                                                        IMajorRecordGetter>> dependencyContexts;
+
+                                                    if (includeAllOverrides)
                                                     {
-                                                        if (!_recordHandler.TryGetRecordFromMod(ctx.Record.FormKey,
-                                                                ctx.Record.Type, ctx.ModKey,
-                                                                currentModFolderPaths,
-                                                                RecordHandler.RecordLookupFallBack.None,
-                                                                out var overrideRecord) && baseRecord != null)
-                                                        {
-                                                            continue;
-                                                        }
-
-                                                        List<RecordDeltaPatcher.PropertyDiff> recordDifs =
-                                                            _recordDeltaPatcher.GetPropertyDiffs(overrideRecord,
-                                                                baseRecord, overrideRecord, ctx.ModKey);
-
-                                                        if (recordDifs is not null && recordDifs.Any())
-                                                        {
-                                                            IMajorRecordGetter? winningGetter = null;
-                                                            var loquiType = Auxilliary.GetRecordGetterType(ctx.Record);
-
-                                                            if (
-                                                                (loquiType != null && _environmentStateProvider
-                                                                     .LinkCache.TryResolve(
-                                                                         ctx.Record.FormKey,
-                                                                         ctx.Record.Type, out winningGetter)
-
-                                                                 ||
-
-                                                                 _environmentStateProvider.LinkCache
-                                                                     .TryResolve( // fallback because the typed lookup fails for IRaceGetter
-                                                                         ctx.Record.FormKey, out winningGetter)
-                                                                ) &&
-                                                                winningGetter != null)
-                                                            {
-                                                                if (Auxilliary.TryGetOrAddGenericRecordAsOverride(
-                                                                        winningGetter,
-                                                                        _environmentStateProvider.OutputMod,
-                                                                        out var winningRecord,
-                                                                        out string exceptionString) &&
-                                                                    winningRecord != null)
-                                                                {
-                                                                    _recordDeltaPatcher.ApplyPropertyDiffs(
-                                                                        winningRecord,
-                                                                        recordDifs, winningRecord, ctx.ModKey);
-                                                                    deltaPatchedRecords.Add(winningRecord);
-                                                                    RegisterRecordOwnership(npcFormKey, winningRecord, npcContributions);
-                                                                    RecordProvenanceDiag.RecordOverrideWritten(
-                                                                        ctx.Record.FormKey, ctx.Record.EditorID,
-                                                                        ctx.Record.Registration.Name,
-                                                                        deltaPatched: true,
-                                                                        includeAllOverrides
-                                                                            ? "discovered by all-overrides plugin scan"
-                                                                            : null);
-                                                                }
-                                                                else
-                                                                {
-                                                                    AppendLog(
-                                                                        Auxilliary.GetLogString(patchNpc,
-                                                                            _settings.LocalizationLanguage) +
-                                                                        ": Could not merge in winning override for " +
-                                                                        Auxilliary.GetLogString(winningGetter,
-                                                                            _settings.LocalizationLanguage) + ": " +
-                                                                        exceptionString, true, true);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-
-                                                    if (!wasDeltaPatched)
-                                                    {
-                                                        try
-                                                        {
-                                                            ctx.GetOrAddAsOverride(_environmentStateProvider.OutputMod);
-                                                            RegisterRecordOwnership(npcFormKey, ctx.Record, npcContributions);
-                                                            RecordProvenanceDiag.RecordOverrideWritten(
-                                                                ctx.Record.FormKey, ctx.Record.EditorID,
-                                                                ctx.Record.Registration.Name,
-                                                                deltaPatched: false,
-                                                                includeAllOverrides
-                                                                    ? "discovered by all-overrides plugin scan"
-                                                                    : null);
-                                                        }
-                                                        catch (Exception ex)
-                                                        {
-                                                            AppendLog(
-                                                                $"      ERROR: Failed to apply dependency override {ctx.Record.FormKey} for {npcIdentifier}. Removing this NPC from the output mod and skipping. Details: {ex.Message}",
-                                                                isError: true,
-                                                                forceLog: true);
-                                                            if (!_settings.UsesSurrogates)
-                                                            {
-                                                                _environmentStateProvider.OutputMod.Npcs.Remove(patchNpc.FormKey);
-                                                            }
-                                                            int removed = RollbackNpcContributions(npcFormKey, npcContributions);
-                                                            if (removed > 0)
-                                                            {
-                                                                AppendLog(
-                                                                    $"        Removed {removed} orphaned dependency record(s) that were only referenced by this NPC.",
-                                                                    false, true);
-                                                            }
-                                                            return;
-                                                        }
-                                                    }
-                                                }
-
-                                                if (mergeInDependencyRecords)
-                                                {
-                                                    List<string> mergeInExceptions = new();
-                                                    var importSourceModKeys = mergeEligiblePlugins
-                                                        .Where(k => k != patchNpc.FormKey.ModKey)
-                                                        .ToHashSet();
-                                                    var additionalMergedRecords =
-                                                        _recordHandler.DuplicateFromOnlyReferencedGetters(
-                                                            _environmentStateProvider.OutputMod, deltaPatchedRecords,
-                                                            importSourceModKeys, appearanceModKey.Value, true,
-                                                            appearanceModSetting.HandleInjectedRecords,
-                                                            currentModFolderPaths,
-                                                            ref mergeInExceptions);
-                                                    if (mergeInExceptions.Any())
-                                                    {
-                                                        AppendLog("Exceptions occurred during dependency merge-in of " +
-                                                                  Auxilliary.GetLogString(patchNpc,
-                                                                      _settings.LocalizationLanguage) +
-                                                                  Environment.NewLine +
-                                                                  string.Join(Environment.NewLine, mergeInExceptions));
-                                                    }
-
-                                                    _aux.CollectShallowAssetLinks(additionalMergedRecords, assetLinks);
-                                                }
-
-                                                _aux.CollectShallowAssetLinks(dependencyContexts, assetLinks);
-                                                break;
-                                            }
-
-                                            case RecordOverrideHandlingMode.IncludeAsNew:
-                                            {
-                                                List<string> overrideExceptionStrings = new();
-                                                HashSet<IMajorRecord> mergedInRecords;
-
-                                                // Roots beyond the donor's own links: the chain hanging from
-                                                // the outfit the actor will ACTUALLY wear. Discovery walks
-                                                // the donor, but with Include Outfits off the worn outfit is
-                                                // the recipient's — when the two differ, the recipient's
-                                                // chain would never be duplicated and the mod's outfit-side
-                                                // edits (e.g. RS Children's ArmorAddon fixes) silently miss
-                                                // the NPC. Sleep outfits are never taken from the donor at
-                                                // all, so the recipient's is a root whenever this mode runs.
-                                                // Roots are keyed exactly as the remap/delivery looks them up
-                                                // (patched record's field in record mode, resolver-effective
-                                                // outfit for the SkyPatcher directive), so mint and delivery
-                                                // cannot disagree. Create record mode forwards the donor
-                                                // record wholesale — recipient roots would only mint
-                                                // unreferenced duplicates there.
-                                                List<IFormLinkGetter>? additionalRootLinks = null;
-                                                HashSet<FormKey>? excludedDonorRootKeys = null;
-                                                if (_settings.UsesSurrogates ||
-                                                    _settings.PatchingMode == PatchingMode.CreateAndPatch)
-                                                {
-                                                    additionalRootLinks = new();
-
-                                                    // The inverse of the extra roots below: donor links
-                                                    // the written record will NOT carry must not root
-                                                    // discovery either — a chain reachable only through
-                                                    // them is minted and then referenced by nothing (RS
-                                                    // Children's donor-only 0RCOClothesO* outfits were
-                                                    // the measured case). Sleep outfits are never taken
-                                                    // from the donor; the donor's default outfit ships
-                                                    // only when Include Outfits is on. Create record
-                                                    // mode is exempt (the donor record ships wholesale,
-                                                    // so its outfit links ARE delivered).
-                                                    excludedDonorRootKeys = new();
-                                                    if (!appearanceNpcRecord.SleepingOutfit.IsNull)
-                                                    {
-                                                        excludedDonorRootKeys.Add(
-                                                            appearanceNpcRecord.SleepingOutfit.FormKey);
-                                                    }
-                                                    if (!includeOutfit && !appearanceNpcRecord.DefaultOutfit.IsNull)
-                                                    {
-                                                        excludedDonorRootKeys.Add(
-                                                            appearanceNpcRecord.DefaultOutfit.FormKey);
-                                                    }
-
-                                                    // Each substitution follows its own Override Roots checkbox: it
-                                                    // exists to redirect a root the donor would have supplied, so
-                                                    // switching that root off has to switch the substitute off too.
-                                                    if (discoveryRootFields.Contains(NpcRootField.SleepingOutfit) &&
-                                                        !winningNpcOverride.SleepingOutfit.IsNull)
-                                                    {
-                                                        additionalRootLinks.Add(winningNpcOverride.SleepingOutfit);
-                                                    }
-
-                                                    if (!includeOutfit &&
-                                                        discoveryRootFields.Contains(NpcRootField.DefaultOutfit))
-                                                    {
-                                                        if (!winningNpcOverride.DefaultOutfit.IsNull)
-                                                        {
-                                                            additionalRootLinks.Add(winningNpcOverride.DefaultOutfit);
-                                                        }
-
-                                                        if (_settings.UsesSurrogates &&
-                                                            ResolveRecipientEffectiveOutfit(npcFormKey,
-                                                                appearanceNpcRecord.FormKey,
-                                                                appearanceModSetting) is { } effectiveOutfit &&
-                                                            effectiveOutfit != winningNpcOverride.DefaultOutfit.FormKey)
-                                                        {
-                                                            additionalRootLinks.Add(
-                                                                new FormLink<IOutfitGetter>(effectiveOutfit));
-                                                        }
-                                                    }
-                                                }
-
-                                                if (includeAllOverrides)
-                                                {
-                                                    AppendLog(
-                                                        $"  Using 'Include All' mode - duplicating all overrides from plugins as new records",
-                                                        false, true);
-                                                    mergedInRecords = _recordHandler.DuplicateAllOverrideRecordsAsNew(
-                                                        patchNpc,
-                                                        appearanceModSetting.CorrespondingModKeys,
-                                                        appearanceModKey.Value, patchNpc.FormKey.ModKey,
-                                                        appearanceModSetting.HandleInjectedRecords,
-                                                        currentModFolderPaths,
-                                                        ref overrideExceptionStrings,
-                                                        searchedOverrideFormKeysForGroup,
-                                                        ct);
-
-                                                    // Bulk import copies overrides but does not bridge
-                                                    // unoverridden parents (e.g. a vanilla Outfit above an
-                                                    // overridden Armor), so the outfit roots still need the
-                                                    // traversal to build a deliverable chain.
-                                                    if (additionalRootLinks is { Count: > 0 })
-                                                    {
-                                                        mergedInRecords.UnionWith(
-                                                            _recordHandler.DuplicateInOverrideRecordsFromLinks(
-                                                                additionalRootLinks, patchNpc,
+                                                        AppendLog(
+                                                            $"  Using 'Include All' mode - collecting all overrides from plugins",
+                                                            false, true);
+                                                        dependencyContexts = await Task.Run(() =>
+                                                            _recordHandler.GetAllOverriddenDependencyRecords(
                                                                 appearanceModSetting.CorrespondingModKeys,
-                                                                appearanceModKey.Value, patchNpc.FormKey.ModKey,
-                                                                appearanceModSetting.HandleInjectedRecords,
-                                                                maxNestedIntervalDepth,
-                                                                currentModFolderPaths,
-                                                                ref overrideExceptionStrings,
                                                                 searchedOverrideFormKeysForGroup,
+                                                                currentModFolderPaths,
                                                                 ct));
                                                     }
+                                                    else
+                                                    {
+                                                        // Roots come from the mod's Override Roots selection in every
+                                                        // mode now; the record paths used to walk the NPC's whole link
+                                                        // set, which is how AI packages became discovery roots.
+                                                        dependencyContexts = await Task.Run(() =>
+                                                            _recordHandler.DeepGetOverriddenDependencyRecords(
+                                                                discoveryRootLinks,
+                                                                appearanceModSetting.CorrespondingModKeys,
+                                                                searchedOverrideFormKeysForGroup,
+                                                                currentModFolderPaths,
+                                                                maxNestedIntervalDepth,
+                                                                ct));
+                                                    }
+
+                                                    List<MajorRecord> deltaPatchedRecords = new();
+                                                    foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> ctx in dependencyContexts)
+                                                    {
+                                                        bool wasDeltaPatched = false;
+                                                        if (_recordHandler.TryGetRecordFromMod(ctx.Record.FormKey,
+                                                                ctx.Record.Type,
+                                                                ctx.Record.FormKey.ModKey,
+                                                                currentModFolderPaths,
+                                                                RecordHandler.RecordLookupFallBack.None,
+                                                                out dynamic? baseRecord) && baseRecord != null)
+                                                        {
+                                                            if (!_recordHandler.TryGetRecordFromMod(ctx.Record.FormKey,
+                                                                    ctx.Record.Type, ctx.ModKey,
+                                                                    currentModFolderPaths,
+                                                                    RecordHandler.RecordLookupFallBack.None,
+                                                                    out dynamic? overrideRecord) && baseRecord != null)
+                                                            {
+                                                                continue;
+                                                            }
+
+                                                            List<RecordDeltaPatcher.PropertyDiff> recordDifs =
+                                                                _recordDeltaPatcher.GetPropertyDiffs(overrideRecord,
+                                                                    baseRecord, overrideRecord, ctx.ModKey);
+
+                                                            if (recordDifs is not null && recordDifs.Any())
+                                                            {
+                                                                IMajorRecordGetter? winningGetter = null;
+                                                                Type? loquiType = Auxilliary.GetRecordGetterType(ctx.Record);
+
+                                                                if (
+                                                                    (loquiType != null && _environmentStateProvider
+                                                                         .LinkCache.TryResolve(
+                                                                             ctx.Record.FormKey,
+                                                                             ctx.Record.Type, out winningGetter)
+
+                                                                     ||
+
+                                                                     _environmentStateProvider.LinkCache
+                                                                         .TryResolve( // fallback because the typed lookup fails for IRaceGetter
+                                                                             ctx.Record.FormKey, out winningGetter)
+                                                                    ) &&
+                                                                    winningGetter != null)
+                                                                {
+                                                                    if (Auxilliary.TryGetOrAddGenericRecordAsOverride(
+                                                                            winningGetter,
+                                                                            _environmentStateProvider.OutputMod,
+                                                                            out MajorRecord? winningRecord,
+                                                                            out string exceptionString) &&
+                                                                        winningRecord != null)
+                                                                    {
+                                                                        _recordDeltaPatcher.ApplyPropertyDiffs(
+                                                                            winningRecord,
+                                                                            recordDifs, winningRecord, ctx.ModKey);
+                                                                        deltaPatchedRecords.Add(winningRecord);
+                                                                        RegisterRecordOwnership(npcFormKey, winningRecord, npcContributions);
+                                                                        RecordProvenanceDiag.RecordOverrideWritten(
+                                                                            ctx.Record.FormKey, ctx.Record.EditorID,
+                                                                            ctx.Record.Registration.Name,
+                                                                            deltaPatched: true,
+                                                                            includeAllOverrides
+                                                                                ? "discovered by all-overrides plugin scan"
+                                                                                : null);
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        AppendLog(
+                                                                            Auxilliary.GetLogString(patchNpc,
+                                                                                _settings.LocalizationLanguage) +
+                                                                            ": Could not merge in winning override for " +
+                                                                            Auxilliary.GetLogString(winningGetter,
+                                                                                _settings.LocalizationLanguage) + ": " +
+                                                                            exceptionString, true, true);
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        if (!wasDeltaPatched)
+                                                        {
+                                                            try
+                                                            {
+                                                                ctx.GetOrAddAsOverride(_environmentStateProvider.OutputMod);
+                                                                RegisterRecordOwnership(npcFormKey, ctx.Record, npcContributions);
+                                                                RecordProvenanceDiag.RecordOverrideWritten(
+                                                                    ctx.Record.FormKey, ctx.Record.EditorID,
+                                                                    ctx.Record.Registration.Name,
+                                                                    deltaPatched: false,
+                                                                    includeAllOverrides
+                                                                        ? "discovered by all-overrides plugin scan"
+                                                                        : null);
+                                                            }
+                                                            catch (Exception ex)
+                                                            {
+                                                                AppendLog(
+                                                                    $"      ERROR: Failed to apply dependency override {ctx.Record.FormKey} for {npcIdentifier}. Removing this NPC from the output mod and skipping. Details: {ex.Message}",
+                                                                    isError: true,
+                                                                    forceLog: true);
+                                                                if (!_settings.UsesSurrogates)
+                                                                {
+                                                                    _environmentStateProvider.OutputMod.Npcs.Remove(patchNpc.FormKey);
+                                                                }
+                                                                int removed = RollbackNpcContributions(npcFormKey, npcContributions);
+                                                                if (removed > 0)
+                                                                {
+                                                                    AppendLog(
+                                                                        $"        Removed {removed} orphaned dependency record(s) that were only referenced by this NPC.",
+                                                                        false, true);
+                                                                }
+                                                                return;
+                                                            }
+                                                        }
+                                                    }
+
+                                                    if (mergeInDependencyRecords)
+                                                    {
+                                                        List<string> mergeInExceptions = new();
+                                                        var importSourceModKeys = mergeEligiblePlugins
+                                                            .Where(k => k != patchNpc.FormKey.ModKey)
+                                                            .ToHashSet();
+                                                        List<MajorRecord> additionalMergedRecords =
+                                                            _recordHandler.DuplicateFromOnlyReferencedGetters(
+                                                                _environmentStateProvider.OutputMod, deltaPatchedRecords,
+                                                                importSourceModKeys, appearanceModKey.Value, true,
+                                                                appearanceModSetting.HandleInjectedRecords,
+                                                                currentModFolderPaths,
+                                                                ref mergeInExceptions);
+                                                        if (mergeInExceptions.Any())
+                                                        {
+                                                            AppendLog("Exceptions occurred during dependency merge-in of " +
+                                                                      Auxilliary.GetLogString(patchNpc,
+                                                                          _settings.LocalizationLanguage) +
+                                                                      Environment.NewLine +
+                                                                      string.Join(Environment.NewLine, mergeInExceptions));
+                                                        }
+
+                                                        _aux.CollectShallowAssetLinks(additionalMergedRecords, assetLinks);
+                                                    }
+
+                                                    _aux.CollectShallowAssetLinks(dependencyContexts, assetLinks);
+                                                    break;
                                                 }
-                                                else
+
+                                            case RecordOverrideHandlingMode.IncludeAsNew:
                                                 {
-                                                    // Explicit roots: the mod's Override Roots selection, minus the
-                                                    // donor links the written record will not carry, plus the
-                                                    // recipient substitutes. Was DuplicateInOverrideRecords, which
-                                                    // derived its roots from the donor's whole EnumerateFormLinks().
-                                                    var overrideRoots = discoveryRootLinks
-                                                        .Where(l => excludedDonorRootKeys?.Contains(l.FormKey) != true)
-                                                        .Concat(additionalRootLinks ?? Enumerable.Empty<IFormLinkGetter>())
-                                                        .ToList();
+                                                    List<string> overrideExceptionStrings = new();
+                                                    HashSet<IMajorRecord> mergedInRecords;
 
-                                                    mergedInRecords = _recordHandler.DuplicateInOverrideRecordsFromLinks(
-                                                        overrideRoots, patchNpc,
-                                                        appearanceModSetting.CorrespondingModKeys,
-                                                        appearanceModKey.Value, patchNpc.FormKey.ModKey,
-                                                        appearanceModSetting.HandleInjectedRecords,
-                                                        maxNestedIntervalDepth,
-                                                        currentModFolderPaths,
-                                                        ref overrideExceptionStrings,
-                                                        searchedOverrideFormKeysForGroup,
-                                                        ct);
+                                                    // Roots beyond the donor's own links: the chain hanging from
+                                                    // the outfit the actor will ACTUALLY wear. Discovery walks
+                                                    // the donor, but with Include Outfits off the worn outfit is
+                                                    // the recipient's — when the two differ, the recipient's
+                                                    // chain would never be duplicated and the mod's outfit-side
+                                                    // edits (e.g. RS Children's ArmorAddon fixes) silently miss
+                                                    // the NPC. Sleep outfits are never taken from the donor at
+                                                    // all, so the recipient's is a root whenever this mode runs.
+                                                    // Roots are keyed exactly as the remap/delivery looks them up
+                                                    // (patched record's field in record mode, resolver-effective
+                                                    // outfit for the SkyPatcher directive), so mint and delivery
+                                                    // cannot disagree. Create record mode forwards the donor
+                                                    // record wholesale — recipient roots would only mint
+                                                    // unreferenced duplicates there.
+                                                    List<IFormLinkGetter>? additionalRootLinks = null;
+                                                    HashSet<FormKey>? excludedDonorRootKeys = null;
+                                                    if (_settings.UsesSurrogates ||
+                                                        _settings.PatchingMode == PatchingMode.CreateAndPatch)
+                                                    {
+                                                        additionalRootLinks = new();
+
+                                                        // The inverse of the extra roots below: donor links
+                                                        // the written record will NOT carry must not root
+                                                        // discovery either — a chain reachable only through
+                                                        // them is minted and then referenced by nothing (RS
+                                                        // Children's donor-only 0RCOClothesO* outfits were
+                                                        // the measured case). Sleep outfits are never taken
+                                                        // from the donor; the donor's default outfit ships
+                                                        // only when Include Outfits is on. Create record
+                                                        // mode is exempt (the donor record ships wholesale,
+                                                        // so its outfit links ARE delivered).
+                                                        excludedDonorRootKeys = new();
+                                                        if (!appearanceNpcRecord.SleepingOutfit.IsNull)
+                                                        {
+                                                            excludedDonorRootKeys.Add(
+                                                                appearanceNpcRecord.SleepingOutfit.FormKey);
+                                                        }
+                                                        if (!includeOutfit && !appearanceNpcRecord.DefaultOutfit.IsNull)
+                                                        {
+                                                            excludedDonorRootKeys.Add(
+                                                                appearanceNpcRecord.DefaultOutfit.FormKey);
+                                                        }
+
+                                                        // Each substitution follows its own Override Roots checkbox: it
+                                                        // exists to redirect a root the donor would have supplied, so
+                                                        // switching that root off has to switch the substitute off too.
+                                                        if (discoveryRootFields.Contains(NpcRootField.SleepingOutfit) &&
+                                                            !winningNpcOverride.SleepingOutfit.IsNull)
+                                                        {
+                                                            additionalRootLinks.Add(winningNpcOverride.SleepingOutfit);
+                                                        }
+
+                                                        if (!includeOutfit &&
+                                                            discoveryRootFields.Contains(NpcRootField.DefaultOutfit))
+                                                        {
+                                                            if (!winningNpcOverride.DefaultOutfit.IsNull)
+                                                            {
+                                                                additionalRootLinks.Add(winningNpcOverride.DefaultOutfit);
+                                                            }
+
+                                                            if (_settings.UsesSurrogates &&
+                                                                ResolveRecipientEffectiveOutfit(npcFormKey,
+                                                                    appearanceNpcRecord.FormKey,
+                                                                    appearanceModSetting) is { } effectiveOutfit &&
+                                                                effectiveOutfit != winningNpcOverride.DefaultOutfit.FormKey)
+                                                            {
+                                                                additionalRootLinks.Add(
+                                                                    new FormLink<IOutfitGetter>(effectiveOutfit));
+                                                            }
+                                                        }
+                                                    }
+
+                                                    if (includeAllOverrides)
+                                                    {
+                                                        AppendLog(
+                                                            $"  Using 'Include All' mode - duplicating all overrides from plugins as new records",
+                                                            false, true);
+                                                        mergedInRecords = _recordHandler.DuplicateAllOverrideRecordsAsNew(
+                                                            patchNpc,
+                                                            appearanceModSetting.CorrespondingModKeys,
+                                                            appearanceModKey.Value, patchNpc.FormKey.ModKey,
+                                                            appearanceModSetting.HandleInjectedRecords,
+                                                            currentModFolderPaths,
+                                                            ref overrideExceptionStrings,
+                                                            searchedOverrideFormKeysForGroup,
+                                                            ct);
+
+                                                        // Bulk import copies overrides but does not bridge
+                                                        // unoverridden parents (e.g. a vanilla Outfit above an
+                                                        // overridden Armor), so the outfit roots still need the
+                                                        // traversal to build a deliverable chain.
+                                                        if (additionalRootLinks is { Count: > 0 })
+                                                        {
+                                                            mergedInRecords.UnionWith(
+                                                                _recordHandler.DuplicateInOverrideRecordsFromLinks(
+                                                                    additionalRootLinks, patchNpc,
+                                                                    appearanceModSetting.CorrespondingModKeys,
+                                                                    appearanceModKey.Value, patchNpc.FormKey.ModKey,
+                                                                    appearanceModSetting.HandleInjectedRecords,
+                                                                    maxNestedIntervalDepth,
+                                                                    currentModFolderPaths,
+                                                                    ref overrideExceptionStrings,
+                                                                    searchedOverrideFormKeysForGroup,
+                                                                    ct));
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        // Explicit roots: the mod's Override Roots selection, minus the
+                                                        // donor links the written record will not carry, plus the
+                                                        // recipient substitutes. Was DuplicateInOverrideRecords, which
+                                                        // derived its roots from the donor's whole EnumerateFormLinks().
+                                                        var overrideRoots = discoveryRootLinks
+                                                            .Where(l => excludedDonorRootKeys?.Contains(l.FormKey) != true)
+                                                            .Concat(additionalRootLinks ?? Enumerable.Empty<IFormLinkGetter>())
+                                                            .ToList();
+
+                                                        mergedInRecords = _recordHandler.DuplicateInOverrideRecordsFromLinks(
+                                                            overrideRoots, patchNpc,
+                                                            appearanceModSetting.CorrespondingModKeys,
+                                                            appearanceModKey.Value, patchNpc.FormKey.ModKey,
+                                                            appearanceModSetting.HandleInjectedRecords,
+                                                            maxNestedIntervalDepth,
+                                                            currentModFolderPaths,
+                                                            ref overrideExceptionStrings,
+                                                            searchedOverrideFormKeysForGroup,
+                                                            ct);
+                                                    }
+
+                                                    if (overrideExceptionStrings.Any())
+                                                    {
+                                                        AppendLog(
+                                                            string.Join(Environment.NewLine, overrideExceptionStrings),
+                                                            true,
+                                                            true);
+                                                    }
+
+                                                    // Asset-side isolation: re-points every mod-shipped
+                                                    // asset on the duplicates at a private destination
+                                                    // and schedules those copies. Must precede the
+                                                    // harvest below so it sees the rewritten paths.
+                                                    _assetHandler.ScheduleIncludeAsNewAssetIsolation(
+                                                        mergedInRecords, appearanceModSetting,
+                                                        _currentRunOutputAssetPath, npcFormKey,
+                                                        appearanceNpcRecord, npcIdentifier);
+
+                                                    _aux.CollectShallowAssetLinks(mergedInRecords, assetLinks);
+                                                    break;
                                                 }
-
-                                                if (overrideExceptionStrings.Any())
-                                                {
-                                                    AppendLog(
-                                                        string.Join(Environment.NewLine, overrideExceptionStrings),
-                                                        true,
-                                                        true);
-                                                }
-
-                                                // Asset-side isolation: re-points every mod-shipped
-                                                // asset on the duplicates at a private destination
-                                                // and schedules those copies. Must precede the
-                                                // harvest below so it sees the rewritten paths.
-                                                _assetHandler.ScheduleIncludeAsNewAssetIsolation(
-                                                    mergedInRecords, appearanceModSetting,
-                                                    _currentRunOutputAssetPath, npcFormKey,
-                                                    appearanceNpcRecord, npcIdentifier);
-
-                                                _aux.CollectShallowAssetLinks(mergedInRecords, assetLinks);
-                                                break;
-                                            }
                                         }
 
                                         break;
@@ -1803,7 +1856,7 @@ public class Patcher : OptionalUIModule
                                         if (mergeInDependencyRecords)
                                         {
                                             List<string> mergeInExceptions = new();
-                                            var mergedInRecords = _recordHandler.DuplicateFromOnlyReferencedGetters(
+                                            List<MajorRecord> mergedInRecords = _recordHandler.DuplicateFromOnlyReferencedGetters(
                                                 _environmentStateProvider.OutputMod, patchNpc,
                                                 mergeEligiblePlugins, appearanceModKey.Value, true,
                                                 appearanceModSetting.HandleInjectedRecords,
@@ -1833,259 +1886,259 @@ public class Patcher : OptionalUIModule
                                                 break;
 
                                             case RecordOverrideHandlingMode.Include:
-                                            {
-                                                AppendLog($"Searching for Overrides for {npcIdentifier}", false, true);
-
-                                                HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord,
-                                                    IMajorRecordGetter>> dependencyContexts;
-
-                                                if (includeAllOverrides)
                                                 {
-                                                    AppendLog(
-                                                        $"  Using 'Include All' mode - collecting all overrides from plugins",
-                                                        false, true);
-                                                    dependencyContexts = await Task.Run(() =>
-                                                        _recordHandler.GetAllOverriddenDependencyRecords(
-                                                            appearanceModSetting.CorrespondingModKeys,
-                                                            searchedOverrideFormKeysForGroup,
-                                                            currentModFolderPaths,
-                                                            ct));
-                                                }
-                                                else
-                                                {
-                                                    // Roots come from the mod's Override Roots selection in every
-                                                    // mode now; the record paths used to walk the NPC's whole link
-                                                    // set, which is how AI packages became discovery roots.
-                                                    dependencyContexts = await Task.Run(() =>
-                                                        _recordHandler.DeepGetOverriddenDependencyRecords(
-                                                            discoveryRootLinks,
-                                                            appearanceModSetting.CorrespondingModKeys,
-                                                            searchedOverrideFormKeysForGroup,
-                                                            currentModFolderPaths,
-                                                            maxNestedIntervalDepth,
-                                                            ct));
-                                                }
+                                                    AppendLog($"Searching for Overrides for {npcIdentifier}", false, true);
 
-                                                foreach (var ctx in dependencyContexts)
-                                                {
-                                                    try
-                                                    {
-                                                        ctx.GetOrAddAsOverride(_environmentStateProvider.OutputMod);
-                                                        RegisterRecordOwnership(npcFormKey, ctx.Record, npcContributions);
-                                                        RecordProvenanceDiag.RecordOverrideWritten(
-                                                            ctx.Record.FormKey, ctx.Record.EditorID,
-                                                            ctx.Record.Registration.Name,
-                                                            deltaPatched: false,
-                                                            includeAllOverrides
-                                                                ? "discovered by all-overrides plugin scan"
-                                                                : null);
-                                                    }
-                                                    catch (Exception ex)
+                                                    HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord,
+                                                        IMajorRecordGetter>> dependencyContexts;
+
+                                                    if (includeAllOverrides)
                                                     {
                                                         AppendLog(
-                                                            $"      ERROR: Failed to apply dependency override {ctx.Record.FormKey} for {npcIdentifier}. Removing this NPC from the output mod and skipping. Details: {ex.Message}",
-                                                            isError: true,
-                                                            forceLog: true);
-                                                        if (!_settings.UsesSurrogates)
-                                                        {
-                                                            _environmentStateProvider.OutputMod.Npcs.Remove(patchNpc.FormKey);
-                                                        }
-                                                        int removed = RollbackNpcContributions(npcFormKey, npcContributions);
-                                                        if (removed > 0)
-                                                        {
-                                                            AppendLog(
-                                                                $"        Removed {removed} orphaned dependency record(s) that were only referenced by this NPC.",
-                                                                false, true);
-                                                        }
-                                                        return;
-                                                    }
-                                                }
-
-                                                _aux.CollectShallowAssetLinks(dependencyContexts, assetLinks);
-
-                                                if (mergeInDependencyRecords)
-                                                {
-                                                    List<string> mergeInExceptions = new();
-                                                    var importSourceModKeys = mergeEligiblePlugins
-                                                        .Where(k => k != patchNpc.FormKey.ModKey)
-                                                        .ToHashSet();
-                                                    var additionalMergedRecords =
-                                                        _recordHandler.DuplicateFromOnlyReferencedGetters(
-                                                            _environmentStateProvider.OutputMod,
-                                                            dependencyContexts.Select(x => x.Record).ToHashSet(),
-                                                            importSourceModKeys, appearanceModKey.Value, true,
-                                                            appearanceModSetting.HandleInjectedRecords,
-                                                            currentModFolderPaths,
-                                                            ref mergeInExceptions);
-                                                    if (mergeInExceptions.Any())
-                                                    {
-                                                        AppendLog("Exceptions occurred during dependency merge-in of " +
-                                                                  Auxilliary.GetLogString(patchNpc,
-                                                                      _settings.LocalizationLanguage) +
-                                                                  Environment.NewLine +
-                                                                  string.Join(Environment.NewLine, mergeInExceptions));
-                                                    }
-
-                                                    _aux.CollectShallowAssetLinks(additionalMergedRecords, assetLinks);
-                                                }
-
-                                                break;
-                                            }
-
-                                            case RecordOverrideHandlingMode.IncludeAsNew:
-                                            {
-                                                List<string> overrideExceptionStrings = new();
-                                                HashSet<IMajorRecord> mergedInRecords;
-
-                                                // Roots beyond the donor's own links: the chain hanging from
-                                                // the outfit the actor will ACTUALLY wear. Discovery walks
-                                                // the donor, but with Include Outfits off the worn outfit is
-                                                // the recipient's — when the two differ, the recipient's
-                                                // chain would never be duplicated and the mod's outfit-side
-                                                // edits (e.g. RS Children's ArmorAddon fixes) silently miss
-                                                // the NPC. Sleep outfits are never taken from the donor at
-                                                // all, so the recipient's is a root whenever this mode runs.
-                                                // Roots are keyed exactly as the remap/delivery looks them up
-                                                // (patched record's field in record mode, resolver-effective
-                                                // outfit for the SkyPatcher directive), so mint and delivery
-                                                // cannot disagree. Create record mode forwards the donor
-                                                // record wholesale — recipient roots would only mint
-                                                // unreferenced duplicates there.
-                                                List<IFormLinkGetter>? additionalRootLinks = null;
-                                                HashSet<FormKey>? excludedDonorRootKeys = null;
-                                                if (_settings.UsesSurrogates ||
-                                                    _settings.PatchingMode == PatchingMode.CreateAndPatch)
-                                                {
-                                                    additionalRootLinks = new();
-
-                                                    // The inverse of the extra roots below: donor links
-                                                    // the written record will NOT carry must not root
-                                                    // discovery either — a chain reachable only through
-                                                    // them is minted and then referenced by nothing (RS
-                                                    // Children's donor-only 0RCOClothesO* outfits were
-                                                    // the measured case). Sleep outfits are never taken
-                                                    // from the donor; the donor's default outfit ships
-                                                    // only when Include Outfits is on. Create record
-                                                    // mode is exempt (the donor record ships wholesale,
-                                                    // so its outfit links ARE delivered).
-                                                    excludedDonorRootKeys = new();
-                                                    if (!appearanceNpcRecord.SleepingOutfit.IsNull)
-                                                    {
-                                                        excludedDonorRootKeys.Add(
-                                                            appearanceNpcRecord.SleepingOutfit.FormKey);
-                                                    }
-                                                    if (!includeOutfit && !appearanceNpcRecord.DefaultOutfit.IsNull)
-                                                    {
-                                                        excludedDonorRootKeys.Add(
-                                                            appearanceNpcRecord.DefaultOutfit.FormKey);
-                                                    }
-
-                                                    // Each substitution follows its own Override Roots checkbox: it
-                                                    // exists to redirect a root the donor would have supplied, so
-                                                    // switching that root off has to switch the substitute off too.
-                                                    if (discoveryRootFields.Contains(NpcRootField.SleepingOutfit) &&
-                                                        !winningNpcOverride.SleepingOutfit.IsNull)
-                                                    {
-                                                        additionalRootLinks.Add(winningNpcOverride.SleepingOutfit);
-                                                    }
-
-                                                    if (!includeOutfit &&
-                                                        discoveryRootFields.Contains(NpcRootField.DefaultOutfit))
-                                                    {
-                                                        if (!winningNpcOverride.DefaultOutfit.IsNull)
-                                                        {
-                                                            additionalRootLinks.Add(winningNpcOverride.DefaultOutfit);
-                                                        }
-
-                                                        if (_settings.UsesSurrogates &&
-                                                            ResolveRecipientEffectiveOutfit(npcFormKey,
-                                                                appearanceNpcRecord.FormKey,
-                                                                appearanceModSetting) is { } effectiveOutfit &&
-                                                            effectiveOutfit != winningNpcOverride.DefaultOutfit.FormKey)
-                                                        {
-                                                            additionalRootLinks.Add(
-                                                                new FormLink<IOutfitGetter>(effectiveOutfit));
-                                                        }
-                                                    }
-                                                }
-
-                                                if (includeAllOverrides)
-                                                {
-                                                    AppendLog(
-                                                        $"  Using 'Include All' mode - duplicating all overrides from plugins as new records",
-                                                        false, true);
-                                                    mergedInRecords = _recordHandler.DuplicateAllOverrideRecordsAsNew(
-                                                        patchNpc,
-                                                        appearanceModSetting.CorrespondingModKeys,
-                                                        appearanceModKey.Value, patchNpc.FormKey.ModKey,
-                                                        appearanceModSetting.HandleInjectedRecords,
-                                                        currentModFolderPaths,
-                                                        ref overrideExceptionStrings,
-                                                        searchedOverrideFormKeysForGroup,
-                                                        ct);
-
-                                                    // Bulk import copies overrides but does not bridge
-                                                    // unoverridden parents (e.g. a vanilla Outfit above an
-                                                    // overridden Armor), so the outfit roots still need the
-                                                    // traversal to build a deliverable chain.
-                                                    if (additionalRootLinks is { Count: > 0 })
-                                                    {
-                                                        mergedInRecords.UnionWith(
-                                                            _recordHandler.DuplicateInOverrideRecordsFromLinks(
-                                                                additionalRootLinks, patchNpc,
+                                                            $"  Using 'Include All' mode - collecting all overrides from plugins",
+                                                            false, true);
+                                                        dependencyContexts = await Task.Run(() =>
+                                                            _recordHandler.GetAllOverriddenDependencyRecords(
                                                                 appearanceModSetting.CorrespondingModKeys,
-                                                                appearanceModKey.Value, patchNpc.FormKey.ModKey,
-                                                                appearanceModSetting.HandleInjectedRecords,
-                                                                maxNestedIntervalDepth,
-                                                                currentModFolderPaths,
-                                                                ref overrideExceptionStrings,
                                                                 searchedOverrideFormKeysForGroup,
+                                                                currentModFolderPaths,
                                                                 ct));
                                                     }
+                                                    else
+                                                    {
+                                                        // Roots come from the mod's Override Roots selection in every
+                                                        // mode now; the record paths used to walk the NPC's whole link
+                                                        // set, which is how AI packages became discovery roots.
+                                                        dependencyContexts = await Task.Run(() =>
+                                                            _recordHandler.DeepGetOverriddenDependencyRecords(
+                                                                discoveryRootLinks,
+                                                                appearanceModSetting.CorrespondingModKeys,
+                                                                searchedOverrideFormKeysForGroup,
+                                                                currentModFolderPaths,
+                                                                maxNestedIntervalDepth,
+                                                                ct));
+                                                    }
+
+                                                    foreach (IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter> ctx in dependencyContexts)
+                                                    {
+                                                        try
+                                                        {
+                                                            ctx.GetOrAddAsOverride(_environmentStateProvider.OutputMod);
+                                                            RegisterRecordOwnership(npcFormKey, ctx.Record, npcContributions);
+                                                            RecordProvenanceDiag.RecordOverrideWritten(
+                                                                ctx.Record.FormKey, ctx.Record.EditorID,
+                                                                ctx.Record.Registration.Name,
+                                                                deltaPatched: false,
+                                                                includeAllOverrides
+                                                                    ? "discovered by all-overrides plugin scan"
+                                                                    : null);
+                                                        }
+                                                        catch (Exception ex)
+                                                        {
+                                                            AppendLog(
+                                                                $"      ERROR: Failed to apply dependency override {ctx.Record.FormKey} for {npcIdentifier}. Removing this NPC from the output mod and skipping. Details: {ex.Message}",
+                                                                isError: true,
+                                                                forceLog: true);
+                                                            if (!_settings.UsesSurrogates)
+                                                            {
+                                                                _environmentStateProvider.OutputMod.Npcs.Remove(patchNpc.FormKey);
+                                                            }
+                                                            int removed = RollbackNpcContributions(npcFormKey, npcContributions);
+                                                            if (removed > 0)
+                                                            {
+                                                                AppendLog(
+                                                                    $"        Removed {removed} orphaned dependency record(s) that were only referenced by this NPC.",
+                                                                    false, true);
+                                                            }
+                                                            return;
+                                                        }
+                                                    }
+
+                                                    _aux.CollectShallowAssetLinks(dependencyContexts, assetLinks);
+
+                                                    if (mergeInDependencyRecords)
+                                                    {
+                                                        List<string> mergeInExceptions = new();
+                                                        var importSourceModKeys = mergeEligiblePlugins
+                                                            .Where(k => k != patchNpc.FormKey.ModKey)
+                                                            .ToHashSet();
+                                                        List<MajorRecord> additionalMergedRecords =
+                                                            _recordHandler.DuplicateFromOnlyReferencedGetters(
+                                                                _environmentStateProvider.OutputMod,
+                                                                dependencyContexts.Select(x => x.Record).ToHashSet(),
+                                                                importSourceModKeys, appearanceModKey.Value, true,
+                                                                appearanceModSetting.HandleInjectedRecords,
+                                                                currentModFolderPaths,
+                                                                ref mergeInExceptions);
+                                                        if (mergeInExceptions.Any())
+                                                        {
+                                                            AppendLog("Exceptions occurred during dependency merge-in of " +
+                                                                      Auxilliary.GetLogString(patchNpc,
+                                                                          _settings.LocalizationLanguage) +
+                                                                      Environment.NewLine +
+                                                                      string.Join(Environment.NewLine, mergeInExceptions));
+                                                        }
+
+                                                        _aux.CollectShallowAssetLinks(additionalMergedRecords, assetLinks);
+                                                    }
+
+                                                    break;
                                                 }
-                                                else
+
+                                            case RecordOverrideHandlingMode.IncludeAsNew:
                                                 {
-                                                    // Explicit roots: the mod's Override Roots selection, minus the
-                                                    // donor links the written record will not carry, plus the
-                                                    // recipient substitutes. Was DuplicateInOverrideRecords, which
-                                                    // derived its roots from the donor's whole EnumerateFormLinks().
-                                                    var overrideRoots = discoveryRootLinks
-                                                        .Where(l => excludedDonorRootKeys?.Contains(l.FormKey) != true)
-                                                        .Concat(additionalRootLinks ?? Enumerable.Empty<IFormLinkGetter>())
-                                                        .ToList();
+                                                    List<string> overrideExceptionStrings = new();
+                                                    HashSet<IMajorRecord> mergedInRecords;
 
-                                                    mergedInRecords = _recordHandler.DuplicateInOverrideRecordsFromLinks(
-                                                        overrideRoots, patchNpc,
-                                                        appearanceModSetting.CorrespondingModKeys,
-                                                        appearanceModKey.Value, patchNpc.FormKey.ModKey,
-                                                        appearanceModSetting.HandleInjectedRecords,
-                                                        maxNestedIntervalDepth,
-                                                        currentModFolderPaths,
-                                                        ref overrideExceptionStrings,
-                                                        searchedOverrideFormKeysForGroup,
-                                                        ct);
+                                                    // Roots beyond the donor's own links: the chain hanging from
+                                                    // the outfit the actor will ACTUALLY wear. Discovery walks
+                                                    // the donor, but with Include Outfits off the worn outfit is
+                                                    // the recipient's — when the two differ, the recipient's
+                                                    // chain would never be duplicated and the mod's outfit-side
+                                                    // edits (e.g. RS Children's ArmorAddon fixes) silently miss
+                                                    // the NPC. Sleep outfits are never taken from the donor at
+                                                    // all, so the recipient's is a root whenever this mode runs.
+                                                    // Roots are keyed exactly as the remap/delivery looks them up
+                                                    // (patched record's field in record mode, resolver-effective
+                                                    // outfit for the SkyPatcher directive), so mint and delivery
+                                                    // cannot disagree. Create record mode forwards the donor
+                                                    // record wholesale — recipient roots would only mint
+                                                    // unreferenced duplicates there.
+                                                    List<IFormLinkGetter>? additionalRootLinks = null;
+                                                    HashSet<FormKey>? excludedDonorRootKeys = null;
+                                                    if (_settings.UsesSurrogates ||
+                                                        _settings.PatchingMode == PatchingMode.CreateAndPatch)
+                                                    {
+                                                        additionalRootLinks = new();
+
+                                                        // The inverse of the extra roots below: donor links
+                                                        // the written record will NOT carry must not root
+                                                        // discovery either — a chain reachable only through
+                                                        // them is minted and then referenced by nothing (RS
+                                                        // Children's donor-only 0RCOClothesO* outfits were
+                                                        // the measured case). Sleep outfits are never taken
+                                                        // from the donor; the donor's default outfit ships
+                                                        // only when Include Outfits is on. Create record
+                                                        // mode is exempt (the donor record ships wholesale,
+                                                        // so its outfit links ARE delivered).
+                                                        excludedDonorRootKeys = new();
+                                                        if (!appearanceNpcRecord.SleepingOutfit.IsNull)
+                                                        {
+                                                            excludedDonorRootKeys.Add(
+                                                                appearanceNpcRecord.SleepingOutfit.FormKey);
+                                                        }
+                                                        if (!includeOutfit && !appearanceNpcRecord.DefaultOutfit.IsNull)
+                                                        {
+                                                            excludedDonorRootKeys.Add(
+                                                                appearanceNpcRecord.DefaultOutfit.FormKey);
+                                                        }
+
+                                                        // Each substitution follows its own Override Roots checkbox: it
+                                                        // exists to redirect a root the donor would have supplied, so
+                                                        // switching that root off has to switch the substitute off too.
+                                                        if (discoveryRootFields.Contains(NpcRootField.SleepingOutfit) &&
+                                                            !winningNpcOverride.SleepingOutfit.IsNull)
+                                                        {
+                                                            additionalRootLinks.Add(winningNpcOverride.SleepingOutfit);
+                                                        }
+
+                                                        if (!includeOutfit &&
+                                                            discoveryRootFields.Contains(NpcRootField.DefaultOutfit))
+                                                        {
+                                                            if (!winningNpcOverride.DefaultOutfit.IsNull)
+                                                            {
+                                                                additionalRootLinks.Add(winningNpcOverride.DefaultOutfit);
+                                                            }
+
+                                                            if (_settings.UsesSurrogates &&
+                                                                ResolveRecipientEffectiveOutfit(npcFormKey,
+                                                                    appearanceNpcRecord.FormKey,
+                                                                    appearanceModSetting) is { } effectiveOutfit &&
+                                                                effectiveOutfit != winningNpcOverride.DefaultOutfit.FormKey)
+                                                            {
+                                                                additionalRootLinks.Add(
+                                                                    new FormLink<IOutfitGetter>(effectiveOutfit));
+                                                            }
+                                                        }
+                                                    }
+
+                                                    if (includeAllOverrides)
+                                                    {
+                                                        AppendLog(
+                                                            $"  Using 'Include All' mode - duplicating all overrides from plugins as new records",
+                                                            false, true);
+                                                        mergedInRecords = _recordHandler.DuplicateAllOverrideRecordsAsNew(
+                                                            patchNpc,
+                                                            appearanceModSetting.CorrespondingModKeys,
+                                                            appearanceModKey.Value, patchNpc.FormKey.ModKey,
+                                                            appearanceModSetting.HandleInjectedRecords,
+                                                            currentModFolderPaths,
+                                                            ref overrideExceptionStrings,
+                                                            searchedOverrideFormKeysForGroup,
+                                                            ct);
+
+                                                        // Bulk import copies overrides but does not bridge
+                                                        // unoverridden parents (e.g. a vanilla Outfit above an
+                                                        // overridden Armor), so the outfit roots still need the
+                                                        // traversal to build a deliverable chain.
+                                                        if (additionalRootLinks is { Count: > 0 })
+                                                        {
+                                                            mergedInRecords.UnionWith(
+                                                                _recordHandler.DuplicateInOverrideRecordsFromLinks(
+                                                                    additionalRootLinks, patchNpc,
+                                                                    appearanceModSetting.CorrespondingModKeys,
+                                                                    appearanceModKey.Value, patchNpc.FormKey.ModKey,
+                                                                    appearanceModSetting.HandleInjectedRecords,
+                                                                    maxNestedIntervalDepth,
+                                                                    currentModFolderPaths,
+                                                                    ref overrideExceptionStrings,
+                                                                    searchedOverrideFormKeysForGroup,
+                                                                    ct));
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        // Explicit roots: the mod's Override Roots selection, minus the
+                                                        // donor links the written record will not carry, plus the
+                                                        // recipient substitutes. Was DuplicateInOverrideRecords, which
+                                                        // derived its roots from the donor's whole EnumerateFormLinks().
+                                                        var overrideRoots = discoveryRootLinks
+                                                            .Where(l => excludedDonorRootKeys?.Contains(l.FormKey) != true)
+                                                            .Concat(additionalRootLinks ?? Enumerable.Empty<IFormLinkGetter>())
+                                                            .ToList();
+
+                                                        mergedInRecords = _recordHandler.DuplicateInOverrideRecordsFromLinks(
+                                                            overrideRoots, patchNpc,
+                                                            appearanceModSetting.CorrespondingModKeys,
+                                                            appearanceModKey.Value, patchNpc.FormKey.ModKey,
+                                                            appearanceModSetting.HandleInjectedRecords,
+                                                            maxNestedIntervalDepth,
+                                                            currentModFolderPaths,
+                                                            ref overrideExceptionStrings,
+                                                            searchedOverrideFormKeysForGroup,
+                                                            ct);
+                                                    }
+
+                                                    if (overrideExceptionStrings.Any())
+                                                    {
+                                                        AppendLog(
+                                                            string.Join(Environment.NewLine, overrideExceptionStrings),
+                                                            true,
+                                                            true);
+                                                    }
+
+                                                    // Asset-side isolation: re-points every mod-shipped
+                                                    // asset on the duplicates at a private destination
+                                                    // and schedules those copies. Must precede the
+                                                    // harvest below so it sees the rewritten paths.
+                                                    _assetHandler.ScheduleIncludeAsNewAssetIsolation(
+                                                        mergedInRecords, appearanceModSetting,
+                                                        _currentRunOutputAssetPath, npcFormKey,
+                                                        appearanceNpcRecord, npcIdentifier);
+
+                                                    _aux.CollectShallowAssetLinks(mergedInRecords, assetLinks);
+                                                    break;
                                                 }
-
-                                                if (overrideExceptionStrings.Any())
-                                                {
-                                                    AppendLog(
-                                                        string.Join(Environment.NewLine, overrideExceptionStrings),
-                                                        true,
-                                                        true);
-                                                }
-
-                                                // Asset-side isolation: re-points every mod-shipped
-                                                // asset on the duplicates at a private destination
-                                                // and schedules those copies. Must precede the
-                                                // harvest below so it sees the rewritten paths.
-                                                _assetHandler.ScheduleIncludeAsNewAssetIsolation(
-                                                    mergedInRecords, appearanceModSetting,
-                                                    _currentRunOutputAssetPath, npcFormKey,
-                                                    appearanceNpcRecord, npcIdentifier);
-
-                                                _aux.CollectShallowAssetLinks(mergedInRecords, assetLinks);
-                                                break;
-                                            }
                                         }
 
                                         break;
@@ -2115,14 +2168,14 @@ public class Patcher : OptionalUIModule
                                 // MonitorAndWaitForAllTasks below, once the file exists.
                                 if (wigForward is { FaceGenShapeNamesToStrip.Count: > 0 })
                                 {
-                                    var (wigFaceGenNifRelPath, _) =
+                                    (string? wigFaceGenNifRelPath, string _) =
                                         Auxilliary.GetFaceGenSubPathStrings(patchNpc.FormKey, true);
                                     _pendingWigNifEdits.Add((
                                         Path.Combine(_currentRunOutputAssetPath, wigFaceGenNifRelPath),
                                         wigForward.FaceGenShapeNamesToStrip, npcIdentifier));
                                 }
 
-                                var (_, faceTintPath) = Auxilliary.GetFaceGenSubPathStrings(appearanceNpcRecord.FormKey, true);
+                                (string _, string? faceTintPath) = Auxilliary.GetFaceGenSubPathStrings(appearanceNpcRecord.FormKey, true);
 
                                 // ConvertToHeadParts: schedule the wig NIF (HDPT Model target,
                                 // whose copy also pulls its textures + original physics XML) and
@@ -2136,7 +2189,7 @@ public class Patcher : OptionalUIModule
                                         _currentRunOutputAssetPath, faceTintPath, npcFormKey,
                                         appearanceNpcRecord, npcIdentifier);
 
-                                    var (bakeFaceGenRelPath, _) =
+                                    (string? bakeFaceGenRelPath, string _) =
                                         Auxilliary.GetFaceGenSubPathStrings(patchNpc.FormKey, true);
                                     _pendingWigBakes.Add((
                                         Path.Combine(_currentRunOutputAssetPath, bakeFaceGenRelPath),
@@ -2146,10 +2199,10 @@ public class Patcher : OptionalUIModule
                                 // Head parts this run duplicated under a new EditorID need their
                                 // baked FaceGen shapes renamed to match, or the engine's by-name
                                 // pairing breaks and the NPC dark-faces.
-                                var headPartRenames = CollectHeadPartShapeRenames(patchNpc);
+                                Dictionary<string, string> headPartRenames = CollectHeadPartShapeRenames(patchNpc);
                                 if (headPartRenames.Count > 0)
                                 {
-                                    var (renameFaceGenRelPath, _) =
+                                    (string? renameFaceGenRelPath, string _) =
                                         Auxilliary.GetFaceGenSubPathStrings(patchNpc.FormKey, true);
                                     _pendingHeadPartRenames.Add((
                                         Path.Combine(_currentRunOutputAssetPath, renameFaceGenRelPath),
@@ -2219,7 +2272,7 @@ public class Patcher : OptionalUIModule
 
                     if (_settings.LogPerformance)
                     {
-                        var perfReport = ContextualPerformanceTracer.GenerateReportForGroup(npcGroup.Key, false);
+                        string perfReport = ContextualPerformanceTracer.GenerateReportForGroup(npcGroup.Key, false);
                         AppendLog(perfReport, false, true);
                     }
 
@@ -2250,7 +2303,7 @@ public class Patcher : OptionalUIModule
                     // byte-identical to the selected mod's file; record them like the wig/rename
                     // edits below so the output validator treats the delivery as ours (see
                     // NoteFaceGenEdited).
-                    foreach (var rel in _assetHandler.RewrittenFaceGenNifPaths)
+                    foreach (string rel in _assetHandler.RewrittenFaceGenNifPaths)
                     {
                         _editedFaceGenPaths[rel.ToLowerInvariant()] = 0;
                     }
@@ -2275,7 +2328,7 @@ public class Patcher : OptionalUIModule
                     // MASTER (included in the save below), loose ones go into the token for
                     // "Validate Output" to re-verify. Must run after the task drain above (the
                     // candidate pool and destination claims are final) and before the save.
-                    var runtimeDependencies =
+                    AssetHandler.RuntimeDependencyReport runtimeDependencies =
                         await _assetHandler.ResolveRuntimeDependenciesAsync(_currentRunOutputAssetPath);
                     LogRuntimeDependencySummary(runtimeDependencies);
 
@@ -2341,7 +2394,7 @@ public class Patcher : OptionalUIModule
                         // WithExtraIncludedMasters UNIONS these onto the auto-computed master list
                         // ("include if not included naturally"), so record-referenced masters are
                         // untouched and an empty array is a no-op. Sorted for a stable header.
-                        var extraMasterKeys = _assetHandler.RuntimeDependencies.ArchiveMasters.Keys
+                        ModKey[] extraMasterKeys = _assetHandler.RuntimeDependencies.ArchiveMasters.Keys
                             .OrderBy(k => k.FileName.String, StringComparer.OrdinalIgnoreCase)
                             .ToArray();
 
@@ -2369,12 +2422,12 @@ public class Patcher : OptionalUIModule
 
                         _environmentStateProvider.CurrentAllocator?.Commit();
                         _environmentStateProvider.CurrentAllocator?.Dispose();
-                        
+
                         AppendLog($"Saved plugin: {outputPluginPath}.", false, true);
 
                         // Accumulate token data for this batch into the class-level dictionary
                         // instead of writing the JSON file here
-                        foreach (var kvp in processedNpcsTokenData)
+                        foreach (KeyValuePair<FormKey, NpcAppearanceData> kvp in processedNpcsTokenData)
                         {
                             _accumulatedTokenData[kvp.Key] = kvp.Value;
                         }
@@ -2437,7 +2490,7 @@ public class Patcher : OptionalUIModule
                         // configs' in-memory FormKeys (all "<name>.esp|ID") are stale — surrogate
                         // templates for the SkyPatcher ini, outfit duplicates for both. Build a map
                         // to their true post-split files so the writers can rewrite them.
-                        var outputFormKeyRemap = _settings.AutoSplitOutput
+                        IReadOnlyDictionary<FormKey, FormKey>? outputFormKeyRemap = _settings.AutoSplitOutput
                             ? BuildSplitFormKeyRemap(outputPluginPath)
                             : null;
                         if (writeSkyPatcherIni)
@@ -2488,7 +2541,7 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private IReadOnlyDictionary<FormKey, FormKey>? BuildSplitFormKeyRemap(string outputPluginPath)
     {
-        var outputModKey = _environmentStateProvider.OutputMod.ModKey;
+        ModKey outputModKey = _environmentStateProvider.OutputMod.ModKey;
 
         List<FilePath> splitFiles;
         try
@@ -2508,24 +2561,31 @@ public class Patcher : OptionalUIModule
         }
 
         var remap = new Dictionary<FormKey, FormKey>();
-        foreach (var fp in splitFiles)
+        foreach (FilePath fp in splitFiles)
         {
             string filePath = fp;
             var fileModKey = ModKey.FromFileName(Path.GetFileName(filePath));
 
             // The base file keeps the original ModKey, so its new records still resolve as
             // "<name>.esp|ID" - no remap needed for those.
-            if (fileModKey.Equals(outputModKey)) continue;
+            if (fileModKey.Equals(outputModKey))
+            {
+                continue;
+            }
 
             try
             {
-                using var mod = SkyrimMod.CreateFromBinaryOverlay(filePath, _environmentStateProvider.SkyrimVersion);
-                foreach (var rec in mod.EnumerateMajorRecords())
+                using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(filePath, _environmentStateProvider.SkyrimVersion);
+                foreach (IMajorRecordGetter rec in mod.EnumerateMajorRecords())
                 {
                     // Only records mastered to this split file were created in the output plugin
                     // (surrogates + any injected records). Overrides keep their donor ModKey and
                     // must be left alone.
-                    if (!rec.FormKey.ModKey.Equals(fileModKey)) continue;
+                    if (!rec.FormKey.ModKey.Equals(fileModKey))
+                    {
+                        continue;
+                    }
+
                     remap[new FormKey(outputModKey, rec.FormKey.ID)] = rec.FormKey;
                 }
             }
@@ -2560,8 +2620,8 @@ public class Patcher : OptionalUIModule
         // consistent with the completed run. The self-output guard keys on existence, not contents.
         AppendLog($"Writing unified NPC token file with {_accumulatedTokenData.Count} entries...", false, true);
 
-        var tokenFilePath = Path.Combine(_currentRunOutputAssetPath, "NPC_Token.json");
-        if (WriteTokenFileToDisk(out var exceptionStr))
+        string tokenFilePath = Path.Combine(_currentRunOutputAssetPath, "NPC_Token.json");
+        if (WriteTokenFileToDisk(out string? exceptionStr))
         {
             AppendLog($"Successfully wrote unified NPC_Token.json to {tokenFilePath}", false, true);
         }
@@ -2586,7 +2646,7 @@ public class Patcher : OptionalUIModule
             return false;
         }
 
-        var tokenFilePath = Path.Combine(_currentRunOutputAssetPath, "NPC_Token.json");
+        string tokenFilePath = Path.Combine(_currentRunOutputAssetPath, "NPC_Token.json");
         var tokenData = new NpcToken
         {
             CreationDate = DateTime.Now.ToString("o"),
@@ -2613,7 +2673,7 @@ public class Patcher : OptionalUIModule
     private static AssetDependencyLedger BuildAssetDependencyLedger(AssetHandler.RuntimeDependencyReport report)
     {
         var ledger = new AssetDependencyLedger();
-        foreach (var kv in report.ArchiveMasters.OrderBy(kv => kv.Key.FileName.String, StringComparer.OrdinalIgnoreCase))
+        foreach (KeyValuePair<ModKey, AssetHandler.ArchiveDependencyInfo> kv in report.ArchiveMasters.OrderBy(kv => kv.Key.FileName.String, StringComparer.OrdinalIgnoreCase))
         {
             ledger.ArchiveMasters.Add(new ArchiveDependency
             {
@@ -2634,13 +2694,16 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void LogRuntimeDependencySummary(AssetHandler.RuntimeDependencyReport report)
     {
-        if (report.IsEmpty) return;
+        if (report.IsEmpty)
+        {
+            return;
+        }
 
         if (report.ArchiveMasters.Count > 0)
         {
             AppendLog($"\nThe output plugin will be mastered to {report.ArchiveMasters.Count} additional plugin(s) " +
                       "whose archives supply referenced assets that were not copied into the output — do NOT disable them:", false, true);
-            foreach (var kv in report.ArchiveMasters.OrderBy(kv => kv.Key.FileName.String, StringComparer.OrdinalIgnoreCase))
+            foreach (KeyValuePair<ModKey, AssetHandler.ArchiveDependencyInfo> kv in report.ArchiveMasters.OrderBy(kv => kv.Key.FileName.String, StringComparer.OrdinalIgnoreCase))
             {
                 var samples = kv.Value.Assets.OrderBy(a => a, StringComparer.OrdinalIgnoreCase).Take(3).ToList();
                 string sampleText = string.Join("; ", samples) + (kv.Value.Assets.Count > samples.Count ? "; ..." : string.Empty);
@@ -2668,8 +2731,11 @@ public class Patcher : OptionalUIModule
 
     private void ClearDirectory(string path)
     {
-        DirectoryInfo di = new DirectoryInfo(path);
-        if (!di.Exists) return;
+        var di = new DirectoryInfo(path);
+        if (!di.Exists)
+        {
+            return;
+        }
 
         foreach (FileInfo file in di.EnumerateFiles())
         {
@@ -2735,7 +2801,10 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ApplyPendingWigNifEdits()
     {
-        if (_pendingWigNifEdits.IsEmpty) return;
+        if (_pendingWigNifEdits.IsEmpty)
+        {
+            return;
+        }
 
         AppendLog($"Stripping baked hair/antler shapes from {_pendingWigNifEdits.Count} FaceGen NIF(s) (wig/antler forwarding)...",
             false, false);
@@ -2745,7 +2814,7 @@ public class Patcher : OptionalUIModule
 
         void StripOne((string NifPath, HashSet<string> ShapeNames, string NpcIdentifier) item)
         {
-            var (nifPath, shapeNames, npcIdentifier) = item;
+            (string? nifPath, HashSet<string>? shapeNames, string? npcIdentifier) = item;
             UpdateProgress(Interlocked.Increment(ref stripDone), stripTotal, "Stripping baked hair/antler shapes...");
             try
             {
@@ -2794,14 +2863,24 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void NoteFaceGenEdited(string absoluteNifPath)
     {
-        var root = _currentRunOutputAssetPath;
-        if (string.IsNullOrEmpty(root)) return;
-        if (!absoluteNifPath.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return;
+        string root = _currentRunOutputAssetPath;
+        if (string.IsNullOrEmpty(root))
+        {
+            return;
+        }
 
-        var relative = absoluteNifPath.Substring(root.Length)
+        if (!absoluteNifPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        string relative = absoluteNifPath.Substring(root.Length)
             .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             .ToLowerInvariant();
-        if (relative.Length > 0) _editedFaceGenPaths[relative] = 0;
+        if (relative.Length > 0)
+        {
+            _editedFaceGenPaths[relative] = 0;
+        }
     }
 
     /// <summary>
@@ -2824,7 +2903,7 @@ public class Patcher : OptionalUIModule
     private Dictionary<string, string> CollectHeadPartShapeRenames(INpcGetter patchNpc)
     {
         var renames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var outputMod = _environmentStateProvider.OutputMod;
+        ISkyrimMod outputMod = _environmentStateProvider.OutputMod;
         var visited = new HashSet<FormKey>();
 
         // ExtraParts are walked because a hairline is an EXTRA PART of its hair head part, not a
@@ -2834,14 +2913,25 @@ public class Patcher : OptionalUIModule
         // in FaceGenConsistencyAnalyzer, which is what grades the result.
         void Walk(IFormLinkGetter<IHeadPartGetter> link)
         {
-            if (link.IsNull || !visited.Add(link.FormKey)) return;
-            if (!link.FormKey.ModKey.Equals(outputMod.ModKey)) return; // not one of ours
-            if (!outputMod.HeadParts.TryGetValue(link.FormKey, out var minted)) return;
-
-            if (_recordHandler.TryGetMergedRecordOrigin(link.FormKey, out var origin))
+            if (link.IsNull || !visited.Add(link.FormKey))
             {
-                var oldName = origin.SourceEditorId;
-                var newName = minted.EditorID;
+                return;
+            }
+
+            if (!link.FormKey.ModKey.Equals(outputMod.ModKey))
+            {
+                return; // not one of ours
+            }
+
+            if (!outputMod.HeadParts.TryGetValue(link.FormKey, out HeadPart? minted))
+            {
+                return;
+            }
+
+            if (_recordHandler.TryGetMergedRecordOrigin(link.FormKey, out RecordHandler.MergedRecordOrigin origin))
+            {
+                string? oldName = origin.SourceEditorId;
+                string? newName = minted.EditorID;
                 if (!string.IsNullOrEmpty(oldName) && !string.IsNullOrEmpty(newName) &&
                     !string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -2850,11 +2940,21 @@ public class Patcher : OptionalUIModule
             }
 
             // Descend regardless: a part we did not rename can still own ones we did.
-            if (minted.ExtraParts == null) return;
-            foreach (var extra in minted.ExtraParts) Walk(extra);
+            if (minted.ExtraParts == null)
+            {
+                return;
+            }
+
+            foreach (IFormLinkGetter<IHeadPartGetter> extra in minted.ExtraParts)
+            {
+                Walk(extra);
+            }
         }
 
-        foreach (var hp in patchNpc.HeadParts) Walk(hp);
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in patchNpc.HeadParts)
+        {
+            Walk(hp);
+        }
 
         // The race's defaults are walked too, because a slot the NPC leaves unset is filled from
         // its RACE and baked into the FaceGen exactly like one of its own parts. RS Children's
@@ -2875,13 +2975,16 @@ public class Patcher : OptionalUIModule
         // the mesh does not carry and does nothing (and RenameShapesByName refuses to rename onto
         // a name already present, which is the one case that could do harm).
         if (!patchNpc.Race.IsNull &&
-            outputMod.Races.TryGetValue(patchNpc.Race.FormKey, out var mintedRace) &&
+            outputMod.Races.TryGetValue(patchNpc.Race.FormKey, out Race? mintedRace) &&
             mintedRace is IRaceGetter race)
         {
-            var headData = Auxilliary.IsFemale(patchNpc) ? race.HeadData?.Female : race.HeadData?.Male;
+            IHeadDataGetter? headData = Auxilliary.IsFemale(patchNpc) ? race.HeadData?.Female : race.HeadData?.Male;
             if (headData?.HeadParts != null)
             {
-                foreach (var hpRef in headData.HeadParts) Walk(hpRef.Head);
+                foreach (IHeadPartReferenceGetter hpRef in headData.HeadParts)
+                {
+                    Walk(hpRef.Head);
+                }
             }
         }
 
@@ -2898,13 +3001,19 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ApplyPendingHeadPartRenames()
     {
-        if (_pendingHeadPartRenames.IsEmpty) return;
+        if (_pendingHeadPartRenames.IsEmpty)
+        {
+            return;
+        }
 
         AppendLog($"Renaming FaceGen shapes to match duplicated head parts in " +
                   $"{_pendingHeadPartRenames.Count} NIF(s)...", false, false);
 
         var pending = new List<(string NifPath, Dictionary<string, string> Renames, string NpcIdentifier)>();
-        while (_pendingHeadPartRenames.TryTake(out var item)) pending.Add(item);
+        while (_pendingHeadPartRenames.TryTake(out (string NifPath, Dictionary<string, string> Renames, string NpcIdentifier) item))
+        {
+            pending.Add(item);
+        }
 
         int total = pending.Count;
         int done = 0;
@@ -2912,7 +3021,7 @@ public class Patcher : OptionalUIModule
         void RenameOne((string NifPath, Dictionary<string, string> Renames, string NpcIdentifier) item)
         {
             UpdateProgress(Interlocked.Increment(ref done), total, "Renaming FaceGen shapes...");
-            var (nifPath, renames, npcIdentifier) = item;
+            (string? nifPath, Dictionary<string, string>? renames, string? npcIdentifier) = item;
             try
             {
                 if (!File.Exists(nifPath))
@@ -2944,7 +3053,11 @@ public class Patcher : OptionalUIModule
             }
         }
 
-        if (pending.Count == 0) return;
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
         RenameOne(pending[0]);
         Parallel.ForEach(pending.Skip(1),
             new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, RenameOne);
@@ -2967,14 +3080,20 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ApplyPendingWigBakes()
     {
-        if (_pendingWigBakes.IsEmpty) return;
+        if (_pendingWigBakes.IsEmpty)
+        {
+            return;
+        }
 
         AppendLog($"Baking wig scenes into {_pendingWigBakes.Count} FaceGen NIF(s) (wig ConvertToHeadParts)...",
             false, false);
 
         // Drain destructively up front (see doc comment), then fan out below.
         var pendingBakes = new List<(string NifPath, HeadPartWigConverter.Result Convert, string NpcIdentifier)>();
-        while (_pendingWigBakes.TryTake(out var pending)) pendingBakes.Add(pending);
+        while (_pendingWigBakes.TryTake(out (string NifPath, HeadPartWigConverter.Result Convert, string NpcIdentifier) pending))
+        {
+            pendingBakes.Add(pending);
+        }
 
         int bakeTotal = pendingBakes.Count;
         int bakeDone = 0;
@@ -2982,7 +3101,7 @@ public class Patcher : OptionalUIModule
         void BakeOne((string NifPath, HeadPartWigConverter.Result Convert, string NpcIdentifier) item)
         {
             UpdateProgress(Interlocked.Increment(ref bakeDone), bakeTotal, "Baking wig meshes into FaceGen...");
-            var (nifPath, convert, npcIdentifier) = item;
+            (string? nifPath, HeadPartWigConverter.Result? convert, string? npcIdentifier) = item;
             try
             {
                 if (!File.Exists(nifPath))
@@ -3054,7 +3173,7 @@ public class Patcher : OptionalUIModule
         bool mergeInDependencyRecords, bool includeOutfit, HashSet<ModKey> mergeEligiblePlugins,
         INpcGetter? flattenTerminus)
     {
-        using var _ = ContextualPerformanceTracer.Trace("Patcher.CopyAppearanceData");
+        using IDisposable _ = ContextualPerformanceTracer.Trace("Patcher.CopyAppearanceData");
 
         // Protect the NPC being patched from being merged in as a new record. Its
         // winning override frequently lives in an appearance plugin that is in the
@@ -3078,12 +3197,12 @@ public class Patcher : OptionalUIModule
         // recipient (winningNpcOverride) against the donor surrogate. Emitting them here would be
         // wrong in SkyPatcher mode because targetNpc IS the donor surrogate, so the comparisons
         // below are donor-vs-donor and would never detect a delta.
-        if (ShouldChangeGender(targetNpc, sourceNpc, out var genderToSet) && genderToSet != null)
+        if (ShouldChangeGender(targetNpc, sourceNpc, out Gender? genderToSet) && genderToSet != null)
         {
             SetGender(targetNpc, genderToSet.Value);
         }
 
-        if (ShouldChangeRace(targetNpc, sourceNpc, out var raceToSet) && raceToSet != null)
+        if (ShouldChangeRace(targetNpc, sourceNpc, out FormKey? raceToSet) && raceToSet != null)
         {
             targetNpc.Race.SetTo(raceToSet);
         }
@@ -3110,7 +3229,7 @@ public class Patcher : OptionalUIModule
             try
             {
                 List<string> skinExceptions = new();
-                var skinRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.WornArmor, sourceNpc.WornArmor,
+                List<MajorRecord> skinRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.WornArmor, sourceNpc.WornArmor,
                     _environmentStateProvider.OutputMod, importSourceModKeys, sourceNpcContextModKey, appearanceModSetting.HandleInjectedRecords,
                     currentModFolderPaths, ref skinExceptions);
                 if (skinExceptions.Any())
@@ -3123,7 +3242,7 @@ public class Patcher : OptionalUIModule
                 mergedInRecords.AddRange(skinRecords);
 
                 List<string> headExceptions = new();
-                var headRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.HeadTexture, sourceNpc.HeadTexture,
+                List<MajorRecord> headRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.HeadTexture, sourceNpc.HeadTexture,
                     _environmentStateProvider.OutputMod, importSourceModKeys, sourceNpcContextModKey, appearanceModSetting.HandleInjectedRecords,
                     currentModFolderPaths, ref headExceptions);
                 if (headExceptions.Any())
@@ -3138,7 +3257,7 @@ public class Patcher : OptionalUIModule
                 if (!targetNpc.Race.Equals(sourceNpc.Race))
                 {
                     List<string> raceExceptions = new();
-                    var raceRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.Race, sourceNpc.Race,
+                    List<MajorRecord> raceRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.Race, sourceNpc.Race,
                         _environmentStateProvider.OutputMod, importSourceModKeys, sourceNpcContextModKey, appearanceModSetting.HandleInjectedRecords,
                         currentModFolderPaths, ref raceExceptions);
                     if (raceExceptions.Any())
@@ -3152,7 +3271,7 @@ public class Patcher : OptionalUIModule
                 }
 
                 List<string> colorExceptions = new();
-                var hairColorRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.HairColor, sourceNpc.HairColor,
+                List<MajorRecord> hairColorRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.HairColor, sourceNpc.HairColor,
                     _environmentStateProvider.OutputMod, importSourceModKeys, sourceNpcContextModKey, appearanceModSetting.HandleInjectedRecords,
                     currentModFolderPaths, ref colorExceptions);
                 if (colorExceptions.Any())
@@ -3166,10 +3285,10 @@ public class Patcher : OptionalUIModule
 
                 targetNpc.HeadParts.Clear();
                 List<string> headPartExceptions = new();
-                foreach (var hp in sourceNpc.HeadParts.Where(x => !x.IsNull))
+                foreach (IFormLinkGetter<IHeadPartGetter>? hp in sourceNpc.HeadParts.Where(x => !x.IsNull))
                 {
                     var targetHp = new FormLink<IHeadPartGetter>();
-                    var headPartRecords = _recordHandler.DuplicateInOrAddFormLink(targetHp, hp,
+                    List<MajorRecord> headPartRecords = _recordHandler.DuplicateInOrAddFormLink(targetHp, hp,
                         _environmentStateProvider.OutputMod, importSourceModKeys, sourceNpcContextModKey, appearanceModSetting.HandleInjectedRecords,
                         currentModFolderPaths, ref headPartExceptions);
                     targetNpc.HeadParts.Add(targetHp);
@@ -3186,7 +3305,7 @@ public class Patcher : OptionalUIModule
                 if (includeOutfit)
                 {
                     List<string> outfitExceptions = new();
-                    var outfitRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.DefaultOutfit, sourceNpc.DefaultOutfit,
+                    List<MajorRecord> outfitRecords = _recordHandler.DuplicateInOrAddFormLink(targetNpc.DefaultOutfit, sourceNpc.DefaultOutfit,
                         _environmentStateProvider.OutputMod, importSourceModKeys, sourceNpcContextModKey, appearanceModSetting.HandleInjectedRecords,
                         currentModFolderPaths, ref outfitExceptions);
                     if (outfitExceptions.Any())
@@ -3213,7 +3332,7 @@ public class Patcher : OptionalUIModule
             targetNpc.HeadTexture.SetTo(sourceNpc.HeadTexture);
             targetNpc.HairColor.SetTo(sourceNpc.HairColor);
             targetNpc.HeadParts.Clear();
-            foreach (var hp in sourceNpc.HeadParts)
+            foreach (IFormLinkGetter<IHeadPartGetter> hp in sourceNpc.HeadParts)
             {
                 targetNpc.HeadParts.Add(hp);
             }
@@ -3270,7 +3389,10 @@ public class Patcher : OptionalUIModule
             NpcDiagnosticLogger.Log($"    FaceMorph={(sourceNpc.FaceMorph != null ? "copied" : "null")}, FaceParts={(sourceNpc.FaceParts != null ? "copied" : "null")}, Height={sourceNpc.Height}, Weight={sourceNpc.Weight}, TintLayers={targetNpc.TintLayers.Count}");
             NpcDiagnosticLogger.Log($"    Race={Mark(targetNpc.Race.FormKey)}, WornArmor(skin)={Mark(targetNpc.WornArmor.FormKey)}, HeadTexture={Mark(targetNpc.HeadTexture.FormKey)}, HairColor={Mark(targetNpc.HairColor.FormKey)}");
             NpcDiagnosticLogger.Log($"    HeadParts=[{string.Join(", ", targetNpc.HeadParts.Select(h => Mark(h.FormKey)))}]");
-            if (includeOutfit) NpcDiagnosticLogger.Log($"    DefaultOutfit={Mark(targetNpc.DefaultOutfit.FormKey)}");
+            if (includeOutfit)
+            {
+                NpcDiagnosticLogger.Log($"    DefaultOutfit={Mark(targetNpc.DefaultOutfit.FormKey)}");
+            }
         }
 
         return mergedInRecords;
@@ -3314,7 +3436,10 @@ public class Patcher : OptionalUIModule
         var danglingAppearanceLinks = written
             .Where(l => !_allowedMasterKeys.Contains(l.Key.ModKey))
             .ToList();
-        if (!danglingAppearanceLinks.Any()) return;
+        if (!danglingAppearanceLinks.Any())
+        {
+            return;
+        }
 
         var missingPlugins = danglingAppearanceLinks
             .Select(l => l.Key.ModKey)
@@ -3350,20 +3475,46 @@ public class Patcher : OptionalUIModule
     private static IEnumerable<(string Field, FormKey Key)> EnumerateNamedAppearanceLinks(INpcGetter npc,
         bool includeOutfit)
     {
-        if (!npc.Race.IsNull) yield return ("Race", npc.Race.FormKey);
-        if (!npc.WornArmor.IsNull) yield return ("WornArmor(skin)", npc.WornArmor.FormKey);
-        if (!npc.HeadTexture.IsNull) yield return ("HeadTexture", npc.HeadTexture.FormKey);
-        if (!npc.HairColor.IsNull) yield return ("HairColor", npc.HairColor.FormKey);
+        if (!npc.Race.IsNull)
+        {
+            yield return ("Race", npc.Race.FormKey);
+        }
+
+        if (!npc.WornArmor.IsNull)
+        {
+            yield return ("WornArmor(skin)", npc.WornArmor.FormKey);
+        }
+
+        if (!npc.HeadTexture.IsNull)
+        {
+            yield return ("HeadTexture", npc.HeadTexture.FormKey);
+        }
+
+        if (!npc.HairColor.IsNull)
+        {
+            yield return ("HairColor", npc.HairColor.FormKey);
+        }
 
         int hpIndex = 0;
-        foreach (var hp in npc.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in npc.HeadParts)
         {
-            if (!hp.IsNull) yield return ($"HeadParts[{hpIndex}]", hp.FormKey);
+            if (!hp.IsNull)
+            {
+                yield return ($"HeadParts[{hpIndex}]", hp.FormKey);
+            }
+
             hpIndex++;
         }
 
-        if (includeOutfit && !npc.DefaultOutfit.IsNull) yield return ("DefaultOutfit", npc.DefaultOutfit.FormKey);
-        if (npc.Template is { IsNull: false }) yield return ("Template", npc.Template.FormKey);
+        if (includeOutfit && !npc.DefaultOutfit.IsNull)
+        {
+            yield return ("DefaultOutfit", npc.DefaultOutfit.FormKey);
+        }
+
+        if (npc.Template is { IsNull: false })
+        {
+            yield return ("Template", npc.Template.FormKey);
+        }
     }
 
     // Emits the SkyPatcher .ini directives for the appearance delta between the recipient
@@ -3380,12 +3531,12 @@ public class Patcher : OptionalUIModule
         bool skyPatcherAppearance = _settings.UsesSkyPatcherAppearance;
 
         if (skyPatcherAppearance &&
-            ShouldChangeGender(winningNpcOverride, patchNpc, out var genderToSet) && genderToSet != null)
+            ShouldChangeGender(winningNpcOverride, patchNpc, out Gender? genderToSet) && genderToSet != null)
         {
             _skyPatcherInterface.ToggleGender(npcFormKey, genderToSet.Value);
         }
 
-        if (ShouldChangeRace(winningNpcOverride, patchNpc, out var raceToSet) && raceToSet != null)
+        if (ShouldChangeRace(winningNpcOverride, patchNpc, out FormKey? raceToSet) && raceToSet != null)
         {
             _skyPatcherInterface.ApplyRace(npcFormKey, raceToSet.Value);
         }
@@ -3431,7 +3582,7 @@ public class Patcher : OptionalUIModule
     private FormKey? ResolveRecipientEffectiveOutfit(FormKey npcFormKey, FormKey donorFormKey,
         ModSetting appearanceModSetting)
     {
-        var display = _outfitDisplayResolver.ResolveForDisplay(npcFormKey, donorFormKey,
+        OutfitDisplayResult display = _outfitDisplayResolver.ResolveForDisplay(npcFormKey, donorFormKey,
             appearanceModSetting, includeDefaultOutfitRenderFlag: true);
         return display.OutfitFormKey is { IsNull: false } fk ? fk : null;
     }
@@ -3453,15 +3604,15 @@ public class Patcher : OptionalUIModule
     {
         if (!includeOutfit &&
             ResolveRecipientEffectiveOutfit(npcFormKey, donorFormKey, appearanceModSetting) is { } effectiveOutfit &&
-            _recordHandler.TryGetDuplicateMapping(effectiveOutfit, out var outfitDup) &&
+            _recordHandler.TryGetDuplicateMapping(effectiveOutfit, out FormKey outfitDup) &&
             outfitDup != effectiveOutfit)
         {
             _skyPatcherInterface.SetOutfit(npcFormKey, outfitDup);
         }
 
-        var sleepLink = winningNpcOverride.SleepingOutfit;
+        IFormLinkNullableGetter<IOutfitGetter> sleepLink = winningNpcOverride.SleepingOutfit;
         if (!sleepLink.IsNull &&
-            _recordHandler.TryGetDuplicateMapping(sleepLink.FormKey, out var sleepDup) &&
+            _recordHandler.TryGetDuplicateMapping(sleepLink.FormKey, out FormKey sleepDup) &&
             sleepDup != sleepLink.FormKey)
         {
             _skyPatcherInterface.SetSleepOutfit(npcFormKey, sleepDup);
@@ -3502,8 +3653,8 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void PruneAndLogOrphanedDuplicates()
     {
-        var outputMod = _environmentStateProvider.OutputMod;
-        var outputKey = outputMod.ModKey;
+        ISkyrimMod outputMod = _environmentStateProvider.OutputMod;
+        ModKey outputKey = outputMod.ModKey;
 
         // Referenced from OUTSIDE the plugin: the emitted SkyPatcher ini, the Recast TOML and the
         // generated SPID ini name output records by FormID, so no FormLink in the plugin points at them.
@@ -3514,9 +3665,9 @@ public class Patcher : OptionalUIModule
         HashSet<FormKey> CollectReferenced()
         {
             var referenced = new HashSet<FormKey>(externallyReferenced);
-            foreach (var record in outputMod.EnumerateMajorRecords())
+            foreach (IMajorRecord record in outputMod.EnumerateMajorRecords())
             {
-                foreach (var link in record.EnumerateFormLinks())
+                foreach (IFormLinkGetter link in record.EnumerateFormLinks())
                 {
                     if (link.FormKey.ModKey == outputKey)
                     {
@@ -3530,15 +3681,15 @@ public class Patcher : OptionalUIModule
 
         string DescribeOrphan(IMajorRecordGetter record)
         {
-            string sourceNote = _recordHandler.TryGetMergedRecordOrigin(record.FormKey, out var origin)
+            string sourceNote = _recordHandler.TryGetMergedRecordOrigin(record.FormKey, out RecordHandler.MergedRecordOrigin origin)
                 ? $"copied from {origin.SourceEditorId ?? "(no EditorID)"} ({origin.SourceFormKey})"
                 : "authored by this run";
 
             string ownerNote = string.Empty;
-            if (_patchedRecordOwners.TryGetValue(record.FormKey, out var owners) && owners.Count > 0)
+            if (_patchedRecordOwners.TryGetValue(record.FormKey, out HashSet<FormKey>? owners) && owners.Count > 0)
             {
                 var mods = owners
-                    .Select(o => _npcAppearanceSources.TryGetValue(o, out var src) ? src.ModName : null)
+                    .Select(o => _npcAppearanceSources.TryGetValue(o, out (string ModName, ModKey SourcePlugin, bool MergeIn) src) ? src.ModName : null)
                     .Where(m => !string.IsNullOrEmpty(m))
                     .Distinct()
                     .ToList();
@@ -3559,7 +3710,7 @@ public class Patcher : OptionalUIModule
         // cap is a pure safety net so a future bug cannot spin here at the end of a long run.
         for (int pass = 0; pass < 32; pass++)
         {
-            var referenced = CollectReferenced();
+            HashSet<FormKey> referenced = CollectReferenced();
             var doomed = outputMod.EnumerateMajorRecords()
                 .Where(r => r.FormKey.ModKey == outputKey
                             && r is not INpcGetter
@@ -3567,9 +3718,12 @@ public class Patcher : OptionalUIModule
                             && !removalFailures.Contains(r.FormKey)
                             && _recordHandler.TryGetMergedRecordOrigin(r.FormKey, out _))
                 .ToList();
-            if (doomed.Count == 0) break;
+            if (doomed.Count == 0)
+            {
+                break;
+            }
 
-            foreach (var record in doomed)
+            foreach (IMajorRecord? record in doomed)
             {
                 try
                 {
@@ -3601,7 +3755,7 @@ public class Patcher : OptionalUIModule
                       "in game; removing them keeps the plugin and its FormID space clean. If an NPC that " +
                       "should have received a mod's non-NPC edits looks wrong, the list below is the " +
                       "place to start.", false);
-            foreach (var line in prunedLines)
+            foreach (string line in prunedLines)
             {
                 AppendLog(line, false);
             }
@@ -3611,20 +3765,23 @@ public class Patcher : OptionalUIModule
         // is deliberately left in place — but it is exactly the delivery-gap tripwire this check
         // exists for (RS Children's outfit chain shipped orphaned for months;
         // docs/SkyPatcher-IncludeAsNew-Outfit-Records.md).
-        var remaining = CollectReferenced();
+        HashSet<FormKey> remaining = CollectReferenced();
         var orphanLines = outputMod.EnumerateMajorRecords()
             .Where(r => r.FormKey.ModKey == outputKey && !remaining.Contains(r.FormKey))
             .Where(r => r is not INpcGetter)
             .Select(DescribeOrphan)
             .ToList();
-        if (orphanLines.Count == 0) return;
+        if (orphanLines.Count == 0)
+        {
+            return;
+        }
 
         AppendLog($"Note: {orphanLines.Count} record{(orphanLines.Count == 1 ? "" : "s")} ended up " +
                   "unreferenced by the output and were left in place — records this run authored may be " +
                   "delivered by FormID rather than by a link. These are inert in game (unused records; no " +
                   "visible effect). If an NPC that should have received a mod's non-NPC edits looks wrong, " +
                   "this list (in the verbose log) is the place to start.", false, true);
-        foreach (var line in orphanLines)
+        foreach (string? line in orphanLines)
         {
             AppendLog(line, false);
         }
@@ -3644,9 +3801,9 @@ public class Patcher : OptionalUIModule
     private bool ShouldChangeGender(INpcGetter targetNpc, INpcGetter appearanceNpc, out Gender? changeTo)
     {
         changeTo = null;
-        
-        var targetGender = Auxilliary.GetGender(targetNpc);
-        var appearanceGender = Auxilliary.GetGender(appearanceNpc);
+
+        Gender targetGender = Auxilliary.GetGender(targetNpc);
+        Gender appearanceGender = Auxilliary.GetGender(appearanceNpc);
         if (appearanceGender == Gender.Male && targetGender == Gender.Female)
         {
             changeTo = Gender.Male;
@@ -3715,28 +3872,28 @@ public class Patcher : OptionalUIModule
         HashSet<string> currentModFolderPaths, string modDisplayName, string npcIdentifier,
         bool isFaceGenOnly)
     {
-        var linkCache = _environmentStateProvider.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
         var chainHops = new List<string>();
         // Each hop resolves from the SELECTED MOD's plugins first (see ResolveNpcPreferringMod),
         // exactly as the donor record itself was resolved. The walk already starts from the donor
         // record rather than its FormKey so it carries the donor's inheritance; resolving the hops
         // through the load order instead would abandon that halfway and follow the winner's chain.
-        var chainStatus = Auxilliary.TryResolveAppearanceTerminus(
+        FaceGenChainStatus chainStatus = Auxilliary.TryResolveAppearanceTerminus(
             appearanceNpcRecord,
             fk => ResolveNpcPreferringMod(fk, appearanceModSetting, currentModFolderPaths, isFaceGenOnly),
-            out var subjectFormKey,
+            out FormKey subjectFormKey,
             fk => linkCache != null && linkCache.TryResolve<ILeveledNpcGetter>(fk, out _),
             chainHops.Add);
 
-        var (subjectNifRel, subjectDdsRel) =
+        (string? subjectNifRel, string? subjectDdsRel) =
             Auxilliary.GetFaceGenSubPathStrings(subjectFormKey, regularized: true);
-        var (donorNifRel, donorDdsRel) =
+        (string? donorNifRel, string? donorDdsRel) =
             Auxilliary.GetFaceGenSubPathStrings(appearanceNpcRecord.FormKey, regularized: true);
 
-        var sourceNif = _assetHandler.GetAssetPresence(subjectNifRel, appearanceModSetting);
-        var sourceDds = _assetHandler.GetAssetPresence(subjectDdsRel, appearanceModSetting);
+        FaceGenAssetPresence sourceNif = _assetHandler.GetAssetPresence(subjectNifRel, appearanceModSetting);
+        FaceGenAssetPresence sourceDds = _assetHandler.GetAssetPresence(subjectDdsRel, appearanceModSetting);
 
-        var mode = _settings.UsesSurrogates
+        FaceGenDestinationMode mode = _settings.UsesSurrogates
             ? FaceGenDestinationMode.Surrogate
             : targetNpcFormKey.Equals(appearanceNpcRecord.FormKey)
                 ? FaceGenDestinationMode.Record
@@ -3751,8 +3908,8 @@ public class Patcher : OptionalUIModule
         bool needsFallbacks = !bothHalvesPresent && !chainShortCircuits;
 
         ModSetting? originModSetting = null;
-        var originNif = FaceGenAssetPresence.NotFound;
-        var originDds = FaceGenAssetPresence.NotFound;
+        FaceGenAssetPresence originNif = FaceGenAssetPresence.NotFound;
+        FaceGenAssetPresence originDds = FaceGenAssetPresence.NotFound;
         bool originRecordExists = false;
         bool winnerNif = false, winnerDds = false;
         string? winnerOwner = null;
@@ -3800,7 +3957,7 @@ public class Patcher : OptionalUIModule
             FlattenTemplateChain: _settings.GetEffectiveTemplateHandlingMode(appearanceModSetting)
                                   == TemplateHandlingMode.GiveEachNpcOwnCopy);
 
-        var decision = FaceGenLadder.Classify(inputs);
+        FaceGenLadderDecision decision = FaceGenLadder.Classify(inputs);
 
         // Row 3 gates a borrowed mesh on head-part compatibility; rows 4/5 probe (without gating)
         // both the origin mesh and the winner fallback; row 2 with a FaceGen-only selection probes
@@ -3816,12 +3973,12 @@ public class Patcher : OptionalUIModule
             // when row 4 forwards it, else the donor's own.
             INpcGetter? originRecordForMatch = null;
             if (decision.ForwardOriginRecord && linkCache != null &&
-                linkCache.TryResolve<INpcGetter>(subjectFormKey, out var originRec, ResolveTarget.Origin))
+                linkCache.TryResolve<INpcGetter>(subjectFormKey, out INpcGetter? originRec, ResolveTarget.Origin))
             {
                 originRecordForMatch = originRec;
             }
 
-            var recordToMatch = ChooseCompatibilityRecord(
+            INpcGetter recordToMatch = ChooseCompatibilityRecord(
                 ResolveAppearanceTerminusRecord(decision, appearanceModSetting, currentModFolderPaths, isFaceGenOnly),
                 originRecordForMatch,
                 appearanceNpcRecord);
@@ -3838,23 +3995,32 @@ public class Patcher : OptionalUIModule
             bool? sourceCompat = null, originCompat = null, winnerCompat = null;
             if (ProbesModMesh(decision) && appearanceModSetting != null)
             {
-                (sourceCompat, var mm) =
+                (sourceCompat, string? mm) =
                     await EvaluateNifCompatibilityAsync(recordToMatch, subjectNifRel, appearanceModSetting);
-                if (sourceCompat == false) failedProbes.Add(("selected mod's mesh failed the probe", mm));
+                if (sourceCompat == false)
+                {
+                    failedProbes.Add(("selected mod's mesh failed the probe", mm));
+                }
             }
 
             if (probeFallbacks && originModSetting != null && originNif != FaceGenAssetPresence.NotFound)
             {
-                (originCompat, var mm) =
+                (originCompat, string? mm) =
                     await EvaluateNifCompatibilityAsync(recordToMatch, subjectNifRel, originModSetting);
-                if (originCompat == false) failedProbes.Add(("origin mesh failed the probe", mm));
+                if (originCompat == false)
+                {
+                    failedProbes.Add(("origin mesh failed the probe", mm));
+                }
             }
 
             if (probeFallbacks && winnerNif)
             {
-                (winnerCompat, var mm) =
+                (winnerCompat, string? mm) =
                     await EvaluateWinningNifCompatibilityAsync(recordToMatch, subjectNifRel);
-                if (winnerCompat == false) failedProbes.Add(("winner mesh failed the probe", mm));
+                if (winnerCompat == false)
+                {
+                    failedProbes.Add(("winner mesh failed the probe", mm));
+                }
             }
 
             inputs = inputs with
@@ -3889,11 +4055,11 @@ public class Patcher : OptionalUIModule
         // warning.
         if (!decision.Abort && appearanceModSetting != null)
         {
-            var gradedRecord = ChooseCompatibilityRecord(
+            INpcGetter gradedRecord = ChooseCompatibilityRecord(
                 ResolveAppearanceTerminusRecord(decision, appearanceModSetting, currentModFolderPaths, isFaceGenOnly),
                 null, appearanceNpcRecord);
 
-            var drift = TryEvaluateRaceDrift(gradedRecord, appearanceModSetting, currentModFolderPaths);
+            RaceDriftInfo? drift = TryEvaluateRaceDrift(gradedRecord, appearanceModSetting, currentModFolderPaths);
             if (drift != null)
             {
                 // The advice census needs every selected mod that puts NPCs on this race, with
@@ -3901,7 +4067,7 @@ public class Patcher : OptionalUIModule
                 // authored mod on the same race is exactly what rules plain Include out.
                 RegisterRaceUsage(drift.RaceFormKey, modDisplayName, drift.AuthorDefaults);
 
-                var overrideMode = isFaceGenOnly
+                RecordOverrideHandlingMode overrideMode = isFaceGenOnly
                     ? RecordOverrideHandlingMode.Ignore // mirrors the caller: FaceGen-only forces Ignore
                     : appearanceModSetting.ModRecordOverrideHandlingMode ?? _settings.DefaultRecordOverrideHandlingMode;
 
@@ -3910,7 +4076,7 @@ public class Patcher : OptionalUIModule
                     && decision.NifChoice == FaceGenSourceChoice.AppearanceMod
                     && decision.Inputs.SourceNifCompatible is null)
                 {
-                    var (driftCompat, driftMismatch) =
+                    (bool? driftCompat, string? driftMismatch) =
                         await EvaluateDriftNifCompatibilityAsync(gradedRecord, subjectNifRel, appearanceModSetting,
                             currentModFolderPaths);
                     if (driftCompat == false)
@@ -3949,10 +4115,10 @@ public class Patcher : OptionalUIModule
             // ("mod ships both halves") is deliberately never NIF-probed, and 1136 of the
             // measuring run's 8338 selections are record-less. An in-memory context walk keeps
             // the parse for the handful that a DLC actually overrides.
-            var family = ResolveOriginFamilyPlugins(subjectFormKey);
+            HashSet<ModKey>? family = ResolveOriginFamilyPlugins(subjectFormKey);
             if (family != null && HasSupersedingFamilyRecord(linkCache, subjectFormKey, family))
             {
-                var pairingRecord = ChooseCompatibilityRecord(
+                INpcGetter pairingRecord = ChooseCompatibilityRecord(
                     ResolveAppearanceTerminusRecord(decision, appearanceModSetting, currentModFolderPaths, isFaceGenOnly),
                     null, appearanceNpcRecord);
 
@@ -3967,7 +4133,7 @@ public class Patcher : OptionalUIModule
 
                 if (compatible == false)
                 {
-                    var repaired = await TryRepairMeshOnlyRecordPairingAsync(
+                    INpcGetter? repaired = await TryRepairMeshOnlyRecordPairingAsync(
                         subjectFormKey, subjectNifRel, appearanceModSetting, npcIdentifier);
 
                     if (repaired != null)
@@ -4038,10 +4204,13 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private HashSet<ModKey>? ResolveOriginFamilyPlugins(FormKey subjectFormKey)
     {
-        var baseGame = _environmentStateProvider.BaseGamePlugins;
-        if (baseGame.Contains(subjectFormKey.ModKey)) return baseGame;
+        HashSet<ModKey> baseGame = _environmentStateProvider.BaseGamePlugins;
+        if (baseGame.Contains(subjectFormKey.ModKey))
+        {
+            return baseGame;
+        }
 
-        if (_npcProvidingOwnersByPlugin.TryGetValue(subjectFormKey.ModKey, out var originMod) &&
+        if (_npcProvidingOwnersByPlugin.TryGetValue(subjectFormKey.ModKey, out ModSetting? originMod) &&
             originMod?.CorrespondingModKeys != null &&
             originMod.NpcFormKeys != null &&
             originMod.NpcFormKeys.Contains(subjectFormKey))
@@ -4058,11 +4227,17 @@ public class Patcher : OptionalUIModule
     internal static bool HasSupersedingFamilyRecord(
         ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache, FormKey subjectFormKey, HashSet<ModKey> family)
     {
-        if (linkCache == null || family.Count == 0) return false;
-
-        foreach (var ctx in linkCache.ResolveAllContexts<INpc, INpcGetter>(subjectFormKey))
+        if (linkCache == null || family.Count == 0)
         {
-            if (!ctx.ModKey.Equals(subjectFormKey.ModKey) && family.Contains(ctx.ModKey)) return true;
+            return false;
+        }
+
+        foreach (IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter> ctx in linkCache.ResolveAllContexts<INpc, INpcGetter>(subjectFormKey))
+        {
+            if (!ctx.ModKey.Equals(subjectFormKey.ModKey) && family.Contains(ctx.ModKey))
+            {
+                return true;
+            }
         }
 
         return false;
@@ -4071,23 +4246,35 @@ public class Patcher : OptionalUIModule
     private async Task<INpcGetter?> TryRepairMeshOnlyRecordPairingAsync(
         FormKey subjectFormKey, string subjectNifRel, ModSetting meshMod, string npcIdentifier)
     {
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
 
-        var candidatePlugins = ResolveOriginFamilyPlugins(subjectFormKey);
-        if (candidatePlugins == null || candidatePlugins.Count < 2) return null;
+        HashSet<ModKey>? candidatePlugins = ResolveOriginFamilyPlugins(subjectFormKey);
+        if (candidatePlugins == null || candidatePlugins.Count < 2)
+        {
+            return null;
+        }
 
         // Winner-first, which is the order the mod's author saw in the Creation Kit; the walk
         // continues back toward the origin so a mesh authored against an older record still finds
         // its match. Every candidate is probed, including the origin plugin's own record — it is
         // the one that just failed, but only as resolved for the CURRENT pairing, and re-testing
         // it costs one parse on a path that is already rare.
-        foreach (var ctx in linkCache.ResolveAllContexts<INpc, INpcGetter>(subjectFormKey))
+        foreach (IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter> ctx in linkCache.ResolveAllContexts<INpc, INpcGetter>(subjectFormKey))
         {
-            if (!candidatePlugins.Contains(ctx.ModKey)) continue;
+            if (!candidatePlugins.Contains(ctx.ModKey))
+            {
+                continue;
+            }
 
-            var (compatible, _) = await EvaluateNifCompatibilityAsync(ctx.Record, subjectNifRel, meshMod);
-            if (compatible != true) continue;
+            (bool? compatible, string _) = await EvaluateNifCompatibilityAsync(ctx.Record, subjectNifRel, meshMod);
+            if (compatible != true)
+            {
+                continue;
+            }
 
             AppendLog(
                 $"      Re-paired mesh-only selection with '{ctx.ModKey.FileName}' — its record's head parts " +
@@ -4116,12 +4303,15 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ReportFaceGenSkippedNpcs()
     {
-        if (_faceGenSkippedNpcs.Count == 0) return;
+        if (_faceGenSkippedNpcs.Count == 0)
+        {
+            return;
+        }
 
         AppendLog($"\nWARNING: {_faceGenSkippedNpcs.Count} NPC(s) were left unpatched because their face " +
                   $"could not be assembled safely. They will look the way they did before this run:", false, true);
 
-        foreach (var (npc, mod, reason) in _faceGenSkippedNpcs)
+        foreach ((string? npc, string? mod, string? reason) in _faceGenSkippedNpcs)
         {
             AppendLog($"  - {npc} (you picked '{mod}'): {reason}", false, true);
         }
@@ -4138,13 +4328,16 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ReportInertOutfitNpcs()
     {
-        if (_inertOutfitNpcs.Count == 0) return;
+        if (_inertOutfitNpcs.Count == 0)
+        {
+            return;
+        }
 
         AppendLog($"\n{_inertOutfitNpcs.Count} NPC(s) had 'Include Outfit' enabled but take their whole " +
                   "inventory — the default outfit with it — from a template, so the outfit written to their " +
                   "record is never worn in game. Their appearance was patched normally:", false, true);
 
-        foreach (var (npc, mod, template) in _inertOutfitNpcs)
+        foreach ((string? npc, string? mod, string? template) in _inertOutfitNpcs)
         {
             AppendLog($"  - {npc} (from '{mod}'): inventory template {template}", false, true);
         }
@@ -4173,7 +4366,10 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ReportInheritedFaceNpcs()
     {
-        if (_inheritedFaceNpcs.Count == 0) return;
+        if (_inheritedFaceNpcs.Count == 0)
+        {
+            return;
+        }
 
         AppendLog($"\n{_inheritedFaceNpcs.Count} NPC(s) have no face of their own — they take it from " +
                   "another NPC (the Traits template flag) — and 'Templated NPCs' is set to \"Use the " +
@@ -4182,7 +4378,7 @@ public class Patcher : OptionalUIModule
                   "them their own face instead, set 'Templated NPCs' to \"Give each NPC its own copy\" " +
                   "(globally in Settings, or per mod in Mods):");
 
-        foreach (var (npc, mod, template, templateSelection) in _inheritedFaceNpcs)
+        foreach ((string? npc, string? mod, string? template, string? templateSelection) in _inheritedFaceNpcs)
         {
             AppendLog(
                 $"  - {npc} (you picked '{mod}'): takes its face from {template}" +
@@ -4205,7 +4401,10 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void ReportFlattenedFallbackNpcs()
     {
-        if (_flattenedFallbackNpcs.Count == 0) return;
+        if (_flattenedFallbackNpcs.Count == 0)
+        {
+            return;
+        }
 
         AppendLog($"\n{_flattenedFallbackNpcs.Count} NPC(s) have no face of their own — they take it " +
                   "from another NPC (the Traits template flag) — and although 'Templated NPCs' is set to " +
@@ -4214,7 +4413,7 @@ public class Patcher : OptionalUIModule
                   "and will render, but with the face they would have had anyway. To change that, pick a " +
                   "mod that covers the NPC named below, or select that NPC directly:", false, true);
 
-        foreach (var (npc, mod, template, source) in _flattenedFallbackNpcs)
+        foreach ((string? npc, string? mod, string? template, string? source) in _flattenedFallbackNpcs)
         {
             AppendLog($"  - {npc} (you picked '{mod}'): copies its face from {template}, which " +
                       $"'{mod}' does not cover, so the face came from {source}.", false, true);
@@ -4228,7 +4427,7 @@ public class Patcher : OptionalUIModule
     /// after the NPC that inherits from it.</summary>
     private string? SelectionForNpc(FormKey npcFormKey) =>
         _settings.SelectedAppearanceMods != null
-        && _settings.SelectedAppearanceMods.TryGetValue(npcFormKey, out var selection)
+        && _settings.SelectedAppearanceMods.TryGetValue(npcFormKey, out (string ModName, FormKey NpcFormKey) selection)
         && !string.IsNullOrEmpty(selection.ModName)
             ? selection.ModName
             : null;
@@ -4239,8 +4438,8 @@ public class Patcher : OptionalUIModule
     /// dangling separator.</summary>
     private string DescribeFormKey(FormKey formKey)
     {
-        var linkCache = _environmentStateProvider.LinkCache;
-        return linkCache != null && linkCache.TryResolve<INpcGetter>(formKey, out var npc)
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        return linkCache != null && linkCache.TryResolve<INpcGetter>(formKey, out INpcGetter? npc)
             ? Auxilliary.GetLogString(npc, _settings.LocalizationLanguage).TrimEnd(' ', '|')
             : formKey.ToString();
     }
@@ -4261,8 +4460,15 @@ public class Patcher : OptionalUIModule
     private INpcGetter? ResolveAppearanceTerminusRecord(FaceGenLadderDecision? decision,
         ModSetting? appearanceModSetting, HashSet<string> currentModFolderPaths, bool isFaceGenOnly)
     {
-        if (decision?.Inputs.ChainStatus != FaceGenChainStatus.Resolved) return null;
-        if (!decision.Inputs.FlattenTemplateChain) return null;
+        if (decision?.Inputs.ChainStatus != FaceGenChainStatus.Resolved)
+        {
+            return null;
+        }
+
+        if (!decision.Inputs.FlattenTemplateChain)
+        {
+            return null;
+        }
 
         return ResolveNpcPreferringMod(decision.Inputs.SubjectFormKey, appearanceModSetting,
             currentModFolderPaths, isFaceGenOnly);
@@ -4367,7 +4573,7 @@ public class Patcher : OptionalUIModule
 
     private void RegisterRaceUsage(FormKey raceFormKey, string modName, HashSet<FormKey> authorDefaults)
     {
-        if (!_raceDriftUsage.TryGetValue(raceFormKey, out var byMod))
+        if (!_raceDriftUsage.TryGetValue(raceFormKey, out Dictionary<string, HashSet<FormKey>>? byMod))
         {
             byMod = new Dictionary<string, HashSet<FormKey>>(StringComparer.OrdinalIgnoreCase);
             _raceDriftUsage[raceFormKey] = byMod;
@@ -4388,21 +4594,28 @@ public class Patcher : OptionalUIModule
     private RaceDriftInfo? TryEvaluateRaceDrift(INpcGetter gradedRecord, ModSetting appearanceModSetting,
         HashSet<string> currentModFolderPaths)
     {
-        if (gradedRecord.Race.IsNull) return null;
-        var raceFk = gradedRecord.Race.FormKey;
+        if (gradedRecord.Race.IsNull)
+        {
+            return null;
+        }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null || !linkCache.TryResolve<IRaceGetter>(raceFk, out var liveRace) || liveRace == null)
+        FormKey raceFk = gradedRecord.Race.FormKey;
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null || !linkCache.TryResolve<IRaceGetter>(raceFk, out IRaceGetter? liveRace) || liveRace == null)
         {
             return null; // an unresolvable race is the record checks' business, not this probe's
         }
 
-        var authorRace = _recordHandler.ResolveRacePreferringMod(raceFk, appearanceModSetting, currentModFolderPaths);
-        if (authorRace == null) return null;
+        IRaceGetter? authorRace = _recordHandler.ResolveRacePreferringMod(raceFk, appearanceModSetting, currentModFolderPaths);
+        if (authorRace == null)
+        {
+            return null;
+        }
 
         bool female = Auxilliary.IsFemale(gradedRecord);
-        var authorDefaults = RaceDefaultHeadParts(authorRace, female);
-        var liveDefaults = RaceDefaultHeadParts(liveRace, female);
+        HashSet<FormKey> authorDefaults = RaceDefaultHeadParts(authorRace, female);
+        HashSet<FormKey> liveDefaults = RaceDefaultHeadParts(liveRace, female);
         if (authorDefaults.SetEquals(liveDefaults))
         {
             return new RaceDriftInfo(raceFk, Drifted: false, authorDefaults, string.Empty, string.Empty);
@@ -4413,7 +4626,7 @@ public class Patcher : OptionalUIModule
         // Compact by user direction (2026-08-19): the group header explains the drift once, so the
         // per-NPC line carries only the facts — race, its winning plugin, and (appended by
         // FlushRaceDriftFindings) the mod + suggested mode the consolidated Fix footer points at.
-        var raceWinner = linkCache.ResolveAllContexts<IRace, IRaceGetter>(raceFk).FirstOrDefault()?.ModKey
+        ModKey raceWinner = linkCache.ResolveAllContexts<IRace, IRaceGetter>(raceFk).FirstOrDefault()?.ModKey
                          ?? raceFk.ModKey;
         string detail = $"race '{raceName}' ({raceFk}), race record winner: {raceWinner.FileName}";
         string technicalDetail =
@@ -4438,9 +4651,12 @@ public class Patcher : OptionalUIModule
     /// </summary>
     private void FlushRaceDriftFindings()
     {
-        if (_raceDriftFindings.Count == 0) return;
+        if (_raceDriftFindings.Count == 0)
+        {
+            return;
+        }
 
-        foreach (var finding in _raceDriftFindings)
+        foreach (RaceDriftFinding finding in _raceDriftFindings)
         {
             // The run-log line stays compact (user direction 2026-08-19): mod + suggested mode
             // only, with one consolidated Fix footer under the whole list (NpcWarningReporter's
@@ -4449,10 +4665,10 @@ public class Patcher : OptionalUIModule
             string advice;
             string rationale = string.Empty;
             string census = string.Empty;
-            if (_raceDriftUsage.TryGetValue(finding.RaceFormKey, out var byMod) &&
-                byMod.TryGetValue(finding.ModName, out var ownVersion))
+            if (_raceDriftUsage.TryGetValue(finding.RaceFormKey, out Dictionary<string, HashSet<FormKey>>? byMod) &&
+                byMod.TryGetValue(finding.ModName, out HashSet<FormKey>? ownVersion))
             {
-                var disagreeing = ModsWithDifferentRaceVersion(byMod, finding.ModName);
+                List<string> disagreeing = ModsWithDifferentRaceVersion(byMod, finding.ModName);
                 advice = disagreeing.Count == 0
                     ? $"set '{finding.ModName}' to Include"
                     : $"set '{finding.ModName}' to IncludeAsNew";
@@ -4491,7 +4707,10 @@ public class Patcher : OptionalUIModule
     internal static List<string> ModsWithDifferentRaceVersion(
         IReadOnlyDictionary<string, HashSet<FormKey>> raceUsageByMod, string modName)
     {
-        if (!raceUsageByMod.TryGetValue(modName, out var ownVersion)) return new List<string>();
+        if (!raceUsageByMod.TryGetValue(modName, out HashSet<FormKey>? ownVersion))
+        {
+            return new List<string>();
+        }
 
         return raceUsageByMod
             .Where(kv => !kv.Key.Equals(modName, StringComparison.OrdinalIgnoreCase) &&
@@ -4521,12 +4740,18 @@ public class Patcher : OptionalUIModule
     internal static HashSet<FormKey> RaceDefaultHeadParts(IRaceGetter race, bool female)
     {
         var result = new HashSet<FormKey>();
-        var headData = female ? race.HeadData?.Female : race.HeadData?.Male;
-        if (headData?.HeadParts == null) return result;
-
-        foreach (var hpRef in headData.HeadParts)
+        IHeadDataGetter? headData = female ? race.HeadData?.Female : race.HeadData?.Male;
+        if (headData?.HeadParts == null)
         {
-            if (!hpRef.Head.IsNull) result.Add(hpRef.Head.FormKey);
+            return result;
+        }
+
+        foreach (IHeadPartReferenceGetter hpRef in headData.HeadParts)
+        {
+            if (!hpRef.Head.IsNull)
+            {
+                result.Add(hpRef.Head.FormKey);
+            }
         }
         return result;
     }
@@ -4537,11 +4762,15 @@ public class Patcher : OptionalUIModule
     /// block names the missing parts with EditorIDs anyway).</summary>
     private string FormatRaceDefaultSet(IReadOnlyCollection<FormKey> parts)
     {
-        if (parts.Count == 0) return "(none)";
-        var linkCache = _environmentStateProvider.LinkCache;
+        if (parts.Count == 0)
+        {
+            return "(none)";
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
         return string.Join(", ", parts
             .OrderBy(p => p.ToString(), StringComparer.OrdinalIgnoreCase)
-            .Select(p => linkCache != null && linkCache.TryResolve<IHeadPartGetter>(p, out var hp) &&
+            .Select(p => linkCache != null && linkCache.TryResolve<IHeadPartGetter>(p, out IHeadPartGetter? hp) &&
                          !string.IsNullOrEmpty(hp?.EditorID)
                 ? $"'{hp!.EditorID}' ({p})"
                 : p.ToString()));
@@ -4625,19 +4854,19 @@ public class Patcher : OptionalUIModule
     private IHeadPartGetter? ResolveHeadPartPreferringMod(FormKey headPartFormKey, ModSetting sourceMod,
         HashSet<string> currentModFolderPaths)
     {
-        var link = headPartFormKey.ToLink<IHeadPartGetter>();
+        FormLink<IHeadPartGetter> link = headPartFormKey.ToLink<IHeadPartGetter>();
         for (int i = sourceMod.CorrespondingModKeys.Count - 1; i >= 0; i--)
         {
             if (_recordHandler.TryGetRecordGetterFromMod(link, sourceMod.CorrespondingModKeys[i],
-                    currentModFolderPaths, RecordHandler.RecordLookupFallBack.None, out var record) &&
+                    currentModFolderPaths, RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? record) &&
                 record is IHeadPartGetter modHeadPart)
             {
                 return modHeadPart;
             }
         }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        return linkCache != null && linkCache.TryResolve<IHeadPartGetter>(headPartFormKey, out var live)
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        return linkCache != null && linkCache.TryResolve<IHeadPartGetter>(headPartFormKey, out IHeadPartGetter? live)
             ? live
             : null;
     }
@@ -4660,20 +4889,29 @@ public class Patcher : OptionalUIModule
     private (bool? Compatible, string? Mismatch) EvaluateNifCompatibility(INpcGetter recordToMatch, string? nifPath,
         Func<FormKey, IHeadPartGetter?>? headPartResolver = null)
     {
-        if (string.IsNullOrEmpty(nifPath) || !File.Exists(nifPath)) return (null, null);
+        if (string.IsNullOrEmpty(nifPath) || !File.Exists(nifPath))
+        {
+            return (null, null);
+        }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return (null, null);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return (null, null);
+        }
 
         try
         {
-            var analyzer = _faceGenConsistency.Value;
-            if (analyzer == null) return (null, null);
+            FaceGenConsistencyAnalyzer analyzer = _faceGenConsistency.Value;
+            if (analyzer == null)
+            {
+                return (null, null);
+            }
 
-            var analysis = analyzer.Analyze(
+            FaceGenConsistencyAnalyzer.Result analysis = analyzer.Analyze(
                 recordToMatch,
-                headPartResolver ?? (fk => linkCache.TryResolve<IHeadPartGetter>(fk, out var hp) ? hp : null),
-                fk => linkCache.TryResolve<IRaceGetter>(fk, out var r) ? r : null,
+                headPartResolver ?? (fk => linkCache.TryResolve<IHeadPartGetter>(fk, out IHeadPartGetter? hp) ? hp : null),
+                fk => linkCache.TryResolve<IRaceGetter>(fk, out IRaceGetter? r) ? r : null,
                 nifPath);
             return analysis.HasMismatch
                 ? (false, DescribeMismatch(analysis, WinningPluginTag))
@@ -4690,7 +4928,7 @@ public class Patcher : OptionalUIModule
         {
             try
             {
-                var winner = linkCache.ResolveAllContexts<IHeadPart, IHeadPartGetter>(fk)
+                ModKey? winner = linkCache.ResolveAllContexts<IHeadPart, IHeadPartGetter>(fk)
                     .FirstOrDefault()?.ModKey;
                 return winner != null && winner.Value != fk.ModKey
                     ? winner.Value.FileName.ToString()
@@ -4750,26 +4988,36 @@ public class Patcher : OptionalUIModule
         var sb = new StringBuilder();
         sb.Append($"graded record: '{recordToMatch.EditorID}' ({recordToMatch.FormKey})");
 
-        var npcChain = DescribeOverrideChain<INpc, INpcGetter>(subjectFormKey);
-        if (npcChain != null) sb.Append($"\nNPC record supplied by: {npcChain}");
+        string? npcChain = DescribeOverrideChain<INpc, INpcGetter>(subjectFormKey);
+        if (npcChain != null)
+        {
+            sb.Append($"\nNPC record supplied by: {npcChain}");
+        }
 
         if (!recordToMatch.Race.IsNull)
         {
-            var linkCache = _environmentStateProvider.LinkCache;
+            ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
             string raceName = linkCache != null &&
-                              linkCache.TryResolve<IRaceGetter>(recordToMatch.Race.FormKey, out var race)
+                              linkCache.TryResolve<IRaceGetter>(recordToMatch.Race.FormKey, out IRaceGetter? race)
                 ? race.EditorID ?? "(no EditorID)"
                 : "(unresolved)";
             sb.Append($"\nrace: '{raceName}' ({recordToMatch.Race.FormKey})");
-            var raceChain = DescribeOverrideChain<IRace, IRaceGetter>(recordToMatch.Race.FormKey);
-            if (raceChain != null) sb.Append($"\nrace record supplied by: {raceChain}");
+            string? raceChain = DescribeOverrideChain<IRace, IRaceGetter>(recordToMatch.Race.FormKey);
+            if (raceChain != null)
+            {
+                sb.Append($"\nrace record supplied by: {raceChain}");
+            }
         }
 
-        foreach (var (label, mismatch) in failedProbes)
+        foreach ((string? label, string? mismatch) in failedProbes)
         {
-            if (string.IsNullOrWhiteSpace(mismatch)) continue;
+            if (string.IsNullOrWhiteSpace(mismatch))
+            {
+                continue;
+            }
+
             sb.Append($"\n{label}:");
-            foreach (var line in mismatch.Split('\n'))
+            foreach (string line in mismatch.Split('\n'))
             {
                 sb.Append($"\n  {line.TrimEnd('\r')}");
             }
@@ -4786,15 +5034,25 @@ public class Patcher : OptionalUIModule
     {
         try
         {
-            var linkCache = _environmentStateProvider.LinkCache;
-            if (linkCache == null) return null;
+            ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+            if (linkCache == null)
+            {
+                return null;
+            }
 
             var keys = linkCache.ResolveAllContexts<TMajor, TMajorGetter>(fk)
                 .Select(c => c.ModKey.FileName.ToString())
                 .ToList();
-            if (keys.Count == 0) return null;
+            if (keys.Count == 0)
+            {
+                return null;
+            }
 
-            if (keys.Count > 1) keys[0] += " (winner)";
+            if (keys.Count > 1)
+            {
+                keys[0] += " (winner)";
+            }
+
             keys[^1] += " (origin)";
             return string.Join(", ", keys);
         }
@@ -4824,7 +5082,10 @@ public class Patcher : OptionalUIModule
             SetTraitsFlag(targetNpc, hasTraitsStatus);
         }
 
-        if (!Auxilliary.HasTraitsFlag(sourceNpc)) return;
+        if (!Auxilliary.HasTraitsFlag(sourceNpc))
+        {
+            return;
+        }
 
         if (sourceNpc.Template.IsNull)
         {
@@ -4873,25 +5134,25 @@ public class Patcher : OptionalUIModule
             hasTraits = false;
             return true;
         }
-        
+
         return false;
     }
 
     private IKeywordGetter GetoOrCreateKeyword(string keyword)
     {
-        if (_generatedKeywords.TryGetValue(keyword, out var keywordGetter) && keywordGetter != null)
+        if (_generatedKeywords.TryGetValue(keyword, out IKeywordGetter? keywordGetter) && keywordGetter != null)
         {
             return keywordGetter;
         }
-        
+
         //var newKeyword = new Keyword(_environmentStateProvider.OutputMod, keyword);
-        var newKeyword = _environmentStateProvider.OutputMod.Keywords.AddNew(keyword);
+        Keyword newKeyword = _environmentStateProvider.OutputMod.Keywords.AddNew(keyword);
         newKeyword.EditorID = keyword;
         RecordProvenanceDiag.RecordGenerated(newKeyword.FormKey, keyword, "Keyword");
         _generatedKeywords.Add(keyword, newKeyword);
         return newKeyword;
     }
-    
+
     /// <summary>
     /// Builds the runtime backend's surrogate for <paramref name="npcFormKey"/> and, when the run
     /// can emit SkyPatcher directives, opens its ini line. Throws as
@@ -4900,7 +5161,7 @@ public class Patcher : OptionalUIModule
     private Npc CreateSurrogate(FormKey npcFormKey, INpcGetter appearanceNpcRecord, INpcGetter? flattenTerminus,
         bool appearanceOnly = false, bool includeOutfit = false)
     {
-        var surrogate = _surrogates.CreateSurrogate(npcFormKey, appearanceNpcRecord, flattenTerminus,
+        Npc surrogate = _surrogates.CreateSurrogate(npcFormKey, appearanceNpcRecord, flattenTerminus,
             appearanceOnly, includeOutfit);
         if (_settings.SkyPatcherDirectivesAvailable)
         {
@@ -4919,12 +5180,12 @@ public class Patcher : OptionalUIModule
             .Distinct()
             .ToHashSet();
 
-        foreach (var k in keywordStrings)
+        foreach (string? k in keywordStrings)
         {
             GetoOrCreateKeyword(k);
         }
     }
-    
+
     private void ApplyKeywords(Npc patchNpc, IEnumerable<string> keywords, string modDisplayName)
     {
         if (_settings.SkyPatcherDirectivesAvailable)
@@ -4942,9 +5203,9 @@ public class Patcher : OptionalUIModule
         }
         else
         {
-            foreach (var kw in keywords)
+            foreach (string kw in keywords)
             {
-                var keyword = GetoOrCreateKeyword(kw);
+                IKeywordGetter keyword = GetoOrCreateKeyword(kw);
                 if (patchNpc.Keywords == null)
                 {
                     patchNpc.Keywords = new();

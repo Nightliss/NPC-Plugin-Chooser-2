@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Mutagen.Bethesda;
-using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
@@ -30,14 +29,14 @@ public class OutputValidatorMissingFaceGenTests
 
     private static Race RaceWithFace(SkyrimMod mod, string editorId)
     {
-        var race = MutagenFixtures.NewRace(mod, editorId);
+        Race race = MutagenFixtures.NewRace(mod, editorId);
         race.Flags |= Race.Flag.FaceGenHead;
         return race;
     }
 
     private static Npc NpcWithHead(SkyrimMod mod, string editorId, IRaceGetter race)
     {
-        var npc = MutagenFixtures.NewNpc(mod, editorId, race: race);
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId, race: race);
         npc.HeadParts.Add(mod.HeadParts.AddNew().FormKey);
         return npc;
     }
@@ -45,8 +44,8 @@ public class OutputValidatorMissingFaceGenTests
     [Fact]
     public void OrdinaryNpc_OnAFaceGenHeadRace_ShouldHaveItsOwnFaceGen()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = NpcWithHead(mod, "Lydia", RaceWithFace(mod, "NordRace"));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = NpcWithHead(mod, "Lydia", RaceWithFace(mod, "NordRace"));
 
         ShouldHaveFaceGen(npc, mod).Should().BeTrue();
     }
@@ -56,10 +55,10 @@ public class OutputValidatorMissingFaceGenTests
     {
         // Its face belongs to the record at the end of the chain, and the Template rows already
         // explain that. Reporting "no FaceGen" here would blame an NPC for a design it did not choose.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var race = RaceWithFace(mod, "NordRace");
-        var terminus = NpcWithHead(mod, "TheTemplate", race);
-        var npc = MutagenFixtures.NewNpc(mod, "GenericBandit", traitsTemplate: true, template: terminus, race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Race race = RaceWithFace(mod, "NordRace");
+        Npc terminus = NpcWithHead(mod, "TheTemplate", race);
+        Npc npc = MutagenFixtures.NewNpc(mod, "GenericBandit", traitsTemplate: true, template: terminus, race: race);
         npc.HeadParts.Add(mod.HeadParts.AddNew().FormKey);
 
         ShouldHaveFaceGen(npc, mod).Should().BeFalse();
@@ -69,10 +68,10 @@ public class OutputValidatorMissingFaceGenTests
     public void TemplateLinkWithoutTheTraitsFlag_IsNotExcluded()
     {
         // Inventory/AI inheritance does not redirect the face, so this NPC still renders its own.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var race = RaceWithFace(mod, "NordRace");
-        var other = NpcWithHead(mod, "InventoryDonor", race);
-        var npc = MutagenFixtures.NewNpc(mod, "Shopkeeper", template: other, race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Race race = RaceWithFace(mod, "NordRace");
+        Npc other = NpcWithHead(mod, "InventoryDonor", race);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Shopkeeper", template: other, race: race);
         npc.HeadParts.Add(mod.HeadParts.AddNew().FormKey);
 
         ShouldHaveFaceGen(npc, mod).Should().BeTrue();
@@ -83,8 +82,8 @@ public class OutputValidatorMissingFaceGenTests
     {
         // The flag alone inherits nothing (IsValidTemplatedNpc requires the link), so the record's
         // own face is what renders and a missing FaceGen is a real defect.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "FlagOnly", traitsTemplate: true, race: RaceWithFace(mod, "NordRace"));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "FlagOnly", traitsTemplate: true, race: RaceWithFace(mod, "NordRace"));
         npc.HeadParts.Add(mod.HeadParts.AddNew().FormKey);
 
         ShouldHaveFaceGen(npc, mod).Should().BeTrue();
@@ -95,8 +94,8 @@ public class OutputValidatorMissingFaceGenTests
     {
         // The engine's own signal for "this actor gets a built head". Automatons, skeletons and
         // helmeted VIGILANT-class monsters fail it; they were the deliberate FaceGen-ladder aborts.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = NpcWithHead(mod, "ClockworkGilded", MutagenFixtures.NewRace(mod, "GildedRace"));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = NpcWithHead(mod, "ClockworkGilded", MutagenFixtures.NewRace(mod, "GildedRace"));
 
         ShouldHaveFaceGen(npc, mod).Should().BeFalse();
     }
@@ -106,9 +105,9 @@ public class OutputValidatorMissingFaceGenTests
     {
         // The flag cannot be read, and a race that will not resolve is usually a missing master —
         // exactly the broken state this finding exists to surface, so fail loud rather than silent.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var otherMod = MutagenFixtures.NewMod("Elsewhere.esp");
-        var npc = NpcWithHead(mod, "Orphan", RaceWithFace(otherMod, "UnreachableRace"));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod otherMod = MutagenFixtures.NewMod("Elsewhere.esp");
+        Npc npc = NpcWithHead(mod, "Orphan", RaceWithFace(otherMod, "UnreachableRace"));
 
         ShouldHaveFaceGen(npc, mod).Should().BeTrue();
     }
@@ -117,8 +116,8 @@ public class OutputValidatorMissingFaceGenTests
     public void NpcWithNoHeadParts_IsExcluded()
     {
         // Nothing to build a face out of, so nothing can be missing.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Headless", race: RaceWithFace(mod, "NordRace"));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Headless", race: RaceWithFace(mod, "NordRace"));
 
         ShouldHaveFaceGen(npc, mod).Should().BeFalse();
     }
@@ -127,10 +126,10 @@ public class OutputValidatorMissingFaceGenTests
     public void NpcWithNullRace_FallsBackToTheHeadPartTest()
     {
         // A null race cannot be judged by the flag; the head-part test still applies.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var withHead = MutagenFixtures.NewNpc(mod, "NullRaceWithHead");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc withHead = MutagenFixtures.NewNpc(mod, "NullRaceWithHead");
         withHead.HeadParts.Add(mod.HeadParts.AddNew().FormKey);
-        var withoutHead = MutagenFixtures.NewNpc(mod, "NullRaceNoHead");
+        Npc withoutHead = MutagenFixtures.NewNpc(mod, "NullRaceNoHead");
 
         ShouldHaveFaceGen(withHead, mod).Should().BeTrue();
         ShouldHaveFaceGen(withoutHead, mod).Should().BeFalse();

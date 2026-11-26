@@ -1,14 +1,11 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyRender;
-using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using SkyRender;
+using SkyRender.Character;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -63,8 +60,11 @@ public sealed class MeshSurveyRunner
     /// no eligible mods were found / the link cache is unavailable.</summary>
     public async Task<string?> RunAsync(IProgress<ProgressInfo> progress, CancellationToken ct)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
 
         // Eligible mods: non-empty mod folders, has at least one NPC FormKey to
         // sample. Order alphabetically so the CSV is reproducible run-to-run.
@@ -74,7 +74,10 @@ public sealed class MeshSurveyRunner
             .OrderBy(m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        if (mods.Count == 0) return null;
+        if (mods.Count == 0)
+        {
+            return null;
+        }
 
         // Pre-warm BSA index off the UI thread; opening hundreds of archives
         // can take several seconds.
@@ -97,11 +100,11 @@ public sealed class MeshSurveyRunner
                 for (int i = 0; i < mods.Count; i++)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var mod = mods[i];
-                    var npcKey = mod.NpcFormKeys
+                    ModSetting mod = mods[i];
+                    FormKey npcKey = mod.NpcFormKeys
                         .OrderBy(fk => fk.ToString(), StringComparer.OrdinalIgnoreCase)
                         .First();
-                    string npcName = mod.NpcFormKeysToDisplayName.TryGetValue(npcKey, out var n)
+                    string npcName = mod.NpcFormKeysToDisplayName.TryGetValue(npcKey, out string? n)
                         ? n
                         : npcKey.ToString();
 
@@ -162,7 +165,7 @@ public sealed class MeshSurveyRunner
         // Push the same scope chain the mugshot pipeline would use so disk
         // resolution honors the mod's CorrespondingFolderPaths. Cleared in
         // RunAsync's finally block.
-        var scopes = _resolver.BuildResolutionScopes(mod, npcKey);
+        IReadOnlyList<RenderScope> scopes = _resolver.BuildResolutionScopes(mod, npcKey);
         _assetResolver.SetAdditionalScopes(scopes);
 
         await SurveyMeshPartAsync(writer, mod, npcKey, npcName, "Body", paths.BodyMeshPath, ct).ConfigureAwait(false);
@@ -178,12 +181,15 @@ public sealed class MeshSurveyRunner
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(gamePath)) return; // body part not present (e.g. no hair / tail)
+        if (string.IsNullOrWhiteSpace(gamePath))
+        {
+            return; // body part not present (e.g. no hair / tail)
+        }
 
         string? diskPath;
         try
         {
-            var src = _assetResolver.ResolveAssetSource(gamePath);
+            AssetSource src = _assetResolver.ResolveAssetSource(gamePath);
             diskPath = src.ResolvedDiskPath;
         }
         catch (Exception ex)
@@ -222,7 +228,7 @@ public sealed class MeshSurveyRunner
         }
 
         ushort? expectedSlot = NifMeshBuilder.GetExpectedBipedSlot(bodyPart);
-        foreach (var shape in result.Shapes)
+        foreach (NifMeshBuilder.NifSurveyShape shape in result.Shapes)
         {
             ct.ThrowIfCancellationRequested();
             bool wouldPass = !expectedSlot.HasValue
@@ -274,14 +280,22 @@ public sealed class MeshSurveyRunner
     /// a comma, double-quote, or newline; double interior quotes.</summary>
     private static string Csv(string s)
     {
-        if (string.IsNullOrEmpty(s)) return "";
+        if (string.IsNullOrEmpty(s))
+        {
+            return "";
+        }
+
         bool needsQuoting = false;
         for (int i = 0; i < s.Length; i++)
         {
             char c = s[i];
             if (c == ',' || c == '"' || c == '\n' || c == '\r') { needsQuoting = true; break; }
         }
-        if (!needsQuoting) return s;
+        if (!needsQuoting)
+        {
+            return s;
+        }
+
         return "\"" + s.Replace("\"", "\"\"") + "\"";
     }
 }

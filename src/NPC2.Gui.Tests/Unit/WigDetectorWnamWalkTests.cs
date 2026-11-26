@@ -1,10 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
@@ -28,7 +24,7 @@ public class WigDetectorWnamWalkTests
 {
     private static ArmorAddon NewArma(SkyrimMod mod, string editorId)
     {
-        var arma = mod.ArmorAddons.AddNew();
+        ArmorAddon arma = mod.ArmorAddons.AddNew();
         arma.EditorID = editorId;
         arma.BodyTemplate = new BodyTemplate { FirstPersonFlags = WigDetector.HairSlots };
         return arma;
@@ -36,9 +32,13 @@ public class WigDetectorWnamWalkTests
 
     private static Armor NewSkin(SkyrimMod mod, params IFormLinkGetter<IArmorAddonGetter>[] armatures)
     {
-        var skin = mod.Armors.AddNew();
+        Armor skin = mod.Armors.AddNew();
         skin.EditorID = "TheSkin";
-        foreach (var link in armatures) skin.Armature.Add(link);
+        foreach (IFormLinkGetter<IArmorAddonGetter> link in armatures)
+        {
+            skin.Armature.Add(link);
+        }
+
         return skin;
     }
 
@@ -58,10 +58,10 @@ public class WigDetectorWnamWalkTests
     [Fact]
     public void YieldsOnlyTheArmaturesThePredicateAccepts()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var wig = NewArma(mod, "TheWig");
-        var body = NewArma(mod, "TheBody");
-        var skin = NewSkin(mod, wig.ToLink(), body.ToLink());
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon wig = NewArma(mod, "TheWig");
+        ArmorAddon body = NewArma(mod, "TheBody");
+        Armor skin = NewSkin(mod, wig.ToLink(), body.ToLink());
 
         Walk(skin, mod, a => a.EditorID == "TheWig").Should().Equal("TheWig");
     }
@@ -71,10 +71,10 @@ public class WigDetectorWnamWalkTests
     {
         // Callers that take [0] of the result are choosing "the first armature in the skin", so the
         // order has to be the record's, not the resolver's or a hash set's.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var second = NewArma(mod, "Second");
-        var first = NewArma(mod, "First");
-        var skin = NewSkin(mod, first.ToLink(), second.ToLink());
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon second = NewArma(mod, "Second");
+        ArmorAddon first = NewArma(mod, "First");
+        Armor skin = NewSkin(mod, first.ToLink(), second.ToLink());
 
         Walk(skin, mod, _ => true).Should().Equal("First", "Second");
     }
@@ -84,11 +84,11 @@ public class WigDetectorWnamWalkTests
     {
         // A dangling armature link cannot be forwarded, converted or rendered, so no caller should
         // count it. The output validator used to, and disagreed with the converter it mirrors.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var elsewhere = MutagenFixtures.NewMod("Elsewhere.esp");
-        var reachable = NewArma(mod, "Reachable");
-        var unreachable = NewArma(elsewhere, "Unreachable");
-        var skin = NewSkin(mod, reachable.ToLink(), unreachable.ToLink());
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod elsewhere = MutagenFixtures.NewMod("Elsewhere.esp");
+        ArmorAddon reachable = NewArma(mod, "Reachable");
+        ArmorAddon unreachable = NewArma(elsewhere, "Unreachable");
+        Armor skin = NewSkin(mod, reachable.ToLink(), unreachable.ToLink());
 
         // Predicate says yes to everything; only the resolvable one comes back.
         Walk(skin, mod, _ => true).Should().Equal("Reachable");
@@ -99,9 +99,9 @@ public class WigDetectorWnamWalkTests
     {
         // The callers' extra filters are race and biped-slot narrowings. If the wig test ran first a
         // manual designation could resurrect an armature the NPC's race is not served by.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var wrongRace = NewArma(mod, "WrongRace");
-        var skin = NewSkin(mod, wrongRace.ToLink());
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon wrongRace = NewArma(mod, "WrongRace");
+        Armor skin = NewSkin(mod, wrongRace.ToLink());
 
         var wigTestSaw = new List<string>();
         var result = WigDetector.EffectiveWnamWigArmatures(
@@ -120,9 +120,9 @@ public class WigDetectorWnamWalkTests
         // Load-bearing. ComputeWigHideHeadShapeNames and ApplyWnamConversion both act only when
         // there is EXACTLY ONE effective wig ARMA; silently collapsing a doubled armature entry
         // would turn a declined conversion into an applied one.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var wig = NewArma(mod, "TheWig");
-        var skin = NewSkin(mod, wig.ToLink(), wig.ToLink());
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon wig = NewArma(mod, "TheWig");
+        Armor skin = NewSkin(mod, wig.ToLink(), wig.ToLink());
 
         Walk(skin, mod, _ => true).Should().Equal("TheWig", "TheWig");
     }
@@ -130,8 +130,8 @@ public class WigDetectorWnamWalkTests
     [Fact]
     public void NullSkinOrEmptyArmatureYieldsNothing()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var empty = NewSkin(mod);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Armor empty = NewSkin(mod);
 
         Walk(null, mod, _ => true).Should().BeEmpty();
         Walk(empty, mod, _ => true).Should().BeEmpty();
@@ -140,9 +140,9 @@ public class WigDetectorWnamWalkTests
     [Fact]
     public void SkipsNullArmatureLinks()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var wig = NewArma(mod, "TheWig");
-        var skin = mod.Armors.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon wig = NewArma(mod, "TheWig");
+        Armor skin = mod.Armors.AddNew();
         skin.Armature.Add(FormKey.Null.ToLink<IArmorAddonGetter>());
         skin.Armature.Add(wig.ToLink());
 
@@ -154,18 +154,22 @@ public class WigDetectorWnamWalkTests
     {
         // The output validator only asks "is there one?" (.Any()). Deferred execution keeps that
         // from resolving every armature in a full body skin just to answer yes.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var first = NewArma(mod, "First");
-        var second = NewArma(mod, "Second");
-        var skin = NewSkin(mod, first.ToLink(), second.ToLink());
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        ArmorAddon first = NewArma(mod, "First");
+        ArmorAddon second = NewArma(mod, "Second");
+        Armor skin = NewSkin(mod, first.ToLink(), second.ToLink());
 
         var resolved = new List<string>();
-        var any = WigDetector.EffectiveWnamWigArmatures(
+        bool any = WigDetector.EffectiveWnamWigArmatures(
             skin,
             link =>
             {
-                var arma = mod.ArmorAddons.FirstOrDefault(a => a.FormKey == link.FormKey);
-                if (arma?.EditorID != null) resolved.Add(arma.EditorID);
+                ArmorAddon? arma = mod.ArmorAddons.FirstOrDefault(a => a.FormKey == link.FormKey);
+                if (arma?.EditorID != null)
+                {
+                    resolved.Add(arma.EditorID);
+                }
+
                 return arma;
             },
             _ => true).Any();

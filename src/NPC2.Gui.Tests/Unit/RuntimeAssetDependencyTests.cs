@@ -1,13 +1,10 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -43,9 +40,9 @@ public class RuntimeAssetDependencyTests
         params (ModKey Key, string BsaPath, string[] Files)[] archives)
     {
         var contents = new Dictionary<ModKey, Dictionary<string, HashSet<string>>>();
-        foreach (var (key, bsaPath, files) in archives)
+        foreach ((ModKey key, string? bsaPath, string[]? files) in archives)
         {
-            if (!contents.TryGetValue(key, out var byArchive))
+            if (!contents.TryGetValue(key, out Dictionary<string, HashSet<string>>? byArchive))
             {
                 byArchive = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
                 contents[key] = byArchive;
@@ -53,7 +50,7 @@ public class RuntimeAssetDependencyTests
             byArchive[bsaPath] = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
         }
 
-        var handler = Reflect.Uninitialized<BsaHandler>();
+        BsaHandler handler = Reflect.Uninitialized<BsaHandler>();
         Reflect.SetField(handler, "_bsaContents", contents);
         Reflect.SetField(handler, "_bsaContentsLock", new object());
         return handler;
@@ -64,12 +61,12 @@ public class RuntimeAssetDependencyTests
     [Fact]
     public void WinningArchive_LatestEnabledPluginWins()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (Skyrim, @"C:\Game\Data\Skyrim - Textures0.bsa", new[] { @"textures\hair\ks.dds" }),
             (LateMod, @"C:\Game\Data\LateMod.bsa", new[] { @"textures\hair\ks.dds" }),
             (EarlyMod, @"C:\Game\Data\EarlyMod.bsa", new[] { @"textures\hair\ks.dds" }));
 
-        var winner = handler.LocateWinningEnabledArchive(@"textures\hair\ks.dds", EnabledAscending);
+        (ModKey ModKey, string BsaPath)? winner = handler.LocateWinningEnabledArchive(@"textures\hair\ks.dds", EnabledAscending);
 
         winner.Should().NotBeNull();
         winner!.Value.ModKey.Should().Be(LateMod,
@@ -79,7 +76,7 @@ public class RuntimeAssetDependencyTests
     [Fact]
     public void WinningArchive_DisabledOwnerIsInvisible()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (DisabledMod, @"S:\mods\Disabled\Disabled.bsa", new[] { @"textures\hair\ks.dds" }));
 
         handler.LocateWinningEnabledArchive(@"textures\hair\ks.dds", EnabledAscending)
@@ -90,11 +87,11 @@ public class RuntimeAssetDependencyTests
     [Fact]
     public void WinningArchive_SamePluginTwoArchives_IsStable()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (LateMod, @"C:\Game\Data\LateMod - Textures.bsa", new[] { @"textures\hair\ks.dds" }),
             (LateMod, @"C:\Game\Data\LateMod.bsa", new[] { @"textures\hair\ks.dds" }));
 
-        var winner = handler.LocateWinningEnabledArchive(@"textures\hair\ks.dds", EnabledAscending);
+        (ModKey ModKey, string BsaPath)? winner = handler.LocateWinningEnabledArchive(@"textures\hair\ks.dds", EnabledAscending);
 
         // Load order cannot separate one plugin's own archives; first-enumerated stays.
         winner!.Value.BsaPath.Should().Be(@"C:\Game\Data\LateMod - Textures.bsa");
@@ -103,7 +100,7 @@ public class RuntimeAssetDependencyTests
     [Fact]
     public void WinningArchive_EmptyInputs_AreNull()
     {
-        var handler = HandlerWith(
+        BsaHandler handler = HandlerWith(
             (EarlyMod, @"C:\Game\Data\EarlyMod.bsa", new[] { @"textures\a.dds" }));
 
         handler.LocateWinningEnabledArchive(@"textures\missing.dds", EnabledAscending).Should().BeNull();
@@ -139,7 +136,7 @@ public class RuntimeAssetDependencyTests
     {
         var result = new ValidationRunResult();
         var log = new System.Text.StringBuilder();
-        var listings = Listings((Skyrim, true));
+        List<ModListing<ISkyrimModGetter>> listings = Listings((Skyrim, true));
 
         OutputValidator.ValidateAssetDependencies(null, listings, @"C:\nowhere", result, log);
         OutputValidator.ValidateAssetDependencies(new AssetDependencyLedger(), listings, @"C:\nowhere", result, log);
@@ -152,7 +149,7 @@ public class RuntimeAssetDependencyTests
     public void Validate_MasterPresentAndEnabled_IsTransparencyInfoRow()
     {
         var result = new ValidationRunResult();
-        var listings = Listings((Skyrim, true), (LateMod, true));
+        List<ModListing<ISkyrimModGetter>> listings = Listings((Skyrim, true), (LateMod, true));
 
         OutputValidator.ValidateAssetDependencies(
             LedgerWithMaster(LateMod, @"textures\hair\ks.dds"),
@@ -161,7 +158,7 @@ public class RuntimeAssetDependencyTests
         // The contract holds, but the report still names the out-of-scope dependency:
         // the user asked "which mods must stay activated", and a healthy dependency is
         // exactly that answer — Info severity, never a Warning/Error.
-        var issue = result.Issues.Should().ContainSingle().Subject;
+        ValidationIssue issue = result.Issues.Should().ContainSingle().Subject;
         issue.Severity.Should().Be(ValidationSeverity.Info);
         issue.Check.Should().Be(ValidationCheckKind.Asset);
         issue.Issue.Should().Contain("Out-of-scope assets").And.Contain(LateMod.FileName);
@@ -172,13 +169,13 @@ public class RuntimeAssetDependencyTests
     public void Validate_MasterMissingFromLoadOrder_IsError()
     {
         var result = new ValidationRunResult();
-        var listings = Listings((Skyrim, true));
+        List<ModListing<ISkyrimModGetter>> listings = Listings((Skyrim, true));
 
         OutputValidator.ValidateAssetDependencies(
             LedgerWithMaster(LateMod, @"textures\hair\ks.dds"),
             listings, @"C:\nowhere", result, new System.Text.StringBuilder());
 
-        var issue = result.Issues.Should().ContainSingle().Subject;
+        ValidationIssue issue = result.Issues.Should().ContainSingle().Subject;
         issue.Severity.Should().Be(ValidationSeverity.Error,
             "a missing master keeps the whole output plugin from loading at all");
         issue.Check.Should().Be(ValidationCheckKind.Asset);
@@ -190,13 +187,13 @@ public class RuntimeAssetDependencyTests
     public void Validate_MasterListedButDisabled_IsError()
     {
         var result = new ValidationRunResult();
-        var listings = Listings((Skyrim, true), (LateMod, false));
+        List<ModListing<ISkyrimModGetter>> listings = Listings((Skyrim, true), (LateMod, false));
 
         OutputValidator.ValidateAssetDependencies(
             LedgerWithMaster(LateMod, @"textures\hair\ks.dds"),
             listings, @"C:\nowhere", result, new System.Text.StringBuilder());
 
-        var issue = result.Issues.Should().ContainSingle().Subject;
+        ValidationIssue issue = result.Issues.Should().ContainSingle().Subject;
         issue.Severity.Should().Be(ValidationSeverity.Error);
         issue.Issue.Should().Contain("DISABLED");
     }
@@ -219,12 +216,12 @@ public class RuntimeAssetDependencyTests
             ledger, Listings((Skyrim, true)), tmp.Path, result, new System.Text.StringBuilder());
 
         // One grouped Warning for the two missing files — never a row per file.
-        var warning = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Warning).Subject;
+        ValidationIssue warning = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Warning).Subject;
         warning.Check.Should().Be(ValidationCheckKind.Asset);
         warning.Issue.Should().Contain("2 of 3");
 
         // The still-present dependency surfaces as one grouped transparency row.
-        var info = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Info).Subject;
+        ValidationIssue info = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Info).Subject;
         info.Issue.Should().Contain("Out-of-scope assets").And.Contain("1 loose file");
         result.Issues.Should().HaveCount(2);
     }
@@ -252,7 +249,7 @@ public class RuntimeAssetDependencyTests
             LedgerWithMaster(LateMod, @"textures\hair\ks.dds"),
             Listings((Skyrim, true)), @"C:\nowhere", brokenResult,
             new System.Text.StringBuilder(), locator);
-        var error = brokenResult.Issues.Should().ContainSingle().Subject;
+        ValidationIssue error = brokenResult.Issues.Should().ContainSingle().Subject;
         error.Severity.Should().Be(ValidationSeverity.Error);
         error.Issue.Should().Contain("KS Hairdos SSE",
             "the plugin filename rarely matches the mod's name in the manager — the row must name the folder to re-enable");
@@ -277,10 +274,10 @@ public class RuntimeAssetDependencyTests
             ledger, Listings((Skyrim, true)), data.Path, result,
             new System.Text.StringBuilder(), locator);
 
-        var info = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Info).Subject;
+        ValidationIssue info = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Info).Subject;
         info.Issue.Should().Contain("Hair Mod A").And.Contain("must stay activated");
 
-        var warning = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Warning).Subject;
+        ValidationIssue warning = result.Issues.Should().ContainSingle(i => i.Severity == ValidationSeverity.Warning).Subject;
         warning.Issue.Should().Contain("Hair Mod B",
             "a missing dependency found in a mod folder is the actionable case: that exact mod needs re-enabling");
         warning.Issue.Should().Contain("installed but not active");
@@ -295,7 +292,7 @@ public class RuntimeAssetDependencyTests
         File.WriteAllText(mods.Combine("Mod B", "textures", "three.dds"), "x");
         var locator = new ModsFolderAssetLocator(mods.Path);
 
-        var groups = OutputValidator.GroupLooseFilesByProviders(
+        List<(IReadOnlyList<string> Providers, List<string> Files)> groups = OutputValidator.GroupLooseFilesByProviders(
             new[] { @"textures\one.dds", @"textures\three.dds", @"textures\two.dds", @"textures\nowhere.dds" },
             locator);
 
@@ -336,12 +333,12 @@ public class RuntimeAssetDependencyTests
         JSONhandler<NpcToken>.SaveJSONFile(token, path, out bool saved, out string saveError);
         saved.Should().BeTrue(saveError);
 
-        var loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string loadError);
+        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string loadError);
         ok.Should().BeTrue(loadError);
 
         loaded!.AssetDependencies.Should().NotBeNull(
             "the ledger is the patcher→validator contract; losing it in serialization would silently disable the checks");
-        var dep = loaded.AssetDependencies!.ArchiveMasters.Should().ContainSingle().Subject;
+        ArchiveDependency dep = loaded.AssetDependencies!.ArchiveMasters.Should().ContainSingle().Subject;
         dep.Plugin.Should().Be(LateMod);
         dep.Archives.Should().BeEquivalentTo("LateMod.bsa", "LateMod - Textures.bsa");
         dep.Assets.Should().BeEquivalentTo(@"textures\hair\ks.dds", @"meshes\hair\ks.nif");
@@ -356,7 +353,7 @@ public class RuntimeAssetDependencyTests
         // A token written by an app version that predates the ledger field.
         File.WriteAllText(path, "{\"CreationDate\":\"2025-01-01\",\"CreatedPlugins\":[]}");
 
-        var loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string error);
+        NpcToken? loaded = JSONhandler<NpcToken>.LoadJSONFile(path, out bool ok, out string error);
 
         ok.Should().BeTrue(error);
         loaded!.AssetDependencies.Should().BeNull("readers must treat old tokens as 'unknown', never as 'no dependencies'");

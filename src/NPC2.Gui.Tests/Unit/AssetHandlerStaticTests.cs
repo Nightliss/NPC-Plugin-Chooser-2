@@ -107,7 +107,10 @@ public class AssetHandlerStaticTests
         // This theory only asserts that paths which are NOT _0.nif/_1.nif suffixed are left alone.
         // The bare "_0.nif" case is intentionally excluded from the no-op assertion (handled below),
         // so guard it here.
-        if (path.EndsWith("_0.nif") || path.EndsWith("_1.nif")) return;
+        if (path.EndsWith("_0.nif") || path.EndsWith("_1.nif"))
+        {
+            return;
+        }
 
         var set = new HashSet<string> { path };
         var added = new HashSet<string>();
@@ -246,7 +249,7 @@ public class AssetHandlerStaticTests
         tmp.WriteText(Path.Combine("B", "Textures", "Foo.png"), "b");
         tmp.WriteText(Path.Combine("C", "Textures", "Other.png"), "c");
 
-        var result = AssetHandler.GetContainingSubdirectories(tmp.Path, Path.Combine("Textures", "Foo.png"));
+        string[] result = AssetHandler.GetContainingSubdirectories(tmp.Path, Path.Combine("Textures", "Foo.png"));
 
         result.Select(Path.GetFileName).Should().BeEquivalentTo(new[] { "A", "B" });
     }
@@ -261,7 +264,7 @@ public class AssetHandlerStaticTests
         // file (it lives under Outer\Inner\...), so nothing should match.
         tmp.WriteText(Path.Combine("Outer", "Inner", "Textures", "Foo.png"), "x");
 
-        var result = AssetHandler.GetContainingSubdirectories(tmp.Path, Path.Combine("Textures", "Foo.png"));
+        string[] result = AssetHandler.GetContainingSubdirectories(tmp.Path, Path.Combine("Textures", "Foo.png"));
 
         result.Should().BeEmpty("only the first level of sub-directories is inspected");
     }
@@ -275,7 +278,7 @@ public class AssetHandlerStaticTests
         tmp.WriteText(Path.Combine("ModA", "Foo.txt"), "1");
         tmp.Dir("ModB"); // empty immediate child -> no match
 
-        var result = AssetHandler.GetContainingSubdirectories(tmp.Path, "Foo.txt");
+        string[] result = AssetHandler.GetContainingSubdirectories(tmp.Path, "Foo.txt");
 
         result.Select(Path.GetFileName).Should().BeEquivalentTo(new[] { "ModA" });
     }
@@ -287,7 +290,7 @@ public class AssetHandlerStaticTests
         // A file directly in root is irrelevant: only sub-directories are enumerated.
         tmp.WriteText("Foo.txt", "1");
 
-        var result = AssetHandler.GetContainingSubdirectories(tmp.Path, "Foo.txt");
+        string[] result = AssetHandler.GetContainingSubdirectories(tmp.Path, "Foo.txt");
 
         result.Should().BeEmpty();
     }
@@ -295,7 +298,7 @@ public class AssetHandlerStaticTests
     [Fact]
     public void GetContainingSubdirectories_NullRootDir_Throws()
     {
-        var act = () => AssetHandler.GetContainingSubdirectories(null!, "Foo.txt");
+        Func<string[]> act = () => AssetHandler.GetContainingSubdirectories(null!, "Foo.txt");
         act.Should().Throw<ArgumentNullException>()
             .Which.ParamName.Should().Be("rootDir");
     }
@@ -304,7 +307,7 @@ public class AssetHandlerStaticTests
     public void GetContainingSubdirectories_NullRelativeFilePath_Throws()
     {
         using var tmp = new TempDir();
-        var act = () => AssetHandler.GetContainingSubdirectories(tmp.Path, null!);
+        Func<string[]> act = () => AssetHandler.GetContainingSubdirectories(tmp.Path, null!);
         act.Should().Throw<ArgumentNullException>()
             .Which.ParamName.Should().Be("relativeFilePath");
     }
@@ -313,7 +316,7 @@ public class AssetHandlerStaticTests
     public void GetContainingSubdirectories_BothArgsNull_ThrowsForRootDirFirst()
     {
         // rootDir is validated before relativeFilePath, so its ParamName surfaces.
-        var act = () => AssetHandler.GetContainingSubdirectories(null!, null!);
+        Func<string[]> act = () => AssetHandler.GetContainingSubdirectories(null!, null!);
         act.Should().Throw<ArgumentNullException>()
             .Which.ParamName.Should().Be("rootDir");
     }
@@ -429,10 +432,10 @@ public class AssetHandlerStaticTests
     public void IsolationTagFor_SanitizesAndTruncates()
     {
         AssetHandler.IsolationTagFor(new NPC2.Core.Models.ModSetting
-                { DisplayName = @"Bad:Name|With""Chars?" })
+        { DisplayName = @"Bad:Name|With""Chars?" })
             .Should().NotContainAny(":", "|", "\"", "?");
 
-        var longName = new string('x', 100);
+        string longName = new string('x', 100);
         AssetHandler.IsolationTagFor(new NPC2.Core.Models.ModSetting { DisplayName = longName })
             .Length.Should().BeLessThanOrEqualTo(40);
 

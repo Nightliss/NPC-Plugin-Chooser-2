@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
@@ -7,8 +6,8 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.Benchmark;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using NPC2.Gui.Tests.TestSupport;
@@ -57,18 +56,18 @@ public class LabOutputBuilder
             return;
         }
 
-        var replacerToml = BuildLabReplacer();
+        string replacerToml = BuildLabReplacer();
 
-        var hybrid = await BuildArm("Hybrid", "NPC2Recast-Hybrid", "NPC2 Output - Hybrid", RecastMode.Hybrid, replacerToml);
-        var only = await BuildArm("Only", "NPC2Recast-Only", "NPC2 Output - RecastOnly", RecastMode.RecastOnly, replacerToml);
-        var measure = BuildMeasure();
+        Dictionary<string, object?> hybrid = await BuildArm("Hybrid", "NPC2Recast-Hybrid", "NPC2 Output - Hybrid", RecastMode.Hybrid, replacerToml);
+        Dictionary<string, object?> only = await BuildArm("Only", "NPC2Recast-Only", "NPC2 Output - RecastOnly", RecastMode.RecastOnly, replacerToml);
+        Dictionary<string, object?> measure = BuildMeasure();
 
         // The replacer's own patch must not reach the game: NPC2 delivers its donor now.
         File.Move(replacerToml, replacerToml + ".disabled", overwrite: true);
 
-        foreach (var (arm, manifest) in new[] { ("Hybrid", hybrid), ("Only", only), ("Measure", measure) })
+        foreach ((string? arm, Dictionary<string, object?>? manifest) in new[] { ("Hybrid", hybrid), ("Only", only), ("Measure", measure) })
         {
-            var dir = Path.Combine(RunDir, "build", arm);
+            string dir = Path.Combine(RunDir, "build", arm);
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "manifest.json"),
                 JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
@@ -84,16 +83,16 @@ public class LabOutputBuilder
     /// </summary>
     private string BuildLabReplacer()
     {
-        var folder = Mods("Lab Replacer");
+        string folder = Mods("Lab Replacer");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "meta.ini"), "[General]\ngameName=skyrimse\nmodid=0\nversion=1.0\n");
 
-        using var lab = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(Mods("houseCARL - FaceSwapLab"), "FaceSwapLab.esp"),
+        using ISkyrimModDisposableGetter lab = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(Mods("houseCARL - FaceSwapLab"), "FaceSwapLab.esp"),
             SkyrimRelease.SkyrimSE);
-        var source = lab.Npcs.First(n => n.FormKey == TS01);
+        INpcGetter source = lab.Npcs.First(n => n.FormKey == TS01);
 
         var mod = new SkyrimMod(ReplacerPlugin, SkyrimRelease.SkyrimSE);
-        var donor = mod.Npcs.AddNew();
+        Npc donor = mod.Npcs.AddNew();
         donor.DeepCopyIn(source, out _);
         donor.EditorID = "LabReplacer_Donor";
         donor.EnumerateFormLinks().Select(l => l.FormKey.ModKey).Distinct()
@@ -102,20 +101,24 @@ public class LabOutputBuilder
         mod.BeginWrite.ToPath(Path.Combine(folder, ReplacerPlugin.FileName)).WithLoadOrderFromHeaderMasters()
             .WithNoDataFolder().Write();
 
-        foreach (var (kind, ext) in new[] { ("meshes", "FaceGeom", "nif"), ("textures", "FaceTint", "dds") }
+        foreach (((string, string) kind, string? ext) in new[] { ("meshes", "FaceGeom", "nif"), ("textures", "FaceTint", "dds") }
                      .Select(t => ((t.Item1, t.Item2), t.Item3)))
         {
-            var from = Path.Combine(Mods("houseCARL - FaceSwapLab"), kind.Item1, "actors", "character", "FaceGenData",
+            string from = Path.Combine(Mods("houseCARL - FaceSwapLab"), kind.Item1, "actors", "character", "FaceGenData",
                 kind.Item2, LabPlugin.FileName, $"{TS01.ID:X8}.{ext}");
-            var to = Path.Combine(folder, kind.Item1, "actors", "character", "FaceGenData", kind.Item2,
+            string to = Path.Combine(folder, kind.Item1, "actors", "character", "FaceGenData", kind.Item2,
                 ReplacerPlugin.FileName, $"{donor.FormKey.ID:X8}.{ext}");
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(from, to, overwrite: true);
         }
 
-        var toml = Path.Combine(folder, "SKSE", "Plugins", "Recast", "Patches", "Lab Replacer", "replacer.toml");
+        string toml = Path.Combine(folder, "SKSE", "Plugins", "Recast", "Patches", "Lab Replacer", "replacer.toml");
         Directory.CreateDirectory(Path.GetDirectoryName(toml)!);
-        if (File.Exists(toml + ".disabled")) File.Delete(toml + ".disabled");
+        if (File.Exists(toml + ".disabled"))
+        {
+            File.Delete(toml + ".disabled");
+        }
+
         File.WriteAllText(toml,
             "[manifest]\nname = \"Lab Replacer\"\npriority = 50\napi_version = 1\n\n" +
             $"[[npcs]]\ntarget = \"{RecastInterface.FormatSelector(TP07)}\"\nface = \"{RecastInterface.FormatSelector(donor.FormKey)}\"\n",
@@ -128,12 +131,12 @@ public class LabOutputBuilder
     private async Task<Dictionary<string, object?>> BuildArm(string arm, string profile, string outMod, RecastMode mode,
         string replacerToml)
     {
-        Mo2ProfileEnvironment.TryBuild(Lab, profile, OutputName, out var env, out var failure)
+        Mo2ProfileEnvironment.TryBuild(Lab, profile, OutputName, out Mo2ProfileEnvironment? env, out string? failure)
             .Should().BeTrue(failure);
-        var cache = env!.Provider.LinkCache!;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> cache = env!.Provider.LinkCache!;
 
         var baseGame = new Dictionary<string, INpcGetter>(StringComparer.OrdinalIgnoreCase);
-        foreach (var edid in new[] { "Torvar", "Muiri", "RevynSadri", "Kharjo", "Hadvar" })
+        foreach (string? edid in new[] { "Torvar", "Muiri", "RevynSadri", "Kharjo", "Hadvar" })
         {
             baseGame[edid] = cache.PriorityOrder.WinningOverrides<INpcGetter>()
                 .Single(n => string.Equals(n.EditorID, edid, StringComparison.OrdinalIgnoreCase) &&
@@ -141,16 +144,16 @@ public class LabOutputBuilder
         }
 
         // C8: the pair comes from NPC2's own replacer import, not from this file.
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
         Reflect.SetField(vm, "<CorrespondingFolderPaths>k__BackingField",
             new System.Collections.ObjectModel.ObservableCollection<string>(new[] { Mods("Lab Replacer") }));
         Reflect.SetField(vm, "<DisplayName>k__BackingField", "Lab Replacer");
         Reflect.SetField(vm, "<NpcFormKeysToDisplayName>k__BackingField", new Dictionary<FormKey, string>());
-        var imports = await vm.GetReplacerImportsAsync(new Dictionary<string, HashSet<FormKey>>(),
+        List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> imports = await vm.GetReplacerImportsAsync(new Dictionary<string, HashSet<FormKey>>(),
             new Dictionary<string, HashSet<FormKey>>());
         File.Exists(replacerToml).Should().BeTrue();
         imports.Should().ContainSingle("the pack names one face");
-        var (importTarget, importDonor, _, _) = imports[0];
+        (FormKey importTarget, FormKey importDonor, string _, string _) = imports[0];
         importTarget.Should().Be(TP07);
 
         var selections = new Dictionary<FormKey, (string ModName, FormKey NpcFormKey)>
@@ -165,40 +168,42 @@ public class LabOutputBuilder
             [importTarget] = ("Lab Replacer", importDonor),
         };
 
-        var outDir = Mods(outMod);
+        string outDir = Mods(outMod);
         var runs = new List<object>();
         if (mode == RecastMode.Hybrid)
         {
             // C9: a SkyPatcher run into the same folder first, then Recast without cleaning it.
-            var sky = await Run(env, Settings(outDir, OutputBackend.SkyPatcher, mode, selections));
+            GoldenPatchResult sky = await Run(env, Settings(outDir, OutputBackend.SkyPatcher, mode, selections));
             File.ReadAllText(Path.Combine(outDir, SkyPatcherIniComparer.DefaultIniRelativePath.Replace("NPC.ini", OutputName + ".ini")))
                 .Should().Contain("copyVisualStyle", "the switch case needs a SkyPatcher appearance ini to sweep");
             runs.Add(new { backend = "SkyPatcher (switch baseline)", sky.PatchedTargets.Count, sky.InvalidSelections });
             File.WriteAllText(Path.Combine(RunDir, "build", $"{arm}-skypatcher-log.txt"), sky.Log);
         }
 
-        var run = await Run(env, Settings(outDir, OutputBackend.Recast, mode, selections));
+        GoldenPatchResult run = await Run(env, Settings(outDir, OutputBackend.Recast, mode, selections));
         Directory.CreateDirectory(Path.Combine(RunDir, "build"));
         File.WriteAllText(Path.Combine(RunDir, "build", $"{arm}-log.txt"), run.Log);
         File.WriteAllText(Path.Combine(outDir, "meta.ini"), "[General]\ngameName=skyrimse\nmodid=0\nversion=1.0\n");
         runs.Add(new { backend = $"Recast {mode}", run.PatchedTargets.Count, run.InvalidSelections });
 
         // ---- file-level checks (PLAN §3): refuse the launch on any failure ----
-        var toml = RecastPatchReader.ReadFile(Path.Combine(RecastInterface.GetOutputDir(outDir), OutputName + ".toml"));
+        RecastPatchFile toml = RecastPatchReader.ReadFile(Path.Combine(RecastInterface.GetOutputDir(outDir), OutputName + ".toml"));
         toml.IsLoaded.Should().BeTrue(string.Join("; ", toml.Errors));
         var faces = toml.Faces.ToDictionary(f => f.Target.FormKey!.Value, f => f.Source.FormKey!.Value);
         var rejected = selections.Keys.Where(k => run.InvalidSelections.Any(s => s.Contains(k.ToString(), StringComparison.OrdinalIgnoreCase))).ToHashSet();
         faces.Keys.Should().BeEquivalentTo(selections.Keys.Except(rejected), "every screened selection gets exactly one face");
 
-        var ini = Path.Combine(outDir, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser", OutputName + ".ini");
-        var iniText = File.Exists(ini) ? File.ReadAllText(ini) : null;
+        string ini = Path.Combine(outDir, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser", OutputName + ".ini");
+        string? iniText = File.Exists(ini) ? File.ReadAllText(ini) : null;
         if (mode == RecastMode.Hybrid)
         {
             rejected.Should().BeEmpty("Hybrid can deliver race, so it rejects nothing here");
             if (iniText != null)
             {
-                foreach (var key in new[] { "copyVisualStyle", "skin=", "height=", "weight=", "Flags=female", "TemplateFlags" })
+                foreach (string? key in new[] { "copyVisualStyle", "skin=", "height=", "weight=", "Flags=female", "TemplateFlags" })
+                {
                     iniText.Should().NotContain(key, "Hybrid's ini carries no appearance directive (and the switch swept the old one)");
+                }
             }
         }
         else
@@ -208,18 +213,20 @@ public class LabOutputBuilder
         }
 
         var cases = new Dictionary<string, object?>();
-        foreach (var (target, (modName, donorFk)) in selections)
+        foreach ((FormKey target, (string? modName, FormKey donorFk)) in selections)
         {
-            var donor = modName == "Lab Replacer"
+            INpcGetter donor = modName == "Lab Replacer"
                 ? SkyrimMod.CreateFromBinaryOverlay(Path.Combine(Mods("Lab Replacer"), ReplacerPlugin.FileName), SkyrimRelease.SkyrimSE)
                     .Npcs.First(n => n.FormKey == donorFk)
                 : cache.Resolve<INpcGetter>(donorFk);
             cases[target.ToString()] = new
             {
-                mod = modName, donor = donorFk.ToString(), donorEditorId = donor.EditorID,
-                donorRace = cache.TryResolve<IRaceGetter>(donor.Race.FormKey, out var r) ? r.EditorID : donor.Race.FormKey.ToString(),
+                mod = modName,
+                donor = donorFk.ToString(),
+                donorEditorId = donor.EditorID,
+                donorRace = cache.TryResolve<IRaceGetter>(donor.Race.FormKey, out IRaceGetter? r) ? r.EditorID : donor.Race.FormKey.ToString(),
                 donorFemale = Auxilliary.IsFemale(donor),
-                face = faces.TryGetValue(target, out var surrogate) ? surrogate.ToString() : null,
+                face = faces.TryGetValue(target, out FormKey surrogate) ? surrogate.ToString() : null,
                 rejected = run.InvalidSelections.FirstOrDefault(s => s.Contains(target.ToString(), StringComparison.OrdinalIgnoreCase)),
                 iniDirectives = iniText?.Split('\n').FirstOrDefault(l => l.Contains(SkyPatcherInterface.FormatFormKeyForSkyPatcher(target) + ":")),
             };
@@ -228,8 +235,13 @@ public class LabOutputBuilder
         _output.WriteLine($"[{arm}] faces {faces.Count}, rejected {rejected.Count}");
         return new Dictionary<string, object?>
         {
-            ["arm"] = arm, ["profile"] = profile, ["outputMod"] = outMod, ["runs"] = runs, ["cases"] = cases,
-            ["tomlFile"] = toml.Path, ["iniPresent"] = iniText != null,
+            ["arm"] = arm,
+            ["profile"] = profile,
+            ["outputMod"] = outMod,
+            ["runs"] = runs,
+            ["cases"] = cases,
+            ["tomlFile"] = toml.Path,
+            ["iniPresent"] = iniText != null,
         };
     }
 
@@ -241,26 +253,26 @@ public class LabOutputBuilder
 
     private static Settings Settings(string outDir, OutputBackend backend, RecastMode mode,
         Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> selections) => new()
-    {
-        SkyrimRelease = SkyrimRelease.SkyrimSE,
-        OutputPluginName = OutputName,
-        OutputDirectory = outDir,
-        AppendTimestampToOutputDirectory = false,
-        ModsFolder = string.Empty,
-        SplitOutput = false,
-        AutoEslIfy = true,
-        AutoSplitOutput = false,
-        PatchingMode = PatchingMode.CreateAndPatch,
-        OutputBackend = backend,
-        RecastMode = mode,
-        DefaultRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
-        DefaultMaxNestedIntervalDepth = 2,
-        DefaultIncludeAllOverrides = false,
-        BatFilePreCommands = string.Empty,
-        BatFilePostCommands = string.Empty,
-        SelectedAppearanceMods = new(selections),
-        NpcOutfitOverrides = new() { [TP06] = OutfitOverride.Yes },   // C7
-        ModSettings = new List<ModSetting>
+        {
+            SkyrimRelease = SkyrimRelease.SkyrimSE,
+            OutputPluginName = OutputName,
+            OutputDirectory = outDir,
+            AppendTimestampToOutputDirectory = false,
+            ModsFolder = string.Empty,
+            SplitOutput = false,
+            AutoEslIfy = true,
+            AutoSplitOutput = false,
+            PatchingMode = PatchingMode.CreateAndPatch,
+            OutputBackend = backend,
+            RecastMode = mode,
+            DefaultRecordOverrideHandlingMode = RecordOverrideHandlingMode.Ignore,
+            DefaultMaxNestedIntervalDepth = 2,
+            DefaultIncludeAllOverrides = false,
+            BatFilePreCommands = string.Empty,
+            BatFilePostCommands = string.Empty,
+            SelectedAppearanceMods = new(selections),
+            NpcOutfitOverrides = new() { [TP06] = OutfitOverride.Yes },   // C7
+            ModSettings = new List<ModSetting>
         {
             new()
             {
@@ -283,7 +295,7 @@ public class LabOutputBuilder
                 MergeInDependencyRecords = true, CopyAssets = true,
             },
         },
-    };
+        };
 
     // ------------------------------------------------------------------ the head-part measurement (question 3)
 
@@ -293,9 +305,9 @@ public class LabOutputBuilder
     /// </summary>
     private Dictionary<string, object?> BuildMeasure()
     {
-        Mo2ProfileEnvironment.TryBuild(Lab, "NPC2Recast-Measure", OutputName, out var env, out var failure)
+        Mo2ProfileEnvironment.TryBuild(Lab, "NPC2Recast-Measure", OutputName, out Mo2ProfileEnvironment? env, out string? failure)
             .Should().BeTrue(failure);
-        var cache = env!.Provider.LinkCache!;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> cache = env!.Provider.LinkCache!;
         var skyrimNpcs = cache.PriorityOrder.WinningOverrides<INpcGetter>()
             .Where(n => n.FormKey.ModKey.FileName.String.Equals("Skyrim.esm", StringComparison.OrdinalIgnoreCase)).ToList();
 
@@ -303,7 +315,7 @@ public class LabOutputBuilder
             edids.Select(e => skyrimNpcs.FirstOrDefault(n => string.Equals(n.EditorID, e, StringComparison.OrdinalIgnoreCase)))
                 .First(n => n != null)!;
 
-        var rows = new[]
+        (string, FormKey, INpcGetter)[] rows = new[]
         {
             ("M1", TP08, ByEditorId("Ghorbash", "Yamarz", "Larak", "Burguk")),
             ("M2", TP09, ByEditorId("Kharjo")),
@@ -313,28 +325,38 @@ public class LabOutputBuilder
         var sb = new StringBuilder("# Phase 8 head-part measurement: hand-written, not NPC2 output.\n" +
                                    "[manifest]\nname = \"NPC2 Measure\"\npriority = 1000\napi_version = 1\n");
         var cases = new Dictionary<string, object?>();
-        foreach (var (id, target, donor) in rows)
+        foreach ((string? id, FormKey target, INpcGetter? donor) in rows)
         {
             sb.Append($"\n# {id} {donor.EditorID}\n[[npcs]]\ntarget = \"{RecastInterface.FormatSelector(target)}\"\n" +
                       $"face = \"{RecastInterface.FormatSelector(donor.FormKey)}\"\n");
             var parts = donor.HeadParts.Select(hp =>
             {
-                var part = cache.Resolve<IHeadPartGetter>(hp.FormKey);
-                var races = part.ValidRaces.IsNull || !cache.TryResolve<IFormListGetter>(part.ValidRaces.FormKey, out var list)
+                IHeadPartGetter part = cache.Resolve<IHeadPartGetter>(hp.FormKey);
+                List<string?> races = part.ValidRaces.IsNull || !cache.TryResolve<IFormListGetter>(part.ValidRaces.FormKey, out IFormListGetter? list)
                     ? new List<string?>()
-                    : list.Items.Select(i => cache.TryResolve<IRaceGetter>(i.FormKey, out var rr) ? rr.EditorID : i.FormKey.ToString()).ToList();
-                return new { formKey = hp.FormKey.ToString(), part.EditorID, type = part.Type?.ToString(),
-                             validRacesList = part.ValidRaces.FormKey.ToString(), nordValid = races.Contains("NordRace"), validRaces = races };
+                    : list.Items.Select(i => cache.TryResolve<IRaceGetter>(i.FormKey, out IRaceGetter? rr) ? rr.EditorID : i.FormKey.ToString()).ToList();
+                return new
+                {
+                    formKey = hp.FormKey.ToString(),
+                    part.EditorID,
+                    type = part.Type?.ToString(),
+                    validRacesList = part.ValidRaces.FormKey.ToString(),
+                    nordValid = races.Contains("NordRace"),
+                    validRaces = races
+                };
             }).ToList();
             cases[id] = new
             {
-                target = target.ToString(), donor = donor.FormKey.ToString(), donorEditorId = donor.EditorID,
-                donorRace = cache.TryResolve<IRaceGetter>(donor.Race.FormKey, out var r) ? r.EditorID : null,
-                donorFemale = Auxilliary.IsFemale(donor), headParts = parts,
+                target = target.ToString(),
+                donor = donor.FormKey.ToString(),
+                donorEditorId = donor.EditorID,
+                donorRace = cache.TryResolve<IRaceGetter>(donor.Race.FormKey, out IRaceGetter? r) ? r.EditorID : null,
+                donorFemale = Auxilliary.IsFemale(donor),
+                headParts = parts,
             };
         }
 
-        var toml = Path.Combine(Mods("NPC2 Measure - ValidRaces"), "SKSE", "Plugins", "Recast", "Patches", "NPC2 Measure", "measure.toml");
+        string toml = Path.Combine(Mods("NPC2 Measure - ValidRaces"), "SKSE", "Plugins", "Recast", "Patches", "NPC2 Measure", "measure.toml");
         Directory.CreateDirectory(Path.GetDirectoryName(toml)!);
         File.WriteAllText(toml, sb.ToString(), new UTF8Encoding(false));
         RecastPatchReader.ReadFile(toml).Faces.Should().HaveCount(3);

@@ -1,11 +1,10 @@
 using System.Reflection;
 using Autofac;
-using SkyRender;
-using SkyRender.Character;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
-using NPC2.Gui.Tests.TestSupport;
+using SkyRender;
+using SkyRender.Character;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -32,7 +31,7 @@ public class RenderCacheBudgetWiringTests
     /// </summary>
     private static double PixelCacheFraction()
     {
-        var field = typeof(CharacterPreviewCache)
+        FieldInfo? field = typeof(CharacterPreviewCache)
             .GetField("PixelCacheFreeRamFraction", BindingFlags.NonPublic | BindingFlags.Static);
         return field is null ? 0.75 : (double)field.GetValue(null)!;
     }
@@ -44,8 +43,8 @@ public class RenderCacheBudgetWiringTests
         settings.InternalMugshot.CacheFixedBudgetGB = fixedGb;
 
         using var harness = new FrontendVmHarness(NpcChooserTestEnvironment.Invalid(), settings);
-        var cache = harness.Container.Resolve<CharacterPreviewCache>();
-        var field = typeof(CharacterPreviewCache)
+        CharacterPreviewCache cache = harness.Container.Resolve<CharacterPreviewCache>();
+        FieldInfo field = typeof(CharacterPreviewCache)
             .GetField("_pixelBudgetBytes", BindingFlags.NonPublic | BindingFlags.Instance)!;
         return (long)field.GetValue(cache)!;
     }

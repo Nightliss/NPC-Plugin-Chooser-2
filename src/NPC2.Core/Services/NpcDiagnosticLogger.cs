@@ -1,10 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
 
@@ -59,9 +55,17 @@ public static class NpcDiagnosticLogger
     {
         get
         {
-            if (!IsEnabled) return false;
-            var fk = _currentNpc.Value;
-            if (fk == null) return false;
+            if (!IsEnabled)
+            {
+                return false;
+            }
+
+            FormKey? fk = _currentNpc.Value;
+            if (fk == null)
+            {
+                return false;
+            }
+
             return _targets.ContainsKey(fk.Value);
         }
     }
@@ -74,15 +78,21 @@ public static class NpcDiagnosticLogger
     {
         lock (_lock)
         {
-            foreach (var t in _targets.Values) t.Close();
+            foreach (NpcLogTarget t in _targets.Values)
+            {
+                t.Close();
+            }
 
             var newTargets = new Dictionary<FormKey, NpcLogTarget>();
             if (npcsToLog != null)
             {
                 string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFolderName);
-                foreach (var (formKey, displayString) in npcsToLog)
+                foreach ((FormKey formKey, string? displayString) in npcsToLog)
                 {
-                    if (formKey.IsNull || newTargets.ContainsKey(formKey)) continue;
+                    if (formKey.IsNull || newTargets.ContainsKey(formKey))
+                    {
+                        continue;
+                    }
                     // ".html" must be appended explicitly: the filename ends in the
                     // FormKey (e.g. "..._00442D_3DNPC.esp"), so without this the file
                     // would be saved with a ".esp" extension.
@@ -99,7 +109,11 @@ public static class NpcDiagnosticLogger
     /// <summary>Whether the given NPC is configured for logging this run.</summary>
     public static bool IsLogged(FormKey formKey)
     {
-        if (!IsEnabled) return false;
+        if (!IsEnabled)
+        {
+            return false;
+        }
+
         return _targets.ContainsKey(formKey);
     }
 
@@ -107,7 +121,11 @@ public static class NpcDiagnosticLogger
     /// <see cref="Log"/> calls on this async flow route to this NPC's file.</summary>
     public static void BeginNpc(FormKey formKey)
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         _currentNpc.Value = formKey;
     }
 
@@ -121,11 +139,23 @@ public static class NpcDiagnosticLogger
     /// in the active NPC's file; subsequent rows land inside it.</summary>
     public static void LogSection(string section)
     {
-        if (!IsActive) return;
-        var fk = _currentNpc.Value;
-        if (fk == null) return;
-        var targets = _targets;
-        if (!targets.TryGetValue(fk.Value, out var target)) return;
+        if (!IsActive)
+        {
+            return;
+        }
+
+        FormKey? fk = _currentNpc.Value;
+        if (fk == null)
+        {
+            return;
+        }
+
+        Dictionary<FormKey, NpcLogTarget> targets = _targets;
+        if (!targets.TryGetValue(fk.Value, out NpcLogTarget? target))
+        {
+            return;
+        }
+
         target.WriteSection(section);
     }
 
@@ -134,16 +164,28 @@ public static class NpcDiagnosticLogger
     /// tracked.</summary>
     public static void Log(string message)
     {
-        if (!IsEnabled) return;
-        var fk = _currentNpc.Value;
-        if (fk == null) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
+        FormKey? fk = _currentNpc.Value;
+        if (fk == null)
+        {
+            return;
+        }
+
         WriteTo(fk.Value, message);
     }
 
     /// <summary>Logs to a specific NPC regardless of the active context.</summary>
     public static void LogFor(FormKey formKey, string message)
     {
-        if (!IsEnabled) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
         WriteTo(formKey, message);
     }
 
@@ -153,14 +195,21 @@ public static class NpcDiagnosticLogger
     {
         lock (_lock)
         {
-            foreach (var t in _targets.Values) t.Close();
+            foreach (NpcLogTarget t in _targets.Values)
+            {
+                t.Close();
+            }
         }
     }
 
     private static void WriteTo(FormKey formKey, string message)
     {
-        var targets = _targets; // snapshot the reference (Configure swaps it atomically)
-        if (!targets.TryGetValue(formKey, out var target)) return;
+        Dictionary<FormKey, NpcLogTarget> targets = _targets; // snapshot the reference (Configure swaps it atomically)
+        if (!targets.TryGetValue(formKey, out NpcLogTarget? target))
+        {
+            return;
+        }
+
         target.Write(message);
     }
 
@@ -192,9 +241,13 @@ public static class NpcDiagnosticLogger
 
     private static string Sanitize(string value)
     {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
         var sb = new StringBuilder(value.Length);
-        foreach (var c in value)
+        foreach (char c in value)
         {
             sb.Append(Array.IndexOf(_invalid, c) >= 0 ? '_' : c);
         }
@@ -225,8 +278,16 @@ public static class NpcDiagnosticLogger
         /// doesn't retry per line.</summary>
         private Logging.HtmlLogWriter? GetWriter()
         {
-            if (_writer != null) return _writer;
-            if (_openFailed) return null;
+            if (_writer != null)
+            {
+                return _writer;
+            }
+
+            if (_openFailed)
+            {
+                return null;
+            }
+
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
@@ -252,8 +313,12 @@ public static class NpcDiagnosticLogger
         {
             lock (_wlock)
             {
-                var w = GetWriter();
-                if (w == null) return;
+                HtmlLogWriter? w = GetWriter();
+                if (w == null)
+                {
+                    return;
+                }
+
                 try
                 {
                     if (string.IsNullOrEmpty(message))
@@ -267,10 +332,14 @@ public static class NpcDiagnosticLogger
                     // the row's chip, and a line that is entirely "k=v, k=v, ..." (the Patcher's
                     // record-fields dump) renders as labeled field chips instead of prose.
                     int depth = 0;
-                    while (depth < message.Length && message[depth] == ' ') depth++;
+                    while (depth < message.Length && message[depth] == ' ')
+                    {
+                        depth++;
+                    }
+
                     string content = message[depth..];
 
-                    var severity = Logging.HtmlLogSeverity.Info;
+                    HtmlLogSeverity severity = Logging.HtmlLogSeverity.Info;
                     if (content.StartsWith("! ", StringComparison.Ordinal))
                     {
                         severity = Logging.HtmlLogSeverity.Warning;
@@ -291,7 +360,7 @@ public static class NpcDiagnosticLogger
                         }
                     }
 
-                    if (Logging.HtmlLog.TryParseFieldList(content, out var fields))
+                    if (Logging.HtmlLog.TryParseFieldList(content, out List<KeyValuePair<string, string>>? fields))
                     {
                         w.WriteRow(severity, string.Empty,
                             time: DateTime.Now.ToString("HH:mm:ss.fff"),
@@ -315,8 +384,12 @@ public static class NpcDiagnosticLogger
         {
             lock (_wlock)
             {
-                var w = GetWriter();
-                if (w == null) return;
+                HtmlLogWriter? w = GetWriter();
+                if (w == null)
+                {
+                    return;
+                }
+
                 try { w.BeginSection(section); }
                 catch { /* Swallow — diagnostics must never break a patch run. */ }
             }

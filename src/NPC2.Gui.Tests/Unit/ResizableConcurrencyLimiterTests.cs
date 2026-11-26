@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using FluentAssertions;
 using NPC2.Core.Services;
 using Xunit;
@@ -15,7 +14,11 @@ public class ResizableConcurrencyLimiterTests
     private static Task[] Acquire(ResizableConcurrencyLimiter limiter, int count)
     {
         var tasks = new Task[count];
-        for (int i = 0; i < count; i++) tasks[i] = limiter.WaitAsync();
+        for (int i = 0; i < count; i++)
+        {
+            tasks[i] = limiter.WaitAsync();
+        }
+
         return tasks;
     }
 
@@ -23,7 +26,7 @@ public class ResizableConcurrencyLimiterTests
     public void AdmitsUpToTheLimit()
     {
         var limiter = new ResizableConcurrencyLimiter(2);
-        var t = Acquire(limiter, 3);
+        Task[] t = Acquire(limiter, 3);
         t[0].IsCompleted.Should().BeTrue();
         t[1].IsCompleted.Should().BeTrue();
         t[2].IsCompleted.Should().BeFalse();
@@ -35,7 +38,7 @@ public class ResizableConcurrencyLimiterTests
     public void RaisingTheLimit_AdmitsWaitersImmediately()
     {
         var limiter = new ResizableConcurrencyLimiter(1);
-        var t = Acquire(limiter, 3);
+        Task[] t = Acquire(limiter, 3);
         t[1].IsCompleted.Should().BeFalse();
         limiter.SetLimit(3);
         t[1].IsCompleted.Should().BeTrue();
@@ -49,7 +52,7 @@ public class ResizableConcurrencyLimiterTests
         var limiter = new ResizableConcurrencyLimiter(4);
         Acquire(limiter, 1);                 // 1 in flight, 3 free
         limiter.SetLimit(2);                 // reclaims 2 free slots now
-        var t = Acquire(limiter, 2);
+        Task[] t = Acquire(limiter, 2);
         t[0].IsCompleted.Should().BeTrue();  // in flight 2 = limit
         t[1].IsCompleted.Should().BeFalse();
     }
@@ -60,7 +63,7 @@ public class ResizableConcurrencyLimiterTests
         var limiter = new ResizableConcurrencyLimiter(3);
         Acquire(limiter, 3);                 // all 3 in flight
         limiter.SetLimit(1);                 // nothing free: 2 slots owed
-        var waiter = limiter.WaitAsync();
+        Task waiter = limiter.WaitAsync();
         waiter.IsCompleted.Should().BeFalse();
         limiter.Release();                   // pays debt
         limiter.Release();                   // pays debt
@@ -76,7 +79,7 @@ public class ResizableConcurrencyLimiterTests
         Acquire(limiter, 3);
         limiter.SetLimit(1);                 // owes 2
         limiter.SetLimit(2);                 // forgives 1, still owes 1
-        var waiter = limiter.WaitAsync();
+        Task waiter = limiter.WaitAsync();
         waiter.IsCompleted.Should().BeFalse();
         limiter.Release();                   // pays the remaining debt
         waiter.IsCompleted.Should().BeFalse();   // 2 in flight = limit

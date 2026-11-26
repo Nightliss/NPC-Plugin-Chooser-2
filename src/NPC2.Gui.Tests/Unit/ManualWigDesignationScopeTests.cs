@@ -39,7 +39,7 @@ public class ManualWigDesignationScopeTests
     [Fact]
     public void SpecificNpcScope_FindsTheDesignationUnderTheKeyItWasStoredWith()
     {
-        var settings = NewSettings(AntlerBlockScope.SpecificNpc);
+        Settings settings = NewSettings(AntlerBlockScope.SpecificNpc);
 
         settings.IsManualWigArmature(ArmaEditorId, ModName, Donor).Should().BeTrue();
     }
@@ -50,7 +50,7 @@ public class ManualWigDesignationScopeTests
         // This is the whole defect: same designation, same mod, looked up under the NPC the
         // renderer had advanced to. The user's marking silently does nothing in the preview while
         // still applying in the patch.
-        var settings = NewSettings(AntlerBlockScope.SpecificNpc);
+        Settings settings = NewSettings(AntlerBlockScope.SpecificNpc);
 
         settings.IsManualWigArmature(ArmaEditorId, ModName, Terminus).Should().BeFalse();
     }
@@ -59,7 +59,7 @@ public class ManualWigDesignationScopeTests
     public void AllNpcsScope_IgnoresTheKeyEntirely()
     {
         // Why this stayed invisible: on the default setting both keys answer the same.
-        var settings = NewSettings(AntlerBlockScope.AllNpcs);
+        Settings settings = NewSettings(AntlerBlockScope.AllNpcs);
 
         settings.IsManualWigArmature(ArmaEditorId, ModName, Donor).Should().BeTrue();
         settings.IsManualWigArmature(ArmaEditorId, ModName, Terminus).Should().BeTrue();
@@ -68,7 +68,7 @@ public class ManualWigDesignationScopeTests
     [Fact]
     public void SameModScope_AlsoIgnoresTheKey()
     {
-        var settings = NewSettings(AntlerBlockScope.SameMod);
+        Settings settings = NewSettings(AntlerBlockScope.SameMod);
 
         settings.IsManualWigArmature(ArmaEditorId, ModName, Terminus).Should().BeTrue();
         settings.IsManualWigArmature(ArmaEditorId, "Some Other Mod", Terminus).Should().BeFalse();

@@ -59,8 +59,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_MapsFormKeyNameEditorIdAndInLoadOrder()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "TestGuard", name: "Test Guard");
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "TestGuard", name: "Test Guard");
 
         var data = NpcDisplayData.FromGetter(npc);
 
@@ -73,8 +73,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_NullNameAndEditorId_AreCarriedThroughAsNull()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = mod.Npcs.AddNew(); // no EditorID / Name assigned
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = mod.Npcs.AddNew(); // no EditorID / Name assigned
 
         var data = NpcDisplayData.FromGetter(npc);
 
@@ -89,8 +89,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_FemaleFlag_MapsToFemaleGender()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: true);
 
         NpcDisplayData.FromGetter(npc).Gender.Should().Be(Gender.Female);
     }
@@ -98,8 +98,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_NoFemaleFlag_MapsToMaleGender()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: false);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: false);
 
         NpcDisplayData.FromGetter(npc).Gender.Should().Be(Gender.Male);
     }
@@ -109,8 +109,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_UniqueFlagSet_MapsIsUniqueTrue()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = mod.Npcs.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = mod.Npcs.AddNew();
         npc.Configuration.Flags |= NpcConfiguration.Flag.Unique;
 
         NpcDisplayData.FromGetter(npc).IsUnique.Should().BeTrue();
@@ -119,8 +119,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_UniqueFlagClear_MapsIsUniqueFalse()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = mod.Npcs.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = mod.Npcs.AddNew();
 
         NpcDisplayData.FromGetter(npc).IsUnique.Should().BeFalse();
     }
@@ -128,8 +128,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_UniqueAndFemaleAreIndependent()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, female: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, female: true);
         npc.Configuration.Flags |= NpcConfiguration.Flag.Unique;
 
         var data = NpcDisplayData.FromGetter(npc);
@@ -143,9 +143,9 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_CopiesRaceFormKey()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var race = MutagenFixtures.NewRace(mod, editorId: "NordRace");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Guard", race: race);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Race race = MutagenFixtures.NewRace(mod, editorId: "NordRace");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Guard", race: race);
 
         NpcDisplayData.FromGetter(npc).RaceFormKey.Should().Be(race.FormKey);
     }
@@ -153,8 +153,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_NoRace_RaceFormKeyIsNull()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Guard");
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Guard");
 
         NpcDisplayData.FromGetter(npc).RaceFormKey.Should().Be(FormKey.Null);
     }
@@ -164,9 +164,9 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_TraitsFlagAndTemplateSet_MapsIsTemplateUserTrue()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var parent = MutagenFixtures.NewNpc(mod, editorId: "TemplateParent");
-        var child = MutagenFixtures.NewNpc(mod, editorId: "Child", traitsTemplate: true, template: parent);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc parent = MutagenFixtures.NewNpc(mod, editorId: "TemplateParent");
+        Npc child = MutagenFixtures.NewNpc(mod, editorId: "Child", traitsTemplate: true, template: parent);
 
         var data = NpcDisplayData.FromGetter(child);
 
@@ -178,8 +178,8 @@ public class NpcDisplayDataTests
     public void FromGetter_TraitsFlagButNoTemplate_IsNotTemplateUser()
     {
         // IsValidTemplatedNpc requires BOTH the Traits flag AND a non-null Template.
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "TraitsNoTemplate", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "TraitsNoTemplate", traitsTemplate: true);
 
         var data = NpcDisplayData.FromGetter(npc);
 
@@ -192,9 +192,9 @@ public class NpcDisplayDataTests
     {
         // A template link without the Traits template-flag is not a "valid templated NPC",
         // but TemplateFormKey is still copied from the link.
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var parent = MutagenFixtures.NewNpc(mod, editorId: "TemplateParent");
-        var child = MutagenFixtures.NewNpc(mod, editorId: "ChildNoTraits", template: parent);
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc parent = MutagenFixtures.NewNpc(mod, editorId: "TemplateParent");
+        Npc child = MutagenFixtures.NewNpc(mod, editorId: "ChildNoTraits", template: parent);
 
         var data = NpcDisplayData.FromGetter(child);
 
@@ -205,8 +205,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void FromGetter_NoTemplateAtAll_TemplateFormKeyIsNull()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "Plain");
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "Plain");
 
         var data = NpcDisplayData.FromGetter(npc);
 
@@ -231,8 +231,8 @@ public class NpcDisplayDataTests
     public void Record_ValueEquality_HoldsForIdenticalFields()
     {
         var fk = FormKey.Factory("000801:Skyrim.esm");
-        var a = Sample(fk);
-        var b = Sample(fk);
+        NpcDisplayData a = Sample(fk);
+        NpcDisplayData b = Sample(fk);
 
         a.Should().Be(b);
         (a == b).Should().BeTrue();
@@ -243,8 +243,8 @@ public class NpcDisplayDataTests
     public void Record_ValueEquality_DiffersWhenAnyFieldDiffers()
     {
         var fk = FormKey.Factory("000801:Skyrim.esm");
-        var a = Sample(fk);
-        var b = Sample(fk) with { IsUnique = false };
+        NpcDisplayData a = Sample(fk);
+        NpcDisplayData b = Sample(fk) with { IsUnique = false };
 
         a.Should().NotBe(b);
         (a != b).Should().BeTrue();
@@ -254,9 +254,9 @@ public class NpcDisplayDataTests
     public void Record_WithClone_CopiesUnchangedFieldsAndOverridesOne()
     {
         var fk = FormKey.Factory("000801:Skyrim.esm");
-        var original = Sample(fk);
+        NpcDisplayData original = Sample(fk);
 
-        var clone = original with { Gender = Gender.Female };
+        NpcDisplayData clone = original with { Gender = Gender.Female };
 
         clone.Gender.Should().Be(Gender.Female);
         clone.FormKey.Should().Be(original.FormKey);
@@ -271,8 +271,8 @@ public class NpcDisplayDataTests
     [Fact]
     public void Record_FromFormKey_And_FromGetter_DifferOnIsInLoadOrder()
     {
-        var mod = MutagenFixtures.NewMod("App.esp");
-        var npc = MutagenFixtures.NewNpc(mod, editorId: "X");
+        SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, editorId: "X");
 
         var fromGetter = NpcDisplayData.FromGetter(npc);
         var fromKey = NpcDisplayData.FromFormKey(npc.FormKey);

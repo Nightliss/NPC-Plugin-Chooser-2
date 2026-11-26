@@ -1,13 +1,10 @@
-﻿using Mutagen.Bethesda.Plugins;
-using ReactiveUI;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
-using ReactiveUI.Fody.Helpers;
 using System.Reactive.Linq;
+using Mutagen.Bethesda.Plugins;
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -31,7 +28,7 @@ public class ModSelectorViewModel : ReactiveObject, IDisposable
     {
         SelectableMods.Clear();
 
-        var filtered = string.IsNullOrWhiteSpace(FilterText)
+        IEnumerable<SelectableModViewModel> filtered = string.IsNullOrWhiteSpace(FilterText)
             ? _allMods
             : _allMods.Where(vm => vm.DisplayText.Contains(FilterText, StringComparison.OrdinalIgnoreCase));
 
@@ -39,11 +36,11 @@ public class ModSelectorViewModel : ReactiveObject, IDisposable
             .Select((modKey, index) => new { modKey, index })
             .ToDictionary(item => item.modKey, item => item.index);
 
-        var sortedMods = filtered
-            .OrderBy(vm => orderMap.TryGetValue(vm.ModKey, out var index) ? index : int.MaxValue)
+        IOrderedEnumerable<SelectableModViewModel> sortedMods = filtered
+            .OrderBy(vm => orderMap.TryGetValue(vm.ModKey, out int index) ? index : int.MaxValue)
             .ThenBy(vm => vm.ModKey.ToString());
 
-        foreach (var vm in sortedMods)
+        foreach (SelectableModViewModel? vm in sortedMods)
         {
             SelectableMods.Add(vm);
         }
@@ -62,15 +59,15 @@ public class ModSelectorViewModel : ReactiveObject, IDisposable
         _allMods.Clear();
 
         // Handle null inputs gracefully
-        var available = availableModKeys?.ToList() ?? new List<ModKey>();
-        var initialSelected = initiallySelectedModKeys?.ToList() ?? new List<ModKey>();
+        List<ModKey> available = availableModKeys?.ToList() ?? new List<ModKey>();
+        List<ModKey> initialSelected = initiallySelectedModKeys?.ToList() ?? new List<ModKey>();
         _masterSortOrder = orderByModKeys ?? new List<ModKey>();
 
         var selectedSet = new HashSet<ModKey>(initialSelected);
         var allModsList = new List<SelectableModViewModel>();
 
         // --- Step 1: Create VM for all available mods ---
-        foreach (var modKey in available)
+        foreach (ModKey modKey in available)
         {
             bool isSelected = selectedSet.Contains(modKey);
             var vm = new SelectableModViewModel(modKey, isSelected, isMissing: false);
@@ -84,7 +81,7 @@ public class ModSelectorViewModel : ReactiveObject, IDisposable
         }
 
         // --- Step 2: Create VM for selected mods that were not in the available list ---
-        foreach (var missingKey in selectedSet)
+        foreach (ModKey missingKey in selectedSet)
         {
             var vm = new SelectableModViewModel(missingKey, isSelected: true, isMissing: true);
             allModsList.Add(vm);

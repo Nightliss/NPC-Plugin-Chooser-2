@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -31,8 +31,8 @@ public class PatcherValidatorGuardTests
     public async Task RunPatchingLogic_InvalidEnvironment_AbortsWithError()
     {
         using var harness = NpcChooserHarness.Invalid();
-        var patcher = harness.Patcher;
-        var logs = Capture(patcher);
+        Patcher patcher = harness.Patcher;
+        List<(string msg, bool err)> logs = Capture(patcher);
 
         await patcher.RunPatchingLogic(
             new List<KeyValuePair<FormKey, ScreeningResult>>(),
@@ -47,7 +47,7 @@ public class PatcherValidatorGuardTests
     {
         // Build a valid environment if available; otherwise the invalid-env guard fires first and
         // this assertion is vacuously satisfied via the skip.
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _output.WriteLine("SKIPPED (needs Skyrim to reach the output-dir guard): " + skip);
             return;
@@ -56,8 +56,8 @@ public class PatcherValidatorGuardTests
         {
             var settings = new Settings { OutputDirectory = "" };
             using var harness = new NpcChooserHarness(env!.Provider, settings);
-            var patcher = harness.Patcher;
-            var logs = Capture(patcher);
+            Patcher patcher = harness.Patcher;
+            List<(string msg, bool err)> logs = Capture(patcher);
 
             await patcher.RunPatchingLogic(
                 new List<KeyValuePair<FormKey, ScreeningResult>>(),
@@ -71,9 +71,9 @@ public class PatcherValidatorGuardTests
     public async Task ScreenSelectionsAsync_NoSelections_ReturnsEmptyReport()
     {
         using var harness = NpcChooserHarness.Invalid(new Settings()); // no SelectedAppearanceMods
-        var validator = harness.Validator;
+        Validator validator = harness.Validator;
 
-        var report = await validator.ScreenSelectionsAsync(
+        Validator.ValidationReport report = await validator.ScreenSelectionsAsync(
             new Dictionary<string, ModSetting>(), Patcher.ALL_NPCS_GROUP, CancellationToken.None);
 
         report.Should().NotBeNull();
@@ -90,7 +90,7 @@ public class PatcherValidatorGuardTests
             ("SomeMod", FormKey.Factory("000801:Skyrim.esm"));
         using var harness = NpcChooserHarness.Invalid(settings);
 
-        var report = await harness.Validator.ScreenSelectionsAsync(
+        Validator.ValidationReport report = await harness.Validator.ScreenSelectionsAsync(
             new Dictionary<string, ModSetting>(), "NonexistentGroup", CancellationToken.None);
 
         report.InvalidSelections.Should().BeEmpty();

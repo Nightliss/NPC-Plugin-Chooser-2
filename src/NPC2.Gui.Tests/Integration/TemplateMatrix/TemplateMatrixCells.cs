@@ -43,11 +43,11 @@ internal static class TemplateMatrixCells
     {
         var cells = new List<TemplateMatrixCell>();
         int index = 1;
-        foreach (var patchingMode in new[] { PatchingMode.Create, PatchingMode.CreateAndPatch })
+        foreach (PatchingMode patchingMode in new[] { PatchingMode.Create, PatchingMode.CreateAndPatch })
         {
-            foreach (var skyPatcher in new[] { false, true })
+            foreach (bool skyPatcher in new[] { false, true })
             {
-                foreach (var templateMode in new[]
+                foreach (TemplateHandlingMode templateMode in new[]
                          {
                              TemplateHandlingMode.InheritFromTemplate,
                              TemplateHandlingMode.GiveEachNpcOwnCopy,

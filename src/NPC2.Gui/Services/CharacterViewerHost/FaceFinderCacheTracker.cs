@@ -1,4 +1,3 @@
-using System;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;
 
@@ -31,7 +30,11 @@ public sealed class FaceFinderCacheTracker
 
     public void Track(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         if (_settings.CachedFaceFinderPaths.Add(path))
         {
             RequestSave();
@@ -40,7 +43,11 @@ public sealed class FaceFinderCacheTracker
 
     public void TrackIfFileExists(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         if (System.IO.File.Exists(path))
         {
             Track(path);
@@ -49,7 +56,11 @@ public sealed class FaceFinderCacheTracker
 
     public void Untrack(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
         if (_settings.CachedFaceFinderPaths.Remove(path))
         {
             RequestSave();

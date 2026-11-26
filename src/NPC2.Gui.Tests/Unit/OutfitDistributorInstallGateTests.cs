@@ -1,14 +1,12 @@
-using System;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -44,12 +42,12 @@ public class OutfitDistributorInstallGateTests : IDisposable
         _dataFolder = Directory.CreateDirectory(Path.Combine(_temp.Path, "Data")).FullName;
         _modFolder = Directory.CreateDirectory(Path.Combine(_temp.Path, "Mods", "Outfit Mod")).FullName;
 
-        var mod = MutagenFixtures.NewMod(PluginName);
-        var pluginOutfit = mod.Outfits.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod(PluginName);
+        Outfit pluginOutfit = mod.Outfits.AddNew();
         pluginOutfit.EditorID = "GatePluginOutfit";
-        var distributedOutfit = mod.Outfits.AddNew();
+        Outfit distributedOutfit = mod.Outfits.AddNew();
         distributedOutfit.EditorID = "GateDistributedOutfit";
-        var npc = MutagenFixtures.NewNpc(mod, "GateNpc");
+        Npc npc = MutagenFixtures.NewNpc(mod, "GateNpc");
         npc.DefaultOutfit.SetTo(pluginOutfit);
         _npc = npc.FormKey;
         _pluginOutfit = pluginOutfit.FormKey;
@@ -82,7 +80,10 @@ public class OutfitDistributorInstallGateTests : IDisposable
     private void Ship(string relativePath, string line, bool inModFolder = true)
     {
         Write(Path.Combine(_dataFolder, relativePath), line);
-        if (inModFolder) Write(Path.Combine(_modFolder, relativePath), line);
+        if (inModFolder)
+        {
+            Write(Path.Combine(_modFolder, relativePath), line);
+        }
     }
 
     private void InstallDll(string relativePath) => Write(Path.Combine(_dataFolder, relativePath), string.Empty);
@@ -107,7 +108,7 @@ public class OutfitDistributorInstallGateTests : IDisposable
         Ship(SkyIniRelative, SkyLine);
         InstallDll(OutfitDisplayResolver.SkyPatcherDllRelativePath);
 
-        var display = Display();
+        OutfitDisplayResult display = Display();
 
         display.Source.Should().Be(OutfitDisplaySource.SkyPatcher);
         display.OutfitFormKey.Should().Be(_distributedOutfit);
@@ -119,13 +120,13 @@ public class OutfitDistributorInstallGateTests : IDisposable
     {
         Ship(SkyIniRelative, SkyLine);
 
-        var display = Display();
+        OutfitDisplayResult display = Display();
 
         display.Source.Should().Be(OutfitDisplaySource.WinningOverride);
         display.OutfitFormKey.Should().Be(_pluginOutfit);
         display.Contest.SkyPatcher.Should().BeFalse("an uninstalled distributor contests nothing");
 
-        var dormant = _resolver.FindDormantDistributions(_npc, OwningMod());
+        IReadOnlyList<DormantOutfitDistribution> dormant = _resolver.FindDormantDistributions(_npc, OwningMod());
         dormant.Should().ContainSingle();
         dormant[0].ConfigFile.Should().Be(SkyIniRelative);
         dormant[0].MissingDll.Should().Be(OutfitDisplayResolver.SkyPatcherDllRelativePath);
@@ -138,7 +139,7 @@ public class OutfitDistributorInstallGateTests : IDisposable
         Ship(SpidIniName, SpidLine);
         InstallDll(OutfitDisplayResolver.SpidDllRelativePath);
 
-        var display = Display();
+        OutfitDisplayResult display = Display();
 
         display.Source.Should().Be(OutfitDisplaySource.Spid);
         display.OutfitFormKey.Should().Be(_distributedOutfit);
@@ -150,13 +151,13 @@ public class OutfitDistributorInstallGateTests : IDisposable
     {
         Ship(SpidIniName, SpidLine);
 
-        var display = Display();
+        OutfitDisplayResult display = Display();
 
         display.Source.Should().Be(OutfitDisplaySource.WinningOverride);
         display.OutfitFormKey.Should().Be(_pluginOutfit);
         display.Contest.Spid.Should().BeFalse();
 
-        var dormant = _resolver.FindDormantDistributions(_npc, OwningMod());
+        IReadOnlyList<DormantOutfitDistribution> dormant = _resolver.FindDormantDistributions(_npc, OwningMod());
         dormant.Should().ContainSingle();
         dormant[0].ConfigFile.Should().Be(SpidIniName);
         dormant[0].MissingDll.Should().Be(OutfitDisplayResolver.SpidDllRelativePath);

@@ -1,8 +1,7 @@
-using Microsoft.Xaml.Behaviors;
-using System;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Microsoft.Xaml.Behaviors;
 
 namespace NPC2.Gui.Themes;
 
@@ -28,7 +27,7 @@ public class TitleBarThemingBehavior : Behavior<Window>
         bool isDark = true;
         if (Application.Current.Resources["PrimaryBackground"] is SolidColorBrush brush)
         {
-            var c = brush.Color;
+            Color c = brush.Color;
             double luminance = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
             isDark = luminance < 0.5;
         }
@@ -42,7 +41,7 @@ public class TitleBarThemingBehavior : Behavior<Window>
 
     private void ApplyTitleBarTheme(bool isDark)
     {
-        var handle = new WindowInteropHelper(AssociatedObject).Handle;
+        nint handle = new WindowInteropHelper(AssociatedObject).Handle;
         if (handle != IntPtr.Zero)
         {
             DwmHelper.UseImmersiveDarkMode(handle, isDark);

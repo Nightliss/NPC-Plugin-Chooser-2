@@ -88,7 +88,7 @@ public class ValidatorModelsTests
             new("NpcD", "Mod One", "Mod folder not found"),
         };
 
-        var report = Validator.FormatInvalidSelectionsReport(entries).Replace("\r\n", "\n");
+        string report = Validator.FormatInvalidSelectionsReport(entries).Replace("\r\n", "\n");
 
         report.Should().Be(
             "Templated NPC (3 selections):\n" +
@@ -139,7 +139,7 @@ public class ValidatorModelsTests
     {
         var list = new List<string> { "x" };
         var report = new Validator.ValidationReport(list);
-        report.Deconstruct(out var invalid, out var entries);
+        report.Deconstruct(out List<string>? invalid, out List<Validator.InvalidSelection>? entries);
         invalid.Should().BeSameAs(list);
         entries.Should().BeNull("no structured entries were supplied");
     }
@@ -165,7 +165,7 @@ public class ValidatorModelsTests
         var original = new Validator.ValidationReport(new List<string> { "old" });
         var replacement = new List<string> { "new1", "new2" };
 
-        var copy = original with { InvalidSelections = replacement };
+        Validator.ValidationReport copy = original with { InvalidSelections = replacement };
 
         copy.InvalidSelections.Should().BeSameAs(replacement);
         original.InvalidSelections.Should().Equal(new[] { "old" }, "original is unchanged");
@@ -312,7 +312,7 @@ public class ValidatorModelsTests
     [Fact]
     public void FormatAnalysisReport_ErrorMessage_ShortCircuits()
     {
-        var report = Format(new MasterAnalysisResult { ErrorMessage = "could not load" });
+        string report = Format(new MasterAnalysisResult { ErrorMessage = "could not load" });
 
         report.Should().Be("ERROR: could not load" + Environment.NewLine);
     }
@@ -330,7 +330,7 @@ public class ValidatorModelsTests
             },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("Master Analysis Report for: ModB.esp");
         report.Should().Contain("Master: ModA.esp");
@@ -350,7 +350,7 @@ public class ValidatorModelsTests
             ReferencesByMaster = new Dictionary<ModKey, List<MasterReference>>(),
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("Master: ModA.esp");
         report.Should().Contain("No references found to this master.");
@@ -372,7 +372,7 @@ public class ValidatorModelsTests
             ReferencesByMaster = new Dictionary<ModKey, List<MasterReference>> { [ModA] = refs },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("Found 3 reference(s):");
         report.Should().Contain("[Bandit]");
@@ -401,7 +401,7 @@ public class ValidatorModelsTests
             ReferencesByMaster = new Dictionary<ModKey, List<MasterReference>> { [ModA] = refs },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("[Lydia | Appearance Mod: Pretty Faces]");
     }
@@ -423,7 +423,7 @@ public class ValidatorModelsTests
             ReferencesByMaster = new Dictionary<ModKey, List<MasterReference>> { [ModA] = refs },
         };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("[Npc | Appearance Mod: ModOne]");
         report.Should().Contain("[Npc | Appearance Mod: ModTwo]");
@@ -434,7 +434,7 @@ public class ValidatorModelsTests
     {
         var result = new MasterAnalysisResult { TargetPlugin = ModB };
 
-        var report = Format(result);
+        string report = Format(result);
 
         report.Should().Contain("Master Analysis Report for: ModB.esp");
         report.Should().Contain("Analysis completed at");

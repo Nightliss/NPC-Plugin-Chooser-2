@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows;
@@ -26,18 +26,18 @@ public enum ImagePosition
 public partial class ScrollableMessageBox : Window
 {
     private bool? _dialogResult = null;
-    private bool _isConfirmation = false;
+    private readonly bool _isConfirmation = false;
     private const int DefaultWindowWidth = 500;
     private const int MinWindowHeight = 500;
     private const double DefaultImageScalingFactor = 0.25;
     private double _naturalAspect = double.NaN;
-    
+
     public ScrollableMessageBox(string message,
         string title = "Message",
         MessageBoxImage messageBoxImage = MessageBoxImage.None,
         string displayImagePath = "",
         ImagePosition displayImagePos = ImagePosition.Left,
-        double? displayImageWidthRatio  = double.NaN,   // ⇦ changed
+        double? displayImageWidthRatio = double.NaN,   // ⇦ changed
         double? displayImageHeightRatio = double.NaN,   // ⇦ changed
         bool isConfirmation = false)
     {
@@ -45,12 +45,12 @@ public partial class ScrollableMessageBox : Window
         Title = title;
         MessageTextBox.Text = message;
         _isConfirmation = isConfirmation;
-        
+
         // Set the initial dimensions from the constant (height is controlled dynamically)
-        this.Width = DefaultWindowWidth;
+        Width = DefaultWindowWidth;
 
         // System icon
-        this.Icon = SystemIconsFromMessageBoxImage(messageBoxImage);
+        Icon = SystemIconsFromMessageBoxImage(messageBoxImage);
 
         // --- Robust Optional Image Loading ---
         if (!string.IsNullOrWhiteSpace(displayImagePath))
@@ -79,7 +79,7 @@ public partial class ScrollableMessageBox : Window
                     // Ensure forward slashes for URI format
                     string relativePathForUri = displayImagePath.Replace('\\', '/');
                     // Ensure it doesn't start with a slash if it's already relative
-                    if (relativePathForUri.StartsWith("/")) 
+                    if (relativePathForUri.StartsWith("/"))
                     {
                         relativePathForUri = relativePathForUri.Substring(1);
                     }
@@ -93,7 +93,7 @@ public partial class ScrollableMessageBox : Window
                 // If we successfully created a URI, attempt to load the image
                 if (imageUri != null)
                 {
-                    BitmapImage bitmap = new BitmapImage();
+                    var bitmap = new BitmapImage();
                     bitmap.BeginInit();
                     bitmap.UriSource = imageUri;
                     bitmap.CacheOption = BitmapCacheOption.OnLoad; // Load image data immediately
@@ -104,7 +104,7 @@ public partial class ScrollableMessageBox : Window
                     SetDockPosition(displayImagePos);
                     InitializeDynamicResize(
                         DisplayImage,                       // the <Image> control to resize
-                        displayImageWidthRatio  ?? double.NaN,
+                        displayImageWidthRatio ?? double.NaN,
                         displayImageHeightRatio ?? double.NaN);
 
                     Debug.WriteLine($"ScrollableMessageBox: Successfully loaded image source for URI: {imageUri.OriginalString}");
@@ -116,8 +116,8 @@ public partial class ScrollableMessageBox : Window
             }
             catch (UriFormatException uriEx)
             {
-                 Debug.WriteLine($"Error creating URI for display image '{displayImagePath}': {uriEx.Message}");
-                 DisplayImage.Visibility = Visibility.Collapsed;
+                Debug.WriteLine($"Error creating URI for display image '{displayImagePath}': {uriEx.Message}");
+                DisplayImage.Visibility = Visibility.Collapsed;
             }
             catch (Exception ex) // Catch other potential errors (IO, loading)
             {
@@ -140,7 +140,7 @@ public partial class ScrollableMessageBox : Window
 
         Loaded += (s, e) => AdjustWindowSizeToContent();
     }
-    
+
     private void OkButton_Click(object sender, RoutedEventArgs e)
     {
         _dialogResult = true;
@@ -190,7 +190,7 @@ public partial class ScrollableMessageBox : Window
     {
         Show(message, title, MessageBoxImage.Error, displayImagePath, displayImagePos, displayImageWidthRatio: displayImageWidthRatio, displayImageHeightRatio);
     }
-    
+
     public static bool Confirm(string message,
         string title = "Confirm",
         MessageBoxImage messageBoxImage = MessageBoxImage.Question,
@@ -204,7 +204,7 @@ public partial class ScrollableMessageBox : Window
         return box._dialogResult == true;
     }
 
-    
+
     /// <summary>Returns true for the first choice, false for the second, or null for
     /// Cancel, Escape or closing the window. The first choice is the default.</summary>
     internal static bool? ChooseWithCancel(string message, string title,
@@ -213,7 +213,7 @@ public partial class ScrollableMessageBox : Window
         var box = new ScrollableMessageBox(message, title, messageBoxImage, isConfirmation: true);
         box.YesButton.Content = firstChoice;
         box.NoButton.Content = secondChoice;
-        foreach (var button in new[] { box.YesButton, box.NoButton })
+        foreach (Button? button in new[] { box.YesButton, box.NoButton })
         {
             button.Width = double.NaN;
             button.MinWidth = 75;
@@ -222,8 +222,11 @@ public partial class ScrollableMessageBox : Window
         box.YesButton.IsDefault = true;
         var cancel = new Button
         {
-            Content = "Cancel", Width = 75, Height = 25,
-            Margin = new Thickness(10, 0, 0, 0), IsCancel = true
+            Content = "Cancel",
+            Width = 75,
+            Height = 25,
+            Margin = new Thickness(10, 0, 0, 0),
+            IsCancel = true
         };
         cancel.Click += (_, _) => box.Close();
         box.ButtonPanel.Children.Add(cancel);
@@ -261,15 +264,15 @@ public partial class ScrollableMessageBox : Window
     /// widthRatio  – fraction of parent width to occupy   (NaN = unused)
     /// heightRatio – fraction of parent height to occupy  (NaN = unused)
     private void InitializeDynamicResize(
-        Image  img,
-        double widthRatio  = double.NaN,
+        Image img,
+        double widthRatio = double.NaN,
         double heightRatio = double.NaN)
     {
         // ---------------------------------------------------------------
         // 0. Decide which dimension drives the scaling
         // ---------------------------------------------------------------
-        bool   scaleByHeight   = !double.IsNaN(heightRatio) && heightRatio > 0;
-        double scalingFactor   = scaleByHeight
+        bool scaleByHeight = !double.IsNaN(heightRatio) && heightRatio > 0;
+        double scalingFactor = scaleByHeight
                                  ? heightRatio
                                  : !double.IsNaN(widthRatio) && widthRatio > 0
                                        ? widthRatio
@@ -305,17 +308,24 @@ public partial class ScrollableMessageBox : Window
             double hostH = host.ActualHeight;
 
             // If the host is still 0×0 (first layout), fall back to bitmap pixels
-            if (hostW <= 0) hostW = img.Source is BitmapSource b ? b.PixelWidth  : 0;
-            if (hostH <= 0) hostH = img.Source is BitmapSource b ? b.PixelHeight : 0;
+            if (hostW <= 0)
+            {
+                hostW = img.Source is BitmapSource b ? b.PixelWidth : 0;
+            }
+
+            if (hostH <= 0)
+            {
+                hostH = img.Source is BitmapSource b ? b.PixelHeight : 0;
+            }
 
             if (scaleByHeight)
             {
                 img.Height = hostH * scalingFactor;
-                img.Width  = img.Height / aspect;
+                img.Width = img.Height / aspect;
             }
             else
             {
-                img.Width  = hostW * scalingFactor;
+                img.Width = hostW * scalingFactor;
                 img.Height = img.Width * aspect;
             }
         };

@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -9,6 +6,7 @@ using System.Reactive.Linq;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
+using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -51,9 +49,9 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
 
         _allRows = new List<MasterAnalysisRow>();
         int mastersWithoutReferences = 0;
-        foreach (var master in result.AnalyzedMasters)
+        foreach (ModKey master in result.AnalyzedMasters)
         {
-            var references = result.ReferencesByMaster.GetValueOrDefault(master) ?? new List<MasterReference>();
+            List<MasterReference> references = result.ReferencesByMaster.GetValueOrDefault(master) ?? new List<MasterReference>();
             if (references.Count == 0)
             {
                 mastersWithoutReferences++;
@@ -62,7 +60,7 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
                 continue;
             }
 
-            foreach (var reference in references)
+            foreach (MasterReference? reference in references)
             {
                 _allRows.Add(new MasterAnalysisRow(
                     master.FileName,
@@ -94,7 +92,7 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
     {
         FilteredRows.Clear();
         IEnumerable<MasterAnalysisRow> query = _allRows;
-        var s = FilterText?.Trim();
+        string? s = FilterText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
             query = query.Where(r =>
@@ -103,7 +101,10 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
                 r.AppearanceMod.Contains(s, StringComparison.OrdinalIgnoreCase) ||
                 r.Reference.Contains(s, StringComparison.OrdinalIgnoreCase));
         }
-        foreach (var r in query) FilteredRows.Add(r);
+        foreach (MasterAnalysisRow r in query)
+        {
+            FilteredRows.Add(r);
+        }
     }
 
     /// <summary>The classic indented report (grouped by master, then source record). Always the
@@ -114,7 +115,7 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join("\t", Headers));
-        foreach (var r in FilteredRows)
+        foreach (MasterAnalysisRow r in FilteredRows)
         {
             sb.AppendLine(string.Join("\t", Row(r).Select(CleanTsv)));
         }
@@ -129,12 +130,15 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
             Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
             FileName = "MasterAnalysisReport.csv"
         };
-        if (dlg.ShowDialog() != true) return;
+        if (dlg.ShowDialog() != true)
+        {
+            return;
+        }
 
         // Deliberately NOT the filtered view: the saved file is the archive.
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(",", Headers.Select(CsvField)));
-        foreach (var r in _allRows)
+        foreach (MasterAnalysisRow r in _allRows)
         {
             sb.AppendLine(string.Join(",", Row(r).Select(CsvField)));
         }

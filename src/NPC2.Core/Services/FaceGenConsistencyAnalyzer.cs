@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text;
-using SkyRender;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using SkyRender;
 
 namespace NPC2.Core.Services;
 
@@ -84,14 +84,22 @@ public sealed class FaceGenConsistencyAnalyzer
             key = nifPath; // unstat-able path: fall back to path-only (still correct, just less precise)
         }
 
-        if (_surveyCache.TryGetValue(key, out var hit)) return hit;
+        if (_surveyCache.TryGetValue(key, out CachedSurvey? hit))
+        {
+            return hit;
+        }
 
-        var survey = _meshBuilder.SurveyNif(nifPath);
+        NifMeshBuilder.NifSurveyResult survey = _meshBuilder.SurveyNif(nifPath);
         var names = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
         if (survey.LoadOk)
         {
-            foreach (var s in survey.Shapes)
-                if (!string.IsNullOrWhiteSpace(s.ShapeName)) names.Add(s.ShapeName.Trim());
+            foreach (NifMeshBuilder.NifSurveyShape s in survey.Shapes)
+            {
+                if (!string.IsNullOrWhiteSpace(s.ShapeName))
+                {
+                    names.Add(s.ShapeName.Trim());
+                }
+            }
         }
         var entry = new CachedSurvey(survey.LoadOk, survey.PrimaryHeadShapeName, names, survey.Error);
         _surveyCache[key] = entry;
@@ -299,7 +307,11 @@ public sealed class FaceGenConsistencyAnalyzer
             {
                 if (MissingBakedShapes.Count == 0)
                 {
-                    if (UnresolvedHeadParts.Count > 0 || NullHeadPartLinks > 0) return MismatchKind.BrokenHeadPartLinks;
+                    if (UnresolvedHeadParts.Count > 0 || NullHeadPartLinks > 0)
+                    {
+                        return MismatchKind.BrokenHeadPartLinks;
+                    }
+
                     return OrphanBakedShapes.Count > 0 ? MismatchKind.ExtraBakedShapesOnly : MismatchKind.None;
                 }
                 return (MissingBakedShapes.Count == 1 && OrphanBakedShapes.Count <= 1)
@@ -313,11 +325,18 @@ public sealed class FaceGenConsistencyAnalyzer
         private List<string> MissingSourcePlugins(int max = 4)
         {
             var names = new List<string>();
-            foreach (var m in MissingBakedShapes)
+            foreach (HeadPartRef m in MissingBakedShapes)
             {
-                var name = m.FormKey.ModKey.FileName.ToString();
-                if (!names.Contains(name, System.StringComparer.OrdinalIgnoreCase)) names.Add(name);
-                if (names.Count >= max) break;
+                string name = m.FormKey.ModKey.FileName.ToString();
+                if (!names.Contains(name, System.StringComparer.OrdinalIgnoreCase))
+                {
+                    names.Add(name);
+                }
+
+                if (names.Count >= max)
+                {
+                    break;
+                }
             }
             return names;
         }
@@ -351,8 +370,12 @@ public sealed class FaceGenConsistencyAnalyzer
             // HasMismatch flags. A purely additive .nif (Kind == ExtraBakedShapesOnly) causes no
             // visible defect, so it gets no row and no tooltip at all, not a softened one.
             // Orphan shapes still appear as corroborating detail below when a head part IS missing.
-            if (!HasMismatch) return string.Empty;
-            var kind = Kind;
+            if (!HasMismatch)
+            {
+                return string.Empty;
+            }
+
+            MismatchKind kind = Kind;
 
             var sb = new StringBuilder();
 
@@ -389,22 +412,44 @@ public sealed class FaceGenConsistencyAnalyzer
             {
                 sb.Append("\nThe following are in the .esp but not the .nif:");
                 int shown = 0;
-                foreach (var m in MissingBakedShapes)
+                foreach (HeadPartRef m in MissingBakedShapes)
                 {
                     if (m.BakedSameTypeShapes != null)
-                        foreach (var c in m.BakedSameTypeShapes) namedAsCounterpart.Add(c);
-                    if (shown++ >= maxPerCategory) continue;
+                    {
+                        foreach (string c in m.BakedSameTypeShapes)
+                        {
+                            namedAsCounterpart.Add(c);
+                        }
+                    }
+
+                    if (shown++ >= maxPerCategory)
+                    {
+                        continue;
+                    }
+
                     sb.Append("\n • '").Append(m.EditorId).Append("' (").Append(m.FormKey).Append(')');
-                    if (m.FromRaceDefaults) sb.Append(" (race default)");
-                    if (m.FromExtraParts) sb.Append(" (extra part)");
+                    if (m.FromRaceDefaults)
+                    {
+                        sb.Append(" (race default)");
+                    }
+
+                    if (m.FromExtraParts)
+                    {
+                        sb.Append(" (extra part)");
+                    }
+
                     if (m.BakedSameTypeShapes is { Count: > 0 })
+                    {
                         sb.Append(" — the .nif has '")
                           .Append(string.Join("' / '", m.BakedSameTypeShapes))
                           .Append("' instead");
+                    }
                 }
                 if (MissingBakedShapes.Count > maxPerCategory)
+                {
                     sb.Append("\n • …and ").Append(MissingBakedShapes.Count - maxPerCategory)
                       .Append(" more head part(s) with no baked shape.");
+                }
             }
 
             // Orphans already named as an "instead" counterpart above are not repeated.
@@ -414,9 +459,14 @@ public sealed class FaceGenConsistencyAnalyzer
                 sb.Append("\nThe following are in the .nif but not the .esp:");
                 int n = System.Math.Min(remainingOrphans.Count, maxPerCategory);
                 for (int i = 0; i < n; i++)
+                {
                     sb.Append("\n • ").Append(remainingOrphans[i]);
+                }
+
                 if (remainingOrphans.Count > maxPerCategory)
+                {
                     sb.Append("\n • …and ").Append(remainingOrphans.Count - maxPerCategory).Append(" more");
+                }
             }
 
             if (UnresolvedHeadParts.Count > 0)
@@ -424,19 +474,27 @@ public sealed class FaceGenConsistencyAnalyzer
                 sb.Append("\nThe .esp asks for these head parts, but no plugin in your load order has them ")
                   .Append("(the mod that owns them isn't installed or isn't enabled):");
                 int shown = 0;
-                foreach (var u in UnresolvedHeadParts)
+                foreach (FormKey u in UnresolvedHeadParts)
                 {
-                    if (shown++ >= maxPerCategory) break;
+                    if (shown++ >= maxPerCategory)
+                    {
+                        break;
+                    }
+
                     sb.Append("\n • ").Append(u);
                 }
                 if (UnresolvedHeadParts.Count > maxPerCategory)
+                {
                     sb.Append("\n • …and ").Append(UnresolvedHeadParts.Count - maxPerCategory)
                       .Append(" more unresolved head part(s).");
+                }
             }
 
             if (NullHeadPartLinks > 0)
+            {
                 sb.Append("\nThe .esp's head part list also has ").Append(NullHeadPartLinks)
                   .Append(" empty entry(s).");
+            }
 
             // ---- Conclusion / remedies ----------------------------------------------------
             // SelectedMod scope compares the mod's own record against the mod's own mesh —
@@ -452,11 +510,14 @@ public sealed class FaceGenConsistencyAnalyzer
             }
 
             // ---- Likely causes / remedies -------------------------------------------------
-            var remedies = BuildRemedies(kind, scope, fidelity, subjectSuppliesRecord);
+            List<string> remedies = BuildRemedies(kind, scope, fidelity, subjectSuppliesRecord);
             if (remedies.Count > 0)
             {
                 sb.Append("\nLikely cause(s), most common first:");
-                foreach (var r in remedies) sb.Append("\n • ").Append(r);
+                foreach (string r in remedies)
+                {
+                    sb.Append("\n • ").Append(r);
+                }
             }
 
             return sb.ToString();
@@ -477,7 +538,7 @@ public sealed class FaceGenConsistencyAnalyzer
             }
 
             var list = new List<string>();
-            var plugins = MissingSourcePlugins();
+            List<string> plugins = MissingSourcePlugins();
             string pluginList = plugins.Count > 0 ? Join(plugins) : "the winning plugin(s)";
 
             switch (kind)
@@ -566,8 +627,11 @@ public sealed class FaceGenConsistencyAnalyzer
                             "If you don't have it, pick a different appearance for this NPC.");
                     }
                     if (NullHeadPartLinks > 0)
+                    {
                         list.Add(
                             "An empty head part entry means the mod's plugin is damaged — clean it in xEdit, or pick a different appearance for this NPC.");
+                    }
+
                     break;
             }
 
@@ -695,9 +759,9 @@ public sealed class FaceGenConsistencyAnalyzer
     {
         // 1. Survey the baked shapes (memoized by path+size+mtime). nifly geometry shapes
         //    only (NiShape-derived), so node markers like "NPC Head [Head]" don't appear here.
-        var survey = GetSurvey(nifPath);
+        CachedSurvey survey = GetSurvey(nifPath);
         bool nifParsed = survey.LoadOk;
-        var baked = survey.ShapeNames; // OrdinalIgnoreCase, trimmed; read-only (never mutated here)
+        HashSet<string> baked = survey.ShapeNames; // OrdinalIgnoreCase, trimmed; read-only (never mutated here)
 
         // 2. Walk the effective head parts, recursing Extra Parts, collecting resolved
         //    EditorIDs, geometry-bearing parts, null links, and unresolved links.
@@ -721,12 +785,19 @@ public sealed class FaceGenConsistencyAnalyzer
         void Walk(IFormLinkGetter<IHeadPartGetter>? link, bool fromRaceDefaults, FormKey? ancestor = null)
         {
             if (link is null || link.IsNull) { nullLinks++; return; }
-            var fk = link.FormKey;
-            if (!visited.Add(fk)) return; // guard against circular Extra Parts
-            var hp = resolveHeadPart(fk);
+            FormKey fk = link.FormKey;
+            if (!visited.Add(fk))
+            {
+                return; // guard against circular Extra Parts
+            }
+
+            IHeadPartGetter? hp = resolveHeadPart(fk);
             if (hp is null) { unresolved.Add(fk); return; }
             resolvedCount++;
-            if (!string.IsNullOrEmpty(hp.EditorID)) resolvedEditorIds.Add(hp.EditorID!);
+            if (!string.IsNullOrEmpty(hp.EditorID))
+            {
+                resolvedEditorIds.Add(hp.EditorID!);
+            }
 
             bool geo = BearsBakedGeometry(hp);
 
@@ -743,38 +814,73 @@ public sealed class FaceGenConsistencyAnalyzer
             if (ancestor != null && IsSurplusSingularExtra(hp.Type, singularSeen))
             {
                 if (geo && !string.IsNullOrEmpty(hp.EditorID))
+                {
                     surplus.Add(new HeadPartRef(fk, hp.EditorID!)
-                        { Type = hp.Type, FromExtraParts = true, AncestorFormKey = ancestor.Value });
+                    { Type = hp.Type, FromExtraParts = true, AncestorFormKey = ancestor.Value });
+                }
+
                 if (hp.ExtraParts != null)
-                    foreach (var ep in hp.ExtraParts) Walk(ep, fromRaceDefaults, ancestor ?? fk);
+                {
+                    foreach (IFormLinkGetter<IHeadPartGetter> ep in hp.ExtraParts)
+                    {
+                        Walk(ep, fromRaceDefaults, ancestor ?? fk);
+                    }
+                }
+
                 return;
             }
 
             if (geo && !string.IsNullOrEmpty(hp.EditorID))
+            {
                 geometryBearing.Add(new HeadPartRef(fk, hp.EditorID!)
                 {
-                    FromRaceDefaults = fromRaceDefaults, Type = hp.Type,
-                    FromExtraParts = ancestor != null, AncestorFormKey = ancestor ?? fk,
+                    FromRaceDefaults = fromRaceDefaults,
+                    Type = hp.Type,
+                    FromExtraParts = ancestor != null,
+                    AncestorFormKey = ancestor ?? fk,
                     ModelPath = hp.Model?.File.GivenPath,
                 });
+            }
 
             if (hp.ExtraParts != null)
-                foreach (var ep in hp.ExtraParts) Walk(ep, fromRaceDefaults, ancestor ?? fk);
+            {
+                foreach (IFormLinkGetter<IHeadPartGetter> ep in hp.ExtraParts)
+                {
+                    Walk(ep, fromRaceDefaults, ancestor ?? fk);
+                }
+            }
         }
 
         // Names-only walk for SURPLUS parts (singular-slot rule): the engine drops them
         // from the expected set, but their baked shapes must not read as orphans either.
         void WalkNamesOnly(IFormLinkGetter<IHeadPartGetter>? link)
         {
-            if (link is null || link.IsNull) return;
-            var fk = link.FormKey;
-            if (!visited.Add(fk)) return;
-            var hp = resolveHeadPart(fk);
+            if (link is null || link.IsNull)
+            {
+                return;
+            }
+
+            FormKey fk = link.FormKey;
+            if (!visited.Add(fk))
+            {
+                return;
+            }
+
+            IHeadPartGetter? hp = resolveHeadPart(fk);
             if (hp is null) { unresolved.Add(fk); return; }
             resolvedCount++;
-            if (!string.IsNullOrEmpty(hp.EditorID)) resolvedEditorIds.Add(hp.EditorID!);
+            if (!string.IsNullOrEmpty(hp.EditorID))
+            {
+                resolvedEditorIds.Add(hp.EditorID!);
+            }
+
             if (hp.ExtraParts != null)
-                foreach (var ep in hp.ExtraParts) WalkNamesOnly(ep);
+            {
+                foreach (IFormLinkGetter<IHeadPartGetter> ep in hp.ExtraParts)
+                {
+                    WalkNamesOnly(ep);
+                }
+            }
         }
 
         // 2a. The NPC's own head parts, IN RECORD ORDER. Record the slot Types it occupies
@@ -786,20 +892,26 @@ public sealed class FaceGenConsistencyAnalyzer
         var npcSlotTypes = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
         if (npc.HeadParts != null)
         {
-            foreach (var link in npc.HeadParts)
+            foreach (IFormLinkGetter<IHeadPartGetter> link in npc.HeadParts)
             {
                 if (link == null || link.IsNull) { nullLinks++; continue; }
-                var peek = resolveHeadPart(link.FormKey);
-                var slot = peek?.Type.ToString();
-                if (!string.IsNullOrEmpty(slot)) npcSlotTypes.Add(slot!);
+                IHeadPartGetter? peek = resolveHeadPart(link.FormKey);
+                string? slot = peek?.Type.ToString();
+                if (!string.IsNullOrEmpty(slot))
+                {
+                    npcSlotTypes.Add(slot!);
+                }
 
                 bool isSurplus = peek != null && !string.IsNullOrEmpty(slot) &&
                                  IsSingularSlotType(peek.Type) && !singularSeen.Add(slot!);
                 if (isSurplus)
                 {
                     if (BearsBakedGeometry(peek) && !string.IsNullOrEmpty(peek!.EditorID))
+                    {
                         surplus.Add(new HeadPartRef(link.FormKey, peek.EditorID!)
-                            { Type = peek.Type, AncestorFormKey = link.FormKey });
+                        { Type = peek.Type, AncestorFormKey = link.FormKey });
+                    }
+
                     WalkNamesOnly(link);
                 }
                 else
@@ -818,18 +930,26 @@ public sealed class FaceGenConsistencyAnalyzer
         //     dependency plugin then fabricates several extra "missing baked shape"
         //     findings per NPC (measured: Familiar Faces, 2,929 rows from one absent
         //     Eyes Nouveaux.esp). The unresolved links themselves are still reported.
-        var race = (unresolved.Count == 0 && !npc.Race.IsNull) ? resolveRace(npc.Race.FormKey) : null;
+        IRaceGetter? race = (unresolved.Count == 0 && !npc.Race.IsNull) ? resolveRace(npc.Race.FormKey) : null;
         if (race != null && RaceDefaultsParticipateInReconciliation(race))
         {
-            var headData = Auxilliary.IsFemale(npc) ? race.HeadData?.Female : race.HeadData?.Male;
+            IHeadDataGetter? headData = Auxilliary.IsFemale(npc) ? race.HeadData?.Female : race.HeadData?.Male;
             if (headData?.HeadParts != null)
             {
-                foreach (var hpRef in headData.HeadParts)
+                foreach (IHeadPartReferenceGetter hpRef in headData.HeadParts)
                 {
-                    var link = hpRef.Head;
-                    if (link.IsNull) continue;
-                    var slot = resolveHeadPart(link.FormKey)?.Type.ToString();
-                    if (!string.IsNullOrEmpty(slot) && npcSlotTypes.Contains(slot!)) continue;
+                    IFormLinkNullableGetter<IHeadPartGetter> link = hpRef.Head;
+                    if (link.IsNull)
+                    {
+                        continue;
+                    }
+
+                    string? slot = resolveHeadPart(link.FormKey)?.Type.ToString();
+                    if (!string.IsNullOrEmpty(slot) && npcSlotTypes.Contains(slot!))
+                    {
+                        continue;
+                    }
+
                     Walk(link, fromRaceDefaults: true);
                 }
             }
@@ -838,7 +958,7 @@ public sealed class FaceGenConsistencyAnalyzer
         // 3. Reverse first: baked shapes with no matching resolved head part (excluding the
         //    primary head and obvious scene/utility names). Detail only — and input to the
         //    extras presence check below (an orphan can be a RENAMED extra standing in).
-        var orphans = nifParsed
+        List<string> orphans = nifParsed
             ? baked.Where(b => !resolvedEditorIds.Contains(b) && !IsGenericNode(b, survey.PrimaryHeadShapeName)).ToList()
             : new List<string>();
 
@@ -846,16 +966,21 @@ public sealed class FaceGenConsistencyAnalyzer
         //    NIF actually parsed (else every part looks "missing"). Top-level parts match
         //    by NAME; EXTRA parts match by PRESENCE — see IsExtraPresenceSatisfied for the
         //    three satisfying clauses and their field/matrix evidence.
-        var unbaked = nifParsed
+        List<HeadPartRef> unbaked = nifParsed
             ? geometryBearing.Where(r => !baked.Contains(r.EditorId)).ToList()
             : new List<HeadPartRef>();
         var missing = new List<HeadPartRef>();
         var satisfiedExtras = new List<HeadPartRef>();
-        foreach (var r in unbaked)
+        foreach (HeadPartRef r in unbaked)
         {
             if (IsExtraPresenceSatisfied(r, orphans.Count > 0, geometryBearing, baked))
+            {
                 satisfiedExtras.Add(r);
-            else missing.Add(r);
+            }
+            else
+            {
+                missing.Add(r);
+            }
         }
 
         // 5. Pair each missing part with the orphan shape(s) of the SAME slot Type the
@@ -870,13 +995,19 @@ public sealed class FaceGenConsistencyAnalyzer
                 .ToList();
             for (int i = 0; i < missing.Count; i++)
             {
-                if (missing[i].Type == null) continue;
+                if (missing[i].Type == null)
+                {
+                    continue;
+                }
+
                 var counterparts = typedOrphans
                     .Where(o => o.Type == missing[i].Type)
                     .Select(o => o.Name)
                     .ToList();
                 if (counterparts.Count > 0)
+                {
                     missing[i] = missing[i] with { BakedSameTypeShapes = counterparts };
+                }
             }
         }
 
@@ -913,12 +1044,22 @@ public sealed class FaceGenConsistencyAnalyzer
     internal static bool IsExtraPresenceSatisfied(HeadPartRef part, bool anyOrphans,
         IReadOnlyList<HeadPartRef> geometryBearing, IReadOnlySet<string> baked)
     {
-        if (!part.FromExtraParts) return false;
-        if (anyOrphans) return true;
-
-        foreach (var o in geometryBearing)
+        if (!part.FromExtraParts)
         {
-            if (!baked.Contains(o.EditorId)) continue;
+            return false;
+        }
+
+        if (anyOrphans)
+        {
+            return true;
+        }
+
+        foreach (HeadPartRef o in geometryBearing)
+        {
+            if (!baked.Contains(o.EditorId))
+            {
+                continue;
+            }
 
             // (b) Baked sibling extra of the same top-level part.
             if (o.FromExtraParts && o.AncestorFormKey.Equals(part.AncestorFormKey) &&
@@ -942,7 +1083,11 @@ public sealed class FaceGenConsistencyAnalyzer
     /// case-insensitive; null/empty paths never match anything.</summary>
     internal static bool ModelPathsEqual(string? a, string? b)
     {
-        if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return false;
+        if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
+        {
+            return false;
+        }
+
         static string Norm(string s) => s.Trim().Replace('/', '\\');
         return string.Equals(Norm(a), Norm(b), System.StringComparison.OrdinalIgnoreCase);
     }
@@ -1039,12 +1184,29 @@ public sealed class FaceGenConsistencyAnalyzer
 
         void Collect(IFormLinkGetter<IHeadPartGetter>? link)
         {
-            if (link is null || link.IsNull || !visited.Add(link.FormKey)) return;
-            var hp = resolveHeadPart(link.FormKey);
-            if (hp is null) return;
-            if (!string.IsNullOrEmpty(hp.EditorID)) names.Add(hp.EditorID!);
+            if (link is null || link.IsNull || !visited.Add(link.FormKey))
+            {
+                return;
+            }
+
+            IHeadPartGetter? hp = resolveHeadPart(link.FormKey);
+            if (hp is null)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(hp.EditorID))
+            {
+                names.Add(hp.EditorID!);
+            }
+
             if (hp.ExtraParts != null)
-                foreach (var ep in hp.ExtraParts) Collect(ep);
+            {
+                foreach (IFormLinkGetter<IHeadPartGetter> ep in hp.ExtraParts)
+                {
+                    Collect(ep);
+                }
+            }
         }
 
         // NPC's own head parts; record the slot Types it occupies so race
@@ -1052,31 +1214,57 @@ public sealed class FaceGenConsistencyAnalyzer
         var npcSlotTypes = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
         if (npc.HeadParts != null)
         {
-            foreach (var link in npc.HeadParts)
+            foreach (IFormLinkGetter<IHeadPartGetter> link in npc.HeadParts)
             {
-                if (link == null || link.IsNull) continue;
-                var hp = resolveHeadPart(link.FormKey);
-                var slot = hp?.Type.ToString();
-                if (!string.IsNullOrEmpty(slot)) npcSlotTypes.Add(slot!);
-                if (hp?.Type == type) Collect(link);
+                if (link == null || link.IsNull)
+                {
+                    continue;
+                }
+
+                IHeadPartGetter? hp = resolveHeadPart(link.FormKey);
+                string? slot = hp?.Type.ToString();
+                if (!string.IsNullOrEmpty(slot))
+                {
+                    npcSlotTypes.Add(slot!);
+                }
+
+                if (hp?.Type == type)
+                {
+                    Collect(link);
+                }
             }
         }
 
-        var race = npc.Race.IsNull ? null : resolveRace(npc.Race.FormKey);
+        IRaceGetter? race = npc.Race.IsNull ? null : resolveRace(npc.Race.FormKey);
         if (race != null)
         {
-            var headData = Auxilliary.IsFemale(npc) ? race.HeadData?.Female : race.HeadData?.Male;
+            IHeadDataGetter? headData = Auxilliary.IsFemale(npc) ? race.HeadData?.Female : race.HeadData?.Male;
             if (headData?.HeadParts != null)
             {
-                foreach (var hpRef in headData.HeadParts)
+                foreach (IHeadPartReferenceGetter hpRef in headData.HeadParts)
                 {
-                    var link = hpRef.Head;
-                    if (link.IsNull) continue;
-                    var hp = resolveHeadPart(link.FormKey);
-                    if (hp is null) continue;
-                    var slot = hp.Type.ToString();
-                    if (!string.IsNullOrEmpty(slot) && npcSlotTypes.Contains(slot!)) continue;
-                    if (hp.Type == type) Collect(link);
+                    IFormLinkNullableGetter<IHeadPartGetter> link = hpRef.Head;
+                    if (link.IsNull)
+                    {
+                        continue;
+                    }
+
+                    IHeadPartGetter? hp = resolveHeadPart(link.FormKey);
+                    if (hp is null)
+                    {
+                        continue;
+                    }
+
+                    string? slot = hp.Type.ToString();
+                    if (!string.IsNullOrEmpty(slot) && npcSlotTypes.Contains(slot!))
+                    {
+                        continue;
+                    }
+
+                    if (hp.Type == type)
+                    {
+                        Collect(link);
+                    }
                 }
             }
         }
@@ -1088,10 +1276,25 @@ public sealed class FaceGenConsistencyAnalyzer
     {
         if (!string.IsNullOrEmpty(primaryHeadShapeName) &&
             string.Equals(shapeName, primaryHeadShapeName, System.StringComparison.OrdinalIgnoreCase))
+        {
             return true;
-        if (shapeName.IndexOf("NPC Head", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
-        if (shapeName.StartsWith("BSFaceGen", System.StringComparison.OrdinalIgnoreCase)) return true;
-        if (shapeName.StartsWith("FaceGen", System.StringComparison.OrdinalIgnoreCase)) return true;
+        }
+
+        if (shapeName.IndexOf("NPC Head", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
+
+        if (shapeName.StartsWith("BSFaceGen", System.StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (shapeName.StartsWith("FaceGen", System.StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         return false;
     }
 }

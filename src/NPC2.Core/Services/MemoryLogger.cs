@@ -1,8 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using NPC2.Core.Services.Logging;
-using System.IO;
 
 namespace NPC2.Core.Services;
 
@@ -45,7 +42,10 @@ public static class MemoryLogger
         try
         {
             string triggerPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, TriggerFileName);
-            if (File.Exists(triggerPath)) Enable();
+            if (File.Exists(triggerPath))
+            {
+                Enable();
+            }
         }
         catch { /* logging must never crash the app */ }
     }
@@ -54,7 +54,11 @@ public static class MemoryLogger
     {
         lock (_lock)
         {
-            if (_isEnabled) return;
+            if (_isEnabled)
+            {
+                return;
+            }
+
             try
             {
                 string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFileName);
@@ -89,7 +93,11 @@ public static class MemoryLogger
     /// </summary>
     public static void LogSample(string context, int tileCount)
     {
-        if (!_isEnabled) return;
+        if (!_isEnabled)
+        {
+            return;
+        }
+
         lock (_lock)
         {
             try

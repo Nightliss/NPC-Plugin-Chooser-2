@@ -1,16 +1,11 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
 using NPC2.Core.Services;
+using NPC2.Gui.ViewModels;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
@@ -160,8 +155,8 @@ public sealed class BatchMugshotGenerator
     {
         return () =>
         {
-            var sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == modDisplayName);
-            var (includeOutfit, _) = _settings.GetEffectiveAttireFlags(npcFormKey);
+            ModSetting? sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == modDisplayName);
+            (bool includeOutfit, bool _) = _settings.GetEffectiveAttireFlags(npcFormKey);
             return _outfitDisplayResolver.ResolveForDisplay(
                        targetNpcFormKey ?? npcFormKey, npcFormKey, sourceMod, includeOutfit).IdentityStamp
                    + _outfitDisplayResolver.ComputeWigIdentitySuffix(npcFormKey, sourceMod, includeOutfit,
@@ -237,14 +232,24 @@ public sealed class BatchMugshotGenerator
         FormKey npcFormKey, string modName, out string? path)
     {
         path = null;
-        if (!_settings.UseFaceFinderFallback) return false;
-        if (!_settings.CacheFaceFinderImages) return false;
+        if (!_settings.UseFaceFinderFallback)
+        {
+            return false;
+        }
 
-        var baseSavePath = GetFaceFinderBaseSavePath(_settings, modName, npcFormKey);
-        var existing = Auxilliary.FindExistingCachedImage(baseSavePath);
-        if (existing == null) return false;
+        if (!_settings.CacheFaceFinderImages)
+        {
+            return false;
+        }
 
-        var metadataPath = existing + FaceFinderClient.MetadataFileExtension;
+        string baseSavePath = GetFaceFinderBaseSavePath(_settings, modName, npcFormKey);
+        string? existing = Auxilliary.FindExistingCachedImage(baseSavePath);
+        if (existing == null)
+        {
+            return false;
+        }
+
+        string metadataPath = existing + FaceFinderClient.MetadataFileExtension;
         if (!File.Exists(metadataPath))
         {
             path = existing;
@@ -253,8 +258,8 @@ public sealed class BatchMugshotGenerator
 
         try
         {
-            var json = File.ReadAllText(metadataPath);
-            var metadata = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json);
+            string json = File.ReadAllText(metadataPath);
+            FaceFinderClient.FaceFinderMetadata? metadata = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json);
             if (metadata != null && metadata.Source == "FaceFinder")
             {
                 path = existing;
@@ -273,11 +278,14 @@ public sealed class BatchMugshotGenerator
         FormKey npcFormKey, string modName, CancellationToken token,
         bool downloadBytesIfHit = true)
     {
-        if (!_settings.UseFaceFinderFallback) return GenerationResult.None;
+        if (!_settings.UseFaceFinderFallback)
+        {
+            return GenerationResult.None;
+        }
 
         try
         {
-            var baseSavePath = GetFaceFinderBaseSavePath(_settings, modName, npcFormKey);
+            string baseSavePath = GetFaceFinderBaseSavePath(_settings, modName, npcFormKey);
 
             // Cache check first — staleness is decided per-file via API
             // metadata sidecar so we don't spend an HTTP roundtrip on
@@ -286,7 +294,7 @@ public sealed class BatchMugshotGenerator
             string? metaExternalUrl = null;
             if (_settings.CacheFaceFinderImages && existingCachedFile != null)
             {
-                var metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
+                FaceFinderClient.FaceFinderMetadata? metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
                 metaExternalUrl = metadata?.ExternalUrl;
 
                 bool isStale = await _faceFinderClient.IsCacheStaleAsync(
@@ -306,7 +314,7 @@ public sealed class BatchMugshotGenerator
             }
 
             // No fresh cache — query the API and (if requested) write to disk.
-            var faceData = await _faceFinderClient.GetFaceDataAsync(npcFormKey, modName);
+            FaceFinderResult? faceData = await _faceFinderClient.GetFaceDataAsync(npcFormKey, modName);
             if (faceData == null || string.IsNullOrWhiteSpace(faceData.ImageUrl))
             {
                 return GenerationResult.None;
@@ -331,14 +339,14 @@ public sealed class BatchMugshotGenerator
             }
 
             using var client = new HttpClient();
-            var imageData = await client.GetByteArrayAsync(faceData.ImageUrl, token);
+            byte[] imageData = await client.GetByteArrayAsync(faceData.ImageUrl, token);
 
             string? finalSavePath = null;
             if (_settings.CacheFaceFinderImages)
             {
                 // Unrecognized bytes (e.g. an HTML error page) throw, as ImageSharp's DetectFormat did,
                 // rather than being cached under an image extension.
-                var extension = ImageHeaderReader.DetectExtension(imageData)
+                string extension = ImageHeaderReader.DetectExtension(imageData)
                                 ?? throw new NotSupportedException("Downloaded FaceFinder data is not a recognized image format.");
                 finalSavePath = $"{baseSavePath}.{extension}";
 
@@ -398,11 +406,14 @@ public sealed class BatchMugshotGenerator
         bool downloadBytesIfHit,
         CancellationToken token)
     {
-        if (!_settings.UseFaceFinderFallback) return GenerationResult.None;
+        if (!_settings.UseFaceFinderFallback)
+        {
+            return GenerationResult.None;
+        }
 
         try
         {
-            var baseSavePath = GetFaceFinderBaseSavePath(_settings, modName, npcFormKey);
+            string baseSavePath = GetFaceFinderBaseSavePath(_settings, modName, npcFormKey);
 
             // Cache check — direct timestamp compare against the metadata
             // sidecar. Skips the IsCacheStaleAsync HTTP roundtrip since the
@@ -410,7 +421,7 @@ public sealed class BatchMugshotGenerator
             string? existingCachedFile = Auxilliary.FindExistingCachedImage(baseSavePath);
             if (_settings.CacheFaceFinderImages && existingCachedFile != null)
             {
-                var metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
+                FaceFinderClient.FaceFinderMetadata? metadata = await _faceFinderClient.ReadMetadataAsync(existingCachedFile);
                 if (metadata != null && metadata.UpdatedAt >= serverUpdatedAt)
                 {
                     return new GenerationResult(
@@ -442,14 +453,14 @@ public sealed class BatchMugshotGenerator
             }
 
             using var client = new HttpClient();
-            var imageData = await client.GetByteArrayAsync(imageUrl, token);
+            byte[] imageData = await client.GetByteArrayAsync(imageUrl, token);
 
             string? finalSavePath = null;
             if (_settings.CacheFaceFinderImages)
             {
                 // Unrecognized bytes (e.g. an HTML error page) throw, as ImageSharp's DetectFormat did,
                 // rather than being cached under an image extension.
-                var extension = ImageHeaderReader.DetectExtension(imageData)
+                string extension = ImageHeaderReader.DetectExtension(imageData)
                                 ?? throw new NotSupportedException("Downloaded FaceFinder data is not a recognized image format.");
                 finalSavePath = $"{baseSavePath}.{extension}";
 
@@ -526,10 +537,16 @@ public sealed class BatchMugshotGenerator
         FormKey npcFormKey, ModSettingViewModel modSetting, out string? path, FormKey? targetNpcFormKey = null)
     {
         path = null;
-        if (modSetting == null) return false;
+        if (modSetting == null)
+        {
+            return false;
+        }
 
-        var savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
-        if (!File.Exists(savePath)) return false;
+        string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
+        if (!File.Exists(savePath))
+        {
+            return false;
+        }
 
         if (_stalenessChecker.NeedsRegeneration(savePath, npcFormKey,
                 effectiveOutfitIdentityProvider: MakeOutfitIdentityProvider(npcFormKey, targetNpcFormKey, modSetting.DisplayName)))
@@ -577,11 +594,27 @@ public sealed class BatchMugshotGenerator
     public async Task<bool> PrewarmTileIfNeededAsync(
         FormKey npcFormKey, ModSettingViewModel modSetting, FormKey? targetNpcFormKey, CancellationToken token)
     {
-        if (modSetting == null) return false;
-        if (!_settings.UsePortraitCreatorFallback || _settings.SelectedRenderer != MugshotRenderer.Internal) return false;
-        if (TryGetExistingFreshAutoGenPath(npcFormKey, modSetting, out _, targetNpcFormKey)) return false;
-        if (TryGetExistingFreshFaceFinderPath(npcFormKey, modSetting.DisplayName, out _)) return false;
-        var sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == modSetting.DisplayName);
+        if (modSetting == null)
+        {
+            return false;
+        }
+
+        if (!_settings.UsePortraitCreatorFallback || _settings.SelectedRenderer != MugshotRenderer.Internal)
+        {
+            return false;
+        }
+
+        if (TryGetExistingFreshAutoGenPath(npcFormKey, modSetting, out _, targetNpcFormKey))
+        {
+            return false;
+        }
+
+        if (TryGetExistingFreshFaceFinderPath(npcFormKey, modSetting.DisplayName, out _))
+        {
+            return false;
+        }
+
+        ModSetting? sourceMod = _settings.ModSettings.FirstOrDefault(m => m.DisplayName == modSetting.DisplayName);
         return await _internalGenerator.PrewarmTileAsync(npcFormKey, sourceMod, targetNpcFormKey, token)
             .ConfigureAwait(false);
     }
@@ -596,9 +629,17 @@ public sealed class BatchMugshotGenerator
 
     public bool ExistingAutoGenHasMissingAssets(FormKey npcFormKey, ModSettingViewModel modSetting)
     {
-        if (modSetting == null) return false;
-        var savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
-        if (!File.Exists(savePath)) return false;
+        if (modSetting == null)
+        {
+            return false;
+        }
+
+        string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
+        if (!File.Exists(savePath))
+        {
+            return false;
+        }
+
         return InternalMugshotMetadata.RecordsMissingInstallableAssets(
             MugshotPngMetadata.TryRead(savePath));
     }
@@ -609,10 +650,16 @@ public sealed class BatchMugshotGenerator
         FormKey npcFormKey, ModSettingViewModel modSetting, out string? path)
     {
         path = null;
-        if (modSetting == null) return false;
+        if (modSetting == null)
+        {
+            return false;
+        }
 
-        var savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
-        if (!File.Exists(savePath)) return false;
+        string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
+        if (!File.Exists(savePath))
+        {
+            return false;
+        }
 
         path = savePath;
         return true;
@@ -654,15 +701,18 @@ public sealed class BatchMugshotGenerator
         Debug.Assert(System.Windows.Application.Current?.Dispatcher.CheckAccess() != true,
             "RunSelectedRendererAsync must not be called on the WPF dispatcher — wrap the call in Task.Run.");
 
-        if (!_settings.UsePortraitCreatorFallback && !bypassSourceGate) return GenerationResult.None;
+        if (!_settings.UsePortraitCreatorFallback && !bypassSourceGate)
+        {
+            return GenerationResult.None;
+        }
 
         try
         {
-            var savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
+            string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
 
             if (_settings.SelectedRenderer == MugshotRenderer.Internal)
             {
-                var sourceMod = _settings.ModSettings.FirstOrDefault(
+                ModSetting? sourceMod = _settings.ModSettings.FirstOrDefault(
                     m => m.DisplayName == modSetting.DisplayName);
 
                 // A forced render exists because the mod's ASSET SCOPE changed
@@ -686,7 +736,7 @@ public sealed class BatchMugshotGenerator
                     // read doesn't fire for autogen-only tiles. The caller
                     // applies these arrays on ProducedFile, matching pre-2.1.7
                     // behavior where the overlay state was loaded up front.
-                    var json = MugshotPngMetadata.TryRead(savePath);
+                    string? json = MugshotPngMetadata.TryRead(savePath);
                     List<string> existingMeshes = new();
                     List<string> existingTextures = new();
                     List<string> existingPhysicsNotices = new();
@@ -745,7 +795,10 @@ public sealed class BatchMugshotGenerator
                 }
 
                 string nifPath = await _portraitCreator.FindNpcNifPath(npcFormKey, modSetting);
-                if (string.IsNullOrWhiteSpace(nifPath)) return GenerationResult.None;
+                if (string.IsNullOrWhiteSpace(nifPath))
+                {
+                    return GenerationResult.None;
+                }
 
                 bool autoGenerated = modSetting.DisplayName == ModsViewModel.BaseGameModSettingName ||
                                      modSetting.DisplayName == ModsViewModel.CreationClubModsettingName;

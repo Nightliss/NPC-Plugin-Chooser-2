@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -64,21 +61,31 @@ public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDisposable
 
         // Keep the two radio-bound bools mutually exclusive even on programmatic change.
         this.WhenAnyValue(x => x.ScopeSubset)
-            .Subscribe(sub => { if (sub) ScopeAllSelected = false; })
+            .Subscribe(sub => { if (sub) { ScopeAllSelected = false; } })
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.ScopeAllSelected)
-            .Subscribe(all => { if (all) ScopeSubset = false; })
+            .Subscribe(all => { if (all) { ScopeSubset = false; } })
             .DisposeWith(_disposables);
 
         CheckAllVisibleCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var item in FilteredItems) item.IsChecked = true;
-            if (FilteredItems.Count > 0) ScopeSubset = true; // bulk-checking implies subset scope
+            foreach (ValidationScopeItemViewModel item in FilteredItems)
+            {
+                item.IsChecked = true;
+            }
+
+            if (FilteredItems.Count > 0)
+            {
+                ScopeSubset = true; // bulk-checking implies subset scope
+            }
         }).DisposeWith(_disposables);
 
         UncheckAllVisibleCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var item in FilteredItems) item.IsChecked = false;
+            foreach (ValidationScopeItemViewModel item in FilteredItems)
+            {
+                item.IsChecked = false;
+            }
         }).DisposeWith(_disposables);
     }
 
@@ -86,7 +93,7 @@ public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDisposable
     {
         FilteredItems.Clear();
         IEnumerable<ValidationScopeItemViewModel> query = _allItems;
-        var s = SearchText?.Trim();
+        string? s = SearchText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
             query = query.Where(i =>
@@ -94,13 +101,20 @@ public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDisposable
                 i.FormKeyText.Contains(s, StringComparison.OrdinalIgnoreCase) ||
                 i.SelectedMod.Contains(s, StringComparison.OrdinalIgnoreCase));
         }
-        foreach (var item in query) FilteredItems.Add(item);
+        foreach (ValidationScopeItemViewModel item in query)
+        {
+            FilteredItems.Add(item);
+        }
     }
 
     /// <summary>The FormKeys the user chose to validate (all, or the checked subset).</summary>
     public IReadOnlyList<FormKey> GetChosenFormKeys()
     {
-        if (ScopeAllSelected) return _allItems.Select(i => i.FormKey).ToList();
+        if (ScopeAllSelected)
+        {
+            return _allItems.Select(i => i.FormKey).ToList();
+        }
+
         return _allItems.Where(i => i.IsChecked).Select(i => i.FormKey).ToList();
     }
 

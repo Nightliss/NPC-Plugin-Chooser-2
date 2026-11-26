@@ -1,4 +1,3 @@
-using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -48,43 +47,67 @@ internal static class NifEdit
     /// </summary>
     internal static void TrimTexturePaths(NifFile nif)
     {
-        var version = nif.Header.Version;
+        NiVersion version = nif.Header.Version;
         bool isSpecial = version.FileVersion == NiFileVersion.V10_0_1_0 && version.UserVersion == 0;
         bool prefixTextures = !version.IsOB() && !isSpecial;
 
         string Trim(string tex)
         {
-            if (string.IsNullOrEmpty(tex)) return tex;
+            if (string.IsNullOrEmpty(tex))
+            {
+                return tex;
+            }
+
             tex = Slashes.Replace(tex, "\\");
             tex = UpToTextures.Replace(tex, "", 1);
             tex = LeadingBackslashes.Replace(tex, "");
             if (prefixTextures && !Path.IsPathFullyQualified(tex))
+            {
                 tex = NoTexturesPrefix.Replace(tex, "textures\\", 1);
+            }
+
             return tex;
         }
 
-        foreach (var shape in GetShapes(nif))
+        foreach (INiShape shape in GetShapes(nif))
         {
-            var shader = nif.GetShader(shape);
+            INiShader shader = nif.GetShader(shape);
             if (shader != null)
             {
-                var setRef = TextureSetRefOf(shader);
-                var textureSet = setRef is null ? null : nif.GetBlock(setRef);
+                NiBlockRef<BSShaderTextureSet>? setRef = TextureSetRefOf(shader);
+                BSShaderTextureSet? textureSet = setRef is null ? null : nif.GetBlock(setRef);
                 if (textureSet?.Textures != null)
                 {
-                    foreach (var tex in textureSet.Textures)
-                        if (tex != null) tex.Content = Trim(tex.Content);
+                    foreach (NiString4? tex in textureSet.Textures)
+                    {
+                        if (tex != null)
+                        {
+                            tex.Content = Trim(tex.Content);
+                        }
+                    }
                 }
             }
 
-            var texturing = GetTexturingProperty(nif, shape);
-            if (texturing == null) continue;
+            NiTexturingProperty? texturing = GetTexturingProperty(nif, shape);
+            if (texturing == null)
+            {
+                continue;
+            }
+
             for (int slot = 0; slot <= 9; slot++)
             {
-                var (has, desc) = TexturingSlot(texturing, slot);
-                if (!has || !desc.HasValue) continue;
-                var source = nif.GetBlock(desc.Value.Source);
-                if (source == null) continue;
+                (bool has, TexDesc? desc) = TexturingSlot(texturing, slot);
+                if (!has || !desc.HasValue)
+                {
+                    continue;
+                }
+
+                NiSourceTexture source = nif.GetBlock(desc.Value.Source);
+                if (source == null)
+                {
+                    continue;
+                }
+
                 SetSourcePath(nif, desc.Value, Trim(FilePathString(source.FileName)));
             }
         }
@@ -103,11 +126,18 @@ internal static class NifEdit
     /// <summary>Port of <c>NifFile::GetTexturingProperty</c> (Oblivion-era shapes).</summary>
     private static NiTexturingProperty? GetTexturingProperty(NifFile nif, INiShape shape)
     {
-        if (shape.Properties == null) return null;
-        foreach (var prop in shape.Properties.References)
+        if (shape.Properties == null)
         {
-            var texturing = nif.GetBlock<NiTexturingProperty>(prop);
-            if (texturing != null) return texturing;
+            return null;
+        }
+
+        foreach (NiBlockRef<NiProperty>? prop in shape.Properties.References)
+        {
+            NiTexturingProperty texturing = nif.GetBlock<NiTexturingProperty>(prop);
+            if (texturing != null)
+            {
+                return texturing;
+            }
         }
         return null;
     }
@@ -124,17 +154,19 @@ internal static class NifEdit
     /// there.</summary>
     internal static string GetTexturePathByIndex(NifFile nif, INiShape shape, int texIndex)
     {
-        var shader = nif.GetShader(shape);
+        INiShader shader = nif.GetShader(shape);
         if (shader != null)
         {
-            var setRef = TextureSetRefOf(shader);
-            var textureSet = setRef is null ? null : nif.GetBlock(setRef);
+            NiBlockRef<BSShaderTextureSet>? setRef = TextureSetRefOf(shader);
+            BSShaderTextureSet? textureSet = setRef is null ? null : nif.GetBlock(setRef);
             if (textureSet?.Textures != null && texIndex + 1 <= textureSet.Textures.Count)
+            {
                 return textureSet.Textures[texIndex]?.Content ?? string.Empty;
+            }
 
             if (textureSet == null && shader is BSEffectShaderProperty effect)
             {
-                var slot = texIndex switch
+                NiString4? slot = texIndex switch
                 {
                     0 => effect.SourceTexture,
                     1 => effect.NormalTexture,
@@ -147,17 +179,20 @@ internal static class NifEdit
             }
         }
 
-        var texturing = GetTexturingProperty(nif, shape);
+        NiTexturingProperty? texturing = GetTexturingProperty(nif, shape);
         if (texturing != null && texturing.TextureCount > texIndex)
         {
-            var (has, desc) = TexturingSlot(texturing, texIndex);
+            (bool has, TexDesc? desc) = TexturingSlot(texturing, texIndex);
             if (has && desc.HasValue)
             {
-                var source = nif.GetBlock(desc.Value.Source);
+                NiSourceTexture source = nif.GetBlock(desc.Value.Source);
                 if (source != null)
                 {
                     string path = FilePathString(source.FileName);
-                    if (!string.IsNullOrEmpty(path)) return path;
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        return path;
+                    }
                 }
             }
         }
@@ -184,15 +219,22 @@ internal static class NifEdit
     /// legacy branch keeps the C++ behaviour of setting <c>textureCount = texIndex + 1</c>.</summary>
     internal static void SetTextureSlot(NifFile nif, INiShape shape, string path, int texIndex)
     {
-        var shader = nif.GetShader(shape);
+        INiShader shader = nif.GetShader(shape);
         if (shader != null)
         {
-            var setRef = TextureSetRefOf(shader);
-            var textureSet = setRef is null ? null : nif.GetBlock(setRef);
+            NiBlockRef<BSShaderTextureSet>? setRef = TextureSetRefOf(shader);
+            BSShaderTextureSet? textureSet = setRef is null ? null : nif.GetBlock(setRef);
             if (textureSet?.Textures != null && texIndex + 1 <= textureSet.Textures.Count)
             {
-                if (textureSet.Textures[texIndex] is { } existing) existing.Content = path;
-                else textureSet.Textures[texIndex] = new NiString4(path);
+                if (textureSet.Textures[texIndex] is { } existing)
+                {
+                    existing.Content = path;
+                }
+                else
+                {
+                    textureSet.Textures[texIndex] = new NiString4(path);
+                }
+
                 return;
             }
 
@@ -210,8 +252,12 @@ internal static class NifEdit
             }
         }
 
-        var texturing = GetTexturingProperty(nif, shape);
-        if (texturing == null) return;
+        NiTexturingProperty? texturing = GetTexturingProperty(nif, shape);
+        if (texturing == null)
+        {
+            return;
+        }
+
         texturing.TextureCount = (uint)texIndex + 1;
         switch (texIndex)
         {
@@ -230,20 +276,42 @@ internal static class NifEdit
 
     private static NiString4 WithContent(NiString4? existing, string path)
     {
-        if (existing == null) return new NiString4(path);
+        if (existing == null)
+        {
+            return new NiString4(path);
+        }
+
         existing.Content = path;
         return existing;
     }
 
     private static void SetSourcePath(NifFile nif, TexDesc desc, string path)
     {
-        var source = nif.GetBlock(desc.Source);
-        if (source == null) return;
-        var fileName = source.FileName;
-        if (fileName.Index is { } index) index.String = path;
-        else fileName.Index = new NiStringRef(path);
-        if (fileName.String is { } str) str.Content = path;
-        else fileName.String = new NiString4(path);
+        NiSourceTexture source = nif.GetBlock(desc.Source);
+        if (source == null)
+        {
+            return;
+        }
+
+        FilePath fileName = source.FileName;
+        if (fileName.Index is { } index)
+        {
+            index.String = path;
+        }
+        else
+        {
+            fileName.Index = new NiStringRef(path);
+        }
+
+        if (fileName.String is { } str)
+        {
+            str.Content = path;
+        }
+        else
+        {
+            fileName.String = new NiString4(path);
+        }
+
         source.FileName = fileName;
     }
 
@@ -252,7 +320,11 @@ internal static class NifEdit
     private static Vector3 NormalizeLikeNifly(Vector3 v)
     {
         float d = MathF.Sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
-        if (d == 0f) d = 1f;
+        if (d == 0f)
+        {
+            d = 1f;
+        }
+
         return new Vector3(v.X / d, v.Y / d, v.Z / d);
     }
 
@@ -276,12 +348,19 @@ internal static class NifEdit
     /// </summary>
     internal static void CalcTangentSpace(BSTriShape shape)
     {
-        if (!shape.HasNormals || !shape.HasUVs) return;
-        var sse = shape.VertexDataSSE;
-        var data = shape.VertexData;
-        if (sse == null && data == null) return;
+        if (!shape.HasNormals || !shape.HasUVs)
+        {
+            return;
+        }
 
-        var normals = shape.Normals;
+        List<BSVertexDataSSE>? sse = shape.VertexDataSSE;
+        List<BSVertexData> data = shape.VertexData;
+        if (sse == null && data == null)
+        {
+            return;
+        }
+
+        List<Vector3> normals = shape.Normals;
         shape.HasTangents = true;
 
         int n = shape.VertexCount;
@@ -298,10 +377,13 @@ internal static class NifEdit
             ? new Vector2((float)sse[i].UV.U, (float)sse[i].UV.V)
             : new Vector2((float)data![i].UV.U, (float)data[i].UV.V);
 
-        foreach (var triangle in shape.Triangles ?? new List<Triangle>())
+        foreach (Triangle triangle in shape.Triangles ?? new List<Triangle>())
         {
             int i1 = triangle.V1, i2 = triangle.V2, i3 = triangle.V3;
-            if (i1 >= n || i2 >= n || i3 >= n) continue;
+            if (i1 >= n || i2 >= n || i3 >= n)
+            {
+                continue;
+            }
 
             Vector3 v1 = Position(i1), v2 = Position(i2), v3 = Position(i3);
             Vector2 w1 = Uv(i1), w2 = Uv(i2), w3 = Uv(i3);
@@ -316,15 +398,15 @@ internal static class NifEdit
             float r = s1 * t2 - s2 * t1;
             r = r >= 0f ? +1f : -1f;
 
-            var sdir = NormalizeLikeNifly(new Vector3((t2 * x1 - t1 * x2) * r, (t2 * y1 - t1 * y2) * r, (t2 * z1 - t1 * z2) * r));
-            var tdir = NormalizeLikeNifly(new Vector3((s1 * x2 - s2 * x1) * r, (s1 * y2 - s2 * y1) * r, (s1 * z2 - s2 * z1) * r));
+            Vector3 sdir = NormalizeLikeNifly(new Vector3((t2 * x1 - t1 * x2) * r, (t2 * y1 - t1 * y2) * r, (t2 * z1 - t1 * z2) * r));
+            Vector3 tdir = NormalizeLikeNifly(new Vector3((s1 * x2 - s2 * x1) * r, (s1 * y2 - s2 * y1) * r, (s1 * z2 - s2 * z1) * r));
 
             tan1[i1] += tdir; tan1[i2] += tdir; tan1[i3] += tdir;
             tan2[i1] += sdir; tan2[i2] += sdir; tan2[i3] += sdir;
         }
 
-        var sseSpan = sse != null ? CollectionsMarshal.AsSpan(sse) : default;
-        var dataSpan = data != null ? CollectionsMarshal.AsSpan(data) : default;
+        Span<BSVertexDataSSE> sseSpan = sse != null ? CollectionsMarshal.AsSpan(sse) : default;
+        Span<BSVertexData> dataSpan = data != null ? CollectionsMarshal.AsSpan(data) : default;
         for (int i = 0; i < n; i++)
         {
             Vector3 normal = normals[i];
@@ -350,7 +432,7 @@ internal static class NifEdit
 
             if (sse != null)
             {
-                ref var v = ref sseSpan[i];
+                ref BSVertexDataSSE v = ref sseSpan[i];
                 v.Tangent.X = PackUnit(tangent.X);
                 v.Tangent.Y = PackUnit(tangent.Y);
                 v.Tangent.Z = PackUnit(tangent.Z);
@@ -360,12 +442,19 @@ internal static class NifEdit
             }
             else
             {
-                ref var v = ref dataSpan[i];
+                ref BSVertexData v = ref dataSpan[i];
                 v.Tangent.X = PackUnit(tangent.X);
                 v.Tangent.Y = PackUnit(tangent.Y);
                 v.Tangent.Z = PackUnit(tangent.Z);
-                if (shape.IsFullPrecision) v.BitangentX = bitangent.X;
-                else v.BitangentXHalf = (Half)bitangent.X;
+                if (shape.IsFullPrecision)
+                {
+                    v.BitangentX = bitangent.X;
+                }
+                else
+                {
+                    v.BitangentXHalf = (Half)bitangent.X;
+                }
+
                 v.BitangentY = PackUnit(bitangent.Y);
                 v.BitangentZ = PackUnit(bitangent.Z);
             }
@@ -382,16 +471,16 @@ internal static class NifEdit
     /// </summary>
     internal static void UpdateBounds(NifFile nif)
     {
-        foreach (var shape in GetShapes(nif))
+        foreach (INiShape shape in GetShapes(nif))
         {
             if (shape is BSTriShape bsTriShape)
             {
-                var verts = bsTriShape.VertexPositions ?? new List<Vector3>();
+                List<Vector3> verts = bsTriShape.VertexPositions ?? new List<Vector3>();
                 bsTriShape.Bounds = ContainAll(new BoundingSphere(verts), verts);
             }
             else if (shape.GeometryData is { } data)
             {
-                var verts = data.Vertices ?? new List<Vector3>();
+                List<Vector3> verts = data.Vertices ?? new List<Vector3>();
                 data.Bounds = ContainAll(new BoundingSphere(verts), verts);
             }
         }
@@ -400,10 +489,13 @@ internal static class NifEdit
     private static BoundingSphere ContainAll(BoundingSphere sphere, List<Vector3> verts)
     {
         float radius = sphere.Radius;
-        foreach (var v in verts)
+        foreach (Vector3 v in verts)
         {
             float d = Vector3.Distance(v, sphere.Center);
-            if (d > radius) radius = d;
+            if (d > radius)
+            {
+                radius = d;
+            }
         }
         return radius == sphere.Radius ? sphere : new BoundingSphere(sphere.Center, radius);
     }
@@ -420,38 +512,62 @@ internal static class NifEdit
     /// </summary>
     internal static int RemoveUnreferencedBlocks(NifFile nif)
     {
-        if (nif.HasUnknownBlocks) return 0;
-        var root = nif.GetRootNode();
-        if (root == null || !nif.GetBlockIndex(root, out int rootIndex)) return 0;
+        if (nif.HasUnknownBlocks)
+        {
+            return 0;
+        }
+
+        NiNode root = nif.GetRootNode();
+        if (root == null || !nif.GetBlockIndex(root, out int rootIndex))
+        {
+            return 0;
+        }
 
         int n = nif.Blocks.Count;
-        var counts = new int[n];
+        int[] counts = new int[n];
         var targets = new List<int>[n];
         for (int i = 0; i < n; i++)
         {
-            var block = nif.Blocks[i];
+            INiObject block = nif.Blocks[i];
             var list = new List<int>();
-            foreach (var r in block.References.Concat(block.Pointers))
+            foreach (INiRef? r in block.References.Concat(block.Pointers))
             {
-                if (r == null || r.IsEmpty() || r.Index < 0 || r.Index >= n) continue;
+                if (r == null || r.IsEmpty() || r.Index < 0 || r.Index >= n)
+                {
+                    continue;
+                }
+
                 counts[r.Index]++;
                 list.Add(r.Index);
             }
             targets[i] = list;
         }
 
-        var removed = new bool[n];
+        bool[] removed = new bool[n];
         var queue = new Queue<int>();
         for (int i = 0; i < n; i++)
-            if (i != rootIndex && counts[i] == 0) queue.Enqueue(i);
+        {
+            if (i != rootIndex && counts[i] == 0)
+            {
+                queue.Enqueue(i);
+            }
+        }
+
         while (queue.Count > 0)
         {
             int i = queue.Dequeue();
-            if (removed[i]) continue;
+            if (removed[i])
+            {
+                continue;
+            }
+
             removed[i] = true;
             foreach (int t in targets[i])
             {
-                if (--counts[t] == 0 && t != rootIndex && !removed[t]) queue.Enqueue(t);
+                if (--counts[t] == 0 && t != rootIndex && !removed[t])
+                {
+                    queue.Enqueue(t);
+                }
             }
         }
 
@@ -461,9 +577,20 @@ internal static class NifEdit
     /// <summary>Port of <c>NifFile::RenameShape</c>.</summary>
     internal static bool RenameShape(INiShape? shape, string newName)
     {
-        if (shape == null) return false;
-        if (shape.Name is { } name) name.String = newName;
-        else if (shape is NiObjectNET named) named.Name = new NiStringRef(newName);
+        if (shape == null)
+        {
+            return false;
+        }
+
+        if (shape.Name is { } name)
+        {
+            name.String = newName;
+        }
+        else if (shape is NiObjectNET named)
+        {
+            named.Name = new NiStringRef(newName);
+        }
+
         return true;
     }
 
@@ -482,13 +609,19 @@ internal static class NifEdit
     internal static int DeleteBlocks(NifFile nif, IEnumerable<INiObject?> blocks)
     {
         var doomed = new SortedSet<int>();
-        foreach (var block in blocks)
+        foreach (INiObject? block in blocks)
         {
-            if (block is NiObject niObject && nif.GetBlockIndex(niObject, out int index)) doomed.Add(index);
+            if (block is NiObject niObject && nif.GetBlockIndex(niObject, out int index))
+            {
+                doomed.Add(index);
+            }
         }
-        if (doomed.Count == 0) return 0;
+        if (doomed.Count == 0)
+        {
+            return 0;
+        }
 
-        var doomedSorted = doomed.ToArray();
+        int[] doomedSorted = doomed.ToArray();
         int NewIndex(int i)
         {
             int at = Array.BinarySearch(doomedSorted, i);
@@ -497,14 +630,28 @@ internal static class NifEdit
 
         for (int i = 0; i < nif.Blocks.Count; i++)
         {
-            if (doomed.Contains(i)) continue;
-            var block = nif.Blocks[i];
-            foreach (var r in block.References.Concat(block.Pointers))
+            if (doomed.Contains(i))
             {
-                if (r == null || r.IsEmpty()) continue;
+                continue;
+            }
+
+            INiObject block = nif.Blocks[i];
+            foreach (INiRef? r in block.References.Concat(block.Pointers))
+            {
+                if (r == null || r.IsEmpty())
+                {
+                    continue;
+                }
+
                 int moved = NewIndex(r.Index);
-                if (moved == NiRef.NPOS) r.Clear();
-                else r.Index = moved;
+                if (moved == NiRef.NPOS)
+                {
+                    r.Clear();
+                }
+                else
+                {
+                    r.Index = moved;
+                }
             }
         }
 
@@ -533,46 +680,77 @@ internal static class NifEdit
 
         public INiObject? Resolve(INiRef? r)
         {
-            var block = _nif.GetBlock(r);
+            INiObject? block = _nif.GetBlock(r);
             return block != null && _doomed.Contains(block) ? null : block;
         }
 
         public void Delete(INiObject? block)
         {
-            if (block != null) _doomed.Add(block);
+            if (block != null)
+            {
+                _doomed.Add(block);
+            }
         }
 
         /// <summary>Port of <c>NiHeader::GetBlockRefCount(id, includePtrs: false)</c> over the
         /// blocks not yet deleted.</summary>
         public int RefCount(INiObject? target)
         {
-            if (target == null || _doomed.Contains(target)) return 0;
+            if (target == null || _doomed.Contains(target))
+            {
+                return 0;
+            }
+
             if (_referrers == null)
             {
                 _referrers = new Dictionary<INiObject, List<INiObject>>(ReferenceEqualityComparer.Instance);
-                foreach (var block in _nif.Blocks)
+                foreach (INiObject? block in _nif.Blocks)
                 {
-                    foreach (var r in block.References)
+                    foreach (INiRef? r in block.References)
                     {
-                        if (r == null || r.IsEmpty() || _nif.GetBlock(r) is not { } t) continue;
-                        if (!_referrers.TryGetValue(t, out var list)) _referrers[t] = list = new List<INiObject>();
+                        if (r == null || r.IsEmpty() || _nif.GetBlock(r) is not { } t)
+                        {
+                            continue;
+                        }
+
+                        if (!_referrers.TryGetValue(t, out List<INiObject>? list))
+                        {
+                            _referrers[t] = list = new List<INiObject>();
+                        }
+
                         list.Add(block);
                     }
                 }
             }
-            return _referrers.TryGetValue(target, out var refs) ? refs.Count(b => !_doomed.Contains(b)) : 0;
+            return _referrers.TryGetValue(target, out List<INiObject>? refs) ? refs.Count(b => !_doomed.Contains(b)) : 0;
         }
 
         /// <summary>C++ <c>NifFile::GetShader</c> as seen after the deletions so far.</summary>
         public INiShader? GetShader(INiShape shape)
         {
-            if (Resolve(shape.ShaderPropertyRef) is INiShader shader) return shader;
-            INiShader? fallback = null;
-            if (shape.Properties == null) return null;
-            foreach (var propRef in shape.Properties.References)
+            if (Resolve(shape.ShaderPropertyRef) is INiShader shader)
             {
-                if (Resolve(propRef) is not INiShader prop) continue;
-                if (prop is not NiMaterialProperty) return prop;
+                return shader;
+            }
+
+            INiShader? fallback = null;
+            if (shape.Properties == null)
+            {
+                return null;
+            }
+
+            foreach (NiBlockRef<NiProperty>? propRef in shape.Properties.References)
+            {
+                if (Resolve(propRef) is not INiShader prop)
+                {
+                    continue;
+                }
+
+                if (prop is not NiMaterialProperty)
+                {
+                    return prop;
+                }
+
                 fallback = prop;
             }
             return fallback;
@@ -589,10 +767,17 @@ internal static class NifEdit
     /// </summary>
     internal static void DeleteShape(NifFile nif, INiShape? shape)
     {
-        if (shape == null) return;
+        if (shape == null)
+        {
+            return;
+        }
+
         var del = new Deletion(nif);
 
-        if (shape.HasData) del.Delete(del.Resolve(shape.DataRef));
+        if (shape.HasData)
+        {
+            del.Delete(del.Resolve(shape.DataRef));
+        }
 
         if (shape.HasShaderProperty && del.RefCount(del.Resolve(shape.ShaderPropertyRef)) == 1)
         {
@@ -603,14 +788,18 @@ internal static class NifEdit
 
         if (shape.Properties != null)
         {
-            foreach (var prop in shape.Properties.References.Select(r => del.Resolve(r)).Reverse().ToList())
+            foreach (INiObject? prop in shape.Properties.References.Select(r => del.Resolve(r)).Reverse().ToList())
+            {
                 del.Delete(prop);
+            }
         }
 
         if (shape.ExtraDataList != null)
         {
-            foreach (var extra in shape.ExtraDataList.References.Select(r => del.Resolve(r)).Reverse().ToList())
+            foreach (INiObject? extra in shape.ExtraDataList.References.Select(r => del.Resolve(r)).Reverse().ToList())
+            {
                 del.Delete(extra);
+            }
         }
 
         del.Delete(shape);
@@ -628,27 +817,37 @@ internal static class NifEdit
 
         RemoveAlphaProperty(del, shape);
 
-        if (shape.Properties == null) return;
+        if (shape.Properties == null)
+        {
+            return;
+        }
         // C++ treats NiMaterialProperty as an NiShader; NiflySharp does not, and it has no
         // texture set, so it takes the same path with an empty one.
-        foreach (var prop in shape.Properties.References.Select(r => del.Resolve(r)).ToList())
+        foreach (INiObject? prop in shape.Properties.References.Select(r => del.Resolve(r)).ToList())
         {
             if (prop is BSShaderPPLightingProperty or NiMaterialProperty)
+            {
                 DeleteShaderWithTextureSet(del, prop);
+            }
         }
     }
 
     private static void DeleteShaderWithTextureSet(Deletion del, INiObject shader)
     {
-        var setRef = shader is INiShader niShader ? TextureSetRefOf(niShader) : null;
+        NiBlockRef<BSShaderTextureSet>? setRef = shader is INiShader niShader ? TextureSetRefOf(niShader) : null;
         if (setRef is not null && !setRef.IsEmpty())
         {
-            var textureSet = del.Resolve(setRef);
-            if (del.RefCount(textureSet) == 1) del.Delete(textureSet);
+            INiObject? textureSet = del.Resolve(setRef);
+            if (del.RefCount(textureSet) == 1)
+            {
+                del.Delete(textureSet);
+            }
         }
 
         if (shader is NiObjectNET net && net.Controller is { } controller)
+        {
             del.Delete(del.Resolve(controller));
+        }
 
         del.Delete(shader);
     }
@@ -662,10 +861,17 @@ internal static class NifEdit
             shape.AlphaPropertyRef?.Clear();
         }
 
-        if (shape.Properties == null) return;
-        foreach (var prop in shape.Properties.References.Select(r => del.Resolve(r)).ToList())
+        if (shape.Properties == null)
         {
-            if (prop is NiAlphaProperty) del.Delete(prop);
+            return;
+        }
+
+        foreach (INiObject? prop in shape.Properties.References.Select(r => del.Resolve(r)).ToList())
+        {
+            if (prop is NiAlphaProperty)
+            {
+                del.Delete(prop);
+            }
         }
     }
 
@@ -696,7 +902,10 @@ internal static class NifEdit
         }
 
         shape.IsSkinned = false;
-        if (del.GetShader(shape) is BSShaderProperty shader) shader.Skinned = false;
+        if (del.GetShader(shape) is BSShaderProperty shader)
+        {
+            shader.Skinned = false;
+        }
     }
 
     private static BodyPartList DefaultPartitionInfo(NifFile nif) => new()
@@ -714,21 +923,36 @@ internal static class NifEdit
     internal static bool GetShapePartitions(NifFile nif, INiShape? shape, out List<BodyPartList> partitionInfo)
     {
         partitionInfo = new List<BodyPartList>();
-        if (shape == null) return false;
+        if (shape == null)
+        {
+            return false;
+        }
 
-        var bsdSkinInst = nif.GetBlock<BSDismemberSkinInstance>(shape.SkinInstanceRef);
-        if (bsdSkinInst?.Partitions != null) partitionInfo = new List<BodyPartList>(bsdSkinInst.Partitions);
+        BSDismemberSkinInstance bsdSkinInst = nif.GetBlock<BSDismemberSkinInstance>(shape.SkinInstanceRef);
+        if (bsdSkinInst?.Partitions != null)
+        {
+            partitionInfo = new List<BodyPartList>(bsdSkinInst.Partitions);
+        }
 
-        var skinInst = nif.GetBlock<NiSkinInstance>(shape.SkinInstanceRef);
-        if (skinInst == null) return false;
+        NiSkinInstance skinInst = nif.GetBlock<NiSkinInstance>(shape.SkinInstanceRef);
+        if (skinInst == null)
+        {
+            return false;
+        }
 
-        var skinPart = nif.GetBlock(skinInst.SkinPartition);
-        if (skinPart == null) return false;
+        NiSkinPartition skinPart = nif.GetBlock(skinInst.SkinPartition);
+        if (skinPart == null)
+        {
+            return false;
+        }
 
         skinPart.PrepareTriParts(shape.Triangles ?? new List<Triangle>());
 
         int partitionCount = skinPart.Partitions?.Count ?? 0;
-        while (partitionInfo.Count < partitionCount) partitionInfo.Add(DefaultPartitionInfo(nif));
+        while (partitionInfo.Count < partitionCount)
+        {
+            partitionInfo.Add(DefaultPartitionInfo(nif));
+        }
 
         return true;
     }
@@ -745,40 +969,74 @@ internal static class NifEdit
     internal static void SetShapePartitions(NifFile nif, INiShape? shape, List<BodyPartList> partitionInfo,
         IReadOnlyList<int> triParts, bool convertSkinInstance)
     {
-        if (shape == null) return;
+        if (shape == null)
+        {
+            return;
+        }
 
-        var skinInst = nif.GetBlock<NiSkinInstance>(shape.SkinInstanceRef);
-        if (skinInst == null) return;
+        NiSkinInstance skinInst = nif.GetBlock<NiSkinInstance>(shape.SkinInstanceRef);
+        if (skinInst == null)
+        {
+            return;
+        }
 
-        var skinPart = nif.GetBlock(skinInst.SkinPartition);
-        if (skinPart == null) return;
+        NiSkinPartition skinPart = nif.GetBlock(skinInst.SkinPartition);
+        if (skinPart == null)
+        {
+            return;
+        }
 
         int numParts = partitionInfo.Count;
         bool hasUnassignedTris = false;
         foreach (int pi in triParts)
         {
-            if (pi >= numParts) numParts = pi + 1;
-            if (pi < 0) hasUnassignedTris = true;
+            if (pi >= numParts)
+            {
+                numParts = pi + 1;
+            }
+
+            if (pi < 0)
+            {
+                hasUnassignedTris = true;
+            }
         }
-        if (hasUnassignedTris) ++numParts;
+        if (hasUnassignedTris)
+        {
+            ++numParts;
+        }
 
         var assigned = new List<int>(triParts.Count);
-        foreach (int pi in triParts) assigned.Add(pi < 0 ? numParts - 1 : pi);
+        foreach (int pi in triParts)
+        {
+            assigned.Add(pi < 0 ? numParts - 1 : pi);
+        }
 
-        var partitions = skinPart.Partitions ?? new List<SkinPartition>();
-        if (partitions.Count > numParts) partitions.RemoveRange(numParts, partitions.Count - numParts);
-        while (partitions.Count < numParts) partitions.Add(new SkinPartition());
-        var span = CollectionsMarshal.AsSpan(partitions);
-        for (int i = 0; i < span.Length; i++) span[i].HasVertexMap = true;
+        List<SkinPartition> partitions = skinPart.Partitions ?? new List<SkinPartition>();
+        if (partitions.Count > numParts)
+        {
+            partitions.RemoveRange(numParts, partitions.Count - numParts);
+        }
+
+        while (partitions.Count < numParts)
+        {
+            partitions.Add(new SkinPartition());
+        }
+
+        Span<SkinPartition> span = CollectionsMarshal.AsSpan(partitions);
+        for (int i = 0; i < span.Length; i++)
+        {
+            span[i].HasVertexMap = true;
+        }
+
         skinPart.Partitions = partitions;
         skinPart.NumPartitions = (uint)numParts;
 
-        var shapeTris = shape.Triangles ?? new List<Triangle>();
+        List<Triangle> shapeTris = shape.Triangles ?? new List<Triangle>();
         if (shapeTris.Count == assigned.Count)
         {
             for (int i = 0; i < span.Length; i++)
             {
-                ref var p = ref span[i];
+                ref SkinPartition p = ref span[i];
                 p.TrianglesCopy ??= new List<Triangle>();
                 p.TrianglesCopy.Clear();
                 p.Triangles?.Clear();
@@ -794,14 +1052,20 @@ internal static class NifEdit
             for (int t = 0; t < shapeTris.Count; t++)
             {
                 int partInd = assigned[t];
-                if (partInd >= 0 && partInd < span.Length) span[partInd].TrianglesCopy.Add(shapeTris[t]);
+                if (partInd >= 0 && partInd < span.Length)
+                {
+                    span[partInd].TrianglesCopy.Add(shapeTris[t]);
+                }
             }
 
-            for (int i = 0; i < span.Length; i++) span[i].NumTriangles = (ushort)span[i].TrianglesCopy.Count;
+            for (int i = 0; i < span.Length; i++)
+            {
+                span[i].NumTriangles = (ushort)span[i].TrianglesCopy.Count;
+            }
         }
         skinPart.GenerateTriPartsFromTrueTriangles(shapeTris);
 
-        var bsdSkinInst = nif.GetBlock<BSDismemberSkinInstance>(shape.SkinInstanceRef);
+        BSDismemberSkinInstance? bsdSkinInst = nif.GetBlock<BSDismemberSkinInstance>(shape.SkinInstanceRef);
         if (bsdSkinInst == null && convertSkinInstance && nif.GetBlockIndex(skinInst, out int skinIndex))
         {
             // C++ copies the NiSkinInstance base (*static_cast<NiSkinInstance*>(bsd) = *skinInst);
@@ -820,7 +1084,11 @@ internal static class NifEdit
         if (bsdSkinInst != null)
         {
             var infos = new List<BodyPartList>(partitionInfo);
-            while (infos.Count < numParts) infos.Add(DefaultPartitionInfo(nif));
+            while (infos.Count < numParts)
+            {
+                infos.Add(DefaultPartitionInfo(nif));
+            }
+
             bsdSkinInst.Partitions = infos;
         }
     }
@@ -830,20 +1098,42 @@ internal static class NifEdit
     /// then refreshes the partition flags.</summary>
     internal static void RemoveEmptyPartitions(NifFile nif, INiShape? shape)
     {
-        if (shape == null) return;
+        if (shape == null)
+        {
+            return;
+        }
 
-        var skinInst = nif.GetBlock<NiSkinInstance>(shape.SkinInstanceRef);
-        if (skinInst == null) return;
+        NiSkinInstance skinInst = nif.GetBlock<NiSkinInstance>(shape.SkinInstanceRef);
+        if (skinInst == null)
+        {
+            return;
+        }
 
-        var skinPart = nif.GetBlock(skinInst.SkinPartition);
-        if (skinPart?.Partitions == null) return;
+        NiSkinPartition skinPart = nif.GetBlock(skinInst.SkinPartition);
+        if (skinPart?.Partitions == null)
+        {
+            return;
+        }
 
         var empty = new List<int>();
         for (int i = 0; i < skinPart.Partitions.Count; i++)
-            if (skinPart.Partitions[i].NumTriangles == 0) empty.Add(i);
-        if (empty.Count == 0) return;
+        {
+            if (skinPart.Partitions[i].NumTriangles == 0)
+            {
+                empty.Add(i);
+            }
+        }
 
-        for (int k = empty.Count - 1; k >= 0; k--) skinPart.Partitions.RemoveAt(empty[k]);
+        if (empty.Count == 0)
+        {
+            return;
+        }
+
+        for (int k = empty.Count - 1; k >= 0; k--)
+        {
+            skinPart.Partitions.RemoveAt(empty[k]);
+        }
+
         skinPart.NumPartitions = (uint)skinPart.Partitions.Count;
 
         // C++ collapses its triParts in place; the equivalent here is to rebuild the internal
@@ -854,7 +1144,13 @@ internal static class NifEdit
         if (skinInst is BSDismemberSkinInstance bsdSkinInst && bsdSkinInst.Partitions != null)
         {
             for (int k = empty.Count - 1; k >= 0; k--)
-                if (empty[k] < bsdSkinInst.Partitions.Count) bsdSkinInst.Partitions.RemoveAt(empty[k]);
+            {
+                if (empty[k] < bsdSkinInst.Partitions.Count)
+                {
+                    bsdSkinInst.Partitions.RemoveAt(empty[k]);
+                }
+            }
+
             nif.UpdatePartitionFlags(shape);
         }
     }
@@ -873,23 +1169,38 @@ internal static class NifEdit
     internal static void SetShapeVertWeights(INiShape? shape, ushort vertIndex,
         IReadOnlyList<byte> boneIds, IReadOnlyList<float> weights)
     {
-        if (shape is not BSTriShape bsTriShape) return;
+        if (shape is not BSTriShape bsTriShape)
+        {
+            return;
+        }
 
         float sum = 0f;
-        foreach (float w in weights) sum += w;
+        foreach (float w in weights)
+        {
+            sum += w;
+        }
+
         int num = Math.Min(weights.Count, 4);
 
         if (bsTriShape.VertexDataSSE is { } sse)
         {
-            if (vertIndex >= sse.Count) return;
-            ref var v = ref CollectionsMarshal.AsSpan(sse)[vertIndex];
+            if (vertIndex >= sse.Count)
+            {
+                return;
+            }
+
+            ref BSVertexDataSSE v = ref CollectionsMarshal.AsSpan(sse)[vertIndex];
             for (int i = 0; i < 4; i++) { v.BoneWeights[i] = Half.Zero; v.BoneIndices[i] = 0; }
             for (int i = 0; i < num; i++) { v.BoneIndices[i] = boneIds[i]; v.BoneWeights[i] = (Half)(weights[i] / sum); }
         }
         else if (bsTriShape.VertexData is { } data)
         {
-            if (vertIndex >= data.Count) return;
-            ref var v = ref CollectionsMarshal.AsSpan(data)[vertIndex];
+            if (vertIndex >= data.Count)
+            {
+                return;
+            }
+
+            ref BSVertexData v = ref CollectionsMarshal.AsSpan(data)[vertIndex];
             for (int i = 0; i < 4; i++) { v.BoneWeights[i] = Half.Zero; v.BoneIndices[i] = 0; }
             for (int i = 0; i < num; i++) { v.BoneIndices[i] = boneIds[i]; v.BoneWeights[i] = (Half)(weights[i] / sum); }
         }
@@ -900,21 +1211,34 @@ internal static class NifEdit
     /// longer matches (both cleared first, as in C++).</summary>
     internal static void SetShapeBoneIDList(NifFile nif, INiShape? shape, IReadOnlyList<int> boneIds)
     {
-        if (shape == null) return;
+        if (shape == null)
+        {
+            return;
+        }
 
         BSSkin_BoneData? boneData = null;
         if (shape is BSTriShape)
         {
-            var bsSkin = nif.GetBlock<BSSkin_Instance>(shape.SkinInstanceRef);
-            if (bsSkin != null) boneData = nif.GetBlock(bsSkin.Data);
+            BSSkin_Instance bsSkin = nif.GetBlock<BSSkin_Instance>(shape.SkinInstanceRef);
+            if (bsSkin != null)
+            {
+                boneData = nif.GetBlock(bsSkin.Data);
+            }
         }
 
-        var boneCont = nif.GetBlock<INiSkin>(shape.SkinInstanceRef);
-        if (boneCont == null) return;
+        INiSkin boneCont = nif.GetBlock<INiSkin>(shape.SkinInstanceRef);
+        if (boneCont == null)
+        {
+            return;
+        }
 
         boneCont.Bones ??= new NiBlockPtrArray<NiNode>();
         boneCont.Bones.Clear();
-        foreach (int id in boneIds) boneCont.Bones.AddBlockRef(id);
+        foreach (int id in boneIds)
+        {
+            boneCont.Bones.AddBlockRef(id);
+        }
+
         boneCont.NumBones = (uint)boneCont.Bones.Count;
 
         if (boneData != null && (boneData.BoneList?.Count ?? 0) != boneIds.Count)
@@ -925,7 +1249,7 @@ internal static class NifEdit
 
         if (boneCont is NiSkinInstance skinInst)
         {
-            var skinData = nif.GetBlock(skinInst.Data);
+            NiSkinData skinData = nif.GetBlock(skinInst.Data);
             if (skinData != null && (skinData.BoneList?.Count ?? 0) != boneIds.Count)
             {
                 skinData.BoneList = Enumerable.Range(0, boneIds.Count).Select(_ => new BoneData()).ToList();

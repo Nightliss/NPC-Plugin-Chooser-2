@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using NPC2.Core.Models;
 
 namespace NPC2.Core.Services.CharacterViewerHost;
@@ -43,12 +41,22 @@ public static class BsaAssetMode
             string triggerPath = Path.Combine(AppContext.BaseDirectory, TriggerFileName);
             if (File.Exists(triggerPath))
             {
-                foreach (var rawLine in File.ReadAllLines(triggerPath))
+                foreach (string rawLine in File.ReadAllLines(triggerPath))
                 {
-                    var parts = rawLine.Split('=', 2, StringSplitOptions.TrimEntries);
-                    if (parts.Length != 2) continue;
-                    if (parts[0].Equals("mode", StringComparison.OrdinalIgnoreCase)) mode = parts[1];
-                    else if (parts[0].Equals("budgetMB", StringComparison.OrdinalIgnoreCase)) budget = parts[1];
+                    string[] parts = rawLine.Split('=', 2, StringSplitOptions.TrimEntries);
+                    if (parts.Length != 2)
+                    {
+                        continue;
+                    }
+
+                    if (parts[0].Equals("mode", StringComparison.OrdinalIgnoreCase))
+                    {
+                        mode = parts[1];
+                    }
+                    else if (parts[0].Equals("budgetMB", StringComparison.OrdinalIgnoreCase))
+                    {
+                        budget = parts[1];
+                    }
                 }
                 source = TriggerFileName;
             }

@@ -1,11 +1,11 @@
-﻿using System.IO;
+using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -68,7 +68,10 @@ public class WigRouteTwoModeTests
             $"[{run.Label}] the donor's records all live outside the load order, so every one the " +
             "patcher references must have been merged in");
 
-        if (!run.SkyPatcherMode) return;
+        if (!run.SkyPatcherMode)
+        {
+            return;
+        }
 
         // Nothing in SkyPatcher mode overrides the NPC the user actually has, so a surrogate that
         // no directive names is a record the game never reads. Tying copyVisualStyle to the very
@@ -76,12 +79,12 @@ public class WigRouteTwoModeTests
         // statements about the actor rather than about an orphan.
         File.Exists(run.IniPath).Should().BeTrue(
             $"[{run.Label}] SkyPatcher mode delivers through the ini — expected one at {run.IniPath}");
-        var directives = run.DirectivesFor(target);
+        IReadOnlyDictionary<string, string>? directives = run.DirectivesFor(target);
         directives.Should().NotBeNull(
             $"[{run.Label}] the ini must carry a filterByNPCs line for the patched NPC ({target})");
         directives!.Should().ContainKey("copyVisualStyle",
             $"[{run.Label}] without it the surrogate's appearance never transfers to the NPC");
-        SkyPatcherIniComparer.TryDirectiveFormKey(directives["copyVisualStyle"], out var surrogate)
+        SkyPatcherIniComparer.TryDirectiveFormKey(directives["copyVisualStyle"], out FormKey surrogate)
             .Should().BeTrue($"[{run.Label}] copyVisualStyle must name a FormKey");
         surrogate.Should().Be(PatchedNpc(run).FormKey,
             $"[{run.Label}] the directive must point at the surrogate this route asserts against");
@@ -126,12 +129,12 @@ public class WigRouteTwoModeTests
 
         if (run.SkyPatcherMode)
         {
-            var directives = run.DirectivesFor(target);
+            IReadOnlyDictionary<string, string>? directives = run.DirectivesFor(target);
             directives.Should().NotBeNull($"[{run.Label}] the ini must carry a line for {target}");
             directives!.Should().ContainKey("outfitDefault",
                 $"[{run.Label}] in SkyPatcher mode the outfit reaches the actor only through this " +
                 "directive — the surrogate's own DefaultOutfit field is never read");
-            SkyPatcherIniComparer.TryDirectiveFormKey(directives["outfitDefault"], out var delivered)
+            SkyPatcherIniComparer.TryDirectiveFormKey(directives["outfitDefault"], out FormKey delivered)
                 .Should().BeTrue($"[{run.Label}] outfitDefault must name a FormKey");
             delivered.Should().Be(npc.DefaultOutfit.FormKey,
                 $"[{run.Label}] the delivered outfit must be the one the run built for this NPC");
@@ -156,17 +159,17 @@ public class WigRouteTwoModeTests
     public async Task Route1_ForwardToSkin_OutfitCarriedWig(bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r1");
-        var npc = fx.AddBaseNpc("NPC2Route_R1");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R1");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
         modNpc.HeadParts.Clear();
@@ -175,23 +178,26 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
         // Visible effect: the wig's ArmorAddon really did move onto the skin duplicate, and it points
         // at the MERGED copy rather than at the resource plugin.
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey,
             "the NPC must wear the +Wig duplicate, not the donor's original skin");
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().BeEquivalentTo(
             new[] { "NPC2Route_BodyAA", "NPC2Route_WigAA" },
             "the skin duplicate keeps the donor's own armature and gains the wig's");
@@ -222,17 +228,17 @@ public class WigRouteTwoModeTests
     public async Task Route1c_ForwardToSkin_SkyPatcherCreateMode()
     {
         using var fx = new WigRouteFixture("r1c");
-        var npc = fx.AddBaseNpc("NPC2Route_R1c");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R1c");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
         modNpc.HeadParts.Clear();
@@ -241,22 +247,25 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode: true, "skypatcher-create",
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "skypatcher-create",
             patchingMode: PatchingMode.Create);
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, "skypatcher-create");
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, "skypatcher-create");
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey,
             "the surrogate must wear the +Wig duplicate, not the donor's original skin");
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().BeEquivalentTo(
             new[] { "NPC2Route_BodyAA", "NPC2Route_WigAA" },
             "with no CopyAppearanceData in this branch, the walker on the duplicate is the only " +
@@ -294,15 +303,15 @@ public class WigRouteTwoModeTests
         bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r2");
-        var npc = fx.AddBaseNpc("NPC2Route_R2");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R2");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.HeadParts.Clear();
         modNpc.HeadParts.Add(donorHair.FormKey);
@@ -310,20 +319,23 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmatures.Add(wigArma.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey, "the donor skin is merged in");
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().BeEquivalentTo(
             new[] { "NPC2Route_BodyAA", "NPC2Route_WigAA" },
             "the skin-carried wig is already where ForwardToSkin wants it — it must survive untouched");
@@ -352,15 +364,15 @@ public class WigRouteTwoModeTests
     public async Task Route2b_ForwardToSkin_SkinCarriedNonHairSlotWig_KeepsTheHair(bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r2b");
-        var npc = fx.AddBaseNpc("NPC2Route_R2b");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R2b");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var circletArma = fx.AddResArmorAddon("NPC2Route_CircletAA", BipedObjectFlag.Circlet);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, circletArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon circletArma = fx.AddResArmorAddon("NPC2Route_CircletAA", BipedObjectFlag.Circlet);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, circletArma);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.HeadParts.Clear();
         modNpc.HeadParts.Add(donorHair.FormKey);
@@ -368,18 +380,21 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmatures.Add(circletArma.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         var hairEids = outNpc.HeadParts.Select(l =>
             run.Output.HeadParts.FirstOrDefault(h => h.FormKey == l.FormKey)?.EditorID
             ?? $"(not in output: {l.FormKey})").ToList();
@@ -409,16 +424,16 @@ public class WigRouteTwoModeTests
     public async Task Route2c_ForwardToSkin_ModelessBaldHair_IsLeftAlone(bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r2c");
-        var npc = fx.AddBaseNpc("NPC2Route_R2c");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R2c");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
 
-        var baldHair = MutagenFixtures.NewHeadPart(
+        HeadPart baldHair = MutagenFixtures.NewHeadPart(
             fx.ResMod, "NPC2Route_BaldHair", HeadPart.TypeEnum.Hair, modeless: true);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.HeadParts.Clear();
         modNpc.HeadParts.Add(baldHair.FormKey);
@@ -426,18 +441,21 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmatures.Add(wigArma.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         var hairEids = outNpc.HeadParts.Select(l =>
             run.Output.HeadParts.FirstOrDefault(h => h.FormKey == l.FormKey)?.EditorID
             ?? ResHeadPartEditorId(fx, l.FormKey)).ToList();
@@ -463,17 +481,17 @@ public class WigRouteTwoModeTests
         bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r2d");
-        var npc = fx.AddBaseNpc("NPC2Route_R2d");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R2d");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
 
-        var realHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
-        var baldHair = MutagenFixtures.NewHeadPart(
+        HeadPart realHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart baldHair = MutagenFixtures.NewHeadPart(
             fx.ResMod, "NPC2Route_BaldHair", HeadPart.TypeEnum.Hair, modeless: true);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.HeadParts.Clear();
         modNpc.HeadParts.Add(realHair.FormKey);
@@ -482,18 +500,21 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmatures.Add(wigArma.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         var hairEids = outNpc.HeadParts.Select(l =>
             run.Output.HeadParts.FirstOrDefault(h => h.FormKey == l.FormKey)?.EditorID
             ?? ResHeadPartEditorId(fx, l.FormKey)).ToList();
@@ -543,39 +564,42 @@ public class WigRouteTwoModeTests
         using var fx = new WigRouteFixture("r3");
         // The NPC's base outfit is vanilla and the donor's is a different, mod-owned one, so the
         // effective outfit does NOT already contain the wig — otherwise the forwarder short-circuits.
-        var npc = fx.AddBaseNpc("NPC2Route_R3");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R3");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
 
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToOutfit;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
-        var outfit = AssignedOutfit(run, outNpc, npc.FormKey);
+        INpcGetter outNpc = PatchedNpc(run);
+        IOutfitGetter outfit = AssignedOutfit(run, outNpc, npc.FormKey);
         OutfitItemEditorIds(run, outfit).Should().Contain("NPC2Route_Wig",
             "the forwarded wig must be an item of the outfit the NPC wears, merged into the output");
 
         // ...and the merged wig ARMO must itself carry the merged armature, not the resource one.
-        var outWig = OutputArmor(run, "NPC2Route_Wig");
+        IArmorGetter outWig = OutputArmor(run, "NPC2Route_Wig");
         ArmatureEditorIds(run, outWig).Should().BeEquivalentTo(new[] { "NPC2Route_WigAA" });
     }
 
@@ -600,28 +624,28 @@ public class WigRouteTwoModeTests
     {
         const string wigNifRecordPath = @"actors\NPC2Route\wig_1.nif";
         using var fx = new WigRouteFixture("r3b");
-        var inventorySource = fx.AddBaseNpc("NPC2Route_R3bTemplate");
-        var npc = fx.AddBaseNpc("NPC2Route_R3b");
+        Npc inventorySource = fx.AddBaseNpc("NPC2Route_R3bTemplate");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R3b");
         // The vanilla generic-actor shape: appearance of its own, inventory from a template.
         npc.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Inventory;
         npc.Template.SetTo(inventorySource.FormKey);
 
         // The full High Poly NPC Overhaul shape: wig carried on the SKIN, paired with a modeless
         // bald placeholder in the Hair slot.
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
         wigArma.WorldModel = new GenderedItem<Model?>(
             new Model { File = wigNifRecordPath }, new Model { File = wigNifRecordPath });
         // Named for the NPC's own race: the WNAM conversion declines an armature that is not
         // applicable, and the fixture's default (DefaultRace) only matches through the RACE
         // record's RNAM, which this test has no reason to depend on.
         wigArma.Race.SetTo(WigRouteFixture.NordRace);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, wigArma);
 
-        var baldHair = MutagenFixtures.NewHeadPart(
+        HeadPart baldHair = MutagenFixtures.NewHeadPart(
             fx.ResMod, "NPC2Route_BaldHair", HeadPart.TypeEnum.Hair, modeless: true);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.HeadParts.Clear();
         modNpc.HeadParts.Add(baldHair.FormKey);
@@ -631,24 +655,27 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToOutfit;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmatures.Add(wigArma.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode), configure: h =>
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode), configure: h =>
         {
-            var converter = h.HeadPartWigConverter;
+            HeadPartWigConverter converter = h.HeadPartWigConverter;
             converter.RenderShapeNamesProvider = _ => new[] { "wigMain", "wigExtra" };
             converter.PartitionProbe = (_, _) => true;
             converter.PhysicsXmlProvider = _ => Array.Empty<string>();
         });
-        if (run == null) return;
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         var npcHeadPartEids = outNpc.HeadParts.Select(l =>
             run.Output.HeadParts.FirstOrDefault(h => h.FormKey == l.FormKey)?.EditorID
             ?? ResHeadPartEditorId(fx, l.FormKey)).ToList();
@@ -706,21 +733,21 @@ public class WigRouteTwoModeTests
     {
         const string wigNifRecordPath = @"actors\NPC2Route\wig_1.nif";
         using var fx = new WigRouteFixture("r4");
-        var npc = fx.AddBaseNpc("NPC2Route_R4");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R4");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var skinWigArma = fx.AddResArmorAddon("NPC2Route_SkinWigAA");
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, skinWigArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon skinWigArma = fx.AddResArmorAddon("NPC2Route_SkinWigAA");
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, skinWigArma);
 
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
         wigArma.WorldModel = new GenderedItem<Model?>(
             new Model { File = wigNifRecordPath }, new Model { File = wigNifRecordPath });
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
         modNpc.HeadParts.Clear();
@@ -731,25 +758,28 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ConvertToHeadParts;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         modSetting.DetectedWigArmatures.Add(skinWigArma.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode), configure: h =>
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode), configure: h =>
         {
-            var converter = h.HeadPartWigConverter;
+            HeadPartWigConverter converter = h.HeadPartWigConverter;
             converter.RenderShapeNamesProvider = _ => new[] { "wigMain", "wigExtra" };
             converter.PartitionProbe = (_, _) => true;
             converter.PhysicsXmlProvider = _ => Array.Empty<string>();
         });
-        if (run == null) return;
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         var mintedParts = run.Output.HeadParts
             .Where(h => h.EditorID != null && h.EditorID.StartsWith("NPC2Wig_", StringComparison.Ordinal))
             .ToList();
@@ -766,7 +796,7 @@ public class WigRouteTwoModeTests
         // The other half of the route: the skin-carried wig ARMA is stripped from the WornArmor
         // duplicate so it cannot double-render against the baked head parts.
         outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey);
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().BeEquivalentTo(new[] { "NPC2Route_BodyAA" },
             "the converter's superseded skin wig armature is stripped from the duplicate");
 
@@ -799,20 +829,20 @@ public class WigRouteTwoModeTests
     public async Task Route5_AntlerRemove_AllThreeSources(bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r5");
-        var npc = fx.AddBaseNpc("NPC2Route_R5");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R5");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var antlerArma = fx.AddResArmorAddon("NPC2Route_AntlerAA", BipedObjectFlag.Circlet);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, antlerArma);   // source 2
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        ArmorAddon antlerArma = fx.AddResArmorAddon("NPC2Route_AntlerAA", BipedObjectFlag.Circlet);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma, antlerArma);   // source 2
 
-        var antlerArmo = fx.AddResArmor("NPC2Route_AntlerArmor", antlerArma);
-        var dress = fx.AddResArmor("NPC2Route_Dress", bodyArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", antlerArmo, dress); // source 1
+        Armor antlerArmo = fx.AddResArmor("NPC2Route_AntlerArmor", antlerArma);
+        Armor dress = fx.AddResArmor("NPC2Route_Dress", bodyArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", antlerArmo, dress); // source 1
 
-        var antlerHdpt = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_AntlerHP", HeadPart.TypeEnum.Misc);                        // source 3
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart antlerHdpt = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_AntlerHP", HeadPart.TypeEnum.Misc);                        // source 3
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
         modNpc.HeadParts.Clear();
@@ -822,30 +852,33 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.Remove;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.IncludeOutfits = true;
         modSetting.DetectedAntlerArmors.Add(antlerArmo.FormKey);
         modSetting.DetectedAntlerArmatures.Add(antlerArma.FormKey);
         modSetting.DetectedAntlerHeadParts.Add(antlerHdpt.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
 
         // Source 2 — stripped from the WornArmor duplicate.
         outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey);
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().BeEquivalentTo(new[] { "NPC2Route_BodyAA" },
             "the baked-in antler armature is removed from the skin");
 
         // Source 1 — stripped from the forwarded outfit, without losing the rest of it.
-        var outfit = AssignedOutfit(run, outNpc, npc.FormKey);
+        IOutfitGetter outfit = AssignedOutfit(run, outNpc, npc.FormKey);
         var itemEids = OutfitItemEditorIds(run, outfit).ToList();
         itemEids.Should().NotContain("NPC2Route_AntlerArmor", "the outfit antler is removed");
         itemEids.Should().Contain("NPC2Route_Dress", "the rest of the outfit is preserved");
@@ -890,18 +923,18 @@ public class WigRouteTwoModeTests
     public async Task Route6_IncludeOutfitOn_StripsTheWigFromTheForwardedOutfit(bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r6");
-        var npc = fx.AddBaseNpc("NPC2Route_R6");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R6");
 
-        var bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var dress = fx.AddResArmor("NPC2Route_Dress", bodyArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo, dress);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("NPC2Route_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("NPC2Route_Skin", bodyArma);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Armor dress = fx.AddResArmor("NPC2Route_Dress", bodyArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo, dress);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
         modNpc.HeadParts.Clear();
@@ -910,26 +943,29 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.IncludeOutfits = true;
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
 
         // The wig went to the skin...
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().Contain("NPC2Route_WigAA");
 
         // ...and came out of the forwarded outfit, which is otherwise intact.
-        var outfit = AssignedOutfit(run, outNpc, npc.FormKey);
+        IOutfitGetter outfit = AssignedOutfit(run, outNpc, npc.FormKey);
         var itemEids = OutfitItemEditorIds(run, outfit).ToList();
         itemEids.Should().NotContain("NPC2Route_Wig",
             "the wig moved to the skin, so wearing it as well would double-render it");
@@ -952,37 +988,40 @@ public class WigRouteTwoModeTests
     public async Task Route7_NoWnam_FallsBackToForwardToOutfit(bool skyPatcherMode)
     {
         using var fx = new WigRouteFixture("r7");
-        var npc = fx.AddBaseNpc("NPC2Route_R7");
+        Npc npc = fx.AddBaseNpc("NPC2Route_R7");
 
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit donorOutfit = fx.AddResOutfit("NPC2Route_DonorOutfit", wigArmo);
 
         // Deliberately NO WornArmor anywhere in the chain.
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.DefaultOutfit.SetTo(donorOutfit);
 
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode));
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, npc.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, npc.FormKey);
 
         run.Log.Should().Contain("falls back to ForwardToOutfit",
             "the fixture must actually take the no-WNAM fallback, not some other branch");
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         outNpc.WornArmor.IsNull.Should().BeTrue("there was no skin to forward into");
 
-        var outfit = AssignedOutfit(run, outNpc, npc.FormKey);
+        IOutfitGetter outfit = AssignedOutfit(run, outNpc, npc.FormKey);
         OutfitItemEditorIds(run, outfit).Should().Contain("NPC2Route_Wig",
             "the fallback must still get the wig onto the NPC, via the outfit");
     }
@@ -1017,25 +1056,25 @@ public class WigRouteTwoModeTests
         using var fx = new WigRouteFixture("r8");
 
         // Terminus: female, its own hair, and the wig-bearing outfit. Donor: male, different hair.
-        var terminus = fx.AddBaseNpc("NPC2Route_R8_Terminus");
-        var donor = fx.AddTemplatedNpc("NPC2Route_R8", terminus, NpcConfiguration.TemplateFlag.Traits);
+        Npc terminus = fx.AddBaseNpc("NPC2Route_R8_Terminus");
+        Npc donor = fx.AddTemplatedNpc("NPC2Route_R8", terminus, NpcConfiguration.TemplateFlag.Traits);
 
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
         wigArma.WorldModel = new GenderedItem<Model?>(
             new Model { File = wigNifRecordPath }, new Model { File = wigNifRecordPath });
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var wigOutfit = fx.AddResOutfit("NPC2Route_WigOutfit", wigArmo);
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit wigOutfit = fx.AddResOutfit("NPC2Route_WigOutfit", wigArmo);
 
-        var terminusHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_TerminusHair", HeadPart.TypeEnum.Hair);
+        HeadPart terminusHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_TerminusHair", HeadPart.TypeEnum.Hair);
 
-        var donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
+        HeadPart donorHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_DonorHair", HeadPart.TypeEnum.Hair);
 
-        var modTerminus = fx.AppearanceMod.Npcs.GetOrAddAsOverride(terminus);
+        Npc modTerminus = fx.AppearanceMod.Npcs.GetOrAddAsOverride(terminus);
         modTerminus.Configuration.Flags |= NpcConfiguration.Flag.Female;
         modTerminus.HeadParts.Clear();
         modTerminus.HeadParts.Add(terminusHair.FormKey);
 
-        var modDonor = fx.AppearanceMod.Npcs.GetOrAddAsOverride(donor);
+        Npc modDonor = fx.AppearanceMod.Npcs.GetOrAddAsOverride(donor);
         modDonor.Configuration.Flags &= ~NpcConfiguration.Flag.Female;
         modDonor.DefaultOutfit.SetTo(wigOutfit); // outfit is Inventory-governed — stays the donor's
         modDonor.HeadParts.Clear();
@@ -1048,25 +1087,28 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(donor.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode),
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode),
             TemplateHandlingMode.GiveEachNpcOwnCopy);
         settings.DefaultWigHandlingMode = WigHandlingMode.ConvertToHeadParts;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, donor.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode), configure: h =>
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode), configure: h =>
         {
-            var converter = h.HeadPartWigConverter;
+            HeadPartWigConverter converter = h.HeadPartWigConverter;
             converter.RenderShapeNamesProvider = _ => new[] { "wigMain", "wigExtra" };
             converter.PartitionProbe = (_, _) => true;
             converter.PhysicsXmlProvider = _ => Array.Empty<string>();
         });
-        if (run == null) return;
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, donor.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         var npcHeadPartEids = outNpc.HeadParts.Select(l =>
             run.Output.HeadParts.FirstOrDefault(h => h.FormKey == l.FormKey)?.EditorID
             ?? $"(not in output: {l.FormKey})").ToList();
@@ -1105,27 +1147,27 @@ public class WigRouteTwoModeTests
     {
         using var fx = new WigRouteFixture("r9");
 
-        var terminus = fx.AddBaseNpc("NPC2Route_R9_Terminus");
-        var donor = fx.AddTemplatedNpc("NPC2Route_R9", terminus, NpcConfiguration.TemplateFlag.Traits);
+        Npc terminus = fx.AddBaseNpc("NPC2Route_R9_Terminus");
+        Npc donor = fx.AddTemplatedNpc("NPC2Route_R9", terminus, NpcConfiguration.TemplateFlag.Traits);
 
         // Two distinct skins, so which one the duplicate was built from is visible in the output.
-        var terminusBodyArma = fx.AddResArmorAddon("NPC2Route_TerminusBodyAA", BipedObjectFlag.Body);
-        var terminusSkin = fx.AddResArmor("NPC2Route_TerminusSkin", terminusBodyArma);
-        var donorBodyArma = fx.AddResArmorAddon("NPC2Route_DonorBodyAA", BipedObjectFlag.Body);
-        var donorSkin = fx.AddResArmor("NPC2Route_DonorSkin", donorBodyArma);
+        ArmorAddon terminusBodyArma = fx.AddResArmorAddon("NPC2Route_TerminusBodyAA", BipedObjectFlag.Body);
+        Armor terminusSkin = fx.AddResArmor("NPC2Route_TerminusSkin", terminusBodyArma);
+        ArmorAddon donorBodyArma = fx.AddResArmorAddon("NPC2Route_DonorBodyAA", BipedObjectFlag.Body);
+        Armor donorSkin = fx.AddResArmor("NPC2Route_DonorSkin", donorBodyArma);
 
-        var wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
-        var wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
-        var wigOutfit = fx.AddResOutfit("NPC2Route_WigOutfit", wigArmo);
+        ArmorAddon wigArma = fx.AddResArmorAddon("NPC2Route_WigAA");
+        Armor wigArmo = fx.AddResArmor("NPC2Route_Wig", wigArma);
+        Outfit wigOutfit = fx.AddResOutfit("NPC2Route_WigOutfit", wigArmo);
 
-        var terminusHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_TerminusHair", HeadPart.TypeEnum.Hair);
+        HeadPart terminusHair = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Route_TerminusHair", HeadPart.TypeEnum.Hair);
 
-        var modTerminus = fx.AppearanceMod.Npcs.GetOrAddAsOverride(terminus);
+        Npc modTerminus = fx.AppearanceMod.Npcs.GetOrAddAsOverride(terminus);
         modTerminus.WornArmor.SetTo(terminusSkin);
         modTerminus.HeadParts.Clear();
         modTerminus.HeadParts.Add(terminusHair.FormKey);
 
-        var modDonor = fx.AppearanceMod.Npcs.GetOrAddAsOverride(donor);
+        Npc modDonor = fx.AppearanceMod.Npcs.GetOrAddAsOverride(donor);
         modDonor.WornArmor.SetTo(donorSkin);
         modDonor.DefaultOutfit.SetTo(wigOutfit);
 
@@ -1133,22 +1175,25 @@ public class WigRouteTwoModeTests
         fx.WriteFaceGen(donor.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode),
+        Settings settings = fx.NewSettings(skyPatcherMode, Label(skyPatcherMode),
             TemplateHandlingMode.GiveEachNpcOwnCopy);
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(wigArmo.FormKey);
         Select(fx, settings, modSetting, donor.FormKey);
 
-        using var run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, Label(skyPatcherMode));
+        if (run == null)
+        {
+            return;
+        }
 
         AssertCleanWrite(run, donor.FormKey);
 
-        var outNpc = PatchedNpc(run);
+        INpcGetter outNpc = PatchedNpc(run);
         outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey,
             "the NPC must wear the +Wig duplicate");
-        var outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
+        IArmorGetter outSkin = run.Output.Armors.Single(a => a.FormKey == outNpc.WornArmor.FormKey);
         ArmatureEditorIds(run, outSkin).Should().BeEquivalentTo(
             new[] { "NPC2Route_TerminusBodyAA", "NPC2Route_WigAA" },
             "WornArmor is Traits-governed, so the duplicate must be built from the TERMINUS's skin — " +

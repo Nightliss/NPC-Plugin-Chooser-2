@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -82,7 +79,7 @@ public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDisposabl
     public RandomizeResultsWindowViewModel(string summaryText, IReadOnlyList<string> notes,
         IReadOnlyList<RandomizeIssueRow> rows)
     {
-        var source = rows ?? Array.Empty<RandomizeIssueRow>();
+        IReadOnlyList<RandomizeIssueRow> source = rows ?? Array.Empty<RandomizeIssueRow>();
         MaxCandidateFailures = source.Count == 0 ? 0 : source.Max(r => r.CandidateFailures.Count);
 
         // Pad every row's failure list to the widest, so the positional "CandidateFailures[i]"
@@ -127,9 +124,17 @@ public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDisposabl
     {
         FilteredRows.Clear();
         IEnumerable<RandomizeIssueRow> query = _rows;
-        if (!ShowTemplatedNpcs) query = query.Where(r => !r.IsTemplated);
-        if (!ShowUnloadedNpcs) query = query.Where(r => !r.IsUnloaded);
-        var s = FilterText?.Trim();
+        if (!ShowTemplatedNpcs)
+        {
+            query = query.Where(r => !r.IsTemplated);
+        }
+
+        if (!ShowUnloadedNpcs)
+        {
+            query = query.Where(r => !r.IsUnloaded);
+        }
+
+        string? s = FilterText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
             query = query.Where(r =>
@@ -139,7 +144,10 @@ public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDisposabl
                 r.Detail.Contains(s, StringComparison.OrdinalIgnoreCase) ||
                 r.CandidateFailures.Any(f => f.Contains(s, StringComparison.OrdinalIgnoreCase)));
         }
-        foreach (var r in query) FilteredRows.Add(r);
+        foreach (RandomizeIssueRow r in query)
+        {
+            FilteredRows.Add(r);
+        }
     }
 
     /// <summary>One flat tab-separated row per NPC, headers included: pastes straight into Excel
@@ -147,12 +155,12 @@ public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDisposabl
     /// list, not the filtered view.</summary>
     private void CopySheet()
     {
-        var headers = SheetHeaders
+        IEnumerable<string> headers = SheetHeaders
             .Concat(Enumerable.Range(1, MaxCandidateFailures).Select(i => $"Candidate {i}"));
 
         var sb = new StringBuilder();
         sb.AppendLine(string.Join("\t", headers));
-        foreach (var r in _rows)
+        foreach (RandomizeIssueRow r in _rows)
         {
             sb.AppendLine(string.Join("\t",
                 new[] { r.Issue, r.Npc, r.FormKey, r.Detail }

@@ -23,17 +23,17 @@ public class AppearanceTerminusTests
     /// dangling link is modelled.</summary>
     private static Func<FormKey, INpcGetter?> Resolver(params INpcGetter[] known)
     {
-        var map = known.ToDictionary(n => n.FormKey, n => n);
-        return fk => map.TryGetValue(fk, out var n) ? n : null;
+        Dictionary<FormKey, INpcGetter> map = known.ToDictionary(n => n.FormKey, n => n);
+        return fk => map.TryGetValue(fk, out INpcGetter? n) ? n : null;
     }
 
     [Fact]
     public void UntemplatedDonor_IsNotTemplated_AndTerminusIsItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Plain");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Plain");
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(npc, Resolver(npc), out var terminus);
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(npc, Resolver(npc), out FormKey terminus);
 
         status.Should().Be(FaceGenChainStatus.NotTemplated);
         terminus.Should().Be(npc.FormKey);
@@ -42,11 +42,11 @@ public class AppearanceTerminusTests
     [Fact]
     public void OneHopToAnUntemplatedRecord_Resolves()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var target = MutagenFixtures.NewNpc(mod, "TreasCorpseCWImperialMale");
-        var donor = MutagenFixtures.NewNpc(mod, "Herebane", traitsTemplate: true, template: target);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc target = MutagenFixtures.NewNpc(mod, "TreasCorpseCWImperialMale");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Herebane", traitsTemplate: true, template: target);
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(donor, Resolver(donor, target), out var terminus);
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(donor, Resolver(donor, target), out FormKey terminus);
 
         status.Should().Be(FaceGenChainStatus.Resolved);
         terminus.Should().Be(target.FormKey);
@@ -55,13 +55,13 @@ public class AppearanceTerminusTests
     [Fact]
     public void MultiHopChain_ResolvesToTheLastRecord()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var last = MutagenFixtures.NewNpc(mod, "Last");
-        var middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: last);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: middle);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc last = MutagenFixtures.NewNpc(mod, "Last");
+        Npc middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: last);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: middle);
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(
-            donor, Resolver(donor, middle, last), out var terminus);
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(
+            donor, Resolver(donor, middle, last), out FormKey terminus);
 
         status.Should().Be(FaceGenChainStatus.Resolved);
         terminus.Should().Be(last.FormKey);
@@ -74,13 +74,13 @@ public class AppearanceTerminusTests
         // version of the donor does NOT inherit; the selected record does. Re-resolving the donor's
         // FormKey would start the walk at the non-inheriting winner, terminate immediately, and
         // report the chain unfollowable — even though it is one clean hop.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var target = MutagenFixtures.NewNpc(mod, "Target");
-        var donorAsSelected = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: target);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc target = MutagenFixtures.NewNpc(mod, "Target");
+        Npc donorAsSelected = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: target);
 
         // Stands in for the load order's winning override of the donor: same NPC, but it does not
         // inherit. Resolving the donor's FormKey yields THIS, not the record the user selected.
-        var winningVersion = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Winner.esp"), "DonorAsWinner");
+        Npc winningVersion = MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Winner.esp"), "DonorAsWinner");
 
         var map = new Dictionary<FormKey, INpcGetter>
         {
@@ -88,8 +88,8 @@ public class AppearanceTerminusTests
             [target.FormKey] = target,
         };
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(
-            donorAsSelected, fk => map.TryGetValue(fk, out var n) ? n : null, out var terminus);
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(
+            donorAsSelected, fk => map.TryGetValue(fk, out INpcGetter? n) ? n : null, out FormKey terminus);
 
         status.Should().Be(FaceGenChainStatus.Resolved);
         terminus.Should().Be(target.FormKey);
@@ -98,12 +98,12 @@ public class AppearanceTerminusTests
     [Fact]
     public void DanglingLink_IsUnfollowable()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var missing = MutagenFixtures.NewNpc(mod, "Missing");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: missing);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc missing = MutagenFixtures.NewNpc(mod, "Missing");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: missing);
 
         // 'missing' is deliberately absent from the resolver.
-        var status = Auxilliary.TryResolveAppearanceTerminus(donor, Resolver(donor), out var terminus);
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(donor, Resolver(donor), out FormKey terminus);
 
         status.Should().Be(FaceGenChainStatus.Unfollowable);
         terminus.Should().Be(donor.FormKey);
@@ -112,12 +112,12 @@ public class AppearanceTerminusTests
     [Fact]
     public void LeveledLinkIsRecognised_AndIsNotAFailure()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var listStandIn = MutagenFixtures.NewNpc(mod, "PretendLeveledList");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: listStandIn);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc listStandIn = MutagenFixtures.NewNpc(mod, "PretendLeveledList");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: listStandIn);
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(
-            donor, Resolver(donor), out var terminus,
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(
+            donor, Resolver(donor), out FormKey terminus,
             isLeveledNpc: fk => fk.Equals(listStandIn.FormKey));
 
         status.Should().Be(FaceGenChainStatus.LeveledTerminus);
@@ -127,13 +127,13 @@ public class AppearanceTerminusTests
     [Fact]
     public void Cycle_IsUnfollowable()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var a = MutagenFixtures.NewNpc(mod, "A");
-        var b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true, template: a);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc a = MutagenFixtures.NewNpc(mod, "A");
+        Npc b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true, template: a);
         a.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
         a.Template.SetTo(b.FormKey);
 
-        var status = Auxilliary.TryResolveAppearanceTerminus(b, Resolver(a, b), out var terminus);
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(b, Resolver(a, b), out FormKey terminus);
 
         status.Should().Be(FaceGenChainStatus.Unfollowable);
         terminus.Should().Be(b.FormKey);
@@ -142,9 +142,9 @@ public class AppearanceTerminusTests
     [Fact]
     public void Trace_RecordsEachHopAndTheOutcome()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var target = MutagenFixtures.NewNpc(mod, "Target");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: target);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc target = MutagenFixtures.NewNpc(mod, "Target");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: target);
 
         var hops = new List<string>();
         Auxilliary.TryResolveAppearanceTerminus(

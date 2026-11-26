@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -109,7 +106,11 @@ public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDisposable
         int skipped = _rows.Count - applied;
 
         var parts = new List<string> { $"{changing} {_changeLabel}" };
-        if (unchanged > 0) parts.Add($"{unchanged} unchanged{(ShowUnchanged ? "" : " (hidden)")}");
+        if (unchanged > 0)
+        {
+            parts.Add($"{unchanged} unchanged{(ShowUnchanged ? "" : " (hidden)")}");
+        }
+
         parts.Add($"{skipped} skipped");
         SummaryText = string.Join(", ", parts) + "." +
                       (HasAmbiguousRows && UseFirstMatch ? " Rows marked \"First match used\" are included." : "");
@@ -123,13 +124,20 @@ public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDisposable
     {
         FilteredRows.Clear();
         IEnumerable<EasyNpcTransferRow> query = _rows;
-        if (!ShowUnchanged) query = query.Where(r => !r.IsUnchanged);
-        var s = FilterText?.Trim();
+        if (!ShowUnchanged)
+        {
+            query = query.Where(r => !r.IsUnchanged);
+        }
+
+        string? s = FilterText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
             query = query.Where(r => Cells(r).Any(c => c.Contains(s, StringComparison.OrdinalIgnoreCase)));
         }
-        foreach (var r in query) FilteredRows.Add(r);
+        foreach (EasyNpcTransferRow r in query)
+        {
+            FilteredRows.Add(r);
+        }
     }
 
     private static string[] Cells(EasyNpcTransferRow r) =>
@@ -140,15 +148,23 @@ public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDisposable
     private void CopySheet()
     {
         var headers = new List<string> { "Status", "NPC", "FormKey" };
-        if (CurrentHeader != null) headers.Add(CurrentHeader);
+        if (CurrentHeader != null)
+        {
+            headers.Add(CurrentHeader);
+        }
+
         headers.AddRange([NewHeader, "Face Plugin", "FaceGen Source", "Default Plugin", "Note"]);
 
         var sb = new StringBuilder();
         sb.AppendLine(string.Join("\t", headers));
-        foreach (var r in _rows)
+        foreach (EasyNpcTransferRow r in _rows)
         {
-            var cells = Cells(r).ToList();
-            if (CurrentHeader == null) cells.RemoveAt(3);
+            List<string> cells = Cells(r).ToList();
+            if (CurrentHeader == null)
+            {
+                cells.RemoveAt(3);
+            }
+
             sb.AppendLine(string.Join("\t", cells.Select(CleanTsv)));
         }
         try { Clipboard.SetText(sb.ToString()); }

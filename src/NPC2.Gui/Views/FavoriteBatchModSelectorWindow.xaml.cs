@@ -3,24 +3,26 @@ using System.Reactive.Disposables.Fluent;
 using NPC2.Gui.ViewModels;
 using ReactiveUI;
 
-namespace NPC2.Gui.Views
+namespace NPC2.Gui.Views;
+
+/// <summary>
+/// Interaction logic for FavoriteBatchModSelectorWindow.xaml
+/// </summary>
+public partial class FavoriteBatchModSelectorWindow : ReactiveWindow<FavoriteBatchModSelectorViewModel>
 {
-    /// <summary>
-    /// Interaction logic for FavoriteBatchModSelectorWindow.xaml
-    /// </summary>
-    public partial class FavoriteBatchModSelectorWindow : ReactiveWindow<FavoriteBatchModSelectorViewModel>
+    public FavoriteBatchModSelectorWindow()
     {
-        public FavoriteBatchModSelectorWindow()
+        InitializeComponent();
+
+        this.WhenActivated((CompositeDisposable d) =>
         {
-            InitializeComponent();
-
-            this.WhenActivated((CompositeDisposable d) =>
+            if (ViewModel == null)
             {
-                if (this.ViewModel == null) return;
+                return;
+            }
 
-                ViewModel.RequestClose += this.Close;
-                Disposable.Create(() => this.ViewModel.RequestClose -= this.Close).DisposeWith(d);
-            });
-        }
+            ViewModel.RequestClose += Close;
+            Disposable.Create(() => ViewModel.RequestClose -= Close).DisposeWith(d);
+        });
     }
 }

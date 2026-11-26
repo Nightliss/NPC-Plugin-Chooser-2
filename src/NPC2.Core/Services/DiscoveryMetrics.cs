@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Threading;
 
 namespace NPC2.Core.Services;
 
@@ -104,7 +103,11 @@ internal static class DiscoveryMetrics
 
     internal static void Add(Counter counter, long amount = 1)
     {
-        if (!Enabled || amount == 0) return;
+        if (!Enabled || amount == 0)
+        {
+            return;
+        }
+
         Interlocked.Add(ref Counts[(int)counter], amount);
     }
 
@@ -142,7 +145,11 @@ internal static class DiscoveryMetrics
 
         public void Dispose()
         {
-            if (_start == 0) return;
+            if (_start == 0)
+            {
+                return;
+            }
+
             Interlocked.Add(ref WorkTicks[(int)_step], Stopwatch.GetTimestamp() - _start);
             Interlocked.Increment(ref WorkEntries[(int)_step]);
         }
@@ -170,7 +177,11 @@ internal static class DiscoveryMetrics
 
         public void Dispose()
         {
-            if (_start == 0) return;
+            if (_start == 0)
+            {
+                return;
+            }
+
             Interlocked.Add(ref PhaseTicks[(int)_phase], Stopwatch.GetTimestamp() - _start);
             Interlocked.Increment(ref PhaseEntries[(int)_phase]);
         }

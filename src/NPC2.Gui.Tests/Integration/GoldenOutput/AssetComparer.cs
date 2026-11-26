@@ -1,5 +1,4 @@
 using System.IO;
-using System.Linq;
 using System.Security.Cryptography;
 
 namespace NPC2.Gui.Tests.Integration.GoldenOutput;
@@ -27,9 +26,21 @@ internal static class AssetComparer
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"Assets compared: {Compared}. Missing={MissingFromFresh.Count}, Extra={ExtraInFresh.Count}, HashMismatch={HashMismatches.Count}.");
-            foreach (var m in MissingFromFresh.Take(20)) sb.AppendLine("  MISSING from fresh: " + m);
-            foreach (var e in ExtraInFresh.Take(20)) sb.AppendLine("  EXTRA in fresh:     " + e);
-            foreach (var h in HashMismatches.Take(20)) sb.AppendLine("  HASH MISMATCH:      " + h);
+            foreach (string? m in MissingFromFresh.Take(20))
+            {
+                sb.AppendLine("  MISSING from fresh: " + m);
+            }
+
+            foreach (string? e in ExtraInFresh.Take(20))
+            {
+                sb.AppendLine("  EXTRA in fresh:     " + e);
+            }
+
+            foreach (string? h in HashMismatches.Take(20))
+            {
+                sb.AppendLine("  HASH MISMATCH:      " + h);
+            }
+
             return sb.ToString();
         }
     }
@@ -40,18 +51,18 @@ internal static class AssetComparer
 
     public static Result Compare(string freshDir, string referenceDir, bool skyPatcherMode)
     {
-        var fresh = Enumerate(freshDir);
-        var reference = Enumerate(referenceDir);
+        Dictionary<string, string> fresh = Enumerate(freshDir);
+        Dictionary<string, string> reference = Enumerate(referenceDir);
         var result = new Result();
 
         // Path-stable assets (everything except FaceGen in SkyPatcher mode).
         var freshStable = fresh.Where(kv => !(skyPatcherMode && IsFaceGen(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
         var refStable = reference.Where(kv => !(skyPatcherMode && IsFaceGen(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
 
-        foreach (var (rel, refPath) in refStable)
+        foreach ((string? rel, string? refPath) in refStable)
         {
             result.Compared++;
-            if (!freshStable.TryGetValue(rel, out var freshPath))
+            if (!freshStable.TryGetValue(rel, out string? freshPath))
             {
                 result.MissingFromFresh.Add(rel);
                 continue;
@@ -63,7 +74,7 @@ internal static class AssetComparer
                     "which version-drifts) was updated - regenerate the reference set.");
             }
         }
-        foreach (var rel in freshStable.Keys.Where(k => !refStable.ContainsKey(k)))
+        foreach (string? rel in freshStable.Keys.Where(k => !refStable.ContainsKey(k)))
         {
             result.ExtraInFresh.Add(rel);
         }
@@ -71,21 +82,25 @@ internal static class AssetComparer
         // FaceGen in SkyPatcher mode: compare by content-hash multiset (paths embed allocator FormIDs).
         if (skyPatcherMode)
         {
-            var freshHashes = Multiset(fresh.Where(kv => IsFaceGen(kv.Key)).Select(kv => Hash(kv.Value)));
-            var refHashes = Multiset(reference.Where(kv => IsFaceGen(kv.Key)).Select(kv => Hash(kv.Value)));
+            Dictionary<string, int> freshHashes = Multiset(fresh.Where(kv => IsFaceGen(kv.Key)).Select(kv => Hash(kv.Value)));
+            Dictionary<string, int> refHashes = Multiset(reference.Where(kv => IsFaceGen(kv.Key)).Select(kv => Hash(kv.Value)));
             result.Compared += refHashes.Values.Sum();
 
-            foreach (var (hash, count) in refHashes)
+            foreach ((string? hash, int count) in refHashes)
             {
                 int freshCount = freshHashes.GetValueOrDefault(hash);
                 if (freshCount < count)
+                {
                     result.MissingFromFresh.Add($"(facegen content {hash[..12]}, x{count - freshCount} missing by hash)");
+                }
             }
-            foreach (var (hash, count) in freshHashes)
+            foreach ((string? hash, int count) in freshHashes)
             {
                 int refCount = refHashes.GetValueOrDefault(hash);
                 if (refCount < count)
+                {
                     result.ExtraInFresh.Add($"(facegen content {hash[..12]}, x{count - refCount} extra by hash)");
+                }
             }
         }
 
@@ -95,13 +110,17 @@ internal static class AssetComparer
     private static Dictionary<string, string> Enumerate(string root)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var sub in new[] { "meshes", "textures" })
+        foreach (string? sub in new[] { "meshes", "textures" })
         {
-            var dir = Path.Combine(root, sub);
-            if (!Directory.Exists(dir)) continue;
-            foreach (var file in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+            string dir = Path.Combine(root, sub);
+            if (!Directory.Exists(dir))
             {
-                var rel = Path.GetRelativePath(root, file).Replace('\\', '/').ToLowerInvariant();
+                continue;
+            }
+
+            foreach (string file in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetRelativePath(root, file).Replace('\\', '/').ToLowerInvariant();
                 map[rel] = file;
             }
         }
@@ -111,7 +130,11 @@ internal static class AssetComparer
     private static Dictionary<string, int> Multiset(IEnumerable<string> items)
     {
         var d = new Dictionary<string, int>();
-        foreach (var i in items) d[i] = d.GetValueOrDefault(i) + 1;
+        foreach (string i in items)
+        {
+            d[i] = d.GetValueOrDefault(i) + 1;
+        }
+
         return d;
     }
 
@@ -119,13 +142,17 @@ internal static class AssetComparer
     {
         var fa = new FileInfo(a);
         var fb = new FileInfo(b);
-        if (fa.Length != fb.Length) return false;
+        if (fa.Length != fb.Length)
+        {
+            return false;
+        }
+
         return Hash(a) == Hash(b);
     }
 
     private static string Hash(string path)
     {
-        using var stream = File.OpenRead(path);
+        using FileStream stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream));
     }
 }

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.IO;
 using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
@@ -110,7 +109,7 @@ public static class NpcWarningReporter
         var entries = _entries.ToList();
         _entries.Clear();
 
-        foreach (var line in FormatReport(entries))
+        foreach (string line in FormatReport(entries))
         {
             log(line, false, true);
         }
@@ -239,7 +238,7 @@ public static class NpcWarningReporter
     {
         var lines = new List<string>();
 
-        foreach (var kind in Enum.GetValues<NpcWarningKind>())
+        foreach (NpcWarningKind kind in Enum.GetValues<NpcWarningKind>())
         {
             if (kind == NpcWarningKind.TexturelessShapes)
             {
@@ -247,14 +246,17 @@ public static class NpcWarningReporter
                 continue;
             }
 
-            var byNpc = GroupForKind(entries, kind);
-            if (byNpc.Count == 0) continue;
+            List<IGrouping<string, (NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)>> byNpc = GroupForKind(entries, kind);
+            if (byNpc.Count == 0)
+            {
+                continue;
+            }
 
             lines.Add(string.Empty);
             lines.Add("WARNING: " + Header(kind));
-            foreach (var npc in byNpc)
+            foreach (IGrouping<string, (NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)> npc in byNpc)
             {
-                var details = Distinct(npc.Select(e => e.Detail));
+                List<string> details = Distinct(npc.Select(e => e.Detail));
                 lines.Add("  - " + npc.Key +
                           (details.Count > 0 ? ": " + string.Join("; ", details) : string.Empty));
             }
@@ -280,18 +282,21 @@ public static class NpcWarningReporter
         List<string> lines)
     {
         var forKind = entries.Where(e => e.Kind == NpcWarningKind.TexturelessShapes).ToList();
-        if (forKind.Count == 0) return;
+        if (forKind.Count == 0)
+        {
+            return;
+        }
 
         lines.Add(string.Empty);
         lines.Add("WARNING: " + Header(NpcWarningKind.TexturelessShapes));
 
-        foreach (var modGroup in forKind
+        foreach (IGrouping<string, (NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)>? modGroup in forKind
                      .GroupBy(e => string.IsNullOrWhiteSpace(e.ModName) ? "(unknown mod)" : e.ModName!,
                          StringComparer.OrdinalIgnoreCase)
                      .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
             lines.Add($"  {modGroup.Key}:");
-            foreach (var npcGroup in modGroup
+            foreach (IGrouping<string, (NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)>? npcGroup in modGroup
                          .GroupBy(e => e.Npc, StringComparer.OrdinalIgnoreCase)
                          .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
             {
@@ -300,7 +305,7 @@ public static class NpcWarningReporter
                 var referencersByTexture =
                     new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
                 var unstructured = new List<string>();
-                foreach (var detail in Distinct(npcGroup.Select(e => e.Detail)))
+                foreach (string detail in Distinct(npcGroup.Select(e => e.Detail)))
                 {
                     int sep = detail.IndexOf('|');
                     if (sep <= 0)
@@ -311,7 +316,7 @@ public static class NpcWarningReporter
 
                     string texture = detail[..sep];
                     string referencer = detail[(sep + 1)..];
-                    if (!referencersByTexture.TryGetValue(texture, out var referencers))
+                    if (!referencersByTexture.TryGetValue(texture, out List<string>? referencers))
                     {
                         referencersByTexture[texture] = referencers = new List<string>();
                     }
@@ -321,13 +326,13 @@ public static class NpcWarningReporter
                     }
                 }
 
-                foreach (var texture in referencersByTexture.Keys
+                foreach (string? texture in referencersByTexture.Keys
                              .OrderBy(t => t, StringComparer.OrdinalIgnoreCase))
                 {
                     lines.Add($"        {texture}");
                     lines.Add($"          needed by {string.Join(", ", referencersByTexture[texture])}");
                 }
-                foreach (var extra in unstructured)
+                foreach (string extra in unstructured)
                 {
                     lines.Add($"        {extra}");
                 }
@@ -355,27 +360,30 @@ public static class NpcWarningReporter
     {
         var groups = new List<DetailedWarningGroup>();
 
-        foreach (var kind in Enum.GetValues<NpcWarningKind>())
+        foreach (NpcWarningKind kind in Enum.GetValues<NpcWarningKind>())
         {
-            var byNpc = GroupForKind(entries, kind);
-            if (byNpc.Count == 0) continue;
+            List<IGrouping<string, (NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)>> byNpc = GroupForKind(entries, kind);
+            if (byNpc.Count == 0)
+            {
+                continue;
+            }
 
             var npcs = new List<DetailedWarningNpc>();
-            foreach (var npc in byNpc)
+            foreach (IGrouping<string, (NpcWarningKind Kind, string Npc, string? Detail, string? TechnicalDetail, string? ModName)> npc in byNpc)
             {
                 // TexturelessShapes details are machine-shaped "texture|referencer" pairs for the
                 // run-log's grouped rendering, not prose — the card's technical lines already name
                 // the nif/shape/slots, so the heading stays the NPC identifier alone.
-                var details = kind == NpcWarningKind.TexturelessShapes
+                List<string> details = kind == NpcWarningKind.TexturelessShapes
                     ? new List<string>()
                     : Distinct(npc.Select(e => e.Detail));
                 string heading = npc.Key +
                                  (details.Count > 0 ? ": " + string.Join("; ", details) : string.Empty);
 
                 var technicalLines = new List<string>();
-                foreach (var technical in Distinct(npc.Select(e => e.TechnicalDetail)))
+                foreach (string technical in Distinct(npc.Select(e => e.TechnicalDetail)))
                 {
-                    foreach (var techLine in technical.Split('\n'))
+                    foreach (string techLine in technical.Split('\n'))
                     {
                         technicalLines.Add(techLine.TrimEnd('\r'));
                     }
@@ -465,20 +473,24 @@ public static class NpcWarningReporter
         while (true)
         {
             int idx = line.IndexOf(": ", search, StringComparison.Ordinal);
-            if (idx <= 0) break;
-            if (TryParseCommaFields(line[(idx + 2)..], out var labeled))
+            if (idx <= 0)
+            {
+                break;
+            }
+
+            if (TryParseCommaFields(line[(idx + 2)..], out List<KeyValuePair<string, string>>? labeled))
             {
                 return new HtmlDetailFieldRow(line[..idx], labeled);
             }
             search = idx + 1;
         }
 
-        if (TryParseCommaFields(line, out var commaFields))
+        if (TryParseCommaFields(line, out List<KeyValuePair<string, string>>? commaFields))
         {
             return new HtmlDetailFieldRow(null, commaFields);
         }
 
-        if (TryParseSpaceFields(line, out var spaceFields))
+        if (TryParseSpaceFields(line, out List<KeyValuePair<string, string>>? spaceFields))
         {
             return new HtmlDetailFieldRow(null, spaceFields);
         }
@@ -502,7 +514,7 @@ public static class NpcWarningReporter
     private static bool TryParseSpaceFields(string text, out List<KeyValuePair<string, string>> fields)
     {
         fields = new List<KeyValuePair<string, string>>();
-        foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             int eq = token.IndexOf('=');
             if (eq > 0 && !token[..eq].Contains(':'))
@@ -511,7 +523,7 @@ public static class NpcWarningReporter
             }
             else if (fields.Count > 0)
             {
-                var last = fields[^1];
+                KeyValuePair<string, string> last = fields[^1];
                 fields[^1] = new KeyValuePair<string, string>(last.Key, last.Value + " " + token);
             }
             else
@@ -552,10 +564,15 @@ public static class NpcWarningReporter
             if (run.Count >= 2)
             {
                 var columns = new List<string>();
-                foreach (var row in run)
-                foreach (var f in row.Fields)
+                foreach (HtmlDetailFieldRow row in run)
                 {
-                    if (!columns.Contains(f.Key)) columns.Add(f.Key);
+                    foreach (KeyValuePair<string, string> f in row.Fields)
+                    {
+                        if (!columns.Contains(f.Key))
+                        {
+                            columns.Add(f.Key);
+                        }
+                    }
                 }
 
                 result.Add(new HtmlDetailTable(
@@ -591,13 +608,13 @@ public static class NpcWarningReporter
             doc.AddParagraph("The run log holds the plain-language summary; this file adds the " +
                              "per-NPC technical context behind it.", muted: true);
 
-            foreach (var group in BuildDetailedGroups(entries))
+            foreach (DetailedWarningGroup group in BuildDetailedGroups(entries))
             {
                 doc.BeginSection(group.Kind.ToString(),
                     badge: group.Npcs.Count.ToString(), badgeSeverity: HtmlLogSeverity.Warning);
                 doc.AddParagraph(group.Header);
                 doc.AddParagraph(group.TechnicalNote, muted: true);
-                foreach (var npc in group.Npcs)
+                foreach (DetailedWarningNpc npc in group.Npcs)
                 {
                     doc.AddCard(npc.Heading, ClassifyTechnicalLines(npc.TechnicalLines));
                 }

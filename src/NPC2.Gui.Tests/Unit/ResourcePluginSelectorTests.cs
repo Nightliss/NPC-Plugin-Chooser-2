@@ -1,9 +1,7 @@
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -45,8 +43,8 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void NonResourceRow_IsNotEditable_AndMirrorsTheModsToggle()
     {
-        using var on = Make(Owner(mergeIn: true));
-        using var off = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel on = Make(Owner(mergeIn: true));
+        using ResourcePluginSelectorViewModel off = Make(Owner(mergeIn: false));
 
         Row(on, NpcPlugin).IsMergeEditable.Should().BeFalse();
         Row(on, NpcPlugin).IsMergedIn.Should().BeTrue();
@@ -56,9 +54,9 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void ResourceRow_IsEditable_AndStartsAtTheLiveDefault()
     {
-        using var vm = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
 
-        var row = Row(vm, ResourcePlugin);
+        SelectableModViewModel row = Row(vm, ResourcePlugin);
         row.IsMergeEditable.Should().BeTrue();
         row.IsMergedIn.Should().BeTrue("unclaimed resource plugins default to merging");
     }
@@ -73,9 +71,9 @@ public class ResourcePluginSelectorTests
             CorrespondingModKeys = new List<ModKey> { ResourcePlugin },
             NpcFormKeys = new HashSet<FormKey> { FormKey.Factory("0008C4:ProjectJaKhaJay.esp") },
         };
-        var index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { jaKhajay });
+        Dictionary<ModKey, ModSetting> index = MergeEligibility.BuildNpcProvidingOwnerIndex(new[] { jaKhajay });
 
-        using var vm = Make(Owner(mergeIn: true), index);
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: true), index);
 
         Row(vm, ResourcePlugin).IsMergedIn.Should().BeFalse();
     }
@@ -83,7 +81,7 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void UntouchedRows_PersistNoOverrides_SoDefaultsStayLive()
     {
-        using var vm = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
 
         vm.GetMergeInOverrides().Should().BeEmpty();
     }
@@ -91,11 +89,11 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void ChangingAResourceRow_PersistsExactlyThatOverride()
     {
-        using var vm = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
 
         Row(vm, ResourcePlugin).IsMergedIn = false; // default was true
 
-        var overrides = vm.GetMergeInOverrides();
+        Dictionary<ModKey, bool> overrides = vm.GetMergeInOverrides();
         overrides.Should().HaveCount(1);
         overrides[ResourcePlugin].Should().BeFalse();
     }
@@ -103,7 +101,7 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void NonResourceRows_AreNeverPersisted()
     {
-        using var vm = Make(Owner(mergeIn: true));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: true));
 
         // Even if something flipped the bound value, a row that isn't resource-only has no
         // independent state to save — it must keep mirroring the mod.
@@ -115,8 +113,8 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void MarkingARowResourceOnly_EnablesMergeAndSeedsItsDefault()
     {
-        using var vm = Make(Owner(mergeIn: false));
-        var row = Row(vm, NpcPlugin);
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
+        SelectableModViewModel row = Row(vm, NpcPlugin);
 
         row.IsSelected = true;
 
@@ -128,9 +126,9 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void UnmarkingAResourceRow_DropsItsOverrideAndReturnsToMirroring()
     {
-        using var vm = Make(Owner(mergeIn: false,
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false,
             overrides: new Dictionary<ModKey, bool> { [ResourcePlugin] = false }));
-        var row = Row(vm, ResourcePlugin);
+        SelectableModViewModel row = Row(vm, ResourcePlugin);
         row.IsMergedIn.Should().BeFalse("the saved override is loaded");
 
         row.IsSelected = false;
@@ -143,7 +141,7 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void Cancel_ReportsNoChange_EvenAfterEdits()
     {
-        using var vm = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
         Row(vm, ResourcePlugin).IsMergedIn = false;
 
         vm.CancelCommand.Execute().Subscribe();
@@ -154,7 +152,7 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void Ok_FlagsAChange_WhenOnlyTheMergeToggleMoved()
     {
-        using var vm = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
         Row(vm, ResourcePlugin).IsMergedIn = false; // resource selection itself is untouched
 
         vm.OKCommand.Execute().Subscribe();
@@ -165,7 +163,7 @@ public class ResourcePluginSelectorTests
     [Fact]
     public void Ok_ReportsNoChange_WhenNothingWasEdited()
     {
-        using var vm = Make(Owner(mergeIn: false));
+        using ResourcePluginSelectorViewModel vm = Make(Owner(mergeIn: false));
 
         vm.OKCommand.Execute().Subscribe();
 

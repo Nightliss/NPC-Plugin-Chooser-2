@@ -1,10 +1,11 @@
 using System.Collections;
 using System.Reactive.Subjects;
+using System.Reflection;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -61,7 +62,7 @@ public class RunViewModelPureTests
         Auxilliary? aux = null,
         Subject<RunLogEntry>? logSubject = null)
     {
-        var vm = Reflect.Uninitialized<RunViewModel>();
+        RunViewModel vm = Reflect.Uninitialized<RunViewModel>();
         Reflect.SetField(vm, "_settings", settings);
         Reflect.SetField(vm, "_environmentStateProvider", env ?? NullEnvProvider());
         Reflect.SetField(vm, "_aux", aux!); // many helpers never touch _aux; null is fine for those
@@ -71,7 +72,7 @@ public class RunViewModelPureTests
 
     private static PatchRunService MakeService(Settings settings, EnvironmentStateProvider? env = null)
     {
-        var service = Reflect.Uninitialized<PatchRunService>();
+        PatchRunService service = Reflect.Uninitialized<PatchRunService>();
         Reflect.SetField(service, "_settings", settings);
         Reflect.SetField(service, "_environmentStateProvider", env ?? NullEnvProvider());
         return service;
@@ -87,7 +88,7 @@ public class RunViewModelPureTests
         var list = new List<KeyValuePair<FormKey, ScreeningResult>>();
         for (int i = 0; i < female.Length; i++)
         {
-            var npc = MutagenFixtures.NewNpc(mod, editorId: $"Npc{i}", female: female[i]);
+            Npc npc = MutagenFixtures.NewNpc(mod, editorId: $"Npc{i}", female: female[i]);
             var result = new ScreeningResult(true, npc, modSetting, npc.FormKey);
             list.Add(new KeyValuePair<FormKey, ScreeningResult>(npc.FormKey, result));
         }
@@ -105,7 +106,7 @@ public class RunViewModelPureTests
     private static List<object> InvokeCreateBatches(
         PatchRunService vm, List<KeyValuePair<FormKey, ScreeningResult>> selections)
     {
-        var result = Reflect.Invoke<IEnumerable>(vm, "CreatePatchingBatches", selections)!;
+        IEnumerable result = Reflect.Invoke<IEnumerable>(vm, "CreatePatchingBatches", selections)!;
         return result.Cast<object>().ToList();
     }
 
@@ -132,9 +133,9 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = MakeService(new Settings { SplitOutputByGender = false, SplitOutputByRace = false });
+            PatchRunService vm = MakeService(new Settings { SplitOutputByGender = false, SplitOutputByRace = false });
 
-            var batches = InvokeCreateBatches(vm, new List<KeyValuePair<FormKey, ScreeningResult>>());
+            List<object> batches = InvokeCreateBatches(vm, new List<KeyValuePair<FormKey, ScreeningResult>>());
 
             batches.Should().BeEmpty();
         });
@@ -146,17 +147,17 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var mod = MutagenFixtures.NewMod("App.esp");
+            SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
             // No gender/race split, no max -> everything lands in one batch with an empty suffix.
-            var vm = MakeService(new Settings
+            PatchRunService vm = MakeService(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
                 SplitOutputMaxNpcs = null
             });
 
-            var selections = Selections(mod, female: new[] { false, true, false, true });
-            var batches = InvokeCreateBatches(vm, selections);
+            List<KeyValuePair<FormKey, ScreeningResult>> selections = Selections(mod, female: new[] { false, true, false, true });
+            List<object> batches = InvokeCreateBatches(vm, selections);
 
             batches.Should().HaveCount(1);
             BatchSuffix(batches[0]).Should().BeEmpty();
@@ -170,17 +171,17 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var mod = MutagenFixtures.NewMod("App.esp");
+            SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
             // 5 NPCs, max 2 per plugin, no gender/race -> chunks of [2,2,1] each suffixed 1/2/3.
-            var vm = MakeService(new Settings
+            PatchRunService vm = MakeService(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
                 SplitOutputMaxNpcs = 2
             });
 
-            var selections = Selections(mod, female: new[] { false, false, false, false, false });
-            var batches = InvokeCreateBatches(vm, selections);
+            List<KeyValuePair<FormKey, ScreeningResult>> selections = Selections(mod, female: new[] { false, false, false, false, false });
+            List<object> batches = InvokeCreateBatches(vm, selections);
 
             batches.Should().HaveCount(3);
             BatchSuffix(batches[0]).Should().Be("1");
@@ -200,17 +201,17 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var mod = MutagenFixtures.NewMod("App.esp");
+            SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
             // Exactly 2 NPCs with max 2: totalInGroup (2) is NOT > max (2) -> single batch, no suffix.
-            var vm = MakeService(new Settings
+            PatchRunService vm = MakeService(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
                 SplitOutputMaxNpcs = 2
             });
 
-            var selections = Selections(mod, female: new[] { false, false });
-            var batches = InvokeCreateBatches(vm, selections);
+            List<KeyValuePair<FormKey, ScreeningResult>> selections = Selections(mod, female: new[] { false, false });
+            List<object> batches = InvokeCreateBatches(vm, selections);
 
             batches.Should().HaveCount(1);
             BatchSuffix(batches[0]).Should().BeEmpty("group size == max means the group was not split");
@@ -224,24 +225,24 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var mod = MutagenFixtures.NewMod("App.esp");
+            SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
             // 3 male + 2 female, gender split only -> two batches keyed "Male" / "Female".
-            var vm = MakeService(new Settings
+            PatchRunService vm = MakeService(new Settings
             {
                 SplitOutputByGender = true,
                 SplitOutputByRace = false,
                 SplitOutputMaxNpcs = null
             });
 
-            var selections = Selections(mod, female: new[] { false, true, false, true, false });
-            var batches = InvokeCreateBatches(vm, selections);
+            List<KeyValuePair<FormKey, ScreeningResult>> selections = Selections(mod, female: new[] { false, true, false, true, false });
+            List<object> batches = InvokeCreateBatches(vm, selections);
 
             batches.Should().HaveCount(2);
             var suffixes = batches.Select(BatchSuffix).ToList();
             suffixes.Should().BeEquivalentTo(new[] { "Male", "Female" });
 
-            var male = batches.Single(b => BatchSuffix(b) == "Male");
-            var femaleBatch = batches.Single(b => BatchSuffix(b) == "Female");
+            object male = batches.Single(b => BatchSuffix(b) == "Male");
+            object femaleBatch = batches.Single(b => BatchSuffix(b) == "Female");
             BatchSelections(male).Count.Should().Be(3);
             BatchSelections(femaleBatch).Count.Should().Be(2);
         });
@@ -253,17 +254,17 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var mod = MutagenFixtures.NewMod("App.esp");
+            SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
             // 3 males, max 2 -> the male group splits into Male_1 (2 NPCs) and Male_2 (1 NPC).
-            var vm = MakeService(new Settings
+            PatchRunService vm = MakeService(new Settings
             {
                 SplitOutputByGender = true,
                 SplitOutputByRace = false,
                 SplitOutputMaxNpcs = 2
             });
 
-            var selections = Selections(mod, female: new[] { false, false, false });
-            var batches = InvokeCreateBatches(vm, selections);
+            List<KeyValuePair<FormKey, ScreeningResult>> selections = Selections(mod, female: new[] { false, false, false });
+            List<object> batches = InvokeCreateBatches(vm, selections);
 
             batches.Should().HaveCount(2);
             batches.Select(BatchSuffix).Should().BeEquivalentTo(new[] { "Male_1", "Male_2" });
@@ -286,9 +287,9 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = MakeService(new Settings { NpcsToLog = null! });
+            PatchRunService vm = MakeService(new Settings { NpcsToLog = null! });
 
-            var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
+            IList targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
             targets.Count.Should().Be(0);
         });
     }
@@ -299,9 +300,9 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var vm = MakeService(new Settings { NpcsToLog = new List<FormKey>() });
+            PatchRunService vm = MakeService(new Settings { NpcsToLog = new List<FormKey>() });
 
-            var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
+            IList targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
             targets.Count.Should().Be(0);
         });
     }
@@ -312,15 +313,15 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var fk = MutagenFixtures.Fk("000800:Real.esp");
+            FormKey fk = MutagenFixtures.Fk("000800:Real.esp");
             var settings = new Settings
             {
                 NpcsToLog = new List<FormKey> { FormKey.Null, fk, FormKey.Null }
             };
             // Null LinkCache -> display falls back to FormKey.ToString().
-            var vm = MakeService(settings, env: NullEnvProvider());
+            PatchRunService vm = MakeService(settings, env: NullEnvProvider());
 
-            var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
+            IList targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
 
             // Only the single non-null FormKey survives.
             targets.Count.Should().Be(1);
@@ -336,13 +337,13 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var fk1 = MutagenFixtures.Fk("000ABC:A.esp");
-            var fk2 = MutagenFixtures.Fk("000DEF:B.esp");
-            var vm = MakeService(
+            FormKey fk1 = MutagenFixtures.Fk("000ABC:A.esp");
+            FormKey fk2 = MutagenFixtures.Fk("000DEF:B.esp");
+            PatchRunService vm = MakeService(
                 new Settings { NpcsToLog = new List<FormKey> { fk1, fk2 } },
                 env: NullEnvProvider());
 
-            var targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
+            IList targets = Reflect.Invoke<IList>(vm, "BuildNpcLogTargets")!;
 
             targets.Count.Should().Be(2);
             var t0 = ((FormKey FormKey, string DisplayString))targets[0]!;
@@ -361,7 +362,7 @@ public class RunViewModelPureTests
     private static List<RunLogEntry> CaptureAppendLog(RunViewModel vm, Subject<RunLogEntry> subject, Action emit)
     {
         var captured = new List<RunLogEntry>();
-        using var sub = subject.Subscribe(captured.Add);
+        using IDisposable sub = subject.Subscribe(captured.Add);
         emit();
         return captured;
     }
@@ -373,10 +374,10 @@ public class RunViewModelPureTests
         {
             using var _ = new StaticStateGuard();
             var subject = new Subject<RunLogEntry>();
-            var vm = MakeVm(new Settings(), logSubject: subject);
+            RunViewModel vm = MakeVm(new Settings(), logSubject: subject);
             vm.IsVerboseModeEnabled = false;
 
-            var captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("routine"));
+            List<RunLogEntry> captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("routine"));
 
             captured.Should().BeEmpty("plain messages are gated out when verbose mode is off");
         });
@@ -389,12 +390,12 @@ public class RunViewModelPureTests
         {
             using var _ = new StaticStateGuard();
             var subject = new Subject<RunLogEntry>();
-            var vm = MakeVm(new Settings(), logSubject: subject);
+            RunViewModel vm = MakeVm(new Settings(), logSubject: subject);
             vm.IsVerboseModeEnabled = false;
 
-            var captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("boom", isError: true));
+            List<RunLogEntry> captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("boom", isError: true));
 
-            var entry = captured.Should().ContainSingle().Subject;
+            RunLogEntry entry = captured.Should().ContainSingle().Subject;
             entry.Text.Should().Be("boom");
             entry.Severity.Should().Be(RunLogSeverity.Error, "isError seeds the entry's severity");
         });
@@ -407,12 +408,12 @@ public class RunViewModelPureTests
         {
             using var _ = new StaticStateGuard();
             var subject = new Subject<RunLogEntry>();
-            var vm = MakeVm(new Settings(), logSubject: subject);
+            RunViewModel vm = MakeVm(new Settings(), logSubject: subject);
             vm.IsVerboseModeEnabled = false;
 
-            var captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("important", forceLog: true));
+            List<RunLogEntry> captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("important", forceLog: true));
 
-            var entry = captured.Should().ContainSingle().Subject;
+            RunLogEntry entry = captured.Should().ContainSingle().Subject;
             entry.Text.Should().Be("important");
             entry.Severity.Should().Be(RunLogSeverity.Info, "forceLog is not a severity");
         });
@@ -425,10 +426,10 @@ public class RunViewModelPureTests
         {
             using var _ = new StaticStateGuard();
             var subject = new Subject<RunLogEntry>();
-            var vm = MakeVm(new Settings(), logSubject: subject);
+            RunViewModel vm = MakeVm(new Settings(), logSubject: subject);
             vm.IsVerboseModeEnabled = true;
 
-            var captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("verbose routine"));
+            List<RunLogEntry> captured = CaptureAppendLog(vm, subject, () => vm.AppendLog("verbose routine"));
 
             captured.Should().ContainSingle().Which.Text.Should().Be("verbose routine");
         });
@@ -441,10 +442,10 @@ public class RunViewModelPureTests
         {
             using var _ = new StaticStateGuard();
             var subject = new Subject<RunLogEntry>();
-            var vm = MakeVm(new Settings(), logSubject: subject);
+            RunViewModel vm = MakeVm(new Settings(), logSubject: subject);
             vm.IsVerboseModeEnabled = true;
 
-            var captured = CaptureAppendLog(vm, subject, () =>
+            List<RunLogEntry> captured = CaptureAppendLog(vm, subject, () =>
             {
                 vm.AppendLog("plain");
                 vm.AppendLog("err", isError: true);
@@ -466,27 +467,27 @@ public class RunViewModelPureTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            var mod = MutagenFixtures.NewMod("App.esp");
+            SkyrimMod mod = MutagenFixtures.NewMod("App.esp");
             // Two batches produced from the SAME selection list with the same suffix should be
             // value-equal (positional record), while different suffixes / contents differ.
-            var vm = MakeVm(new Settings
+            RunViewModel vm = MakeVm(new Settings
             {
                 SplitOutputByGender = false,
                 SplitOutputByRace = false,
                 SplitOutputMaxNpcs = null
             });
 
-            var selections = Selections(mod, female: new[] { false, false });
+            List<KeyValuePair<FormKey, ScreeningResult>> selections = Selections(mod, female: new[] { false, false });
 
             // Construct the private PatchingBatch via its compiler-generated constructor so we can
             // assert record value-equality directly (the type cannot be named from the test asm).
-            var batchType = typeof(RunViewModel)
+            Type batchType = typeof(RunViewModel)
                 .GetNestedType("PatchingBatch", System.Reflection.BindingFlags.NonPublic)!;
-            var ctor = batchType.GetConstructors().Single();
+            ConstructorInfo ctor = batchType.GetConstructors().Single();
 
-            var b1 = ctor.Invoke(new object[] { "Suffix", selections });
-            var b2 = ctor.Invoke(new object[] { "Suffix", selections });
-            var b3 = ctor.Invoke(new object[] { "Other", selections });
+            object b1 = ctor.Invoke(new object[] { "Suffix", selections });
+            object b2 = ctor.Invoke(new object[] { "Suffix", selections });
+            object b3 = ctor.Invoke(new object[] { "Other", selections });
 
             b1.Equals(b2).Should().BeTrue("records with equal positional members are value-equal");
             b1.GetHashCode().Should().Be(b2.GetHashCode());

@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace NPC2.Core.Services;
 
 /// <summary>
@@ -22,7 +20,10 @@ public static class InstallLocationCheck
             IsInside(exeDirectory, dataFolder) ? $"the game's Data folder ({dataFolder})" :
             IsInside(exeDirectory, modsFolder) ? $"your Mods folder ({modsFolder})" :
             null;
-        if (where == null) return null;
+        if (where == null)
+        {
+            return null;
+        }
 
         return $"N.P.C.2 is running from inside {where}:\n{exeDirectory}\n\n" +
                "N.P.C.2 saves Settings.json and its logs next to its .exe. Installed as a mod, those files land in " +
@@ -36,7 +37,11 @@ public static class InstallLocationCheck
 
     internal static bool IsInside(string path, string? folder)
     {
-        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(folder)) return false;
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(folder))
+        {
+            return false;
+        }
+
         try
         {
             string child = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;

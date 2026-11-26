@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
@@ -166,9 +163,13 @@ public static class NpcRootFieldCatalog
     public static List<IFormLinkGetter> GetRootLinks(INpcGetter npc, IReadOnlySet<NpcRootField> selected)
     {
         var roots = new List<IFormLinkGetter>();
-        foreach (var entry in All)
+        foreach (Entry entry in All)
         {
-            if (!selected.Contains(entry.Field)) continue;
+            if (!selected.Contains(entry.Field))
+            {
+                continue;
+            }
+
             roots.AddRange(entry.Extract(npc));
         }
         return roots;

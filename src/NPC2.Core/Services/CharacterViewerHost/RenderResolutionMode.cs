@@ -1,6 +1,4 @@
-using System;
 using System.Globalization;
-using System.Threading;
 using SkyRender;
 
 namespace NPC2.Core.Services.CharacterViewerHost;
@@ -47,7 +45,10 @@ public static class TextureUploadPolicy
         string? current = Environment.GetEnvironmentVariable(DdsMipPolicy.EnvironmentVariable);
         string? value = EffectiveEnvironmentValue(current, useCompressedTextures);
         if (value != current)
+        {
             Environment.SetEnvironmentVariable(DdsMipPolicy.EnvironmentVariable, value);
+        }
+
         MaxFinalMipDimension = ParseAsCacheDoes(value);
     }
 }
@@ -92,7 +93,11 @@ public static class BroadcastLookupStats
     public static void RecordLookup(long elapsedTicks, bool hit)
     {
         Interlocked.Increment(ref _calls);
-        if (hit) Interlocked.Increment(ref _hits);
+        if (hit)
+        {
+            Interlocked.Increment(ref _hits);
+        }
+
         Interlocked.Add(ref _ticks, elapsedTicks);
     }
 

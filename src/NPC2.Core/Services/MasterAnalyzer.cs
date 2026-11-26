@@ -1,10 +1,7 @@
-﻿using System.IO;
 using System.Reflection;
 using System.Text;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Aspects;
-using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
@@ -37,11 +34,11 @@ public class MasterAnalyzer
     public List<ModKey> GetMastersFromPlugin(string pluginPath)
     {
         var masters = new List<ModKey>();
-        
+
         try
         {
-            using var mod = SkyrimMod.CreateFromBinaryOverlay(pluginPath, _environmentStateProvider.SkyrimVersion);
-            foreach (var masterRef in mod.ModHeader.MasterReferences)
+            using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(pluginPath, _environmentStateProvider.SkyrimVersion);
+            foreach (IMasterReferenceGetter masterRef in mod.ModHeader.MasterReferences)
             {
                 masters.Add(masterRef.Master);
             }
@@ -95,7 +92,7 @@ public class MasterAnalyzer
         result.AnalyzedMasters = masterSet.ToList();
 
         // Initialize result containers for each master
-        foreach (var masterKey in masterSet)
+        foreach (ModKey masterKey in masterSet)
         {
             result.ReferencesByMaster[masterKey] = new List<MasterReference>();
         }
@@ -107,11 +104,11 @@ public class MasterAnalyzer
 
         progress?.Report((0, $"Analyzing {totalRecords} records..."));
 
-        foreach (var record in recordsToSearch)
+        foreach (IMajorRecordGetter? record in recordsToSearch)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var recordLogString = GetLogString(record, true);
+            string recordLogString = GetLogString(record, true);
 
             // Reference identity, not structural: Mutagen types implement deep structural
             // Equals, so two DISTINCT links to the same FormKey would collide and the second
@@ -145,9 +142,9 @@ public class MasterAnalyzer
                 visitedObjects,
                 referencesByMaster);
 
-            foreach (var (masterKey, references) in referencesByMaster)
+            foreach ((ModKey masterKey, List<string>? references) in referencesByMaster)
             {
-                foreach (var reference in references)
+                foreach (string? reference in references)
                 {
                     result.ReferencesByMaster[masterKey].Add(new MasterReference
                     {
@@ -179,8 +176,8 @@ public class MasterAnalyzer
 
         if (majorRecordGetter is ITranslatedNamedGetter namedGetter && namedGetter.Name != null)
         {
-            var language = _settings.LocalizationLanguage;
-            if (language != null && namedGetter.Name.TryLookup(language.Value, out var localizedName))
+            Language? language = _settings.LocalizationLanguage;
+            if (language != null && namedGetter.Name.TryLookup(language.Value, out string? localizedName))
             {
                 sb.Append(localizedName);
             }
@@ -200,7 +197,10 @@ public class MasterAnalyzer
             if (majorRecordGetter.EditorID != null)
             {
                 sb.Append(majorRecordGetter.EditorID);
-                if (fullString) sb.Append(" | ");
+                if (fullString)
+                {
+                    sb.Append(" | ");
+                }
             }
 
             if (sb.Length == 0 || fullString)
@@ -226,23 +226,32 @@ public class MasterAnalyzer
         HashSet<object> visitedObjects,
         Dictionary<ModKey, List<string>> foundReferences)
     {
-        if (currentObject == null) return;
+        if (currentObject == null)
+        {
+            return;
+        }
 
         // Cycle prevention for reference types
-        if (currentObject is not ValueType && !visitedObjects.Add(currentObject)) return;
+        if (currentObject is not ValueType && !visitedObjects.Add(currentObject))
+        {
+            return;
+        }
 
-        var type = currentObject.GetType();
+        Type type = currentObject.GetType();
 
         // Skip primitives, enums, and strings
-        if (type.IsPrimitive || type.IsEnum || type == typeof(string)) return;
+        if (type.IsPrimitive || type.IsEnum || type == typeof(string))
+        {
+            return;
+        }
 
         // Base Case: Found a FormLink
         if (currentObject is IFormLinkGetter formLink)
         {
             if (!formLink.IsNull && masterKeys.Contains(formLink.FormKey.ModKey))
             {
-                var pathString = string.Join(" -> ", currentPath);
-                var targetRecordString = GetLogStringForLink(formLink);
+                string pathString = string.Join(" -> ", currentPath);
+                string targetRecordString = GetLogStringForLink(formLink);
                 foundReferences[formLink.FormKey.ModKey].Add($"{pathString} -> {targetRecordString}");
             }
             return;
@@ -252,7 +261,7 @@ public class MasterAnalyzer
         if (currentObject is System.Collections.IEnumerable collection && currentObject is not string)
         {
             int i = 0;
-            foreach (var item in collection)
+            foreach (object? item in collection)
             {
                 var newPath = new List<string>(currentPath);
                 if (newPath.Any())
@@ -269,13 +278,23 @@ public class MasterAnalyzer
         }
 
         // Recursive Step 2: Complex Objects (focus on Mutagen types)
-        if (type.Namespace == null || !type.Namespace.StartsWith("Mutagen")) return;
+        if (type.Namespace == null || !type.Namespace.StartsWith("Mutagen"))
+        {
+            return;
+        }
 
-        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
             // Skip indexers and non-useful properties
-            if (property.GetIndexParameters().Length > 0) continue;
-            if (property.Name is "FormKey" or "EditorID" or "Master" or "VersionControl" or "Version2") continue;
+            if (property.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
+            if (property.Name is "FormKey" or "EditorID" or "Master" or "VersionControl" or "Version2")
+            {
+                continue;
+            }
 
             object? propertyValue;
             try
@@ -297,7 +316,7 @@ public class MasterAnalyzer
     /// </summary>
     private string GetLogStringForLink(IFormLinkGetter link)
     {
-        if (_environmentStateProvider.LinkCache.TryResolve(link, out var resolved) && resolved != null)
+        if (_environmentStateProvider.LinkCache.TryResolve(link, out IMajorRecordGetter? resolved) && resolved != null)
         {
             return GetLogString(resolved, true);
         }
@@ -309,8 +328,8 @@ public class MasterAnalyzer
     /// </summary>
     private string? GetAppearanceModInfo(FormKey npcFormKey)
     {
-        var (modName, sourceNpcFormKey) = _npcConsistencyProvider.GetSelectedMod(npcFormKey);
-        
+        (string? modName, FormKey sourceNpcFormKey) = _npcConsistencyProvider.GetSelectedMod(npcFormKey);
+
         if (string.IsNullOrEmpty(modName))
         {
             return null;
@@ -321,11 +340,11 @@ public class MasterAnalyzer
         {
             // Try to resolve the source NPC to get its name
             string sourceNpcString = sourceNpcFormKey.ToString();
-            if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(sourceNpcFormKey, out var sourceNpc) && sourceNpc != null)
+            if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(sourceNpcFormKey, out INpcGetter? sourceNpc) && sourceNpc != null)
             {
                 sourceNpcString = GetLogString(sourceNpc, true);
             }
-            
+
             return $"{modName} (Shared from {sourceNpcString})";
         }
 
@@ -349,10 +368,10 @@ public class MasterAnalyzer
         sb.AppendLine(new string('=', 60));
         sb.AppendLine();
 
-        foreach (var masterKey in result.AnalyzedMasters)
+        foreach (ModKey masterKey in result.AnalyzedMasters)
         {
-            var references = result.ReferencesByMaster.GetValueOrDefault(masterKey, new List<MasterReference>());
-            
+            List<MasterReference> references = result.ReferencesByMaster.GetValueOrDefault(masterKey, new List<MasterReference>());
+
             sb.AppendLine($"Master: {masterKey.FileName}");
             sb.AppendLine(new string('-', 40));
 
@@ -378,8 +397,8 @@ public class MasterAnalyzer
                     }
                     headerBuilder.Append("]");
                     sb.AppendLine(headerBuilder.ToString());
-                    
-                    foreach (var reference in group)
+
+                    foreach (MasterReference? reference in group)
                     {
                         sb.AppendLine($"    -> {reference.ReferencePath}");
                     }

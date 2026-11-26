@@ -1,4 +1,3 @@
-﻿using System;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -84,7 +83,7 @@ public class ProgressWindowViewModel : ReactiveObject, IDisposable
             EtaText = string.Empty;
             return;
         }
-        var v = eta.Value;
+        TimeSpan v = eta.Value;
         // Format adapts to magnitude — sub-minute jobs show seconds only,
         // sub-hour jobs show m+s, longer jobs show h+m.
         string formatted = v.TotalHours >= 1

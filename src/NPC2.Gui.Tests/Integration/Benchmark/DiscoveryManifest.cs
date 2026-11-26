@@ -1,8 +1,8 @@
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.Memory;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
@@ -33,10 +33,10 @@ internal static class DiscoveryManifest
     public static async Task WriteAsync(string path, FrontendVmHarness harness, Settings settings,
         IReadOnlyList<string> dialogs)
     {
-        var mods = harness.ModsVm;
-        var task = Reflect.Invoke<Task<(Dictionary<string, HashSet<string>> loose, Dictionary<string, HashSet<string>> bsa)>>(
+        ModsViewModel mods = harness.ModsVm;
+        Task<(Dictionary<string, HashSet<string>> loose, Dictionary<string, HashSet<string>> bsa)> task = Reflect.Invoke<Task<(Dictionary<string, HashSet<string>> loose, Dictionary<string, HashSet<string>> bsa)>>(
             mods, "CacheFaceGenPathsOnLoadAsync", null, null)!;
-        var (loose, bsa) = await task;
+        (Dictionary<string, HashSet<string>>? loose, Dictionary<string, HashSet<string>>? bsa) = await task;
 
         var root = new JObject
         {

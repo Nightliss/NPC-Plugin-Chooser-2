@@ -1,8 +1,7 @@
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Core.Models;
+using NPC2.Core.Services.OutfitDistribution;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -48,13 +47,13 @@ public class WigPersistenceTests
         {
             mod.DetectedWigArmors.Add(WigArmo);
             entries.Add(new NpcWigSource
-                { Kind = NpcWigSourceKind.Outfit, RecordFormKey = WigArmo, EditorId = "FoxGlove_Wig" });
+            { Kind = NpcWigSourceKind.Outfit, RecordFormKey = WigArmo, EditorId = "FoxGlove_Wig" });
         }
         if (wnamWig)
         {
             mod.DetectedWigArmatures.Add(HairArma);
             entries.Add(new NpcWigSource
-                { Kind = NpcWigSourceKind.WornArmor, RecordFormKey = HairArma, EditorId = "FoxGlove_HairArma" });
+            { Kind = NpcWigSourceKind.WornArmor, RecordFormKey = HairArma, EditorId = "FoxGlove_HairArma" });
         }
         mod.NpcWigSources[Npc] = entries;
         return mod;
@@ -68,7 +67,7 @@ public class WigPersistenceTests
     [Fact]
     public void NoModOrNoWig_IsPersisted()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
 
         Resolver(settings).ComputeWigPersistence(Npc, Npc, null)
             .AnyDropped.Should().BeFalse("no mod means nothing to lose");
@@ -79,10 +78,10 @@ public class WigPersistenceTests
     [Fact]
     public void ModeLeaveAsIs_WithOutfitExcluded_DropsTheWig()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
 
-        var result = Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod());
+        WigPersistenceResult result = Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod());
 
         result.AnyDropped.Should().BeTrue();
         result.Reason.Should().Be(WigDropReason.ModeLeaveAsIs);
@@ -97,7 +96,7 @@ public class WigPersistenceTests
     [InlineData(WigHandlingMode.ConvertToHeadParts)]
     public void AnyActiveMode_PersistsTheWig(WigHandlingMode mode)
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = mode;
 
         Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod())
@@ -107,9 +106,9 @@ public class WigPersistenceTests
     [Fact]
     public void PerModOverride_BeatsTheGlobalDefault()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var mod = Mod();
+        ModSetting mod = Mod();
         mod.ModWigHandlingMode = WigHandlingMode.None;
 
         Resolver(settings).ComputeWigPersistence(Npc, Npc, mod)
@@ -119,7 +118,7 @@ public class WigPersistenceTests
     [Fact]
     public void IncludeOutfits_PersistsTheWigEvenUnderLeaveAsIs()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
 
         Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod(includeOutfits: true))
@@ -129,7 +128,7 @@ public class WigPersistenceTests
     [Fact]
     public void PerNpcOutfitOverride_DecidesAgainstTheModFlag()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
 
         // Include Outfits off for the mod, but forced on for this NPC.
@@ -148,8 +147,8 @@ public class WigPersistenceTests
     [Fact]
     public void OutfitOverride_IsKeyedByTheTargetNpc()
     {
-        var target = MutagenFixtures.Fk("001234:Skyrim.esm");
-        var settings = ActiveOutputMode();
+        FormKey target = MutagenFixtures.Fk("001234:Skyrim.esm");
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
         settings.NpcOutfitOverrides[target] = OutfitOverride.Yes;
 
@@ -162,7 +161,7 @@ public class WigPersistenceTests
     [Fact]
     public void SkinCarriedWig_IsNeverReportedAsDropped()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
 
         Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod(outfitWig: false, wnamWig: true))
@@ -174,10 +173,10 @@ public class WigPersistenceTests
     [Fact]
     public void MixedSources_ReportsOnlyTheOutfitWig()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
 
-        var result = Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod(outfitWig: true, wnamWig: true));
+        WigPersistenceResult result = Resolver(settings).ComputeWigPersistence(Npc, Npc, Mod(outfitWig: true, wnamWig: true));
 
         result.AnyDropped.Should().BeTrue();
         result.DroppedSources.Should().ContainSingle()
@@ -242,9 +241,9 @@ public class WigPersistenceTests
     [Fact]
     public void ManualVeto_UnWigsTheOutfitEntryAndClearsTheWarning()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
-        var mod = Mod();
+        ModSetting mod = Mod();
 
         Resolver(settings).ComputeWigPersistence(Npc, Npc, mod)
             .AnyDropped.Should().BeTrue("baseline: detected and dropped");
@@ -318,7 +317,7 @@ public class WigPersistenceTests
     [Fact]
     public void RuntimeCheck_WithoutEnvironment_ReportsNothingAndKeepsRecordLevelReason()
     {
-        var settings = ActiveOutputMode();
+        Settings settings = ActiveOutputMode();
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
 
         Resolver(settings).FindRuntimeDroppedOutfitPieces(Npc, Npc, Mod(), new[] { WigArmo })

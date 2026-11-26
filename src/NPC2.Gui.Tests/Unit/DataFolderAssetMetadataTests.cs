@@ -1,8 +1,8 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -37,7 +37,7 @@ public class DataFolderAssetMetadataTests
             @"textures\ks hairdos\hair\female\hair021.dds",
             @"meshes\actors\character\hair\ks_hair021.nif",
         };
-        var json = BuildJson(assets);
+        string json = BuildJson(assets);
 
         InternalMugshotMetadata.TryReadDataFolderAssets(json)
             .Should().BeEquivalentTo(assets);
@@ -46,9 +46,9 @@ public class DataFolderAssetMetadataTests
     [Fact]
     public void Assets_DoNotCountAsMissingAssets()
     {
-        var json = BuildJson(new[] { @"textures\some\dependency.dds" });
+        string json = BuildJson(new[] { @"textures\some\dependency.dds" });
 
-        InternalMugshotMetadata.TryReadMissingAssets(json, out var meshes, out var textures);
+        InternalMugshotMetadata.TryReadMissingAssets(json, out List<string>? meshes, out List<string>? textures);
         meshes.Should().BeEmpty();
         textures.Should().BeEmpty();
         InternalMugshotMetadata.TryReadMissingOutfitAssets(json).Should().BeEmpty();
@@ -104,7 +104,7 @@ public class DataFolderAssetMetadataTests
     [Fact]
     public void OtherStampArrays_DoNotLeakIntoDataFolderAssets()
     {
-        var json = InternalMugshotMetadata.Build(
+        string json = InternalMugshotMetadata.Build(
             Npc, new InternalMugshotSettings(),
             effectiveIncludeDefaultOutfit: true, effectiveIncludeHeadgear: false,
             effectiveOutfitIdentity: "none",

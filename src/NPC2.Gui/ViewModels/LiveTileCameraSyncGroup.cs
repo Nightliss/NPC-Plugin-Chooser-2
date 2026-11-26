@@ -1,11 +1,9 @@
-using System.Collections.Generic;
 using System.Reactive;
 using System.Reactive.Linq;
-using SkyRender;
-using SkyRender.Character;
 using OpenTK.Mathematics;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
+using SkyRender;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -86,26 +84,36 @@ public sealed class LiveTileCameraSyncGroup : ReactiveObject
         this.WhenAnyValue(x => x.IsLocked, x => x.PivotMode)
             .Skip(1)
             .Where(t => t.Item1)
-            .Subscribe(_ => { if (_leader != null) Broadcast(_leader); });
+            .Subscribe(_ => { if (_leader != null) { Broadcast(_leader); } });
     }
 
     public void Join(OrbitCamera camera)
     {
-        if (!_members.Contains(camera)) _members.Add(camera);
+        if (!_members.Contains(camera))
+        {
+            _members.Add(camera);
+        }
     }
 
     public void Leave(OrbitCamera camera)
     {
         _members.Remove(camera);
         _baselines.Remove(camera);
-        if (ReferenceEquals(_leader, camera)) _leader = null;
+        if (ReferenceEquals(_leader, camera))
+        {
+            _leader = null;
+        }
     }
 
     /// <summary>Records <paramref name="camera"/>'s current pose as its own
     /// framing. Called right after the tile applies its mugshot framing.</summary>
     public void SetBaseline(OrbitCamera camera)
     {
-        if (!_members.Contains(camera)) return;
+        if (!_members.Contains(camera))
+        {
+            return;
+        }
+
         _baselines[camera] = Capture(camera);
     }
 
@@ -113,7 +121,10 @@ public sealed class LiveTileCameraSyncGroup : ReactiveObject
     public void PublishUserChange(OrbitCamera source)
     {
         _leader = source;
-        if (IsLocked) Broadcast(source);
+        if (IsLocked)
+        {
+            Broadcast(source);
+        }
     }
 
     /// <summary>
@@ -122,15 +133,22 @@ public sealed class LiveTileCameraSyncGroup : ReactiveObject
     /// </summary>
     public bool TryAdoptLockedView(OrbitCamera target)
     {
-        if (!IsLocked || _leader == null || ReferenceEquals(_leader, target)) return false;
+        if (!IsLocked || _leader == null || ReferenceEquals(_leader, target))
+        {
+            return false;
+        }
+
         return ApplyLeaderView(_leader, target);
     }
 
     private void Broadcast(OrbitCamera source)
     {
-        foreach (var member in _members)
+        foreach (OrbitCamera member in _members)
         {
-            if (!ReferenceEquals(member, source)) ApplyLeaderView(source, member);
+            if (!ReferenceEquals(member, source))
+            {
+                ApplyLeaderView(source, member);
+            }
         }
     }
 
@@ -145,8 +163,8 @@ public sealed class LiveTileCameraSyncGroup : ReactiveObject
         // Original pivot: replay the leader's delta from its own framing onto
         // this member's framing. Either side still loading (no baseline yet)
         // is skipped; the member catches up when its framing lands.
-        if (!_baselines.TryGetValue(leader, out var leaderBase)
-            || !_baselines.TryGetValue(member, out var memberBase)
+        if (!_baselines.TryGetValue(leader, out Pose leaderBase)
+            || !_baselines.TryGetValue(member, out Pose memberBase)
             || leaderBase.Distance <= 0f)
         {
             return false;

@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using NPC2.Core.Services;
 using Xunit;
@@ -32,7 +29,11 @@ public class NifHandlerShapeRenameTests
     /// <summary>Temp copy of the specimen, or null when it isn't installed here.</summary>
     private static string? Stage()
     {
-        if (!File.Exists(AssurFaceGenNif)) return null;
+        if (!File.Exists(AssurFaceGenNif))
+        {
+            return null;
+        }
+
         string temp = Path.Combine(Path.GetTempPath(), "npc2-renametest-" + Guid.NewGuid().ToString("N") + ".nif");
         File.Copy(AssurFaceGenNif, temp);
         return temp;
@@ -41,11 +42,15 @@ public class NifHandlerShapeRenameTests
     [Fact]
     public void RenamesTheHairShapes_ToTheirIncludeAsNewEditorIds()
     {
-        var nif = Stage();
-        if (nif == null) return; // specimen not installed on this machine
+        string? nif = Stage();
+        if (nif == null)
+        {
+            return; // specimen not installed on this machine
+        }
+
         try
         {
-            var before = NifHandler.GetRenderShapeNames(nif);
+            IReadOnlyList<string> before = NifHandler.GetRenderShapeNames(nif);
             before.Should().Contain("HairMaleImperialChild01");
             before.Should().Contain("HairLineMaleImperialChild01");
 
@@ -57,7 +62,7 @@ public class NifHandlerShapeRenameTests
 
             NifHandler.RenameShapesByName(nif, renames).Should().Be(2);
 
-            var after = NifHandler.GetRenderShapeNames(nif);
+            IReadOnlyList<string> after = NifHandler.GetRenderShapeNames(nif);
             after.Should().Contain("HairMaleImperialChild01" + Suffix);
             after.Should().Contain("HairLineMaleImperialChild01" + Suffix);
             after.Should().NotContain("HairMaleImperialChild01");
@@ -77,8 +82,12 @@ public class NifHandlerShapeRenameTests
     {
         // RunPatchingLogic runs once per output plugin; a re-applied rename must not corrupt a
         // file whose shapes already carry the new names.
-        var nif = Stage();
-        if (nif == null) return;
+        string? nif = Stage();
+        if (nif == null)
+        {
+            return;
+        }
+
         try
         {
             var renames = new Dictionary<string, string>
@@ -87,7 +96,7 @@ public class NifHandlerShapeRenameTests
             };
 
             NifHandler.RenameShapesByName(nif, renames).Should().Be(1);
-            var afterFirst = NifHandler.GetRenderShapeNames(nif);
+            IReadOnlyList<string> afterFirst = NifHandler.GetRenderShapeNames(nif);
 
             NifHandler.RenameShapesByName(nif, renames).Should().Be(0);
             NifHandler.GetRenderShapeNames(nif).Should().BeEquivalentTo(afterFirst);
@@ -98,12 +107,16 @@ public class NifHandlerShapeRenameTests
     [Fact]
     public void UnknownNames_LeaveTheFileUntouched()
     {
-        var nif = Stage();
-        if (nif == null) return;
+        string? nif = Stage();
+        if (nif == null)
+        {
+            return;
+        }
+
         try
         {
-            var before = NifHandler.GetRenderShapeNames(nif);
-            var stamp = File.GetLastWriteTimeUtc(nif);
+            IReadOnlyList<string> before = NifHandler.GetRenderShapeNames(nif);
+            DateTime stamp = File.GetLastWriteTimeUtc(nif);
 
             NifHandler.RenameShapesByName(nif,
                 new Dictionary<string, string> { ["NoSuchShape"] = "AlsoNoSuchShape" })
@@ -120,11 +133,15 @@ public class NifHandlerShapeRenameTests
     {
         // Two shapes sharing a name are indistinguishable to the by-name lookup — the exact
         // failure this mechanism exists to prevent, so it must not create one.
-        var nif = Stage();
-        if (nif == null) return;
+        string? nif = Stage();
+        if (nif == null)
+        {
+            return;
+        }
+
         try
         {
-            var before = NifHandler.GetRenderShapeNames(nif);
+            IReadOnlyList<string> before = NifHandler.GetRenderShapeNames(nif);
 
             NifHandler.RenameShapesByName(nif,
                 new Dictionary<string, string> { ["HairMaleImperialChild01"] = "HairLineMaleImperialChild01" })

@@ -1,4 +1,4 @@
-﻿namespace NPC2.Gui.ViewModels;
+namespace NPC2.Gui.ViewModels;
 
 public class NpcGroupsChangedMessage
 {

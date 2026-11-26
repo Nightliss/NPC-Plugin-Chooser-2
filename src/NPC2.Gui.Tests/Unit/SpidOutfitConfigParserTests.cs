@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services.OutfitDistribution;
@@ -71,10 +68,14 @@ public class SpidOutfitConfigParserTests
             };
         }
         if (id.Kind == RuntimeFormIdentifierKind.ModAndLocalId &&
-            ModKey.TryFromNameAndExtension(id.ModName!, out var mk))
+            ModKey.TryFromNameAndExtension(id.ModName!, out ModKey mk))
         {
             var fk = new FormKey(mk, id.LocalOrRuntimeId);
-            if (fk.Equals(FactionKey)) return new ResolvedFilterForm(fk, SpidFilterFormType.Faction);
+            if (fk.Equals(FactionKey))
+            {
+                return new ResolvedFilterForm(fk, SpidFilterFormType.Faction);
+            }
+
             return null;
         }
         return null;
@@ -87,7 +88,7 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void ParseFile_OnlyOutfitKeys_OutsideSections_CommentsSkipped()
     {
-        var lines = new[]
+        string[] lines = new[]
         {
             "; a comment",
             "# another comment",
@@ -97,7 +98,7 @@ public class SpidOutfitConfigParserTests
             "[SomeSection]",
             "Outfit = 0x111~Hidden.esp",            // under a named section — invisible to SPID
         };
-        var result = _parser.ParseFile(lines, "test_DISTR.ini");
+        List<SpidOutfitEntry> result = _parser.ParseFile(lines, "test_DISTR.ini");
         result.Should().HaveCount(2);
         result[0].IsFinal.Should().BeFalse();
         result[1].IsFinal.Should().BeTrue();
@@ -107,7 +108,7 @@ public class SpidOutfitConfigParserTests
     public void ParseFile_SanitizesBareZeroPaddedFormIds()
     {
         // SPID's sanitizer turns "0001B1D3" into "0x1B1D3" (a runtime FormID).
-        var result = _parser.ParseFile(new[] { "Outfit = 0001B1D3" }, "test_DISTR.ini");
+        List<SpidOutfitEntry> result = _parser.ParseFile(new[] { "Outfit = 0001B1D3" }, "test_DISTR.ini");
         result.Should().HaveCount(1);
         result[0].OutfitForm.Kind.Should().Be(RuntimeFormIdentifierKind.RuntimeFormId);
         result[0].OutfitForm.LocalOrRuntimeId.Should().Be(0x1B1D3u);
@@ -116,7 +117,7 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void ParseEntry_AllSections()
     {
-        var entry = _parser.ParseEntry(
+        SpidOutfitEntry? entry = _parser.ParseEntry(
             "0xABCDE~Outfits.esp|Bandit,-Chief,*guard,Nord+Warrior|GuardFaction,-TestNpc|5/20,onehanded(10/50)|F/U/-C|NONE|100",
             "test_DISTR.ini", 1, isFinal: false);
         entry.Should().NotBeNull();
@@ -152,7 +153,7 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void ParseEntry_DeterministicChanceSuffix_Parsed()
     {
-        var entry = _parser.ParseEntry("SomeOutfit|NONE|NONE|NONE|NONE|NONE|50!", "f.ini", 1, false);
+        SpidOutfitEntry? entry = _parser.ParseEntry("SomeOutfit|NONE|NONE|NONE|NONE|NONE|50!", "f.ini", 1, false);
         entry!.ChancePercent.Should().Be(50.0);
     }
 
@@ -179,7 +180,7 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void Match_SubHundredChance_NeverApplies()
     {
-        var entry = Entry("SomeOutfit|NONE|GuardFaction|NONE|NONE|NONE|99");
+        SpidOutfitEntry entry = Entry("SomeOutfit|NONE|GuardFaction|NONE|NONE|NONE|99");
         _parser.MatchesNpc(entry, Facts(factions: new[] { FactionKey }), ResolveForm)
             .Applies.Should().BeFalse();
     }
@@ -263,7 +264,7 @@ public class SpidOutfitConfigParserTests
         _parser.MatchesNpc(Entry("O|NONE|NONE|15/20"), Facts(level: 10), ResolveForm)
             .Applies.Should().BeFalse();
         // PC-level-mult NPCs can't be evaluated → treated as matching + noted.
-        var match = _parser.MatchesNpc(Entry("O|NONE|NONE|15/20"), Facts(level: 10, pcLevelMult: true), ResolveForm);
+        SpidOutfitConfigParser.MatchResult match = _parser.MatchesNpc(Entry("O|NONE|NONE|15/20"), Facts(level: 10, pcLevelMult: true), ResolveForm);
         match.Applies.Should().BeTrue();
         match.Approximations.Should().Contain(a => a.Contains("PC-level-mult"));
     }
@@ -275,7 +276,7 @@ public class SpidOutfitConfigParserTests
     [Fact]
     public void Discover_TopLevelDistrInisOnly_OrdinalSort()
     {
-        var root = Directory.CreateTempSubdirectory("spid-test-").FullName;
+        string root = Directory.CreateTempSubdirectory("spid-test-").FullName;
         try
         {
             File.WriteAllText(Path.Combine(root, "Zebra_DISTR.ini"), "");
@@ -285,7 +286,7 @@ public class SpidOutfitConfigParserTests
             Directory.CreateDirectory(Path.Combine(root, "Sub"));
             File.WriteAllText(Path.Combine(root, "Sub", "Nested_DISTR.ini"), "");
 
-            var found = _parser.DiscoverConfigFiles(root);
+            List<string> found = _parser.DiscoverConfigFiles(root);
             found.Select(Path.GetFileName).Should().Equal("Alpha_DISTR.ini", "Zebra_DISTR.ini");
         }
         finally { Directory.Delete(root, recursive: true); }

@@ -2,11 +2,10 @@ using Autofac;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
-using NPC2.Core.Models;
 using NPC2.Cli;
+using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -54,7 +53,7 @@ public sealed class PatchRunServiceTests : IDisposable
     {
         Directory.CreateDirectory(DataFolder);
         Directory.CreateDirectory(ModFolder);
-        var writeOrder = new[] { SkyrimEsm, NpcPlugin };
+        ModKey[] writeOrder = new[] { SkyrimEsm, NpcPlugin };
 
         var skyrim = new SkyrimMod(SkyrimEsm, SkyrimRelease.SkyrimSE);
         skyrim.ModHeader.Flags |= SkyrimModHeader.HeaderFlag.Master;
@@ -63,18 +62,18 @@ public sealed class PatchRunServiceTests : IDisposable
         skyrim.BeginWrite.ToPath(Path.Combine(DataFolder, SkyrimEsm.FileName)).WithLoadOrder(writeOrder).WithNoDataFolder().Write();
 
         var npcs = new SkyrimMod(NpcPlugin, SkyrimRelease.SkyrimSE);
-        var npc = npcs.Npcs.AddNew();
+        Npc npc = npcs.Npcs.AddNew();
         npc.EditorID = "Npc2TestNpc";
         npc.Name = "Npc2 Test Npc";
         npc.Race.SetTo(nordRace);
-        var npcPath = Path.Combine(ModFolder, NpcPlugin.FileName);
+        string npcPath = Path.Combine(ModFolder, NpcPlugin.FileName);
         npcs.BeginWrite.ToPath(npcPath).WithLoadOrder(writeOrder).WithNoDataFolder().Write();
         File.Copy(npcPath, Path.Combine(DataFolder, NpcPlugin.FileName));
 
-        var (meshSub, texSub) = Auxilliary.GetFaceGenSubPathStrings(npc.FormKey, regularized: true);
-        foreach (var sub in new[] { meshSub, texSub })
+        (string? meshSub, string? texSub) = Auxilliary.GetFaceGenSubPathStrings(npc.FormKey, regularized: true);
+        foreach (string? sub in new[] { meshSub, texSub })
         {
-            var path = Path.Combine(ModFolder, sub);
+            string path = Path.Combine(ModFolder, sub);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, "placeholder");
         }
@@ -111,14 +110,14 @@ public sealed class PatchRunServiceTests : IDisposable
     public async Task NoModSettings_ReportsErrorAndWritesNothing()
     {
         WriteGame();
-        var settings = NewSettings();
-        var env = NewEnvironment(settings);
+        Settings settings = NewSettings();
+        EnvironmentStateProvider env = NewEnvironment(settings);
         env.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Valid, env.EnvironmentBuilderError);
 
         var host = new ConsolePatchHost(verbose: true, strict: false);
-        using var container = CliComposition.Build(settings, env, host);
+        using Autofac.IContainer container = CliComposition.Build(settings, env, host);
 
-        var outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.ALL_NPCS_GROUP, host, CancellationToken.None);
+        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.ALL_NPCS_GROUP, host, CancellationToken.None);
 
         outcome.Should().Be(PatchRunOutcome.NoModSettings);
         host.ErrorCount.Should().Be(1);
@@ -128,8 +127,8 @@ public sealed class PatchRunServiceTests : IDisposable
     [Fact]
     public async Task SelfSelection_WritesOutputPluginFromTheGivenDataFolderAndLoadOrder()
     {
-        var npcKey = WriteGame();
-        var settings = NewSettings();
+        FormKey npcKey = WriteGame();
+        Settings settings = NewSettings();
         settings.ModSettings = new List<ModSetting>
         {
             new()
@@ -145,22 +144,22 @@ public sealed class PatchRunServiceTests : IDisposable
         };
         settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)> { [npcKey] = ("TestMod", npcKey) };
 
-        var env = NewEnvironment(settings);
+        EnvironmentStateProvider env = NewEnvironment(settings);
         env.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Valid, env.EnvironmentBuilderError);
         env.LoadOrderModKeys.Should().Contain(NpcPlugin, "plugins.txt names it");
         env.LoadOrderFilePath.Should().Be(LoadOrderFile);
 
         var host = new ConsolePatchHost(verbose: true, strict: false);
-        using var container = CliComposition.Build(settings, env, host);
-        var outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.ALL_NPCS_GROUP, host, CancellationToken.None);
+        using Autofac.IContainer container = CliComposition.Build(settings, env, host);
+        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.ALL_NPCS_GROUP, host, CancellationToken.None);
 
         _output.WriteLine($"outcome={outcome} errors={host.ErrorCount} warnings={host.WarningCount}");
         outcome.Should().Be(PatchRunOutcome.Completed);
         host.ErrorCount.Should().Be(0);
 
-        var outPlugin = Path.Combine(OutputFolder, "NPC2TestOut.esp");
+        string outPlugin = Path.Combine(OutputFolder, "NPC2TestOut.esp");
         File.Exists(outPlugin).Should().BeTrue();
-        using var output = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter output = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
         output.Npcs.Select(n => n.EditorID).Should().Contain("Npc2TestNpc");
     }
 }

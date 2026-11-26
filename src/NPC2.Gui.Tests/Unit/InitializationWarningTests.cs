@@ -27,7 +27,7 @@ public class InitializationWarningTests
 
         var w1 = new MultiSourceMasterWarning("Dawnguard.esm", new[] { "X" }, "Y", "Beta");
         var w2 = new MultiSourceMasterWarning("Dawnguard.esm", new[] { "Y" }, "Y", "Alpha");
-        var rendered = w1.Render(new InitializationWarning[] { w1, w2 });
+        string rendered = w1.Render(new InitializationWarning[] { w1, w2 });
         // RequestingMods are alpha-sorted in the multi render.
         rendered.IndexOf("Alpha").Should().BeLessThan(rendered.IndexOf("Beta"));
         rendered.Should().Contain("(2 mods need it)");

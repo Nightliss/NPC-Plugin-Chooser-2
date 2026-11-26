@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
@@ -34,7 +35,7 @@ public class ModsViewModelPureTests
 
     private static ModsViewModel MakeVm(Settings? settings = null, List<ModSettingViewModel>? internalList = null)
     {
-        var vm = Reflect.Uninitialized<ModsViewModel>();
+        ModsViewModel vm = Reflect.Uninitialized<ModsViewModel>();
         Reflect.SetField(vm, "_settings", settings ?? new Settings());
         Reflect.SetField(vm, "_allModSettingsInternal", internalList ?? new List<ModSettingViewModel>());
         return vm;
@@ -52,7 +53,7 @@ public class ModsViewModelPureTests
         IEnumerable<ModKey>? modKeys = null,
         bool isMugshotOnly = false)
     {
-        var ms = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel ms = Reflect.Uninitialized<ModSettingViewModel>();
         Reflect.SetField(ms, "$DisplayName", displayName);
         Reflect.SetField(ms, "$CorrespondingFolderPaths",
             new ObservableCollection<string>(folderPaths ?? Enumerable.Empty<string>()));
@@ -81,7 +82,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void MugshotNameRegex_CapturesHexGroup()
     {
-        var m = ModsViewModel.MugshotNameRegex.Match("00ABCDEF.png");
+        Match m = ModsViewModel.MugshotNameRegex.Match("00ABCDEF.png");
         m.Success.Should().BeTrue();
         m.Groups["hex"].Value.Should().Be("00ABCDEF");
     }
@@ -109,7 +110,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void SortVMs_OrdersAlphabeticallyCaseInsensitive()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var inputs = new List<ModSettingViewModel>
         {
             MakeModSetting("zebra"),
@@ -117,7 +118,7 @@ public class ModsViewModelPureTests
             MakeModSetting("banana"),
         };
 
-        var sorted = vm.SortVMs(inputs);
+        List<ModSettingViewModel> sorted = vm.SortVMs(inputs);
 
         sorted.Select(x => x.DisplayName).Should().Equal("Apple", "banana", "zebra");
     }
@@ -125,7 +126,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void SortVMs_PinsBaseGameFirst_AndCreationClubSecond()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var inputs = new List<ModSettingViewModel>
         {
             MakeModSetting("Zeta Mod"),
@@ -134,7 +135,7 @@ public class ModsViewModelPureTests
             MakeModSetting(ModsViewModel.BaseGameModSettingName),
         };
 
-        var sorted = vm.SortVMs(inputs);
+        List<ModSettingViewModel> sorted = vm.SortVMs(inputs);
 
         // Base Game is inserted at index 0 LAST, so it wins index 0; Creation Club at index 1.
         sorted.Select(x => x.DisplayName).Should()
@@ -144,7 +145,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void SortVMs_CreationClubWithoutBaseGame_GoesFirst()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var inputs = new List<ModSettingViewModel>
         {
             MakeModSetting("Mod B"),
@@ -152,7 +153,7 @@ public class ModsViewModelPureTests
             MakeModSetting(ModsViewModel.CreationClubModsettingName),
         };
 
-        var sorted = vm.SortVMs(inputs);
+        List<ModSettingViewModel> sorted = vm.SortVMs(inputs);
 
         sorted.Select(x => x.DisplayName).Should()
             .Equal(ModsViewModel.CreationClubModsettingName, "Mod A", "Mod B");
@@ -161,7 +162,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void SortVMs_NoReservedEntries_PurelyAlphabetical()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var inputs = new List<ModSettingViewModel>
         {
             MakeModSetting("Gamma"),
@@ -175,21 +176,21 @@ public class ModsViewModelPureTests
     [Fact]
     public void SortVMs_EmptyInput_ReturnsEmpty()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         vm.SortVMs(Enumerable.Empty<ModSettingViewModel>()).Should().BeEmpty();
     }
 
     [Fact]
     public void SortVMs_DoesNotMutateCaller_AndReturnsNewList()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var inputs = new List<ModSettingViewModel>
         {
             MakeModSetting("B"),
             MakeModSetting("A"),
         };
 
-        var sorted = vm.SortVMs(inputs);
+        List<ModSettingViewModel> sorted = vm.SortVMs(inputs);
 
         sorted.Should().NotBeSameAs(inputs);
         inputs.Select(x => x.DisplayName).Should().Equal(new[] { "B", "A" }, "input order is untouched");
@@ -206,11 +207,11 @@ public class ModsViewModelPureTests
             MakeModSetting(ModsViewModel.BaseGameModSettingName),
             MakeModSetting("alpha"),
         };
-        var vm = MakeVm(internalList: internalList);
+        ModsViewModel vm = MakeVm(internalList: internalList);
 
         vm.SortVMsInPlace();
 
-        var result = Reflect.GetField<List<ModSettingViewModel>>(vm, "_allModSettingsInternal");
+        List<ModSettingViewModel> result = Reflect.GetField<List<ModSettingViewModel>>(vm, "_allModSettingsInternal");
         result.Select(x => x.DisplayName).Should()
             .Equal(ModsViewModel.BaseGameModSettingName, ModsViewModel.CreationClubModsettingName, "alpha", "Echo", "Yankee");
         // AllModSettings is the public read-only view over the same backing list.
@@ -221,18 +222,18 @@ public class ModsViewModelPureTests
     [Fact]
     public void SortVMsInPlace_PreservesElementIdentity()
     {
-        var keep = MakeModSetting("Middle");
+        ModSettingViewModel keep = MakeModSetting("Middle");
         var internalList = new List<ModSettingViewModel>
         {
             MakeModSetting("Zulu"),
             keep,
             MakeModSetting("Alpha"),
         };
-        var vm = MakeVm(internalList: internalList);
+        ModsViewModel vm = MakeVm(internalList: internalList);
 
         vm.SortVMsInPlace();
 
-        var result = Reflect.GetField<List<ModSettingViewModel>>(vm, "_allModSettingsInternal");
+        List<ModSettingViewModel> result = Reflect.GetField<List<ModSettingViewModel>>(vm, "_allModSettingsInternal");
         result.Should().Contain(keep);
         result.Single(x => x.DisplayName == "Middle").Should().BeSameAs(keep);
     }
@@ -248,11 +249,11 @@ public class ModsViewModelPureTests
     public void AddGuestAppearance_CreatesEntry_ForNewTarget()
     {
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var target = MutagenFixtures.Fk("000801:Skyrim.esm");
-        var guest = MutagenFixtures.Fk("000ABC:Cool.esp");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey target = MutagenFixtures.Fk("000801:Skyrim.esm");
+        FormKey guest = MutagenFixtures.Fk("000ABC:Cool.esp");
 
-        var added = AddGuest(vm, target, guest, "Cool Mod", "Lydia");
+        bool added = AddGuest(vm, target, guest, "Cool Mod", "Lydia");
 
         added.Should().BeTrue();
         settings.GuestAppearances.Should().ContainKey(target);
@@ -264,12 +265,12 @@ public class ModsViewModelPureTests
     public void AddGuestAppearance_DuplicateTuple_IsIgnored()
     {
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var target = MutagenFixtures.Fk("000801:Skyrim.esm");
-        var guest = MutagenFixtures.Fk("000ABC:Cool.esp");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey target = MutagenFixtures.Fk("000801:Skyrim.esm");
+        FormKey guest = MutagenFixtures.Fk("000ABC:Cool.esp");
 
         AddGuest(vm, target, guest, "Cool Mod", "Lydia").Should().BeTrue();
-        var second = AddGuest(vm, target, guest, "Cool Mod", "Lydia");
+        bool second = AddGuest(vm, target, guest, "Cool Mod", "Lydia");
 
         second.Should().BeFalse("the (ModName, FormKey, DisplayName) tuple already exists in the set");
         settings.GuestAppearances[target].Should().HaveCount(1);
@@ -279,10 +280,10 @@ public class ModsViewModelPureTests
     public void AddGuestAppearance_TwoDistinctGuests_ForSameTarget_BothStored()
     {
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var target = MutagenFixtures.Fk("000801:Skyrim.esm");
-        var guestA = MutagenFixtures.Fk("000ABC:ModA.esp");
-        var guestB = MutagenFixtures.Fk("000DEF:ModB.esp");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey target = MutagenFixtures.Fk("000801:Skyrim.esm");
+        FormKey guestA = MutagenFixtures.Fk("000ABC:ModA.esp");
+        FormKey guestB = MutagenFixtures.Fk("000DEF:ModB.esp");
 
         AddGuest(vm, target, guestA, "Mod A", "Lydia-A").Should().BeTrue();
         AddGuest(vm, target, guestB, "Mod B", "Lydia-B").Should().BeTrue();
@@ -298,10 +299,10 @@ public class ModsViewModelPureTests
     public void AddGuestAppearance_DistinctTargets_GetSeparateSets()
     {
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var targetA = MutagenFixtures.Fk("000801:Skyrim.esm");
-        var targetB = MutagenFixtures.Fk("000901:Skyrim.esm");
-        var guest = MutagenFixtures.Fk("000ABC:Cool.esp");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey targetA = MutagenFixtures.Fk("000801:Skyrim.esm");
+        FormKey targetB = MutagenFixtures.Fk("000901:Skyrim.esm");
+        FormKey guest = MutagenFixtures.Fk("000ABC:Cool.esp");
 
         AddGuest(vm, targetA, guest, "Cool Mod", "NpcA").Should().BeTrue();
         AddGuest(vm, targetB, guest, "Cool Mod", "NpcB").Should().BeTrue();
@@ -316,9 +317,9 @@ public class ModsViewModelPureTests
     {
         // The set key is the whole tuple, so a differing display string is a distinct entry.
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var target = MutagenFixtures.Fk("000801:Skyrim.esm");
-        var guest = MutagenFixtures.Fk("000ABC:Cool.esp");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey target = MutagenFixtures.Fk("000801:Skyrim.esm");
+        FormKey guest = MutagenFixtures.Fk("000ABC:Cool.esp");
 
         AddGuest(vm, target, guest, "Cool Mod", "Lydia").Should().BeTrue();
         AddGuest(vm, target, guest, "Cool Mod", "Lydia (variant)").Should().BeTrue();
@@ -333,10 +334,10 @@ public class ModsViewModelPureTests
         // IsGuestAppearance, so it never offers "Unshare from this NPC" and the entry would be
         // permanent. The caller relies on the false return to skip the SkyPatcher-template flag.
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var npc = MutagenFixtures.Fk("000801:Skyrim.esm");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey npc = MutagenFixtures.Fk("000801:Skyrim.esm");
 
-        var added = AddGuest(vm, npc, npc, "Cool Mod", "Lydia");
+        bool added = AddGuest(vm, npc, npc, "Cool Mod", "Lydia");
 
         added.Should().BeFalse();
         settings.GuestAppearances.Should().NotContainKey(npc);
@@ -346,9 +347,9 @@ public class ModsViewModelPureTests
     public void AddGuestAppearance_SelfShare_LeavesRealSharesForSameTargetIntact()
     {
         var settings = new Settings();
-        var vm = MakeVm(settings);
-        var npc = MutagenFixtures.Fk("000801:Skyrim.esm");
-        var guest = MutagenFixtures.Fk("000ABC:Cool.esp");
+        ModsViewModel vm = MakeVm(settings);
+        FormKey npc = MutagenFixtures.Fk("000801:Skyrim.esm");
+        FormKey guest = MutagenFixtures.Fk("000ABC:Cool.esp");
 
         AddGuest(vm, npc, guest, "Cool Mod", "Lydia").Should().BeTrue();
         AddGuest(vm, npc, npc, "Cool Mod", "Lydia").Should().BeFalse();
@@ -367,7 +368,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void FinalizeModList_AppendsMugshotOnlyEntry_WhenNameIsUnique()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var tempList = new List<ModSettingViewModel> { MakeModSetting("Existing") };
         var mugshotOnly = new List<ModSettingViewModel> { MakeModSetting("Brand New", isMugshotOnly: true) };
 
@@ -379,7 +380,7 @@ public class ModsViewModelPureTests
     [Fact]
     public void FinalizeModList_SkipsMugshotOnlyEntry_WhenNameAlreadyPresent_CaseInsensitive()
     {
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var tempList = new List<ModSettingViewModel> { MakeModSetting("Apachii") };
         var mugshotOnly = new List<ModSettingViewModel> { MakeModSetting("apachii", isMugshotOnly: true) };
 
@@ -392,8 +393,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void FinalizeModList_ClearsMugshotOnlyFlag_WhenEntryNowHasFolderPaths()
     {
-        var vm = MakeVm();
-        var withFolder = MakeModSetting("HasFolder", folderPaths: new[] { @"C:\Mods\HasFolder" }, isMugshotOnly: true);
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel withFolder = MakeModSetting("HasFolder", folderPaths: new[] { @"C:\Mods\HasFolder" }, isMugshotOnly: true);
         var tempList = new List<ModSettingViewModel> { withFolder };
 
         FinalizeList(vm, tempList, new List<ModSettingViewModel>());
@@ -404,8 +405,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void FinalizeModList_ClearsMugshotOnlyFlag_WhenEntryNowHasModKeys()
     {
-        var vm = MakeVm();
-        var withKey = MakeModSetting("HasKey", modKeys: new[] { MutagenFixtures.Mk("Plug.esp") }, isMugshotOnly: true);
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel withKey = MakeModSetting("HasKey", modKeys: new[] { MutagenFixtures.Mk("Plug.esp") }, isMugshotOnly: true);
         var tempList = new List<ModSettingViewModel> { withKey };
 
         FinalizeList(vm, tempList, new List<ModSettingViewModel>());
@@ -416,8 +417,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void FinalizeModList_LeavesFlag_WhenEntryHasNeitherFolderNorKey()
     {
-        var vm = MakeVm();
-        var pure = MakeModSetting("PureMugshot", isMugshotOnly: true);
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel pure = MakeModSetting("PureMugshot", isMugshotOnly: true);
         var tempList = new List<ModSettingViewModel> { pure };
 
         FinalizeList(vm, tempList, new List<ModSettingViewModel>());
@@ -430,9 +431,9 @@ public class ModsViewModelPureTests
     {
         // A unique mugshot-only entry that also carries folder paths is appended AND
         // demoted from mugshot-only in the same pass.
-        var vm = MakeVm();
+        ModsViewModel vm = MakeVm();
         var tempList = new List<ModSettingViewModel> { MakeModSetting("Existing") };
-        var newcomer = MakeModSetting("Newcomer", folderPaths: new[] { @"C:\m\Newcomer" }, isMugshotOnly: true);
+        ModSettingViewModel newcomer = MakeModSetting("Newcomer", folderPaths: new[] { @"C:\m\Newcomer" }, isMugshotOnly: true);
 
         FinalizeList(vm, tempList, new List<ModSettingViewModel> { newcomer });
 
@@ -450,8 +451,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void Upgrade_AddsFolderPathAndKeys_WhenAbsent()
     {
-        var vm = MakeVm();
-        var target = MakeModSetting("Target");
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel target = MakeModSetting("Target");
         var keys = new List<ModKey> { MutagenFixtures.Mk("A.esp"), MutagenFixtures.Mk("B.esp") };
 
         Upgrade(vm, target, @"C:\Mods\Target", keys);
@@ -463,8 +464,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void Upgrade_DoesNotDuplicateFolderPath_CaseInsensitive()
     {
-        var vm = MakeVm();
-        var target = MakeModSetting("Target", folderPaths: new[] { @"C:\Mods\Target" });
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel target = MakeModSetting("Target", folderPaths: new[] { @"C:\Mods\Target" });
 
         Upgrade(vm, target, @"c:\mods\target", new List<ModKey>());
 
@@ -474,8 +475,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void Upgrade_AddsSecondDistinctFolderPath()
     {
-        var vm = MakeVm();
-        var target = MakeModSetting("Target", folderPaths: new[] { @"C:\Mods\Target" });
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel target = MakeModSetting("Target", folderPaths: new[] { @"C:\Mods\Target" });
 
         Upgrade(vm, target, @"C:\Mods\TargetExtra", new List<ModKey>());
 
@@ -485,9 +486,9 @@ public class ModsViewModelPureTests
     [Fact]
     public void Upgrade_DoesNotDuplicateExistingModKey()
     {
-        var vm = MakeVm();
-        var existing = MutagenFixtures.Mk("A.esp");
-        var target = MakeModSetting("Target", modKeys: new[] { existing });
+        ModsViewModel vm = MakeVm();
+        ModKey existing = MutagenFixtures.Mk("A.esp");
+        ModSettingViewModel target = MakeModSetting("Target", modKeys: new[] { existing });
 
         Upgrade(vm, target, @"C:\Mods\Target",
             new List<ModKey> { existing, MutagenFixtures.Mk("B.esp") });
@@ -499,8 +500,8 @@ public class ModsViewModelPureTests
     [Fact]
     public void Upgrade_EmptyKeyList_OnlyAddsFolder()
     {
-        var vm = MakeVm();
-        var target = MakeModSetting("Target");
+        ModsViewModel vm = MakeVm();
+        ModSettingViewModel target = MakeModSetting("Target");
 
         Upgrade(vm, target, @"C:\Mods\Target", new List<ModKey>());
 
@@ -544,7 +545,7 @@ public class ModsViewModelPureTests
     public void GetEnabledModNames_ReturnsOnlyPlusLines_TrimmedAndMinusLinesExcluded()
     {
         using var dir = new TempDir("modlist");
-        var modlist = dir.WriteText("modlist.txt",
+        string modlist = dir.WriteText("modlist.txt",
             "# This is an MO2 modlist\n" +
             "+Enabled Mod One\n" +
             "-Disabled Mod\n" +
@@ -554,7 +555,7 @@ public class ModsViewModelPureTests
             "+Enabled Mod Three\n");
         var settings = new Settings { FilterByActiveModsMO2 = true, MO2ModlistPath = modlist };
 
-        var result = GetEnabled(MakeVm(settings));
+        HashSet<string>? result = GetEnabled(MakeVm(settings));
 
         result.Should().NotBeNull();
         result!.Should().BeEquivalentTo(new[] { "Enabled Mod One", "Enabled Mod Two", "Enabled Mod Three" });
@@ -564,10 +565,10 @@ public class ModsViewModelPureTests
     public void GetEnabledModNames_SetIsCaseInsensitive()
     {
         using var dir = new TempDir("modlist");
-        var modlist = dir.WriteText("modlist.txt", "+Apachii Hair\n-Disabled\n");
+        string modlist = dir.WriteText("modlist.txt", "+Apachii Hair\n-Disabled\n");
         var settings = new Settings { FilterByActiveModsMO2 = true, MO2ModlistPath = modlist };
 
-        var result = GetEnabled(MakeVm(settings));
+        HashSet<string>? result = GetEnabled(MakeVm(settings));
 
         result.Should().NotBeNull();
         result!.Contains("apachii hair").Should().BeTrue("the HashSet uses OrdinalIgnoreCase");
@@ -577,10 +578,10 @@ public class ModsViewModelPureTests
     public void GetEnabledModNames_AllDisabled_ReturnsEmptySet()
     {
         using var dir = new TempDir("modlist");
-        var modlist = dir.WriteText("modlist.txt", "-One\n-Two\n# comment\n");
+        string modlist = dir.WriteText("modlist.txt", "-One\n-Two\n# comment\n");
         var settings = new Settings { FilterByActiveModsMO2 = true, MO2ModlistPath = modlist };
 
-        var result = GetEnabled(MakeVm(settings));
+        HashSet<string>? result = GetEnabled(MakeVm(settings));
 
         result.Should().NotBeNull().And.BeEmpty();
     }
@@ -615,7 +616,7 @@ public class ModsViewModelPureTests
         dir.Dir("Mod C");
         var settings = new Settings { ModsFolder = dir.Path, FilterByActiveModsMO2 = false };
 
-        var result = GetDirs(MakeVm(settings));
+        List<string> result = GetDirs(MakeVm(settings));
 
         result.Select(System.IO.Path.GetFileName).Should().BeEquivalentTo(new[] { "Mod A", "Mod B", "Mod C" });
     }
@@ -629,7 +630,7 @@ public class ModsViewModelPureTests
         modsDir.Dir("Enabled Two");
 
         using var listDir = new TempDir("list");
-        var modlist = listDir.WriteText("modlist.txt",
+        string modlist = listDir.WriteText("modlist.txt",
             "+Enabled One\n-Disabled One\n+Enabled Two\n+Not On Disk\n");
 
         var settings = new Settings
@@ -639,7 +640,7 @@ public class ModsViewModelPureTests
             MO2ModlistPath = modlist,
         };
 
-        var result = GetDirs(MakeVm(settings));
+        List<string> result = GetDirs(MakeVm(settings));
 
         result.Select(System.IO.Path.GetFileName).Should()
             .BeEquivalentTo(new[] { "Enabled One", "Enabled Two" },
@@ -653,7 +654,7 @@ public class ModsViewModelPureTests
         modsDir.Dir("MixedCase Mod");
 
         using var listDir = new TempDir("list");
-        var modlist = listDir.WriteText("modlist.txt", "+mixedcase mod\n");
+        string modlist = listDir.WriteText("modlist.txt", "+mixedcase mod\n");
 
         var settings = new Settings
         {
@@ -662,7 +663,7 @@ public class ModsViewModelPureTests
             MO2ModlistPath = modlist,
         };
 
-        var result = GetDirs(MakeVm(settings));
+        List<string> result = GetDirs(MakeVm(settings));
 
         result.Select(System.IO.Path.GetFileName).Should().ContainSingle().Which.Should().Be("MixedCase Mod");
     }
@@ -683,7 +684,7 @@ public class ModsViewModelPureTests
             MO2ModlistPath = @"C:\missing\modlist.txt",
         };
 
-        var result = GetDirs(MakeVm(settings));
+        List<string> result = GetDirs(MakeVm(settings));
 
         result.Select(System.IO.Path.GetFileName).Should().BeEquivalentTo(new[] { "Mod A", "Mod B" });
     }

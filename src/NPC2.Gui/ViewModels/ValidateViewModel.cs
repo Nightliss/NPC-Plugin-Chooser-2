@@ -3,13 +3,12 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Views;
 using ReactiveUI;
 
@@ -84,7 +83,7 @@ public class ValidateViewModel : ReactiveObject, IDisposable
             return;
         }
 
-        var selections = _model.SelectedAppearanceMods;
+        Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> selections = _model.SelectedAppearanceMods;
         if (selections == null || selections.Count == 0)
         {
             ScrollableMessageBox.ShowWarning("No appearance selections have been made yet, so there is nothing to validate.", "Validate Output");
@@ -97,7 +96,7 @@ public class ValidateViewModel : ReactiveObject, IDisposable
         // to see the just-written plugin and blame the user for not installing it).
         if (_outputWrittenThisSession && !_staleOutputWarningAcknowledged)
         {
-            var proceed = ScrollableMessageBox.Confirm(
+            bool proceed = ScrollableMessageBox.Confirm(
                 "The patcher has been run since N.P.C.2 was launched.\n\n" +
                 "If you launched N.P.C.2 through a mod manager (MO2, Vortex, etc.), the mod manager built " +
                 "its virtual file system when the app started, so the output this run just wrote is not " +
@@ -108,7 +107,11 @@ public class ValidateViewModel : ReactiveObject, IDisposable
                 "Validate anyway?",
                 "Validate Output", MessageBoxImage.Warning);
 
-            if (!proceed) return;
+            if (!proceed)
+            {
+                return;
+            }
+
             _staleOutputWarningAcknowledged = true;
         }
 
@@ -116,23 +119,27 @@ public class ValidateViewModel : ReactiveObject, IDisposable
         // invests effort picking NPCs in the scope dialog. Building the untrimmed load order
         // can take a moment, so run it off the UI thread (the command's IsExecuting disables
         // the button meanwhile). The same gate still runs inside Validate() as a backstop.
-        var readiness = await Task.Run(() => _outputValidator.CheckDeployReadiness());
+        OutputValidator.DeployReadiness readiness = await Task.Run(() => _outputValidator.CheckDeployReadiness());
         if (!readiness.Ok)
         {
             ScrollableMessageBox.ShowWarning(readiness.BlockReason ?? "Validation could not run.", "Validate Output");
             return;
         }
 
-        var items = BuildValidationScopeItems(selections);
+        List<ValidationScopeItemViewModel> items = BuildValidationScopeItems(selections);
 
         var scopeVm = new ValidationScopeWindowViewModel(items);
         var scopeWindow = new ValidationScopeWindow { DataContext = scopeVm };
         TrySetOwner(scopeWindow);
         bool? scopeResult = scopeWindow.ShowDialog();
-        var chosen = scopeVm.GetChosenFormKeys();
+        IReadOnlyList<FormKey> chosen = scopeVm.GetChosenFormKeys();
         scopeVm.Dispose();
 
-        if (scopeResult != true) return;
+        if (scopeResult != true)
+        {
+            return;
+        }
+
         if (chosen.Count == 0)
         {
             ScrollableMessageBox.ShowWarning("No NPCs were selected to validate.", "Validate Output");
@@ -151,7 +158,7 @@ public class ValidateViewModel : ReactiveObject, IDisposable
         progressWindow.Show();
 
         using var cts = new CancellationTokenSource();
-        using var cancelSub = progressVm.WhenAnyValue(x => x.IsCancellationRequested)
+        using IDisposable cancelSub = progressVm.WhenAnyValue(x => x.IsCancellationRequested)
             .Where(requested => requested)
             .Subscribe(_ => { try { cts.Cancel(); } catch { /* already disposed */ } });
 
@@ -190,7 +197,10 @@ public class ValidateViewModel : ReactiveObject, IDisposable
         progressWindow.Close();
         progressVm.Dispose();
 
-        if (result == null) return; // cancelled
+        if (result == null)
+        {
+            return; // cancelled
+        }
 
         if (result.Blocked)
         {
@@ -209,11 +219,11 @@ public class ValidateViewModel : ReactiveObject, IDisposable
         Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> selections)
     {
         var items = new List<ValidationScopeItemViewModel>(selections.Count);
-        var linkCache = _environmentStateProvider.LinkCache;
-        foreach (var kvp in selections)
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        foreach (KeyValuePair<FormKey, (string ModName, FormKey NpcFormKey)> kvp in selections)
         {
             string displayName;
-            if (linkCache != null && linkCache.TryResolve<INpcGetter>(kvp.Key, out var npc) && npc != null)
+            if (linkCache != null && linkCache.TryResolve<INpcGetter>(kvp.Key, out INpcGetter? npc) && npc != null)
             {
                 displayName = Auxilliary.GetLogString(npc, _model.LocalizationLanguage);
             }
@@ -230,7 +240,7 @@ public class ValidateViewModel : ReactiveObject, IDisposable
     {
         try
         {
-            var mainWindow = Application.Current?.MainWindow;
+            Window? mainWindow = Application.Current?.MainWindow;
             if (mainWindow != null && mainWindow != window)
             {
                 window.Owner = mainWindow;

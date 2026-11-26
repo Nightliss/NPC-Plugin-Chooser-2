@@ -1,4 +1,4 @@
-﻿namespace NPC2.Core.Services;
+namespace NPC2.Core.Services;
 
 public class OptionalUIModule
 {
@@ -6,7 +6,7 @@ public class OptionalUIModule
     private Action<int, int, string>? _updateProgress;
     private Action? _resetProgress;
     private Action? _resetLog;
-    
+
     public void ConnectToUILogger(Action<string, bool, bool>? appendLog, Action<int, int, string>? updateProgress, Action? resetProgresss, Action? resetLog)
     {
         _appendLog = appendLog;
@@ -14,7 +14,7 @@ public class OptionalUIModule
         _resetProgress = resetProgresss;
         _resetLog = resetLog;
     }
-    
+
     protected void AppendLog(string message, bool isError = false, bool forceLog = false)
     {
         // Mirror the per-NPC narration into the active NPC's diagnostic file (no-op
@@ -23,25 +23,41 @@ public class OptionalUIModule
         // call site; extra merge-in detail is added directly via NpcDiagnosticLogger.
         NpcDiagnosticLogger.Log(message);
 
-        if (_appendLog == null) return;
+        if (_appendLog == null)
+        {
+            return;
+        }
+
         _appendLog(message, isError, forceLog);
     }
 
     protected void UpdateProgress(int current, int total, string message)
     {
-        if (_updateProgress == null) return;
+        if (_updateProgress == null)
+        {
+            return;
+        }
+
         _updateProgress(current, total, message);
     }
 
     protected void ResetProgress()
     {
-        if (_resetProgress == null) return;
+        if (_resetProgress == null)
+        {
+            return;
+        }
+
         _resetProgress();
     }
 
     protected void ResetLog()
     {
-        if (_resetLog == null) return;
+        if (_resetLog == null)
+        {
+            return;
+        }
+
         _resetLog();
     }
 }

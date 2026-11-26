@@ -1,10 +1,9 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -54,13 +53,17 @@ public class RecastGoldenEquivalenceTests : IClassFixture<GoldenEnvFixture>
     private async Task<(string Dir, GoldenPatchResult Run)> RunAsync(GoldenCombo combo, OutputBackend backend, RecastMode mode,
         IReadOnlySet<FormKey>? withoutTargets = null)
     {
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcRecastGolden_" + Guid.NewGuid().ToString("N"));
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcRecastGolden_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
-        var settings = GoldenComboSettingsBuilder.Build(_fixture.Config!, combo, outDir);
+        Settings settings = GoldenComboSettingsBuilder.Build(_fixture.Config!, combo, outDir);
         settings.OutputBackend = backend;
         settings.RecastMode = mode;
-        foreach (var target in withoutTargets ?? new HashSet<FormKey>()) settings.SelectedAppearanceMods.Remove(target);
-        var run = await GoldenPatchRunner.RunAsync(_fixture.Env!.Provider, settings);
+        foreach (FormKey target in withoutTargets ?? new HashSet<FormKey>())
+        {
+            settings.SelectedAppearanceMods.Remove(target);
+        }
+
+        GoldenPatchResult run = await GoldenPatchRunner.RunAsync(_fixture.Env!.Provider, settings);
         _output.WriteLine($"[{combo.FolderName} / {backend} {mode}] patched {run.PatchedTargets.Count}, invalid {run.InvalidSelections.Count}.");
         return (outDir, run);
     }
@@ -70,25 +73,25 @@ public class RecastGoldenEquivalenceTests : IClassFixture<GoldenEnvFixture>
     public async Task RecastOutput_MatchesTheSkyPatcherRunOfTheSameCombo(int comboIndex, RecastMode mode)
     {
         if (!_fixture.Available) { _output.WriteLine("SKIPPED: " + _fixture.SkipReason); return; }
-        var combo = GoldenCombos.All.First(c => c.Index == comboIndex);
+        GoldenCombo combo = GoldenCombos.All.First(c => c.Index == comboIndex);
 
-        var (skyDir, _) = await RunAsync(combo, OutputBackend.SkyPatcher, RecastMode.Hybrid);
-        var (recastDir, recastRun) = await RunAsync(combo, OutputBackend.Recast, mode);
+        (string? skyDir, GoldenPatchResult _) = await RunAsync(combo, OutputBackend.SkyPatcher, RecastMode.Hybrid);
+        (string? recastDir, GoldenPatchResult? recastRun) = await RunAsync(combo, OutputBackend.Recast, mode);
         try
         {
-            var tomlPath = Path.Combine(RecastInterface.GetOutputDir(recastDir), "NPC.toml");
+            string tomlPath = Path.Combine(RecastInterface.GetOutputDir(recastDir), "NPC.toml");
             File.Exists(tomlPath).Should().BeTrue("Recast output must emit its patch");
-            var toml = RecastPatchReader.ReadFile(tomlPath);
+            RecastPatchFile toml = RecastPatchReader.ReadFile(tomlPath);
             toml.IsLoaded.Should().BeTrue(string.Join("; ", toml.Errors));
             toml.ManifestName.Should().Be(RecastInterface.ManifestName);
             var recastFaces = toml.Faces.ToDictionary(f => f.Target.FormKey!.Value, f => f.Source.FormKey!.Value);
 
-            var skyIni = Path.Combine(skyDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+            string skyIni = Path.Combine(skyDir, SkyPatcherIniComparer.DefaultIniRelativePath);
             var skipped = SkyPatcherIniComparer.SurrogateByTarget(skyIni).Keys.Except(recastFaces.Keys).ToHashSet();
             if (skipped.Count > 0)
             {
                 mode.Should().Be(RecastMode.RecastOnly, "Hybrid delivers every face SkyPatcher does");
-                foreach (var target in skipped)
+                foreach (FormKey target in skipped)
                 {
                     recastRun.InvalidSelections.Should().Contain(
                         s => s.Contains(target.ToString(), StringComparison.OrdinalIgnoreCase) && s.Contains("Race change needed"),
@@ -100,31 +103,34 @@ public class RecastGoldenEquivalenceTests : IClassFixture<GoldenEnvFixture>
                 _output.WriteLine($"Baseline re-run without the {skipped.Count} skipped NPC(s).");
             }
 
-            using var skyHandle = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(skyDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
-            using var recastHandle = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(recastDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter skyHandle = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(skyDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter recastHandle = SkyrimMod.CreateFromBinaryOverlay(Path.Combine(recastDir, "NPC.esp"), SkyrimRelease.SkyrimSE);
             ISkyrimModGetter sky = skyHandle;
             ISkyrimModGetter recast = recastHandle;
             var failures = new List<string>();
 
             // --- Faces: same targets, same surrogate appearance ---
             skyIni = Path.Combine(skyDir, SkyPatcherIniComparer.DefaultIniRelativePath);
-            var skyFaces = SkyPatcherIniComparer.SurrogateByTarget(skyIni);
+            Dictionary<FormKey, FormKey> skyFaces = SkyPatcherIniComparer.SurrogateByTarget(skyIni);
             skyFaces.Should().NotBeEmpty("the SkyPatcher run is the baseline");
             recastFaces.Keys.Should().BeEquivalentTo(skyFaces.Keys, "both runs deliver a face for the same NPCs");
 
-            var skyEids = NpcAppearanceComparer.BuildEditorIdMap(sky);
-            var recastEids = NpcAppearanceComparer.BuildEditorIdMap(recast);
-            foreach (var (target, recastSurrogate) in recastFaces)
+            Dictionary<FormKey, string?> skyEids = NpcAppearanceComparer.BuildEditorIdMap(sky);
+            Dictionary<FormKey, string?> recastEids = NpcAppearanceComparer.BuildEditorIdMap(recast);
+            foreach ((FormKey target, FormKey recastSurrogate) in recastFaces)
             {
-                var s = sky.Npcs.FirstOrDefault(n => n.FormKey == skyFaces[target]);
-                var r = recast.Npcs.FirstOrDefault(n => n.FormKey == recastSurrogate);
+                INpcGetter? s = sky.Npcs.FirstOrDefault(n => n.FormKey == skyFaces[target]);
+                INpcGetter? r = recast.Npcs.FirstOrDefault(n => n.FormKey == recastSurrogate);
                 if (s == null || r == null)
                 {
                     failures.Add($"{target}: surrogate sky={(s == null ? "MISSING" : "ok")} recast={(r == null ? "MISSING" : "ok")}");
                     continue;
                 }
-                var diffs = NpcAppearanceComparer.Compare(s, skyEids, r, recastEids);
-                if (diffs.Count > 0) failures.Add($"{target} surrogate:\n  " + string.Join("\n  ", diffs));
+                List<string> diffs = NpcAppearanceComparer.Compare(s, skyEids, r, recastEids);
+                if (diffs.Count > 0)
+                {
+                    failures.Add($"{target} surrogate:\n  " + string.Join("\n  ", diffs));
+                }
             }
 
             // --- Masters: the TOML adds none ---
@@ -136,41 +142,59 @@ public class RecastGoldenEquivalenceTests : IClassFixture<GoldenEnvFixture>
             }
 
             // --- The ini: Hybrid's non-appearance directives only, none for RecastOnly ---
-            var recastIni = Path.Combine(recastDir, SkyPatcherIniComparer.DefaultIniRelativePath);
-            var recastDirectives = File.Exists(recastIni)
+            string recastIni = Path.Combine(recastDir, SkyPatcherIniComparer.DefaultIniRelativePath);
+            Dictionary<FormKey, IReadOnlyDictionary<string, string>> recastDirectives = File.Exists(recastIni)
                 ? SkyPatcherIniComparer.DirectivesByTarget(recastIni)
                 : new Dictionary<FormKey, IReadOnlyDictionary<string, string>>();
-            foreach (var (target, dirs) in recastDirectives)
+            foreach ((FormKey target, IReadOnlyDictionary<string, string>? dirs) in recastDirectives)
             {
-                foreach (var key in dirs.Keys.Intersect(AppearanceDirectives, StringComparer.OrdinalIgnoreCase))
+                foreach (string? key in dirs.Keys.Intersect(AppearanceDirectives, StringComparer.OrdinalIgnoreCase))
+                {
                     failures.Add($"INI: {target} carries appearance directive '{key}' beside a Recast face");
+                }
             }
 
-            var skyDirectives = SkyPatcherIniComparer.DirectivesByTarget(skyIni);
-            foreach (var (target, dirs) in skyDirectives)
+            Dictionary<FormKey, IReadOnlyDictionary<string, string>> skyDirectives = SkyPatcherIniComparer.DirectivesByTarget(skyIni);
+            foreach ((FormKey target, IReadOnlyDictionary<string, string>? dirs) in skyDirectives)
             {
-                if (!recastFaces.ContainsKey(target)) continue;
-                foreach (var key in HybridDirectives)
+                if (!recastFaces.ContainsKey(target))
                 {
-                    if (!dirs.TryGetValue(key, out var skyValue)) continue;
-                    recastDirectives.TryGetValue(target, out var recastDirs);
-                    string? recastValue = recastDirs != null && recastDirs.TryGetValue(key, out var v) ? v : null;
+                    continue;
+                }
+
+                foreach (string key in HybridDirectives)
+                {
+                    if (!dirs.TryGetValue(key, out string? skyValue))
+                    {
+                        continue;
+                    }
+
+                    recastDirectives.TryGetValue(target, out IReadOnlyDictionary<string, string>? recastDirs);
+                    string? recastValue = recastDirs != null && recastDirs.TryGetValue(key, out string? v) ? v : null;
                     if (mode == RecastMode.Hybrid && !string.Equals(skyValue, recastValue, StringComparison.OrdinalIgnoreCase))
+                    {
                         failures.Add($"INI: {target} '{key}' sky={skyValue} hybrid={recastValue ?? "(none)"}");
+                    }
+
                     if (mode == RecastMode.RecastOnly && recastValue != null && key != "outfitDefault")
+                    {
                         failures.Add($"INI: {target} '{key}' delivered by SkyPatcher under RecastOnly");
+                    }
                 }
             }
 
             // --- Assets: same files, FaceGen by content ---
-            var assets = AssetComparer.Compare(recastDir, skyDir, skyPatcherMode: true);
-            if (!assets.IsMatch) failures.Add("ASSETS: " + assets.Describe());
+            AssetComparer.Result assets = AssetComparer.Compare(recastDir, skyDir, skyPatcherMode: true);
+            if (!assets.IsMatch)
+            {
+                failures.Add("ASSETS: " + assets.Describe());
+            }
 
             failures.Should().BeEmpty($"{combo.FolderName} under Recast {mode} should match its SkyPatcher run");
         }
         finally
         {
-            foreach (var dir in new[] { skyDir, recastDir })
+            foreach (string? dir in new[] { skyDir, recastDir })
             {
                 try { Directory.Delete(dir, true); } catch { /* best effort */ }
             }

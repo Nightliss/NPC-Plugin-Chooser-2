@@ -3,10 +3,9 @@ using System.Text;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -35,10 +34,10 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void NonTemplatedNpc_ResolvesToItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "PlainNpc");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "PlainNpc");
 
-        var (record, _, chain, failure) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey>? chain, string? failure) = Resolve(npc, Cache(mod));
 
         record.Should().NotBeNull();
         record!.FormKey.Should().Be(npc.FormKey);
@@ -50,10 +49,10 @@ public class OutputValidatorTemplateTests
     public void TraitsFlagWithoutTemplate_ResolvesToItself()
     {
         // The flag alone is inert — IsValidTemplatedNpc requires a non-null Template link.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "FlagOnly", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "FlagOnly", traitsTemplate: true);
 
-        var (record, _, chain, failure) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey>? chain, string? failure) = Resolve(npc, Cache(mod));
 
         record!.FormKey.Should().Be(npc.FormKey);
         chain.Should().BeEmpty();
@@ -65,11 +64,11 @@ public class OutputValidatorTemplateTests
     {
         // Template links exist for non-appearance inheritance (inventory, AI...); only the Traits
         // bit redirects the appearance, so the walker must stop at the NPC itself.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TheTemplate");
-        var npc = MutagenFixtures.NewNpc(mod, "InventoryOnly", template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TheTemplate");
+        Npc npc = MutagenFixtures.NewNpc(mod, "InventoryOnly", template: template);
 
-        var (record, _, chain, _) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey>? chain, string _) = Resolve(npc, Cache(mod));
 
         record!.FormKey.Should().Be(npc.FormKey);
         chain.Should().BeEmpty();
@@ -78,11 +77,11 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void SingleHop_ResolvesTheTemplate()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "RedguardWomanTemplate");
-        var npc = MutagenFixtures.NewNpc(mod, "RedguardWoman", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "RedguardWomanTemplate");
+        Npc npc = MutagenFixtures.NewNpc(mod, "RedguardWoman", traitsTemplate: true, template: template);
 
-        var (record, modKey, chain, failure) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey modKey, List<FormKey>? chain, string? failure) = Resolve(npc, Cache(mod));
 
         record!.FormKey.Should().Be(template.FormKey);
         modKey.Should().Be(mod.ModKey);
@@ -93,12 +92,12 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void MultiHop_ResolvesTheTerminalNpc_AndRecordsTheWholeChain()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminal = MutagenFixtures.NewNpc(mod, "Terminal");
-        var middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: terminal);
-        var start = MutagenFixtures.NewNpc(mod, "Start", traitsTemplate: true, template: middle);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminal = MutagenFixtures.NewNpc(mod, "Terminal");
+        Npc middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: terminal);
+        Npc start = MutagenFixtures.NewNpc(mod, "Start", traitsTemplate: true, template: middle);
 
-        var (record, _, chain, failure) = Resolve(start, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey>? chain, string? failure) = Resolve(start, Cache(mod));
 
         record!.FormKey.Should().Be(terminal.FormKey);
         chain.Should().Equal(middle.FormKey, terminal.FormKey);
@@ -108,11 +107,11 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void SelfReferencingTemplate_ReportsALoop()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Ouroboros", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Ouroboros", traitsTemplate: true);
         npc.Template.SetTo(npc.FormKey);
 
-        var (record, _, _, failure) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey> _, string? failure) = Resolve(npc, Cache(mod));
 
         record.Should().BeNull();
         failure.Should().Contain("loops back on itself");
@@ -121,13 +120,13 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void TwoNodeCycle_ReportsALoop()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
-        var b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
+        Npc b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true);
         a.Template.SetTo(b.FormKey);
         b.Template.SetTo(a.FormKey);
 
-        var (record, _, _, failure) = Resolve(a, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey> _, string? failure) = Resolve(a, Cache(mod));
 
         record.Should().BeNull();
         failure.Should().Contain("loops back on itself");
@@ -136,12 +135,12 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void MissingTemplateRecord_ReportsItAsNotFound()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Orphaned", traitsTemplate: true);
-        var absent = MutagenFixtures.Fk("0DEAD0:Absent.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Orphaned", traitsTemplate: true);
+        FormKey absent = MutagenFixtures.Fk("0DEAD0:Absent.esp");
         npc.Template.SetTo(absent);
 
-        var (record, _, chain, failure) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey>? chain, string? failure) = Resolve(npc, Cache(mod));
 
         record.Should().BeNull();
         chain.Should().Equal(absent);
@@ -155,13 +154,13 @@ public class OutputValidatorTemplateTests
         // A Traits template pointing at an LVLN means the game picks the appearance at runtime,
         // so there is nothing static to validate — and the user needs a different explanation
         // than "the plugin is missing".
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         var leveled = new LeveledNpc(mod) { EditorID = "LvlBandit" };
         mod.LeveledNpcs.Add(leveled);
-        var npc = MutagenFixtures.NewNpc(mod, "Bandit", traitsTemplate: true);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Bandit", traitsTemplate: true);
         npc.Template.SetTo(leveled.FormKey);
 
-        var (record, _, _, failure) = Resolve(npc, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey> _, string? failure) = Resolve(npc, Cache(mod));
 
         record.Should().BeNull();
         failure.Should().Contain("Leveled NPC");
@@ -171,13 +170,15 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void ChainLongerThanMaxDepth_BailsOutInsteadOfSpinning()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminal = MutagenFixtures.NewNpc(mod, "Terminal");
-        var current = terminal;
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminal = MutagenFixtures.NewNpc(mod, "Terminal");
+        Npc current = terminal;
         for (int i = 0; i < 6; i++)
+        {
             current = MutagenFixtures.NewNpc(mod, "Link" + i, traitsTemplate: true, template: current);
+        }
 
-        var (record, _, _, failure) = Resolve(current, Cache(mod), maxDepth: 3);
+        (INpcGetter? record, ModKey _, List<FormKey> _, string? failure) = Resolve(current, Cache(mod), maxDepth: 3);
 
         record.Should().BeNull();
         failure.Should().Contain("unreasonably long");
@@ -202,7 +203,7 @@ public class OutputValidatorTemplateTests
     private static RedirectOutcome Redirect(
         SkyrimMod mod, Npc recipient, string selectedModName, Settings settings, params FormKey[] scoped)
     {
-        var validator = Reflect.Uninitialized<OutputValidator>();
+        OutputValidator validator = Reflect.Uninitialized<OutputValidator>();
         Reflect.SetField(validator, "_settings", settings);
 
         var outcome = new RedirectOutcome();
@@ -233,8 +234,11 @@ public class OutputValidatorTemplateTests
     private static Settings SettingsWith(params (FormKey Npc, string Mod, FormKey Donor)[] selections)
     {
         var s = new Settings();
-        foreach (var (npc, modName, donor) in selections)
+        foreach ((FormKey npc, string? modName, FormKey donor) in selections)
+        {
             s.SelectedAppearanceMods[npc] = (modName, donor);
+        }
+
         return s;
     }
 
@@ -243,14 +247,14 @@ public class OutputValidatorTemplateTests
     {
         // The reported case: every NPC batch-selected to one overhaul, so the template is set to
         // the same mod. The face in game is the one the user picked — silence is correct.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "EncBandit01Melee1HImperialM");
-        var npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
-        var settings = SettingsWith(
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "EncBandit01Melee1HImperialM");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
+        Settings settings = SettingsWith(
             (npc.FormKey, "High Poly NPC Overhaul", npc.FormKey),
             (template.FormKey, "High Poly NPC Overhaul", template.FormKey));
 
-        var outcome = Redirect(mod, npc, "High Poly NPC Overhaul", settings, npc.FormKey, template.FormKey);
+        RedirectOutcome outcome = Redirect(mod, npc, "High Poly NPC Overhaul", settings, npc.FormKey, template.FormKey);
 
         outcome.Result.Issues.Should().BeEmpty();
         outcome.Continue.Should().BeFalse("the template is in the report and validates itself");
@@ -259,15 +263,15 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void Redirect_SameSelectionButTemplateNotInReport_IsSilentAndStillChecksTheTemplate()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TheTemplate");
-        var npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
-        var templateDonor = MutagenFixtures.Fk("000900:Overhaul.esp");
-        var settings = SettingsWith(
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TheTemplate");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
+        FormKey templateDonor = MutagenFixtures.Fk("000900:Overhaul.esp");
+        Settings settings = SettingsWith(
             (npc.FormKey, "Overhaul", npc.FormKey),
             (template.FormKey, "Overhaul", templateDonor));
 
-        var outcome = Redirect(mod, npc, "Overhaul", settings, npc.FormKey);
+        RedirectOutcome outcome = Redirect(mod, npc, "Overhaul", settings, npc.FormKey);
 
         outcome.Result.Issues.Should().BeEmpty();
         outcome.Continue.Should().BeTrue();
@@ -279,17 +283,17 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void Redirect_TemplateCarriesADifferentSelection_WarnsWithBothMods()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TheTemplate");
-        var npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
-        var settings = SettingsWith(
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TheTemplate");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
+        Settings settings = SettingsWith(
             (npc.FormKey, "Bijin", npc.FormKey),
             (template.FormKey, "High Poly NPC Overhaul", template.FormKey));
 
-        var outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey, template.FormKey);
+        RedirectOutcome outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey, template.FormKey);
 
         outcome.Result.Issues.Should().HaveCount(1);
-        var issue = outcome.Result.Issues[0];
+        ValidationIssue issue = outcome.Result.Issues[0];
         issue.Severity.Should().Be(ValidationSeverity.Warning, "the user's choice does not take effect");
         issue.Check.Should().Be(ValidationCheckKind.Template);
         issue.Issue.Should().Contain("You selected 'Bijin'");
@@ -301,12 +305,12 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void Redirect_TemplateHasNoSelection_WarnsAndSaysWhatToDo()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TheTemplate");
-        var npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
-        var settings = SettingsWith((npc.FormKey, "Bijin", npc.FormKey));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TheTemplate");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
+        Settings settings = SettingsWith((npc.FormKey, "Bijin", npc.FormKey));
 
-        var outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey);
+        RedirectOutcome outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey);
 
         outcome.Result.Issues.Should().HaveCount(1);
         outcome.Result.Issues[0].Severity.Should().Be(ValidationSeverity.Warning);
@@ -319,12 +323,12 @@ public class OutputValidatorTemplateTests
     public void Redirect_UnfollowableChain_IsInfoNotWarning()
     {
         // Can't tell whether the selection takes effect, so this is context, not a defect.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true);
         npc.Template.SetTo(MutagenFixtures.Fk("0DEAD0:Absent.esp"));
-        var settings = SettingsWith((npc.FormKey, "Bijin", npc.FormKey));
+        Settings settings = SettingsWith((npc.FormKey, "Bijin", npc.FormKey));
 
-        var outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey);
+        RedirectOutcome outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey);
 
         outcome.Result.Issues.Should().HaveCount(1);
         outcome.Result.Issues[0].Severity.Should().Be(ValidationSeverity.Info);
@@ -336,14 +340,14 @@ public class OutputValidatorTemplateTests
     public void Redirect_NamelessTemplate_IsDescribedWithoutATrailingPipe()
     {
         // GetLogString renders a Name-less record as "EditorID | "; the row must not inherit that.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "EncBandit01Melee1HImperialM");
-        var npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
-        var settings = SettingsWith((npc.FormKey, "Bijin", npc.FormKey));
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "EncBandit01Melee1HImperialM");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Adventurer", traitsTemplate: true, template: template);
+        Settings settings = SettingsWith((npc.FormKey, "Bijin", npc.FormKey));
 
-        var outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey);
+        RedirectOutcome outcome = Redirect(mod, npc, "Bijin", settings, npc.FormKey);
 
-        var issue = outcome.Result.Issues.Should().ContainSingle().Subject;
+        ValidationIssue issue = outcome.Result.Issues.Should().ContainSingle().Subject;
         issue.Issue.Should().Contain("'EncBandit01Melee1HImperialM'");
         issue.Issue.Should().NotContain("|");
         issue.WinningSource.Should().StartWith("EncBandit01Melee1HImperialM [");
@@ -359,7 +363,7 @@ public class OutputValidatorTemplateTests
     private static FormKey ResolveDonorRoot(
         ModSetting modSetting, FormKey donorFk, ILinkCache<ISkyrimMod, ISkyrimModGetter> cache, int maxDepth = 25)
     {
-        var validator = Reflect.Uninitialized<OutputValidator>();
+        OutputValidator validator = Reflect.Uninitialized<OutputValidator>();
         return Reflect.Invoke<FormKey>(validator, "ResolveDonorAppearanceRoot", modSetting, donorFk, cache, maxDepth);
     }
 
@@ -368,8 +372,8 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void DonorRoot_NonTemplatedDonor_IsTheDonorItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor");
 
         ResolveDonorRoot(FaceGenOnlyMod(), donor.FormKey, Cache(mod)).Should().Be(donor.FormKey);
     }
@@ -377,10 +381,10 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void DonorRoot_TemplatedDonor_WalksToTheRoot()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var root = MutagenFixtures.NewNpc(mod, "Root");
-        var middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: root);
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: middle);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc root = MutagenFixtures.NewNpc(mod, "Root");
+        Npc middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: root);
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true, template: middle);
 
         ResolveDonorRoot(FaceGenOnlyMod(), donor.FormKey, Cache(mod)).Should().Be(root.FormKey);
     }
@@ -388,9 +392,9 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void DonorRoot_Cycle_ReturnsNull()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
-        var b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
+        Npc b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true);
         a.Template.SetTo(b.FormKey);
         b.Template.SetTo(a.FormKey);
 
@@ -400,8 +404,8 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void DonorRoot_UnresolvableLink_ReturnsNull()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc donor = MutagenFixtures.NewNpc(mod, "Donor", traitsTemplate: true);
         donor.Template.SetTo(MutagenFixtures.Fk("0DEAD0:Absent.esp"));
 
         ResolveDonorRoot(FaceGenOnlyMod(), donor.FormKey, Cache(mod)).IsNull.Should().BeTrue();
@@ -412,7 +416,7 @@ public class OutputValidatorTemplateTests
     {
         // Donor not present anywhere: nothing to walk from, and the caller must not treat the
         // unresolved FormKey as a valid root.
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
 
         ResolveDonorRoot(FaceGenOnlyMod(), MutagenFixtures.Fk("0BEEF0:Absent.esp"), Cache(mod))
             .IsNull.Should().BeTrue();
@@ -421,10 +425,12 @@ public class OutputValidatorTemplateTests
     [Fact]
     public void DonorRoot_ChainLongerThanMaxDepth_ReturnsNull()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var current = MutagenFixtures.NewNpc(mod, "Root");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc current = MutagenFixtures.NewNpc(mod, "Root");
         for (int i = 0; i < 6; i++)
+        {
             current = MutagenFixtures.NewNpc(mod, "Link" + i, traitsTemplate: true, template: current);
+        }
 
         ResolveDonorRoot(FaceGenOnlyMod(), current.FormKey, Cache(mod), maxDepth: 3).IsNull.Should().BeTrue();
     }
@@ -434,14 +440,14 @@ public class OutputValidatorTemplateTests
     {
         // Guard the contract the caller depends on: the returned record is the one whose FaceGen
         // path the checks are re-targeted at, so it must be the first NPC without the flag.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var terminal = MutagenFixtures.NewNpc(mod, "Terminal");
-        var middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: terminal);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc terminal = MutagenFixtures.NewNpc(mod, "Terminal");
+        Npc middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: terminal);
         // 'middle' also carries head parts; they are inert because it is itself templated.
         middle.HeadParts.Add(MutagenFixtures.Fk("000801:Test.esp").ToLink<IHeadPartGetter>());
-        var start = MutagenFixtures.NewNpc(mod, "Start", traitsTemplate: true, template: middle);
+        Npc start = MutagenFixtures.NewNpc(mod, "Start", traitsTemplate: true, template: middle);
 
-        var (record, _, _, _) = Resolve(start, Cache(mod));
+        (INpcGetter? record, ModKey _, List<FormKey> _, string _) = Resolve(start, Cache(mod));
 
         record!.FormKey.Should().Be(terminal.FormKey);
         record.HeadParts.Should().BeEmpty();

@@ -102,12 +102,12 @@ public static class RunLogClassifier
     /// </remarks>
     public static List<RunLogEntry> SplitIntoLines(RunLogEntry message)
     {
-        var text = message.Text ?? string.Empty;
+        string text = message.Text ?? string.Empty;
         var lines = new List<RunLogEntry>();
 
-        foreach (var raw in text.Split('\n'))
+        foreach (string raw in text.Split('\n'))
         {
-            var line = raw.TrimEnd('\r');
+            string line = raw.TrimEnd('\r');
             lines.Add(new RunLogEntry(line, Classify(line, message.Severity)));
         }
 
@@ -120,10 +120,16 @@ public static class RunLogClassifier
     /// </summary>
     public static RunLogSeverity Classify(string line, RunLogSeverity fallback)
     {
-        if (string.IsNullOrWhiteSpace(line)) return fallback;
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return fallback;
+        }
 
-        var head = line.AsSpan().TrimStart();
-        if (head.Length > MarkerWindow) head = head[..MarkerWindow];
+        ReadOnlySpan<char> head = line.AsSpan().TrimStart();
+        if (head.Length > MarkerWindow)
+        {
+            head = head[..MarkerWindow];
+        }
 
         int warning = EarliestMarker(head, WarningMarkers);
         int error = EarliestMarker(head, ErrorMarkers);
@@ -135,12 +141,22 @@ public static class RunLogClassifier
             return warning < error ? RunLogSeverity.Warning : RunLogSeverity.Error;
         }
 
-        if (warning >= 0) return RunLogSeverity.Warning;
-        if (error >= 0) return RunLogSeverity.Error;
+        if (warning >= 0)
+        {
+            return RunLogSeverity.Warning;
+        }
+
+        if (error >= 0)
+        {
+            return RunLogSeverity.Error;
+        }
 
         // Checked last so that a problem reported on the same line still wins — a
         // "Saved plugin: X (WARNING: ...)" line is a warning, not a success.
-        if (EarliestMarker(head, SuccessMarkers) == 0) return RunLogSeverity.Success;
+        if (EarliestMarker(head, SuccessMarkers) == 0)
+        {
+            return RunLogSeverity.Success;
+        }
 
         return fallback;
     }
@@ -148,10 +164,13 @@ public static class RunLogClassifier
     private static int EarliestMarker(ReadOnlySpan<char> head, string[] markers)
     {
         int best = -1;
-        foreach (var marker in markers)
+        foreach (string marker in markers)
         {
             int at = IndexOfWord(head, marker);
-            if (at >= 0 && (best < 0 || at < best)) best = at;
+            if (at >= 0 && (best < 0 || at < best))
+            {
+                best = at;
+            }
         }
 
         return best;
@@ -167,13 +186,19 @@ public static class RunLogClassifier
         while (from <= head.Length - word.Length)
         {
             int hit = head[from..].IndexOf(word, StringComparison.OrdinalIgnoreCase);
-            if (hit < 0) return -1;
+            if (hit < 0)
+            {
+                return -1;
+            }
 
             int start = from + hit;
             int end = start + word.Length;
             bool leftIsBoundary = start == 0 || !char.IsLetterOrDigit(head[start - 1]);
             bool rightIsBoundary = end == head.Length || !char.IsLetterOrDigit(head[end]);
-            if (leftIsBoundary && rightIsBoundary) return start;
+            if (leftIsBoundary && rightIsBoundary)
+            {
+                return start;
+            }
 
             from = start + 1;
         }

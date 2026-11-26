@@ -3,12 +3,13 @@ using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Reflection;
 using Microsoft.WindowsAPICodePack.Dialogs;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.SetupValidation;
-using NPC2.Core.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -95,7 +96,7 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
         };
         CurrentStep = Steps[0];
 
-        var canGoNext = this.WhenAnyValue(x => x.CurrentStep)
+        IObservable<bool> canGoNext = this.WhenAnyValue(x => x.CurrentStep)
             .Select(s => s.WhenAnyValue(x => x.CanProceed))
             .Switch();
         NextCommand = ReactiveCommand.Create(GoNext, canGoNext).DisposeWith(_disposables);
@@ -114,7 +115,7 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
                 _ = step.RevalidateAsync();
             })
             .DisposeWith(_disposables);
-        this.Changed
+        Changed
             .Where(e => e.PropertyName is not (nameof(CurrentStep) or nameof(CanGoBack) or nameof(IsLastStep)
                 or nameof(StepCounterText) or nameof(NextButtonText) or nameof(FaceFinderTestResult)
                 or nameof(LastProbe)))
@@ -212,7 +213,7 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
 
     private void GoNext()
     {
-        var steps = ApplicableSteps;
+        List<WizardStep> steps = ApplicableSteps;
         int index = steps.IndexOf(CurrentStep);
         if (index >= steps.Count - 1)
         {
@@ -224,14 +225,17 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
 
     private void GoBack()
     {
-        var steps = ApplicableSteps;
+        List<WizardStep> steps = ApplicableSteps;
         int index = steps.IndexOf(CurrentStep);
-        if (index > 0) CurrentStep = steps[index - 1];
+        if (index > 0)
+        {
+            CurrentStep = steps[index - 1];
+        }
     }
 
     private void RefreshNavigation()
     {
-        var steps = ApplicableSteps;
+        List<WizardStep> steps = ApplicableSteps;
         int index = steps.IndexOf(CurrentStep);
         CanGoBack = index > 0;
         IsLastStep = index == steps.Count - 1;
@@ -244,8 +248,12 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
     /// <summary>Folder picker for the draft property named by <paramref name="propertyName"/>.</summary>
     private void BrowseFolder(string propertyName)
     {
-        var property = GetType().GetProperty(propertyName);
-        if (property == null) return;
+        PropertyInfo? property = GetType().GetProperty(propertyName);
+        if (property == null)
+        {
+            return;
+        }
+
         string? current = property.GetValue(this) as string;
 
         using var dialog = new CommonOpenFileDialog
@@ -272,7 +280,10 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
         {
             dialog.InitialDirectory = Path.GetDirectoryName(MO2ModlistPath);
         }
-        if (dialog.ShowDialog() == true) MO2ModlistPath = dialog.FileName;
+        if (dialog.ShowDialog() == true)
+        {
+            MO2ModlistPath = dialog.FileName;
+        }
     }
 
     private static void OpenLink(string url)

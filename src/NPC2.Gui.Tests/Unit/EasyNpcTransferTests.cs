@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -17,15 +17,15 @@ public class EasyNpcTransferTests
 
     private static ModSetting Mod(bool faceGenOnly = false, string name = "Renamed in NPC2",
         string folder = "Face Pack") => new()
-    {
-        DisplayName = name,
-        CorrespondingFolderPaths = [$@"C:\MO2\mods\{folder}"],
-        CorrespondingModKeys = faceGenOnly ? [] : [Faces, OtherFaces],
-        IsFaceGenOnlyEntry = faceGenOnly,
-        NpcFormKeys = [Npc],
-        AvailablePluginsForNpcs = faceGenOnly ? new() : new() { [Npc] = [Faces, OtherFaces] },
-        NpcPluginDisambiguation = new() { [Npc] = OtherFaces }
-    };
+        {
+            DisplayName = name,
+            CorrespondingFolderPaths = [$@"C:\MO2\mods\{folder}"],
+            CorrespondingModKeys = faceGenOnly ? [] : [Faces, OtherFaces],
+            IsFaceGenOnlyEntry = faceGenOnly,
+            NpcFormKeys = [Npc],
+            AvailablePluginsForNpcs = faceGenOnly ? new() : new() { [Npc] = [Faces, OtherFaces] },
+            NpcPluginDisambiguation = new() { [Npc] = OtherFaces }
+        };
 
     [Theory]
     [InlineData("")]
@@ -33,8 +33,8 @@ public class EasyNpcTransferTests
     [InlineData("::12345//Face Pack")]
     public void Profile_RoundTripsEveryField(string faceMod)
     {
-        var expected = Entry(faceMod);
-        EasyNpcProfile.TryParseLine(expected.Serialize(), out var parsed, out var error).Should().BeTrue(error);
+        EasyNpcProfileEntry expected = Entry(faceMod);
+        EasyNpcProfile.TryParseLine(expected.Serialize(), out EasyNpcProfileEntry? parsed, out string? error).Should().BeTrue(error);
         parsed.Should().Be(expected);
     }
 
@@ -50,7 +50,7 @@ public class EasyNpcTransferTests
     [InlineData("not a profile line")]
     public void Profile_RejectsMalformedEntries(string line)
     {
-        EasyNpcProfile.TryParseLine(line, out _, out var error).Should().BeFalse();
+        EasyNpcProfile.TryParseLine(line, out _, out string? error).Should().BeFalse();
         error.Should().NotBeEmpty();
     }
 
@@ -58,7 +58,7 @@ public class EasyNpcTransferTests
     public void Profile_NormalizesIdsAndReportsDuplicatesWithoutGuessing()
     {
         var errors = new List<EasyNpcIssue>();
-        var entries = EasyNpcProfile.Parse([
+        List<EasyNpcProfileEntry> entries = EasyNpcProfile.Parse([
             "  # comment", " // comment", "", Entry().Serialize(),
             "Skyrim.esm#0001347A=Skyrim.esm|OtherFaces.esp|"
         ], false, errors);
@@ -69,14 +69,18 @@ public class EasyNpcTransferTests
     private static string Event(string field, string? value, string time = "2026-01-01T00:00:00") =>
         Newtonsoft.Json.JsonConvert.SerializeObject(new
         {
-            master = "Skyrim.esm", id = "01347A", field, newValue = value, time
+            master = "Skyrim.esm",
+            id = "01347A",
+            field,
+            newValue = value,
+            time
         });
 
     [Fact]
     public void Autosave_ReplaysLatestFieldInFileOrderAndClearsFaceGenOverride()
     {
         var errors = new List<EasyNpcIssue>();
-        var entries = EasyNpcProfile.Parse([
+        List<EasyNpcProfileEntry> entries = EasyNpcProfile.Parse([
             Event("DefaultPlugin", "AI Overhaul.esp"), Event("FacePlugin", "OtherFaces.esp"),
             Event("FaceMod", "::12//Face Pack"), Event("FacePlugin", "Faces.esp", "2000-01-01T00:00:00"),
             Event("FaceMod", null)
@@ -89,7 +93,7 @@ public class EasyNpcTransferTests
     public void Autosave_SkipsTruncatedAndInvalidEventsWithoutLosingOtherFields()
     {
         var errors = new List<EasyNpcIssue>();
-        var entries = EasyNpcProfile.Parse([
+        List<EasyNpcProfileEntry> entries = EasyNpcProfile.Parse([
             Event("DefaultPlugin", "AI Overhaul.esp"), Event("FacePlugin", "Faces.esp"),
             "{\"master\":", "{\"master\":\"Skyrim.esm\",\"id\":\"01347A\",\"field\":\"FacePlugin\",\"newValue\":27}"
         ], true, errors);
@@ -114,7 +118,7 @@ public class EasyNpcTransferTests
     public void Autosave_PreservesFaceModLocator()
     {
         var errors = new List<EasyNpcIssue>();
-        var entries = EasyNpcProfile.Parse([
+        List<EasyNpcProfileEntry> entries = EasyNpcProfile.Parse([
             Event("DefaultPlugin", "AI Overhaul.esp"), Event("FacePlugin", "Faces.esp"),
             Event("FaceMod", "::123//Face Pack")
         ], true, errors);
@@ -125,15 +129,15 @@ public class EasyNpcTransferTests
     [Fact]
     public void Import_RetainsExactPluginEvenWhenModChoiceDoesNotChange()
     {
-        var mod = Mod();
-        var match = EasyNpcTransfer.FindImportCandidates(Entry(), [mod]);
+        ModSetting mod = Mod();
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry(), [mod]);
         match.Candidates.Should().Equal(mod);
         match.Error.Should().BeEmpty();
         EasyNpcTransfer.IsUnchanged(Entry(), mod, (mod.DisplayName, Npc), Default).Should().BeFalse("source plugin differs");
         EasyNpcTransfer.ApplyPluginChoice(Entry(), mod);
         mod.NpcPluginDisambiguation[Npc].Should().Be(Faces);
         EasyNpcTransfer.IsUnchanged(Entry(), mod, (mod.DisplayName, Npc), Default).Should().BeTrue();
-        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out var exported, out var error)
+        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out EasyNpcProfileEntry? exported, out string? error)
             .Should().BeTrue(error);
         exported.Should().Be(Entry());
     }
@@ -141,9 +145,9 @@ public class EasyNpcTransferTests
     [Fact]
     public void Import_DoesNotAcceptPluginJustBecauseAnotherPluginInSameModHasNpc()
     {
-        var mod = Mod();
+        ModSetting mod = Mod();
         mod.AvailablePluginsForNpcs[Npc] = [OtherFaces];
-        var match = EasyNpcTransfer.FindImportCandidates(Entry(), [mod]);
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry(), [mod]);
         match.Candidates.Should().BeEmpty();
         match.Error.Should().NotBeEmpty();
     }
@@ -151,9 +155,9 @@ public class EasyNpcTransferTests
     [Fact]
     public void Import_AmbiguousModSourcesKeepModListOrderSoFirstMatchIsDeterministic()
     {
-        var first = Mod();
-        var second = Mod(name: "Second");
-        var match = EasyNpcTransfer.FindImportCandidates(Entry(), [first, second]);
+        ModSetting first = Mod();
+        ModSetting second = Mod(name: "Second");
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry(), [first, second]);
         match.IsAmbiguous.Should().BeTrue();
         match.Candidates.Should().Equal(first, second);
     }
@@ -164,9 +168,9 @@ public class EasyNpcTransferTests
     [InlineData("Renamed in NPC2")]
     public void Import_MatchesFaceGenOverrideByFolderOrDisplayName(string name)
     {
-        var mod = Mod(true);
-        var entry = Entry(name) with { FacePlugin = Npc.ModKey };
-        var match = EasyNpcTransfer.FindImportCandidates(entry, [mod]);
+        ModSetting mod = Mod(true);
+        EasyNpcProfileEntry entry = Entry(name) with { FacePlugin = Npc.ModKey };
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(entry, [mod]);
         match.Candidates.Should().Equal(mod);
         match.Entry.Should().Be(entry);
         match.Warning.Should().BeEmpty();
@@ -176,7 +180,7 @@ public class EasyNpcTransferTests
     public void Import_RedundantFaceModNamingThePluginsOwnModIsNotAnOverride()
     {
         // Pre-0.9.2 EasyNPC wrote the face plugin's own mod into FaceMod for every NPC.
-        var match = EasyNpcTransfer.FindImportCandidates(Entry("Face Pack"), [Mod()]);
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry("Face Pack"), [Mod()]);
         match.Candidates.Should().ContainSingle();
         match.Entry.Should().Be(Entry());
         match.Warning.Should().BeEmpty();
@@ -185,8 +189,8 @@ public class EasyNpcTransferTests
     [Fact]
     public void Import_MissingFaceGenSourceFallsBackToAppearancePluginWithWarning()
     {
-        var mod = Mod();
-        var match = EasyNpcTransfer.FindImportCandidates(Entry("Missing Pack"), [mod]);
+        ModSetting mod = Mod();
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry("Missing Pack"), [mod]);
         match.Candidates.Should().Equal(mod);
         match.Entry.Should().Be(Entry());
         match.Warning.Should().Contain("was not found").And.Contain("without the FaceGen override");
@@ -195,8 +199,8 @@ public class EasyNpcTransferTests
     [Fact]
     public void Import_UnrepresentableOverrideFallsBackToAppearancePluginWithWarning()
     {
-        var plugin = Mod(name: "Plugin Mod", folder: "Plugin Mod");
-        var match = EasyNpcTransfer.FindImportCandidates(Entry("Face Pack"), [Mod(true), plugin]);
+        ModSetting plugin = Mod(name: "Plugin Mod", folder: "Plugin Mod");
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry("Face Pack"), [Mod(true), plugin]);
         match.Candidates.Should().Equal(plugin);
         match.Warning.Should().Contain("original record");
     }
@@ -204,7 +208,7 @@ public class EasyNpcTransferTests
     [Fact]
     public void Import_SkipsWhenNeitherOverrideNorPluginCanBeUsed()
     {
-        var match = EasyNpcTransfer.FindImportCandidates(Entry("Face Pack"), [Mod(true)]);
+        EasyNpcImportMatch match = EasyNpcTransfer.FindImportCandidates(Entry("Face Pack"), [Mod(true)]);
         match.Candidates.Should().BeEmpty();
         match.Error.Should().Contain("original record").And.Contain("No mod provides");
     }
@@ -214,13 +218,13 @@ public class EasyNpcTransferTests
     [InlineData(true)]
     public void Export_RepresentsFaceGenOnlyNpcWithOriginRecordAndRealFolderName(bool mixedMod)
     {
-        var mod = Mod(!mixedMod);
+        ModSetting mod = Mod(!mixedMod);
         if (mixedMod)
         {
             mod.FaceGenOnlyNpcFormKeys.Add(Npc);
             mod.AvailablePluginsForNpcs.Remove(Npc);
         }
-        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out var entry, out var error)
+        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out EasyNpcProfileEntry? entry, out string? error)
             .Should().BeTrue(error);
         entry.FacePlugin.Should().Be(Npc.ModKey);
         entry.FaceMod.Should().Be("Face Pack");
@@ -230,18 +234,18 @@ public class EasyNpcTransferTests
     [Fact]
     public void Export_RejectsSharedFaceInsteadOfSubstitutingTargetFace()
     {
-        var mod = Mod();
+        ModSetting mod = Mod();
         EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, FormKey.Factory("000800:Donors.esp")),
-            mod, Default, out _, out var error).Should().BeFalse();
+            mod, Default, out _, out string? error).Should().BeFalse();
         error.Should().Contain("Shared face");
     }
 
     [Fact]
     public void Export_RejectsStalePluginDisambiguation()
     {
-        var mod = Mod();
+        ModSetting mod = Mod();
         mod.NpcPluginDisambiguation[Npc] = Default;
-        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out _, out var error)
+        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out _, out string? error)
             .Should().BeFalse();
         error.Should().Contain("no longer available");
     }
@@ -249,9 +253,9 @@ public class EasyNpcTransferTests
     [Fact]
     public void Export_DoesNotGuessWhichOfMultipleFaceGenFoldersSuppliesAssets()
     {
-        var mod = Mod(true);
+        ModSetting mod = Mod(true);
         mod.CorrespondingFolderPaths.Add(@"C:\MO2\mods\Other Pack");
-        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out _, out var error)
+        EasyNpcTransfer.TryCreateEntry(Npc, (mod.DisplayName, Npc), mod, Default, out _, out string? error)
             .Should().BeFalse();
         error.Should().Contain("exactly one source mod folder");
     }
@@ -259,13 +263,13 @@ public class EasyNpcTransferTests
     [Fact]
     public void Update_PreservesDefaultAndUnchangedLinesWhileUpdatingBothAppearanceFields()
     {
-        var old = Entry("::12//Old Pack");
-        var replacement = Entry("Face Pack") with { DefaultPlugin = Npc.ModKey, FacePlugin = Npc.ModKey };
-        var unrelated = "Other.esm#000800=Other.esm|OtherFaces.esp|Other Pack";
+        EasyNpcProfileEntry old = Entry("::12//Old Pack");
+        EasyNpcProfileEntry replacement = Entry("Face Pack") with { DefaultPlugin = Npc.ModKey, FacePlugin = Npc.ModKey };
+        string unrelated = "Other.esm#000800=Other.esm|OtherFaces.esp|Other Pack";
         var errors = new List<EasyNpcIssue>();
-        var lines = EasyNpcProfile.UpdateLines(["# comment", old.Serialize(), unrelated, ""],
+        List<string> lines = EasyNpcProfile.UpdateLines(["# comment", old.Serialize(), unrelated, ""],
             new Dictionary<FormKey, EasyNpcProfileEntry> { [Npc] = replacement }, true, errors,
-            out var updated, out var added);
+            out int updated, out int added);
         lines.Should().Equal("# comment", (replacement with { DefaultPlugin = Default }).Serialize(), unrelated, "");
         updated.Should().Be(1);
         added.Should().Be(0);
@@ -275,12 +279,12 @@ public class EasyNpcTransferTests
     [Fact]
     public void Update_KeepsEasyNpcLocatorForSameFaceGenModAndReportsUnchanged()
     {
-        var original = (Entry("::12//Face Pack") with { FacePlugin = Npc.ModKey }).Serialize();
+        string original = (Entry("::12//Face Pack") with { FacePlugin = Npc.ModKey }).Serialize();
         var errors = new List<EasyNpcIssue>();
         var changes = new List<EasyNpcLineChange>();
         EasyNpcProfile.UpdateLines([original],
             new Dictionary<FormKey, EasyNpcProfileEntry> { [Npc] = Entry("face pack") with { FacePlugin = Npc.ModKey } },
-            false, errors, out var updated, out _, changes).Should().Equal(original);
+            false, errors, out int updated, out _, changes).Should().Equal(original);
         updated.Should().Be(0);
         changes.Should().ContainSingle().Which.Kind.Should().Be(EasyNpcLineChangeKind.Unchanged);
     }
@@ -289,7 +293,7 @@ public class EasyNpcTransferTests
     public void Update_NormalAppearanceClearsOldFaceGenOverride()
     {
         var errors = new List<EasyNpcIssue>();
-        var lines = EasyNpcProfile.UpdateLines([Entry("Face Pack").Serialize()],
+        List<string> lines = EasyNpcProfile.UpdateLines([Entry("Face Pack").Serialize()],
             new Dictionary<FormKey, EasyNpcProfileEntry> { [Npc] = Entry() }, false, errors, out _, out _);
         lines.Should().Equal(Entry().Serialize());
     }
@@ -297,10 +301,10 @@ public class EasyNpcTransferTests
     [Fact]
     public void Update_UnsupportedOrAbsentReplacementDoesNotEraseExistingFaceGenOverride()
     {
-        var original = Entry("Face Pack").Serialize();
+        string original = Entry("Face Pack").Serialize();
         var errors = new List<EasyNpcIssue>();
         EasyNpcProfile.UpdateLines([original], new Dictionary<FormKey, EasyNpcProfileEntry>(), true,
-            errors, out var updated, out _).Should().Equal(original);
+            errors, out int updated, out _).Should().Equal(original);
         updated.Should().Be(0);
     }
 
@@ -310,8 +314,8 @@ public class EasyNpcTransferTests
     public void Update_AddMissingHonorsFlag(bool addMissing, int expectedAdded)
     {
         var errors = new List<EasyNpcIssue>();
-        var lines = EasyNpcProfile.UpdateLines([], new Dictionary<FormKey, EasyNpcProfileEntry> { [Npc] = Entry() },
-            addMissing, errors, out var updated, out var added);
+        List<string> lines = EasyNpcProfile.UpdateLines([], new Dictionary<FormKey, EasyNpcProfileEntry> { [Npc] = Entry() },
+            addMissing, errors, out int updated, out int added);
         updated.Should().Be(0);
         added.Should().Be(expectedAdded);
         lines.Should().HaveCount(expectedAdded);
@@ -321,11 +325,11 @@ public class EasyNpcTransferTests
     [Fact]
     public void Update_DuplicatesAndMalformedRowsRemainUnchangedAndAreReported()
     {
-        var originals = new[] { Entry().Serialize(), Entry("Face Pack").Serialize(), "bad line" };
+        string[] originals = new[] { Entry().Serialize(), Entry("Face Pack").Serialize(), "bad line" };
         var errors = new List<EasyNpcIssue>();
         EasyNpcProfile.UpdateLines(originals,
             new Dictionary<FormKey, EasyNpcProfileEntry> { [Npc] = Entry() with { FacePlugin = OtherFaces } },
-            true, errors, out var updated, out var added).Should().Equal(originals);
+            true, errors, out int updated, out int added).Should().Equal(originals);
         updated.Should().Be(0);
         added.Should().Be(0);
         errors.Should().HaveCount(3);

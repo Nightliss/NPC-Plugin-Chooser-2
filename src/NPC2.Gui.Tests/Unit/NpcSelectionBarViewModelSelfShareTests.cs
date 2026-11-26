@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -27,7 +27,7 @@ public class NpcSelectionBarViewModelSelfShareTests
 
     private static NpcSelectionBarViewModel MakeBar(Settings settings)
     {
-        var bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
+        NpcSelectionBarViewModel bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
         Reflect.SetField(bar, "_settings", settings);
         Reflect.SetField(bar, "_consistencyProvider",
             new NpcConsistencyProvider(settings, new Lazy<ISettingsSaveRequester>(() => null!)));
@@ -38,7 +38,7 @@ public class NpcSelectionBarViewModelSelfShareTests
     public void SelfShare_IsNotPersisted()
     {
         var s = new Settings();
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.AddGuestAppearance(Npc, Mod, Npc, "Lydia");
 
@@ -50,7 +50,7 @@ public class NpcSelectionBarViewModelSelfShareTests
     public void SelfShare_DoesNotCreateAnEmptyTargetEntry()
     {
         var s = new Settings();
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.AddGuestAppearance(Npc, Mod, Npc, "Lydia");
 
@@ -63,7 +63,7 @@ public class NpcSelectionBarViewModelSelfShareTests
     public void SelfShare_LeavesExistingSharesForTheSameNpcIntact()
     {
         var s = new Settings();
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
         bar.AddGuestAppearance(Npc, Mod, OtherNpc, "Amalee");
 
         bar.AddGuestAppearance(Npc, Mod, Npc, "Lydia");
@@ -76,7 +76,7 @@ public class NpcSelectionBarViewModelSelfShareTests
     public void CrossNpcShare_IsStillPersisted()
     {
         var s = new Settings();
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.AddGuestAppearance(Npc, Mod, OtherNpc, "Amalee");
 

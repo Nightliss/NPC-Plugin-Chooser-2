@@ -22,7 +22,7 @@ public class AuxilliaryRaceFilterTests
     [InlineData(null, "", false)]
     public void ParseRaceSearchTerm_StripsTerminatorAndTrims(string? input, string term, bool exact)
     {
-        var result = Auxilliary.ParseRaceSearchTerm(input);
+        (string Term, bool Exact) result = Auxilliary.ParseRaceSearchTerm(input);
         result.Term.Should().Be(term);
         result.Exact.Should().Be(exact);
     }
@@ -93,7 +93,7 @@ public class AuxilliaryRaceFilterTests
     [Fact]
     public void BuildRaceFilterOptions_CombinesNameAndEditorId_SortedAndDistinct()
     {
-        var options = Auxilliary.BuildRaceFilterOptions(new (string?, string?)[]
+        List<string> options = Auxilliary.BuildRaceFilterOptions(new (string?, string?)[]
         {
             ("Nord", "NordRace"),
             ("Imperial", "ImperialRace"),
@@ -106,7 +106,7 @@ public class AuxilliaryRaceFilterTests
     [Fact]
     public void BuildRaceFilterOptions_SkipsNullAndWhitespace()
     {
-        var options = Auxilliary.BuildRaceFilterOptions(new (string?, string?)[]
+        List<string> options = Auxilliary.BuildRaceFilterOptions(new (string?, string?)[]
         {
             (null, "NordRace"),
             ("   ", "  "),
@@ -119,7 +119,7 @@ public class AuxilliaryRaceFilterTests
     [Fact]
     public void BuildRaceFilterOptions_DedupesCaseInsensitively()
     {
-        var options = Auxilliary.BuildRaceFilterOptions(new (string?, string?)[]
+        List<string> options = Auxilliary.BuildRaceFilterOptions(new (string?, string?)[]
         {
             ("Nord", "NordRace"),
             ("nord", "nordrace"),

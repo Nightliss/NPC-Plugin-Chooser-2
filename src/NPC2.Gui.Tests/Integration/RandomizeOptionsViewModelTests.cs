@@ -27,7 +27,7 @@ public class RandomizeOptionsViewModelTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            using var vm = Make(new[] { "Zeta", "alpha", "ALPHA", "  ", "", "Beta", null! });
+            using RandomizeOptionsViewModel vm = Make(new[] { "Zeta", "alpha", "ALPHA", "  ", "", "Beta", null! });
 
             // FilteredMods mirrors _allMods initially: distinct (case-insensitive), blanks dropped, sorted.
             vm.FilteredMods.Select(m => m.DisplayName).Should().Equal("alpha", "Beta", "Zeta");
@@ -40,7 +40,7 @@ public class RandomizeOptionsViewModelTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            using var vm = Make(new[] { "A" });
+            using RandomizeOptionsViewModel vm = Make(new[] { "A" });
 
             vm.Scope.Should().Be(RandomizeScope.VisibleNpcs);
             vm.AllowBaseMod.Should().BeFalse();
@@ -59,12 +59,12 @@ public class RandomizeOptionsViewModelTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            using var vm = Make(new[] { "Apachii", "KS Hair", "SG Brows" });
+            using RandomizeOptionsViewModel vm = Make(new[] { "Apachii", "KS Hair", "SG Brows" });
 
             vm.FilteredMods.Single(m => m.DisplayName == "Apachii").IsSelected = true;
             vm.FilteredMods.Single(m => m.DisplayName == "SG Brows").IsSelected = true;
 
-            var names = vm.GetSelectedModNames();
+            HashSet<string> names = vm.GetSelectedModNames();
             names.Should().BeEquivalentTo(new[] { "Apachii", "SG Brows" });
             names.Contains("apachii").Should().BeTrue("the set is OrdinalIgnoreCase");
         });
@@ -76,7 +76,7 @@ public class RandomizeOptionsViewModelTests
         await _sta.RunOnStaAsync(async () =>
         {
             using var _ = new StaticStateGuard();
-            using var vm = Make(new[] { "A", "B", "C" });
+            using RandomizeOptionsViewModel vm = Make(new[] { "A", "B", "C" });
 
             await vm.SelectAllCommand.Execute();
             vm.GetSelectedModNames().Should().BeEquivalentTo(new[] { "A", "B", "C" });
@@ -92,7 +92,7 @@ public class RandomizeOptionsViewModelTests
         await _sta.RunOnStaAsync(async () =>
         {
             using var _ = new StaticStateGuard();
-            using var vm = Make(new[] { "Apachii", "Apachii Female", "KS Hair" });
+            using RandomizeOptionsViewModel vm = Make(new[] { "Apachii", "Apachii Female", "KS Hair" });
 
             // Narrow the visible set, then select-visible should only check the filtered rows.
             vm.ModFilterText = "apachii";
@@ -111,7 +111,7 @@ public class RandomizeOptionsViewModelTests
         {
             using var _ = new StaticStateGuard();
             int calls = 0;
-            using var vm = Make(new[] { "A" }, clear: () => calls++);
+            using RandomizeOptionsViewModel vm = Make(new[] { "A" }, clear: () => calls++);
 
             await vm.ClearRandomizedNpcsCommand.Execute();
             calls.Should().Be(1);
@@ -124,7 +124,7 @@ public class RandomizeOptionsViewModelTests
         await _sta.RunOnStaAsync(() =>
         {
             using var _ = new StaticStateGuard();
-            using var vm = Make(new[] { "Apachii", "KS Hair" });
+            using RandomizeOptionsViewModel vm = Make(new[] { "Apachii", "KS Hair" });
 
             vm.FilteredMods.Single(m => m.DisplayName == "Apachii").IsSelected = true;
 

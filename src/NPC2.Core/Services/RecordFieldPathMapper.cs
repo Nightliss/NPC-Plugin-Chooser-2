@@ -1,6 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Reflection;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 
@@ -49,16 +47,23 @@ public static class RecordFieldPathMapper
         var result = new Dictionary<FormKey, List<string>>();
         try
         {
-            foreach (var (path, key) in EnumerateNamedFormLinks(record, string.Empty, 0,
+            foreach ((string? path, FormKey key) in EnumerateNamedFormLinks(record, string.Empty, 0,
                          new HashSet<object>(ReferenceEqualityComparer.Instance)))
             {
-                if (!wanted.Contains(key)) continue;
-                if (!result.TryGetValue(key, out var names))
+                if (!wanted.Contains(key))
+                {
+                    continue;
+                }
+
+                if (!result.TryGetValue(key, out List<string>? names))
                 {
                     names = new List<string>();
                     result[key] = names;
                 }
-                if (!names.Contains(path)) names.Add(path);
+                if (!names.Contains(path))
+                {
+                    names.Add(path);
+                }
             }
         }
         catch
@@ -75,10 +80,13 @@ public static class RecordFieldPathMapper
     /// </summary>
     public static string? FindFieldPath(IMajorRecordGetter? record, FormKey key)
     {
-        if (record == null || key.IsNull) return null;
+        if (record == null || key.IsNull)
+        {
+            return null;
+        }
 
-        var names = MapFieldNames(record, new HashSet<FormKey> { key });
-        return names.TryGetValue(key, out var paths) && paths.Count > 0
+        Dictionary<FormKey, List<string>> names = MapFieldNames(record, new HashSet<FormKey> { key });
+        return names.TryGetValue(key, out List<string>? paths) && paths.Count > 0
             ? string.Join(" / ", paths.OrderBy(n => n, StringComparer.Ordinal))
             : null;
     }
@@ -86,46 +94,79 @@ public static class RecordFieldPathMapper
     private static IEnumerable<(string Path, FormKey Key)> EnumerateNamedFormLinks(object? obj, string path,
         int depth, HashSet<object> visited)
     {
-        if (obj == null || depth > MaxDepth) yield break;
-
-        if (obj is IFormLinkGetter link)
+        if (obj == null || depth > MaxDepth)
         {
-            if (!link.FormKey.IsNull) yield return (path.Length == 0 ? "(root)" : path, link.FormKey);
             yield break;
         }
 
-        if (obj is string || obj.GetType().IsPrimitive || obj is FormKey) yield break;
+        if (obj is IFormLinkGetter link)
+        {
+            if (!link.FormKey.IsNull)
+            {
+                yield return (path.Length == 0 ? "(root)" : path, link.FormKey);
+            }
+
+            yield break;
+        }
+
+        if (obj is string || obj.GetType().IsPrimitive || obj is FormKey)
+        {
+            yield break;
+        }
 
         // A nested MajorRecord is referenced by link, never embedded; if one shows up, stop
         // rather than walking a second record's whole graph under this record's field path.
-        if (depth > 0 && obj is IMajorRecordGetter) yield break;
+        if (depth > 0 && obj is IMajorRecordGetter)
+        {
+            yield break;
+        }
 
-        if (!visited.Add(obj)) yield break;
+        if (!visited.Add(obj))
+        {
+            yield break;
+        }
 
         if (obj is System.Collections.IEnumerable sequence)
         {
             int index = 0;
-            foreach (var item in sequence)
+            foreach (object? item in sequence)
             {
-                foreach (var found in EnumerateNamedFormLinks(item, $"{path}[{index}]", depth + 1, visited))
+                foreach ((string Path, FormKey Key) found in EnumerateNamedFormLinks(item, $"{path}[{index}]", depth + 1, visited))
                 {
                     yield return found;
                 }
                 index++;
-                if (index > MaxSequenceItems) break;
+                if (index > MaxSequenceItems)
+                {
+                    break;
+                }
             }
             yield break;
         }
 
-        var type = obj.GetType();
-        if (type.Namespace == null || !type.Namespace.StartsWith("Mutagen.", StringComparison.Ordinal)) yield break;
+        Type type = obj.GetType();
+        if (type.Namespace == null || !type.Namespace.StartsWith("Mutagen.", StringComparison.Ordinal))
+        {
+            yield break;
+        }
 
-        foreach (var property in type.GetProperties(System.Reflection.BindingFlags.Public |
+        foreach (PropertyInfo property in type.GetProperties(System.Reflection.BindingFlags.Public |
                                                     System.Reflection.BindingFlags.Instance))
         {
-            if (!property.CanRead) continue;
-            if (property.GetIndexParameters().Length > 0) continue;
-            if (SkippedProperties.Contains(property.Name)) continue;
+            if (!property.CanRead)
+            {
+                continue;
+            }
+
+            if (property.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
+            if (SkippedProperties.Contains(property.Name))
+            {
+                continue;
+            }
 
             object? value;
             try
@@ -137,10 +178,13 @@ public static class RecordFieldPathMapper
                 continue; // a property that throws is not worth failing the diagnostic over
             }
 
-            if (value == null) continue;
+            if (value == null)
+            {
+                continue;
+            }
 
             string childPath = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
-            foreach (var found in EnumerateNamedFormLinks(value, childPath, depth + 1, visited))
+            foreach ((string Path, FormKey Key) found in EnumerateNamedFormLinks(value, childPath, depth + 1, visited))
             {
                 yield return found;
             }

@@ -374,7 +374,7 @@ public static class FaceGenLadder
         bool hasNif = i.SourceNif != FaceGenAssetPresence.NotFound;
         bool hasDds = i.SourceDds != FaceGenAssetPresence.NotFound;
 
-        var row = (hasNif, hasDds, i.SourceHasPluginRecord) switch
+        FaceGenLadderRow row = (hasNif, hasDds, i.SourceHasPluginRecord) switch
         {
             (true, true, _) => FaceGenLadderRow.NifAndDds,
             (true, false, _) => FaceGenLadderRow.NifOnly,
@@ -426,7 +426,7 @@ public static class FaceGenLadder
         {
             // Same record-mode subtlety as the mesh side: when the winning tint already sits at
             // the destination path, using it means copying nothing.
-            var choice = WinnerAlreadyAtDestination(i)
+            FaceGenSourceChoice choice = WinnerAlreadyAtDestination(i)
                 ? FaceGenSourceChoice.WinnerInPlace
                 : FaceGenSourceChoice.Winner;
 
@@ -507,7 +507,7 @@ public static class FaceGenLadder
         // Row 5 has no tint from the appearance mod either, so it falls back the same way row 2 does.
         // Row 5's tint falls back the same way row 2's does, and in the same order: origin first,
         // since that is the pairing the mod implies, with the winner only as a backstop.
-        var ddsChoice = FaceGenSourceChoice.AppearanceMod;
+        FaceGenSourceChoice ddsChoice = FaceGenSourceChoice.AppearanceMod;
         if (row == FaceGenLadderRow.Neither)
         {
             ddsChoice = i.OriginDds != FaceGenAssetPresence.NotFound
@@ -540,7 +540,7 @@ public static class FaceGenLadder
         if (i.WinnerNifExists && (i.WinnerNifCompatible ?? true))
         {
             string owner = string.IsNullOrWhiteSpace(i.WinnerNifOwner) ? "another mod" : $"'{i.WinnerNifOwner}'";
-            var choice = WinnerAlreadyAtDestination(i)
+            FaceGenSourceChoice choice = WinnerAlreadyAtDestination(i)
                 ? FaceGenSourceChoice.WinnerInPlace
                 : FaceGenSourceChoice.Winner;
 

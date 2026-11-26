@@ -60,7 +60,7 @@ internal static class TemplateMatrixReport
     public static string Write(TemplateMatrixFixture fixture, IReadOnlyList<CellResult> cells,
         IReadOnlyList<MatrixCheck> checks)
     {
-        var fx = fixture.Fixture!;
+        TemplateFixture fx = fixture.Fixture!;
         var byCell = cells.ToDictionary(c => c.Cell.Index);
         var sb = new StringBuilder();
 
@@ -112,7 +112,7 @@ internal static class TemplateMatrixReport
             ? $"<p class=\"ok\">All {checks.Count} checks passed.</p>"
             : $"<p class=\"bad\">{failed} of {checks.Count} checks FAILED.</p>");
         sb.Append("<ul class=\"checks\">");
-        foreach (var c in checks)
+        foreach (MatrixCheck c in checks)
         {
             sb.Append($"<li><span class=\"{(c.Passed ? "ok" : "bad")}\">{(c.Passed ? "PASS" : "FAIL")}</span> " +
                       $"{Esc(c.Name)}<br><span class=\"muted\">{Esc(c.Detail)}</span></li>");
@@ -126,16 +126,16 @@ internal static class TemplateMatrixReport
 
         // ---- per specimen ----
         sb.Append("<h2>Per specimen</h2>");
-        foreach (var role in TemplateMatrixSettingsBuilder.SpecimenRoles)
+        foreach (string role in TemplateMatrixSettingsBuilder.SpecimenRoles)
         {
-            var selection = TemplateMatrixSettingsBuilder.Selections.First(s => s.TargetRole == role);
+            (string TargetRole, string Mod, string DonorRole) selection = TemplateMatrixSettingsBuilder.Selections.First(s => s.TargetRole == role);
             sb.Append("<div class=\"card\">");
             sb.Append($"<h3 style=\"color:var(--fg);font-size:16px\">{Esc(role)} " +
                       $"<span class=\"muted\" style=\"font-weight:400\">&mdash; {fx.Npc(role)} " +
                       $"&larr; {Esc(selection.Mod)} (donor {Esc(selection.DonorRole)})</span></h3>");
-            sb.Append($"<p class=\"cap\">{Esc(Captions.TryGetValue(role, out var cap) ? cap : string.Empty)}</p>");
+            sb.Append($"<p class=\"cap\">{Esc(Captions.TryGetValue(role, out string? cap) ? cap : string.Empty)}</p>");
 
-            foreach (var (modeName, inherit, ownCopy) in TemplateMatrixCells.Pairs)
+            foreach ((string? modeName, TemplateMatrixCell? inherit, TemplateMatrixCell? ownCopy) in TemplateMatrixCells.Pairs)
             {
                 sb.Append($"<h3>{Esc(modeName)}</h3>");
                 AppendSideBySide(sb, byCell[inherit.Index][role], byCell[ownCopy.Index][role]);
@@ -144,15 +144,19 @@ internal static class TemplateMatrixReport
         }
 
         sb.Append("<h2>Every FaceGen file written, per cell</h2>");
-        foreach (var cell in cells)
+        foreach (CellResult cell in cells)
         {
             sb.Append($"<div class=\"card\"><h3>{Esc(cell.Cell.Name)}</h3><div class=\"scroll\"><table>");
             sb.Append("<tr><th style=\"width:14%\">hash</th><th style=\"width:auto\">path</th></tr>");
-            foreach (var (rel, hash) in cell.FaceGenFiles.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+            foreach ((string? rel, string? hash) in cell.FaceGenFiles.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
             {
                 sb.Append($"<tr><td>{Esc(hash)}</td><td>{Esc(rel)}</td></tr>");
             }
-            if (cell.FaceGenFiles.Count == 0) sb.Append("<tr><td colspan=\"2\" class=\"muted\">(none)</td></tr>");
+            if (cell.FaceGenFiles.Count == 0)
+            {
+                sb.Append("<tr><td colspan=\"2\" class=\"muted\">(none)</td></tr>");
+            }
+
             sb.Append("</table></div>");
             if (cell.InvalidSelections.Count > 0)
             {
@@ -165,7 +169,7 @@ internal static class TemplateMatrixReport
         sb.Append("</body></html>");
 
         Directory.CreateDirectory(fixture.ReportDirectory);
-        var path = Path.Combine(fixture.ReportDirectory, "TemplateMatrix.html");
+        string path = Path.Combine(fixture.ReportDirectory, "TemplateMatrix.html");
         File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
         return path;
     }
@@ -179,10 +183,10 @@ internal static class TemplateMatrixReport
         sb.Append("<div class=\"scroll\"><table><tr><th>Mode / setting</th><th>#3 file (Mod X)</th>" +
                   "<th>#4 file (Mod Y)</th><th>expected relationship</th></tr>");
 
-        foreach (var cell in byCell.Values.OrderBy(c => c.Cell.Index))
+        foreach (CellResult? cell in byCell.Values.OrderBy(c => c.Cell.Index))
         {
-            var a = cell[SpecimenRole.TemplatedA];
-            var b = cell[SpecimenRole.TemplatedB];
+            SpecimenObservation a = cell[SpecimenRole.TemplatedA];
+            SpecimenObservation b = cell[SpecimenRole.TemplatedB];
             bool ownCopy = cell.Cell.TemplateMode == TemplateHandlingMode.GiveEachNpcOwnCopy;
 
             // In SkyPatcher mode every target gets its own surrogate FormKey, so each has a distinct
@@ -219,16 +223,16 @@ internal static class TemplateMatrixReport
         sb.Append("<div class=\"scroll\"><table><tr><th>Mode</th><th>Specimen</th><th>Inherit</th>" +
                   "<th>Give each NPC its own copy</th><th>expected relationship</th></tr>");
 
-        foreach (var (modeName, inherit, ownCopy) in TemplateMatrixCells.Pairs)
+        foreach ((string? modeName, TemplateMatrixCell? inherit, TemplateMatrixCell? ownCopy) in TemplateMatrixCells.Pairs)
         {
-            foreach (var role in new[]
+            foreach (string? role in new[]
                      {
                          SpecimenRole.PlainSelf, SpecimenRole.PlainShared,
                          SpecimenRole.TemplatedLeveled, SpecimenRole.TemplatedUnfollowable,
                      })
             {
-                var a = byCell[inherit.Index][role];
-                var b = byCell[ownCopy.Index][role];
+                SpecimenObservation a = byCell[inherit.Index][role];
+                SpecimenObservation b = byCell[ownCopy.Index][role];
                 bool same = a.AppearanceSignature == b.AppearanceSignature
                             && a.OwnFaceGenHash == b.OwnFaceGenHash;
                 sb.Append($"<tr class=\"{(same ? "" : "diff")}\"><td>{Esc(modeName)}</td><td>{Esc(role)}</td>" +
@@ -271,8 +275,8 @@ internal static class TemplateMatrixReport
 
         void Row(string label, Func<SpecimenObservation, string> get, bool raw = false)
         {
-            var a = get(inherit);
-            var b = get(ownCopy);
+            string a = get(inherit);
+            string b = get(ownCopy);
             sb.Append($"<tr class=\"{(a == b ? "" : "diff")}\"><th>{Esc(label)}</th>" +
                       $"<td>{(raw ? a : Esc(a))}</td><td>{(raw ? b : Esc(b))}</td></tr>");
         }

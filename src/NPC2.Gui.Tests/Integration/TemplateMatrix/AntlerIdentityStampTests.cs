@@ -2,9 +2,9 @@ using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
@@ -57,26 +57,29 @@ public class AntlerIdentityStampTests
     /// </summary>
     private Built? Build(WigRouteFixture fx, Settings settings)
     {
-        var antlerExtra = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Antler_Tines", HeadPart.TypeEnum.Misc);
-        var antler = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Antler_Antlers", HeadPart.TypeEnum.Misc);
+        HeadPart antlerExtra = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Antler_Tines", HeadPart.TypeEnum.Misc);
+        HeadPart antler = MutagenFixtures.NewHeadPart(fx.ResMod, "NPC2Antler_Antlers", HeadPart.TypeEnum.Misc);
         antler.ExtraParts.Add(antlerExtra.FormKey.ToLink<IHeadPartGetter>());
 
         // AddBaseNpc gives the NPC a Hair head part in BaseMod, which IS in the load order.
         // It stays out of the stamp, proving the segment reports antlers rather than every
         // head part it managed to resolve.
-        var npc = fx.AddBaseNpc("NPC2Antler_Npc");
+        Npc npc = fx.AddBaseNpc("NPC2Antler_Npc");
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.HeadParts.Add(antler.FormKey);
 
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var provider = fx.TryBuildProvider(_output);
-        if (provider == null) return null;
+        EnvironmentStateProvider? provider = fx.TryBuildProvider(_output);
+        if (provider == null)
+        {
+            return null;
+        }
 
         var recordHandler = new RecordHandler(provider, new PluginProvider(provider, settings), settings);
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedAntlerHeadParts.Add(antler.FormKey);
 
         return new Built(
@@ -93,12 +96,15 @@ public class AntlerIdentityStampTests
     public void AntlerRemove_StampsTheHiddenShapes_WhenTheModsPluginIsNotInTheLoadOrder()
     {
         using var fx = new WigRouteFixture("antlerstamp1");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp1");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp1");
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.Remove;
-        var built = Build(fx, settings);
-        if (built == null) return;
+        Built? built = Build(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(
             built.Npc, built.ModSetting, includeDefaultOutfitRenderFlag: false);
         _output.WriteLine("suffix: " + suffix);
 
@@ -121,16 +127,19 @@ public class AntlerIdentityStampTests
     public void FlippingToRemove_DriftsTheIdentityStamp()
     {
         using var fx = new WigRouteFixture("antlerstamp2");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp2");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp2");
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.None;
-        var built = Build(fx, settings);
-        if (built == null) return;
+        Built? built = Build(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var asIs = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
+        string asIs = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
         asIs.Should().NotContain("+fgantler", "Leave As Is draws the antlers, so nothing is hidden");
 
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.Remove;
-        var removed = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
+        string removed = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
 
         removed.Should().NotBe(asIs,
             "the depicted image changes, so the stamp must too — otherwise the staleness checker " +
@@ -145,15 +154,18 @@ public class AntlerIdentityStampTests
     public void PerModOverride_DriftsTheIdentityStamp_IndependentlyOfTheGlobalDefault()
     {
         using var fx = new WigRouteFixture("antlerstamp3");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp3");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp3");
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.None;
-        var built = Build(fx, settings);
-        if (built == null) return;
+        Built? built = Build(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var asIs = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
+        string asIs = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
 
         built.ModSetting.ModAntlerHandlingMode = AntlerHandlingMode.Remove;
-        var removed = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
+        string removed = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
 
         removed.Should().Contain("+fgantler[");
         removed.Should().NotBe(asIs);
@@ -168,11 +180,14 @@ public class AntlerIdentityStampTests
     public void PlainCreateRecordMode_StampsNothing_BecauseAntlerHandlingIsInert()
     {
         using var fx = new WigRouteFixture("antlerstamp4");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp4",
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp4",
             patchingMode: PatchingMode.Create);
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.Remove;
-        var built = Build(fx, settings);
-        if (built == null) return;
+        Built? built = Build(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
         built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false)
             .Should().NotContain("+fgantler");
@@ -196,23 +211,26 @@ public class AntlerIdentityStampTests
     /// stamp's both-modes-inert early bail used to discard.</summary>
     private BuiltOutfit? BuildOutfitAntler(WigRouteFixture fx, Settings settings)
     {
-        var antler = fx.AddResArmor("NPC2Antler_OutfitAntlers",
+        Armor antler = fx.AddResArmor("NPC2Antler_OutfitAntlers",
             fx.AddResArmorAddon("NPC2Antler_OutfitAntlersAA"));
-        var outfit = fx.AddResOutfit("NPC2Antler_Outfit",
+        Outfit outfit = fx.AddResOutfit("NPC2Antler_Outfit",
             fx.AddResArmor("NPC2Antler_Dress", fx.AddResArmorAddon("NPC2Antler_DressAA", BipedObjectFlag.Body)),
             antler);
 
-        var npc = fx.AddBaseNpc("NPC2Antler_OutfitNpc");
+        Npc npc = fx.AddBaseNpc("NPC2Antler_OutfitNpc");
         fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc).DefaultOutfit.SetTo(outfit);
 
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var provider = fx.TryBuildProvider(_output);
-        if (provider == null) return null;
+        EnvironmentStateProvider? provider = fx.TryBuildProvider(_output);
+        if (provider == null)
+        {
+            return null;
+        }
 
         var recordHandler = new RecordHandler(provider, new PluginProvider(provider, settings), settings);
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedAntlerArmors.Add(antler.FormKey);
 
         return new BuiltOutfit(
@@ -230,12 +248,15 @@ public class AntlerIdentityStampTests
     public void OutfitAntler_LeaveAsIs_StampsTheAntlerTheMugshotDrawsAnyway()
     {
         using var fx = new WigRouteFixture("antlerstamp5");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp5");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp5");
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.None;
-        var built = BuildOutfitAntler(fx, settings);
-        if (built == null) return;
+        BuiltOutfit? built = BuildOutfitAntler(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
         _output.WriteLine("suffix: " + suffix);
 
         suffix.Should().Contain("+antlerdepict[",
@@ -255,13 +276,16 @@ public class AntlerIdentityStampTests
     public void OutfitAntler_LeaveAsIs_DepictionIgnoresTheOutfitToggle()
     {
         using var fx = new WigRouteFixture("antlerstamp6");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp6");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp6");
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.None;
-        var built = BuildOutfitAntler(fx, settings);
-        if (built == null) return;
+        BuiltOutfit? built = BuildOutfitAntler(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var off = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
-        var on = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, true);
+        string off = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, false);
+        string on = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, true);
 
         off.Should().Contain("+antlerdepict[");
         on.Should().Be(off, "the depiction ignores both attire toggles, so neither may drift the stamp");
@@ -275,12 +299,15 @@ public class AntlerIdentityStampTests
     public void OutfitAntler_ActiveMode_StampsAForwardNotADepiction()
     {
         using var fx = new WigRouteFixture("antlerstamp7");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp7");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp7");
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.ForwardToOutfit;
-        var built = BuildOutfitAntler(fx, settings);
-        if (built == null) return;
+        BuiltOutfit? built = BuildOutfitAntler(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, true);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, true);
 
         suffix.Should().Contain("+antler[ForwardToOutfit");
         suffix.Should().NotContain("+antlerdepict");
@@ -295,13 +322,16 @@ public class AntlerIdentityStampTests
     public void OutfitAntler_PlainCreateMode_StampsADepictionNotAForward()
     {
         using var fx = new WigRouteFixture("antlerstamp8");
-        var settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp8",
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "antlerstamp8",
             patchingMode: PatchingMode.Create);
         settings.DefaultAntlerHandlingMode = AntlerHandlingMode.ForwardToSkin;
-        var built = BuildOutfitAntler(fx, settings);
-        if (built == null) return;
+        BuiltOutfit? built = BuildOutfitAntler(fx, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, true);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Npc, built.ModSetting, true);
 
         suffix.Should().Contain("+antlerdepict[",
             "Create mode cannot forward the antler, so the mugshot depicts it unforwarded");

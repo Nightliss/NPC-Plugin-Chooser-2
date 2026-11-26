@@ -3,6 +3,7 @@ using System.Text;
 using Autofac;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Binary.Parameters;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using Newtonsoft.Json;
 using NPC2.Core.Models;
@@ -103,10 +104,10 @@ public static class PatchVerifyRunner
         var log = new StringBuilder();
         log.AppendLine($"PatchVerify started {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
-        var settings = container.Resolve<Settings>();
-        var patcher = container.Resolve<Patcher>();
-        var validator = container.Resolve<Validator>();
-        var env = container.Resolve<EnvironmentStateProvider>();
+        Settings settings = container.Resolve<Settings>();
+        Patcher patcher = container.Resolve<Patcher>();
+        Validator validator = container.Resolve<Validator>();
+        EnvironmentStateProvider env = container.Resolve<EnvironmentStateProvider>();
 
         string outDir = string.IsNullOrWhiteSpace(config.OutputDirectory)
             ? Path.Combine(AppContext.BaseDirectory, "PatchVerifyOutput")
@@ -117,33 +118,47 @@ public static class PatchVerifyRunner
         // silently repoint the user's real output folder or flip their patching mode.
         string origOutputDir = settings.OutputDirectory;
         bool origAppendTimestamp = settings.AppendTimestampToOutputDirectory;
-        var origBackend = settings.OutputBackend;
-        var origRecastMode = settings.RecastMode;
-        var origTemplateHandling = settings.TemplateHandlingMode;
+        OutputBackend origBackend = settings.OutputBackend;
+        RecastMode origRecastMode = settings.RecastMode;
+        TemplateHandlingMode origTemplateHandling = settings.TemplateHandlingMode;
 
         try
         {
             settings.OutputDirectory = outDir;
             settings.AppendTimestampToOutputDirectory = false; // keep the path predictable for the manifest
             if (string.Equals(config.ModeOverride, "SkyPatcher", StringComparison.OrdinalIgnoreCase))
+            {
                 settings.OutputBackend = OutputBackend.SkyPatcher;
+            }
             else if (string.Equals(config.ModeOverride, "Record", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(config.ModeOverride, nameof(OutputBackend.ESP), StringComparison.OrdinalIgnoreCase))
+            {
                 settings.OutputBackend = OutputBackend.ESP;
+            }
             else if (string.Equals(config.ModeOverride, "Recast", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(config.ModeOverride, "RecastHybrid", StringComparison.OrdinalIgnoreCase))
+            {
                 (settings.OutputBackend, settings.RecastMode) = (OutputBackend.Recast, RecastMode.Hybrid);
+            }
             else if (string.Equals(config.ModeOverride, "RecastOnly", StringComparison.OrdinalIgnoreCase))
+            {
                 (settings.OutputBackend, settings.RecastMode) = (OutputBackend.Recast, RecastMode.RecastOnly);
+            }
 
             if (string.Equals(config.TemplateHandlingOverride, "OwnCopy", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(config.TemplateHandlingOverride, nameof(TemplateHandlingMode.GiveEachNpcOwnCopy), StringComparison.OrdinalIgnoreCase))
+            {
                 settings.TemplateHandlingMode = TemplateHandlingMode.GiveEachNpcOwnCopy;
+            }
             else if (string.Equals(config.TemplateHandlingOverride, "Inherit", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(config.TemplateHandlingOverride, nameof(TemplateHandlingMode.InheritFromTemplate), StringComparison.OrdinalIgnoreCase))
+            {
                 settings.TemplateHandlingMode = TemplateHandlingMode.InheritFromTemplate;
+            }
             else if (!string.IsNullOrWhiteSpace(config.TemplateHandlingOverride))
+            {
                 log.AppendLine($"WARNING: unrecognized TemplateHandlingOverride '{config.TemplateHandlingOverride}' — using the settings value.");
+            }
 
             log.AppendLine($"Output      : {outDir}");
             log.AppendLine($"Mode        : {settings.OutputBackend switch { OutputBackend.SkyPatcher => "SkyPatcher", OutputBackend.Recast => $"Recast ({settings.RecastMode})", _ => "Record" }}");
@@ -161,7 +176,7 @@ public static class PatchVerifyRunner
 
             await RunPatchAsync(patcher, validator, env, log);
 
-            var decisions = FaceGenLadderDiag.Decisions;
+            IReadOnlyList<FaceGenLadderDecision> decisions = FaceGenLadderDiag.Decisions;
             log.AppendLine($"Ladder decisions captured: {decisions.Count}");
 
             string reportDir = Path.Combine(outDir, "_PatchVerify");
@@ -170,7 +185,7 @@ public static class PatchVerifyRunner
             string? csv = FaceGenLadderDiag.Flush(reportDir);
             log.AppendLine($"CSV: {csv ?? "(not written)"}");
 
-            var sample = Sample(decisions, config, log);
+            List<FaceGenLadderDecision> sample = Sample(decisions, config, log);
             log.AppendLine($"Sampled for in-game spawn: {sample.Count}");
 
             if (config.RenameSpecimensInOutput && config.NpcFilter is { Count: > 0 })
@@ -183,7 +198,7 @@ public static class PatchVerifyRunner
                 await GenerateMissingMugshotsAsync(container, settings, sample, config, log);
             }
 
-            var spawns = BuildSpawnEntries(sample, env, log);
+            List<SpawnEntry> spawns = BuildSpawnEntries(sample, env, log);
             WriteSpawnBats(spawns, outDir, config.SpawnChunkSize, log);
             WriteManifest(spawns, settings, reportDir, outDir, settings.UsesSurrogates, log);
         }
@@ -215,15 +230,18 @@ public static class PatchVerifyRunner
     private static async Task RunPatchAsync(Patcher patcher, Validator validator,
         EnvironmentStateProvider env, StringBuilder log)
     {
-        var modSettingsMap = patcher.BuildModSettingsMap();
+        Dictionary<string, ModSetting> modSettingsMap = patcher.BuildModSettingsMap();
         await patcher.PreInitializationLogicAsync();
 
-        var report = await validator.ScreenSelectionsAsync(modSettingsMap, "<All NPCs>", CancellationToken.None);
-        var invalid = report?.InvalidSelections;
+        Validator.ValidationReport report = await validator.ScreenSelectionsAsync(modSettingsMap, "<All NPCs>", CancellationToken.None);
+        List<string>? invalid = report?.InvalidSelections;
         if (invalid is { Count: > 0 })
         {
             log.AppendLine($"Skipping {invalid.Count} invalid selection(s):");
-            foreach (var line in invalid) log.AppendLine("  " + line);
+            foreach (string line in invalid)
+            {
+                log.AppendLine("  " + line);
+            }
         }
 
         // Same hand-over RunViewModel does, so the headless harness writes the same token ledger.
@@ -240,7 +258,7 @@ public static class PatchVerifyRunner
         NifHandler.ResetReadCacheStats();
         await patcher.RunPatchingLogic(validSelections, false, true, CancellationToken.None);
         patcher.WriteUnifiedTokenFile();
-        var (lookups, parses) = NifHandler.ReadCacheStats;
+        (long lookups, long parses) = NifHandler.ReadCacheStats;
         log.AppendLine($"NIF read lookups: {lookups}, parses: {parses}");
     }
 
@@ -270,12 +288,15 @@ public static class PatchVerifyRunner
             log.AppendLine($"  aborts: {aborts.Count} (all included)");
         }
 
-        foreach (var row in Enum.GetValues<FaceGenLadderRow>())
+        foreach (FaceGenLadderRow row in Enum.GetValues<FaceGenLadderRow>())
         {
             var inRow = decisions.Where(d => !d.Abort && d.Row == row).ToList();
-            if (inRow.Count == 0) continue;
+            if (inRow.Count == 0)
+            {
+                continue;
+            }
 
-            int budget = config.SamplePerRow.TryGetValue($"Row{(int)row}", out var n) && n > 0
+            int budget = config.SamplePerRow.TryGetValue($"Row{(int)row}", out int n) && n > 0
                 ? n
                 : inRow.Count;
 
@@ -327,7 +348,7 @@ public static class PatchVerifyRunner
         var labels = new Dictionary<FormKey, string>();
         for (int i = 0; i < sample.Count; i++)
         {
-            var inputs = sample[i].Inputs;
+            FaceGenLadderInputs inputs = sample[i].Inputs;
             string mod = inputs.ModName.Length > 26 ? inputs.ModName[..26].TrimEnd() + "…" : inputs.ModName;
             string role = inputs.ChainStatus == FaceGenChainStatus.Resolved ? "follows" : "own";
             labels[inputs.TargetFormKey] = $"[{i + 1}] {role} «{mod}»";
@@ -338,9 +359,13 @@ public static class PatchVerifyRunner
             var mod = SkyrimMod.CreateFromBinary(pluginPath, env.SkyrimVersion);
             int renamed = 0;
 
-            foreach (var npc in mod.Npcs)
+            foreach (Npc npc in mod.Npcs)
             {
-                if (!labels.TryGetValue(npc.FormKey, out var label)) continue;
+                if (!labels.TryGetValue(npc.FormKey, out string? label))
+                {
+                    continue;
+                }
+
                 string original = npc.Name?.String ?? npc.EditorID ?? npc.FormKey.ToString();
                 npc.Name = $"{label} {original}";
                 log.AppendLine($"  renamed {npc.FormKey} -> \"{npc.Name}\"");
@@ -424,12 +449,12 @@ public static class PatchVerifyRunner
         }
 
         int ok = 0, failed = 0;
-        foreach (var d in toRender)
+        foreach (FaceGenLadderDecision? d in toRender)
         {
-            var i = d.Inputs;
+            FaceGenLadderInputs i = d.Inputs;
             try
             {
-                var modSetting = settings.ModSettings?.FirstOrDefault(
+                ModSetting? modSetting = settings.ModSettings?.FirstOrDefault(
                     m => string.Equals(m.DisplayName, i.ModName, StringComparison.OrdinalIgnoreCase));
                 if (modSetting == null)
                 {
@@ -494,15 +519,15 @@ public static class PatchVerifyRunner
     private static List<SpawnEntry> BuildSpawnEntries(
         List<FaceGenLadderDecision> sample, EnvironmentStateProvider env, StringBuilder log)
     {
-        var indices = BuildLoadOrderIndices(env, log);
+        Dictionary<ModKey, LoadOrderIndex> indices = BuildLoadOrderIndices(env, log);
         var entries = new List<SpawnEntry>();
 
-        foreach (var d in sample)
+        foreach (FaceGenLadderDecision d in sample)
         {
-            var fk = d.Inputs.TargetFormKey;
+            FormKey fk = d.Inputs.TargetFormKey;
             string group = d.Abort ? "abort" : $"row{(int)d.Row}";
 
-            if (!indices.TryGetValue(fk.ModKey, out var idx))
+            if (!indices.TryGetValue(fk.ModKey, out LoadOrderIndex idx))
             {
                 log.AppendLine($"  (no load order index for {fk.ModKey} — {d.Inputs.NpcIdentifier} omitted from bats)");
                 continue;
@@ -543,7 +568,7 @@ public static class PatchVerifyRunner
         }
 
         int normal = 0, light = 0;
-        foreach (var listing in listings)
+        foreach (IModListingGetter<ISkyrimModGetter>? listing in listings)
         {
             bool approximate = false;
             bool isLight;
@@ -583,7 +608,11 @@ public static class PatchVerifyRunner
     private static void WriteSpawnBats(
         List<SpawnEntry> entries, string outDir, int chunkSize, StringBuilder log)
     {
-        if (chunkSize < 1) chunkSize = 6;
+        if (chunkSize < 1)
+        {
+            chunkSize = 6;
+        }
+
         Directory.CreateDirectory(outDir);
 
         // Sweep this harness's own bats from previous runs first. The patch run's output clear
@@ -591,14 +620,17 @@ public static class PatchVerifyRunner
         // missing one: an earlier abort list still names NPCs that later stopped aborting, so
         // spawning it shows them correctly patched and reads as a failure that isn't one.
         int swept = 0;
-        foreach (var old in Directory.EnumerateFiles(outDir, "verify_*.txt"))
+        foreach (string old in Directory.EnumerateFiles(outDir, "verify_*.txt"))
         {
             try { File.Delete(old); swept++; }
             catch (Exception ex) { log.AppendLine($"  (could not remove stale bat {Path.GetFileName(old)}: {ex.Message})"); }
         }
-        if (swept > 0) log.AppendLine($"Removed {swept} spawn bat(s) from previous runs.");
+        if (swept > 0)
+        {
+            log.AppendLine($"Removed {swept} spawn bat(s) from previous runs.");
+        }
 
-        foreach (var group in entries.GroupBy(e => e.Group))
+        foreach (IGrouping<string, SpawnEntry> group in entries.GroupBy(e => e.Group))
         {
             var list = group.ToList();
             for (int chunk = 0; chunk * chunkSize < list.Count; chunk++)
@@ -641,7 +673,7 @@ public static class PatchVerifyRunner
                       "name. Compare its face to the reference mugshot — that is the image the app showed you when " +
                       "you picked the mod. Run <code>tai</code> again afterwards to restore AI.</p>");
 
-        foreach (var group in entries.GroupBy(e => e.Group).OrderBy(g => g.Key))
+        foreach (IGrouping<string, SpawnEntry>? group in entries.GroupBy(e => e.Group).OrderBy(g => g.Key))
         {
             sb.AppendLine($"<h2>{Esc(group.Key)} &mdash; {group.Count()} NPC(s)</h2>");
             sb.AppendLine("<p>" + Esc(GroupExpectation(group.Key)) + "</p>");
@@ -649,9 +681,9 @@ public static class PatchVerifyRunner
                           "<th>What the ladder decided</th><th>Before this change</th><th>Reference mugshot</th></tr>");
 
             int n = 1;
-            foreach (var e in group)
+            foreach (SpawnEntry? e in group)
             {
-                var i = e.Decision.Inputs;
+                FaceGenLadderInputs i = e.Decision.Inputs;
                 string mug = FindMugshot(settings, i.ModName, i.DonorFormKey);
                 string img = mug.Length > 0
                     ? $"<img src=\"file:///{Esc(mug.Replace('\\', '/'))}\" alt=\"mugshot\">"
@@ -732,9 +764,12 @@ public static class PatchVerifyRunner
     {
         var roots = new List<string>();
 
-        var modSetting = settings.ModSettings?.FirstOrDefault(
+        ModSetting? modSetting = settings.ModSettings?.FirstOrDefault(
             ms => string.Equals(ms.DisplayName, modName, StringComparison.OrdinalIgnoreCase));
-        if (modSetting?.MugShotFolderPaths != null) roots.AddRange(modSetting.MugShotFolderPaths);
+        if (modSetting?.MugShotFolderPaths != null)
+        {
+            roots.AddRange(modSetting.MugShotFolderPaths);
+        }
 
         try
         {
@@ -747,14 +782,17 @@ public static class PatchVerifyRunner
         }
 
         string leaf = $"{donorFormKey.ID:X8}";
-        foreach (var root in roots.Where(r => !string.IsNullOrWhiteSpace(r)))
+        foreach (string? root in roots.Where(r => !string.IsNullOrWhiteSpace(r)))
         {
-            foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".webp" })
+            foreach (string? ext in new[] { ".png", ".jpg", ".jpeg", ".webp" })
             {
                 try
                 {
                     string candidate = Path.Combine(root, donorFormKey.ModKey.ToString(), leaf + ext);
-                    if (File.Exists(candidate)) return candidate;
+                    if (File.Exists(candidate))
+                    {
+                        return candidate;
+                    }
                 }
                 catch
                 {

@@ -1,18 +1,14 @@
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using SkyRender;
-using SkyRender.Character;
-using SkyRender.Offscreen;
-using SkyRender.Character.Offscreen;
-using NPC2.Gui.Services.CharacterViewerHost.Adapters;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost.Adapters;
 using NPC2.Gui.ViewModels;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Wpf;
+using SkyRender;
+using SkyRender.Character;
+using SkyRender.Character.Offscreen;
 using Splat;
 
 namespace NPC2.Gui.Views;
@@ -235,9 +231,20 @@ public partial class InternalMugshotPreviewView : UserControl
         // set Distance/Az/El — respect that and let FOV act as a real lens
         // zoom. In Full-Body-Orbit popup mode the user may have orbited /
         // zoomed already; preserving that state is the right call.
-        if (_settings == null || _viewer == null) return;
-        if (IsFullBodyOrbitMode) return;
-        if (_settings.InternalMugshot.CameraMode != InternalMugshotCameraMode.Auto) return;
+        if (_settings == null || _viewer == null)
+        {
+            return;
+        }
+
+        if (IsFullBodyOrbitMode)
+        {
+            return;
+        }
+
+        if (_settings.InternalMugshot.CameraMode != InternalMugshotCameraMode.Auto)
+        {
+            return;
+        }
 
         if (Dispatcher.CheckAccess())
         {
@@ -260,7 +267,10 @@ public partial class InternalMugshotPreviewView : UserControl
     /// full-body orbit defaults — popup-only, no persistence.</summary>
     private void ApplyCameraModeImmediately()
     {
-        if (_viewer == null || _settings == null) return;
+        if (_viewer == null || _settings == null)
+        {
+            return;
+        }
 
         if (IsFullBodyOrbitMode)
         {
@@ -270,7 +280,7 @@ public partial class InternalMugshotPreviewView : UserControl
             return;
         }
 
-        var cfg = _settings.InternalMugshot;
+        InternalMugshotSettings cfg = _settings.InternalMugshot;
         if (cfg.CameraMode == InternalMugshotCameraMode.Auto)
         {
             // Auto mode now supports drag-to-rotate. The mouse handlers run
@@ -300,8 +310,15 @@ public partial class InternalMugshotPreviewView : UserControl
     /// can orbit and zoom from there; nothing persists.</summary>
     private void ApplyFullBodyOrbit()
     {
-        if (_viewer == null) return;
-        if (!_viewer.IsSceneReady) return; // Will retry on next load completion.
+        if (_viewer == null)
+        {
+            return;
+        }
+
+        if (!_viewer.IsSceneReady)
+        {
+            return; // Will retry on next load completion.
+        }
 
         var framing = new CameraFraming.MeshAware(
             new List<FramingShape>
@@ -331,11 +348,18 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void ApplyAutoFraming(bool preserveCameraOrientation = false)
     {
-        if (_viewer == null || _settings == null) return;
-        if (!_viewer.IsSceneReady) return; // Will retry on next load completion.
+        if (_viewer == null || _settings == null)
+        {
+            return;
+        }
 
-        var cfg = _settings.InternalMugshot;
-        var framing = BuildAutoFramingSpec(cfg);
+        if (!_viewer.IsSceneReady)
+        {
+            return; // Will retry on next load completion.
+        }
+
+        InternalMugshotSettings cfg = _settings.InternalMugshot;
+        CameraFraming.MeshAware framing = BuildAutoFramingSpec(cfg);
         int w = Math.Max(1, (int)GlControl.ActualWidth);
         int h = Math.Max(1, (int)GlControl.ActualHeight);
         try
@@ -358,7 +382,11 @@ public partial class InternalMugshotPreviewView : UserControl
     /// log-message construction.</summary>
     private static Action<string>? BuildFramingLogger()
     {
-        if (!NPC2.Core.Services.CharacterViewerHost.RenderLogCapture.IsCapturing) return null;
+        if (!NPC2.Core.Services.CharacterViewerHost.RenderLogCapture.IsCapturing)
+        {
+            return null;
+        }
+
         return msg => NPC2.Core.Services.CharacterViewerHost.RenderLogCapture.Write("[CharacterViewer] " + msg);
     }
 
@@ -397,7 +425,11 @@ public partial class InternalMugshotPreviewView : UserControl
         // (visible flicker as the live drag and the watcher fight). After
         // MouseUp the flag clears, the next tick fires through, and any
         // genuine textbox edit picks up the right behavior.
-        if (_isAutoDragging) return;
+        if (_isAutoDragging)
+        {
+            return;
+        }
+
         if (_settings?.InternalMugshot.CameraMode == InternalMugshotCameraMode.Auto)
         {
             ApplyAutoFraming();
@@ -410,7 +442,10 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void AttachManualHandlers()
     {
-        if (_manualHandlersAttached) return;
+        if (_manualHandlersAttached)
+        {
+            return;
+        }
         // MouseDown is permanently attached in the constructor (for light
         // picking in either mode). These three drive the orbit drag and only
         // need to be live in Manual mode.
@@ -422,7 +457,11 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void DetachManualHandlers()
     {
-        if (!_manualHandlersAttached) return;
+        if (!_manualHandlersAttached)
+        {
+            return;
+        }
+
         GlControl.MouseMove -= GlControl_MouseMove;
         GlControl.MouseUp -= GlControl_MouseUp;
         GlControl.MouseWheel -= GlControl_MouseWheel;
@@ -431,8 +470,12 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void GlControl_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (_viewer == null) return;
-        var pos = e.GetPosition(GlControl);
+        if (_viewer == null)
+        {
+            return;
+        }
+
+        Point pos = e.GetPosition(GlControl);
 
         // Light-arrow picking: when the gizmos are visible, a left-click that
         // hits an arrow selects that light for editing in the lighting panel
@@ -479,14 +522,20 @@ public partial class InternalMugshotPreviewView : UserControl
             // Engages the watcher-suppression flag for the duration of the
             // drag; cleared in MouseUp.
             if (isAutoMode && e.LeftButton == MouseButtonState.Pressed)
+            {
                 _isAutoDragging = true;
+            }
         }
     }
 
     private void GlControl_MouseMove(object sender, MouseEventArgs e)
     {
-        if (_viewer == null) return;
-        var pos = e.GetPosition(GlControl);
+        if (_viewer == null)
+        {
+            return;
+        }
+
+        Point pos = e.GetPosition(GlControl);
         _viewer.Camera.OnMouseMove((float)pos.X, (float)pos.Y, (float)GlControl.ActualHeight);
 
         // Auto mode: re-fit distance for the new camera angle so the
@@ -504,7 +553,7 @@ public partial class InternalMugshotPreviewView : UserControl
             && !IsFullBodyOrbitMode
             && _settings?.InternalMugshot.CameraMode == InternalMugshotCameraMode.Auto)
         {
-            var now = DateTime.UtcNow;
+            DateTime now = DateTime.UtcNow;
             if ((now - _lastAutoRefit).TotalMilliseconds >= AutoRefitMinIntervalMs)
             {
                 _lastAutoRefit = now;
@@ -517,7 +566,11 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void GlControl_MouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (_viewer == null) return;
+        if (_viewer == null)
+        {
+            return;
+        }
+
         _viewer.Camera.OnMouseUp();
         GlControl.ReleaseMouseCapture();
         // Snapshot before clearing so the post-drag writeback below can
@@ -528,9 +581,12 @@ public partial class InternalMugshotPreviewView : UserControl
         bool wasDragging = _isAutoDragging;
         _isAutoDragging = false;
 
-        if (_settings == null || IsFullBodyOrbitMode) return;
+        if (_settings == null || IsFullBodyOrbitMode)
+        {
+            return;
+        }
 
-        var cfg = _settings.InternalMugshot;
+        InternalMugshotSettings cfg = _settings.InternalMugshot;
         if (wasDragging && cfg.CameraMode == InternalMugshotCameraMode.Auto)
         {
             // Final unthrottled refit so the resting state matches exactly
@@ -558,7 +614,10 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void GlControl_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_viewer == null) return;
+        if (_viewer == null)
+        {
+            return;
+        }
 
         // Auto mode: distance is auto-managed by MeshAwareCameraFitter, so
         // wheel-zoom would be immediately undone on the next refit. Swallow
@@ -677,9 +736,20 @@ public partial class InternalMugshotPreviewView : UserControl
 
     private void TryStartGl()
     {
-        if (_glStarted) return;
-        if (!IsLoaded) return;
-        if (GlControl.ActualWidth <= 0 || GlControl.ActualHeight <= 0) return;
+        if (_glStarted)
+        {
+            return;
+        }
+
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        if (GlControl.ActualWidth <= 0 || GlControl.ActualHeight <= 0)
+        {
+            return;
+        }
 
         var settings = new GLWpfControlSettings
         {
@@ -718,7 +788,11 @@ public partial class InternalMugshotPreviewView : UserControl
     /// </summary>
     private void InstallContextPinningMarshaller()
     {
-        if (_viewer == null || !_glStarted) return;
+        if (_viewer == null || !_glStarted)
+        {
+            return;
+        }
+
         _viewer.RenderThreadMarshaller =
             _pinningMarshaller ??= new GlContextPinningMarshaller(GlControl);
     }
@@ -728,18 +802,25 @@ public partial class InternalMugshotPreviewView : UserControl
     private void AntlerCandidate_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is IAntlerHoverTarget vm)
+        {
             vm.RaiseHover(true);
+        }
     }
 
     private void AntlerCandidate_MouseLeave(object sender, MouseEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is IAntlerHoverTarget vm)
+        {
             vm.RaiseHover(false);
+        }
     }
 
     private void GlControl_OnRender(TimeSpan delta)
     {
-        if (_viewer == null) return;
+        if (_viewer == null)
+        {
+            return;
+        }
 
         // Stale-VM / dead-context detection. GLWpfControl creates a new GL context
         // per UC instance, but InternalMugshotPreviewViewModel (and its VM_CharacterViewer)
@@ -839,7 +920,10 @@ public partial class InternalMugshotPreviewView : UserControl
     /// sample from them — just blit-resolve to the GLWpfControl backbuffer).</summary>
     private void EnsureLivePreviewMsaaFbo(int width, int height)
     {
-        if (_msaaFbo != -1 && _msaaSize == (width, height)) return;
+        if (_msaaFbo != -1 && _msaaSize == (width, height))
+        {
+            return;
+        }
 
         DestroyLivePreviewMsaaFbo();
 
@@ -862,7 +946,7 @@ public partial class InternalMugshotPreviewView : UserControl
             FramebufferAttachment.DepthStencilAttachment,
             RenderbufferTarget.Renderbuffer, _msaaDepthRbo);
 
-        var status = GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer);
+        FramebufferErrorCode status = GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer);
         if (status != FramebufferErrorCode.FramebufferComplete)
         {
             System.Diagnostics.Debug.WriteLine(
@@ -892,7 +976,10 @@ public partial class InternalMugshotPreviewView : UserControl
     /// </summary>
     private void UpdateCropOverlay()
     {
-        if (_settings == null) return;
+        if (_settings == null)
+        {
+            return;
+        }
         // The yellow crop rect previews where the saved mugshot PNG will be
         // framed. Irrelevant in the per-tile popup (which is a free-orbit
         // viewer, not a mugshot composer).
@@ -965,7 +1052,7 @@ public partial class InternalMugshotPreviewView : UserControl
         private float _lastTopFrac, _lastBotFrac, _lastYaw, _lastPitch, _lastPad;
         private bool _lastAccessories;
         private int _lastOutW, _lastOutH;
-        private System.Windows.Threading.DispatcherTimer _timer;
+        private readonly System.Windows.Threading.DispatcherTimer _timer;
 
         public CameraModeWatcher(Settings settings, Action onMode, Action onAuto, Action onOut)
         {
@@ -984,7 +1071,7 @@ public partial class InternalMugshotPreviewView : UserControl
 
         private void Snapshot()
         {
-            var c = _settings.InternalMugshot;
+            InternalMugshotSettings c = _settings.InternalMugshot;
             _lastMode = c.CameraMode;
             _lastTopFrac = c.HeadTopFraction;
             _lastBotFrac = c.HeadBottomFraction;
@@ -998,7 +1085,7 @@ public partial class InternalMugshotPreviewView : UserControl
 
         private void Tick()
         {
-            var c = _settings.InternalMugshot;
+            InternalMugshotSettings c = _settings.InternalMugshot;
             if (c.CameraMode != _lastMode)
             {
                 _lastMode = c.CameraMode;

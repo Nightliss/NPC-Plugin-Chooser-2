@@ -1,8 +1,8 @@
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -14,7 +14,7 @@ public class NpcChoiceImportTests
 
     private static Dictionary<string, NpcChoiceDto?> Parse(string json)
     {
-        NpcChoiceImport.TryParse(json, out var choices, out var error).Should().BeTrue(error);
+        NpcChoiceImport.TryParse(json, out Dictionary<string, NpcChoiceDto?>? choices, out string? error).Should().BeTrue(error);
         error.Should().BeEmpty();
         return choices;
     }
@@ -27,11 +27,11 @@ public class NpcChoiceImportTests
             [Target] = new("Base Game", Target),
             ["013475:Skyrim.esm"] = new("Shared Faces", Donor)
         };
-        var json = JSONhandler<Dictionary<string, NpcChoiceDto>>.Serialize(exported, out var saved, out var error);
+        string json = JSONhandler<Dictionary<string, NpcChoiceDto>>.Serialize(exported, out bool saved, out string? error);
         saved.Should().BeTrue(error);
         json.Should().NotContain("SourceNpcWasInferred");
 
-        var choices = Parse(json);
+        Dictionary<string, NpcChoiceDto?> choices = Parse(json);
 
         choices.Should().HaveCount(2);
         choices[Target].Should().Be(new NpcChoiceDto("Base Game", Target));
@@ -60,10 +60,10 @@ public class NpcChoiceImportTests
             SkippedNpcs = new() { [FormKey.Factory("013475:Skyrim.esm")] = "Skipped by screening" },
             AssetDependencies = new() { LooseFiles = ["textures/example.dds"] }
         };
-        var json = JSONhandler<NpcToken>.Serialize(token, out var saved, out var error);
+        string json = JSONhandler<NpcToken>.Serialize(token, out bool saved, out string? error);
         saved.Should().BeTrue(error);
 
-        var choices = Parse(json);
+        Dictionary<string, NpcChoiceDto?> choices = Parse(json);
 
         choices.Should().ContainSingle();
         choices[Target].Should().Be(new NpcChoiceDto("Shared Faces", Donor));
@@ -74,7 +74,7 @@ public class NpcChoiceImportTests
     [InlineData(", \"SourceNpcFormKey\": null")]
     public void LegacyToken_UsesTargetAsSource(string sourceProperty)
     {
-        var choices = Parse($$"""
+        Dictionary<string, NpcChoiceDto?> choices = Parse($$"""
             { "ProcessedNpcs": { "{{Target}}": { "ModName": "Base Game" {{sourceProperty}} } } }
             """);
 
@@ -84,15 +84,15 @@ public class NpcChoiceImportTests
     [Fact]
     public void CommittedLegacyTokens_AreImportableWithoutGameOrOutputPlugins()
     {
-        var paths = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "TestData", "GoldenReference"),
+        string[] paths = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "TestData", "GoldenReference"),
             "NPC_Token.json", SearchOption.AllDirectories);
         paths.Should().HaveCount(12);
 
-        foreach (var path in paths)
+        foreach (string path in paths)
         {
-            var choices = Parse(File.ReadAllText(path));
+            Dictionary<string, NpcChoiceDto?> choices = Parse(File.ReadAllText(path));
             choices.Should().NotBeEmpty(path);
-            foreach (var (target, choice) in choices)
+            foreach ((string? target, NpcChoiceDto? choice) in choices)
             {
                 FormKey.TryFactory(target, out _).Should().BeTrue();
                 choice!.ModName.Should().NotBeNullOrWhiteSpace();
@@ -122,7 +122,7 @@ public class NpcChoiceImportTests
     [InlineData("{\"ProcessedNpcs\":{},\"ProcessedNpcs\":{}}")]
     public void UnsupportedOrBrokenJson_IsRejectedWithoutThrowing(string json)
     {
-        NpcChoiceImport.TryParse(json, out var choices, out var error).Should().BeFalse();
+        NpcChoiceImport.TryParse(json, out Dictionary<string, NpcChoiceDto?>? choices, out string? error).Should().BeFalse();
         choices.Should().BeEmpty();
         error.Should().Contain("NPC_Token.json");
     }
@@ -132,7 +132,7 @@ public class NpcChoiceImportTests
     [InlineData(true)]
     public void MalformedEntries_AreRetainedForValidationAlongsideValidChoices(bool token)
     {
-        var entries = $$"""
+        string entries = $$"""
             {
                 "{{Target}}": { "ModName": "Shared Faces", "SourceNpcFormKey": "{{Donor}}" },
                 "bad-key": { "ModName": "A mod", "SourceNpcFormKey": "bad-source" },
@@ -143,7 +143,7 @@ public class NpcChoiceImportTests
             }
             """;
 
-        var choices = Parse(token ? "{\"ProcessedNpcs\":" + entries + "}" : entries);
+        Dictionary<string, NpcChoiceDto?> choices = Parse(token ? "{\"ProcessedNpcs\":" + entries + "}" : entries);
 
         choices.Should().HaveCount(6);
         choices[Target].Should().Be(new NpcChoiceDto("Shared Faces", Donor));
@@ -164,7 +164,7 @@ public class NpcChoiceImportTests
     [Fact]
     public void PropertyCasingAndAdditionalFields_MatchExistingJsonCompatibility()
     {
-        var choices = Parse($$"""
+        Dictionary<string, NpcChoiceDto?> choices = Parse($$"""
             {
                 "processednpcs": {
                     "{{Target}}": { "modname": "Shared Faces", "sourcenpcformkey": "{{Donor}}", "FutureField": {} }

@@ -116,7 +116,7 @@ public class MergeInClassifierTests
     [Fact]
     public void CountPlugin_AttributesNpcOriginByInternalKeySet()
     {
-        var mod = MutagenFixtures.NewMod("Rep.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Rep.esp");
         mod.Npcs.Add(new Npc(MutagenFixtures.Fk("000123:Skyrim.esm"), MutagenFixtures.Release));
         mod.Npcs.Add(new Npc(MutagenFixtures.Fk("000456:3DNPC.esp"), MutagenFixtures.Release));
         mod.Npcs.AddNew();
@@ -124,7 +124,7 @@ public class MergeInClassifierTests
         mod.Weapons.AddNew();
         mod.Quests.AddNew();
 
-        var counts = MergeInClassifier.CountPlugin(mod, new HashSet<ModKey> { mod.ModKey });
+        Counts counts = MergeInClassifier.CountPlugin(mod, new HashSet<ModKey> { mod.ModKey });
 
         counts.Should().Be(new Counts(OverrideNpcs: 2, NewNpcs: 1, SupportRecords: 1, HardRecords: 2));
     }
@@ -134,10 +134,10 @@ public class MergeInClassifierTests
     {
         // An NPC originating from another plugin of the SAME ModSetting (e.g. a bundled
         // foundation) is the mod's own NPC, not an external override.
-        var mod = MutagenFixtures.NewMod("Rep.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Rep.esp");
         mod.Npcs.Add(new Npc(MutagenFixtures.Fk("000123:Foundation.esp"), MutagenFixtures.Release));
 
-        var counts = MergeInClassifier.CountPlugin(mod,
+        Counts counts = MergeInClassifier.CountPlugin(mod,
             new HashSet<ModKey> { mod.ModKey, MutagenFixtures.Mk("Foundation.esp") });
 
         counts.Should().Be(new Counts(OverrideNpcs: 0, NewNpcs: 1, SupportRecords: 0, HardRecords: 0));
@@ -149,7 +149,7 @@ public class MergeInClassifierTests
     public void CountSkyPatcherVisualTargets_CountsDistinctTargetsOnVisualStyleLines()
     {
         using var tmp = new TempDir("skypatcher");
-        var ini = tmp.Combine("SKSE", "Plugins", "SkyPatcher", "npc", "replacer.ini");
+        string ini = tmp.Combine("SKSE", "Plugins", "SkyPatcher", "npc", "replacer.ini");
         System.IO.File.WriteAllLines(ini, new[]
         {
             "; comment",

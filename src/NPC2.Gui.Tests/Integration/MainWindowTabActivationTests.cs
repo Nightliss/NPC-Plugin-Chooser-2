@@ -1,10 +1,10 @@
+using System.Reactive.Concurrency;
+using System.Reactive.Disposables.Fluent;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using FluentAssertions;
 using ReactiveUI;
-using System.Reactive.Disposables;
-using System.Reactive.Disposables.Fluent;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -109,7 +109,7 @@ public class MainWindowTabActivationTests
     {
         await _sta.RunOnStaAsync(() =>
         {
-            var previousScheduler = RxSchedulers.MainThreadScheduler;
+            IScheduler previousScheduler = RxSchedulers.MainThreadScheduler;
             RxSchedulers.MainThreadScheduler =
                 new System.Reactive.Concurrency.DispatcherScheduler(Dispatcher.CurrentDispatcher);
             try
@@ -148,7 +148,7 @@ public class MainWindowTabActivationTests
     {
         await _sta.RunOnStaAsync(() =>
         {
-            var previousScheduler = RxSchedulers.MainThreadScheduler;
+            IScheduler previousScheduler = RxSchedulers.MainThreadScheduler;
             RxSchedulers.MainThreadScheduler =
                 new System.Reactive.Concurrency.DispatcherScheduler(Dispatcher.CurrentDispatcher);
             try

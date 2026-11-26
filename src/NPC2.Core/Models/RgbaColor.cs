@@ -15,10 +15,18 @@ public readonly record struct RgbaColor(byte A, byte R, byte G, byte B)
 
     public static RgbaColor Parse(string text)
     {
-        var hex = text.Trim().TrimStart('#');
-        if (hex.Length == 6) hex = "FF" + hex;
-        if (hex.Length != 8) throw new FormatException($"Not a #AARRGGBB color: '{text}'");
-        var v = uint.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        string hex = text.Trim().TrimStart('#');
+        if (hex.Length == 6)
+        {
+            hex = "FF" + hex;
+        }
+
+        if (hex.Length != 8)
+        {
+            throw new FormatException($"Not a #AARRGGBB color: '{text}'");
+        }
+
+        uint v = uint.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         return new((byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v);
     }
 }

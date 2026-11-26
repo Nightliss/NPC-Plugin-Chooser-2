@@ -1,13 +1,10 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -45,7 +42,7 @@ public class RecordHandlerOriginFamilyTests
 
     private static string BuildFixture(TempDir dir, bool withDawnguardOverride)
     {
-        var folder = dir.Path;
+        string folder = dir.Path;
 
         var skyrim = new SkyrimMod(ModKey.FromFileName("Skyrim.esm"), SkyrimRelease.SkyrimSE);
         skyrim.Races.Add(new Race(VampRace, SkyrimRelease.SkyrimSE) { EditorID = "VampRace_Vanilla" });
@@ -84,7 +81,7 @@ public class RecordHandlerOriginFamilyTests
     private static RecordHandler MakeHandler()
     {
         var settings = new Settings();
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "SkyrimVersion", SkyrimRelease.SkyrimSE);
         return new RecordHandler(env, new PluginProvider(env, settings), settings);
     }
@@ -93,7 +90,7 @@ public class RecordHandlerOriginFamilyTests
     {
         handler.TryGetRecordFromMods(fk.ToLinkGetter<IMajorRecordGetter>(), Enumerable.Empty<ModKey>(),
             new HashSet<string>(new[] { folder }, StringComparer.OrdinalIgnoreCase),
-            RecordHandler.RecordLookupFallBack.Origin, out var record);
+            RecordHandler.RecordLookupFallBack.Origin, out IMajorRecordGetter? record);
         return record;
     }
 
@@ -101,9 +98,9 @@ public class RecordHandlerOriginFamilyTests
     public void OriginFallback_BaseGameFormKey_ResolvesTheFamilyWinner()
     {
         using var dir = new TempDir("originfamily");
-        var folder = BuildFixture(dir, withDawnguardOverride: true);
+        string folder = BuildFixture(dir, withDawnguardOverride: true);
 
-        var record = ResolveOrigin(MakeHandler(), VampRace, folder);
+        IMajorRecordGetter? record = ResolveOrigin(MakeHandler(), VampRace, folder);
 
         record.Should().NotBeNull();
         record!.EditorID.Should().Be("VampRace_Dawnguard",
@@ -114,9 +111,9 @@ public class RecordHandlerOriginFamilyTests
     public void OriginFallback_BaseGameFormKey_FallsThroughToTheDefiner_WhenNoFamilyOverride()
     {
         using var dir = new TempDir("originfamily");
-        var folder = BuildFixture(dir, withDawnguardOverride: false);
+        string folder = BuildFixture(dir, withDawnguardOverride: false);
 
-        var record = ResolveOrigin(MakeHandler(), VampRace, folder);
+        IMajorRecordGetter? record = ResolveOrigin(MakeHandler(), VampRace, folder);
 
         record.Should().NotBeNull();
         record!.EditorID.Should().Be("VampRace_Vanilla");
@@ -126,9 +123,9 @@ public class RecordHandlerOriginFamilyTests
     public void OriginFallback_ThirdPartyFormKey_NeverExpandsBeyondTheOrigin()
     {
         using var dir = new TempDir("originfamily");
-        var folder = BuildFixture(dir, withDawnguardOverride: true);
+        string folder = BuildFixture(dir, withDawnguardOverride: true);
 
-        var record = ResolveOrigin(MakeHandler(), OwnPart, folder);
+        IMajorRecordGetter? record = ResolveOrigin(MakeHandler(), OwnPart, folder);
 
         record.Should().NotBeNull();
         record!.EditorID.Should().Be("OwnPart_MyMod",

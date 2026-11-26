@@ -1,4 +1,3 @@
-using System.IO;
 using System.Xml.Linq;
 
 namespace NPC2.Core.Services;
@@ -26,13 +25,13 @@ public static class SmpXmlRewriter
     public static int RewriteShapeNames(string sourceXmlPath, string destXmlPath,
         IReadOnlyDictionary<string, string> shapeRenames, Action<string>? log = null)
     {
-        XDocument doc = XDocument.Load(sourceXmlPath, LoadOptions.PreserveWhitespace);
+        var doc = XDocument.Load(sourceXmlPath, LoadOptions.PreserveWhitespace);
 
         int renamed = 0;
-        foreach (var element in doc.Descendants())
+        foreach (XElement element in doc.Descendants())
         {
             bool isShapeElement = false;
-            foreach (var shapeElementName in ShapeElementNames)
+            foreach (string shapeElementName in ShapeElementNames)
             {
                 if (element.Name.LocalName.Equals(shapeElementName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -40,12 +39,18 @@ public static class SmpXmlRewriter
                     break;
                 }
             }
-            if (!isShapeElement) continue;
+            if (!isShapeElement)
+            {
+                continue;
+            }
 
-            var nameAttr = element.Attribute("name");
-            if (nameAttr == null) continue;
+            XAttribute? nameAttr = element.Attribute("name");
+            if (nameAttr == null)
+            {
+                continue;
+            }
 
-            if (shapeRenames.TryGetValue(nameAttr.Value, out var newName) && !string.IsNullOrEmpty(newName))
+            if (shapeRenames.TryGetValue(nameAttr.Value, out string? newName) && !string.IsNullOrEmpty(newName))
             {
                 log?.Invoke($"SmpXmlRewriter: {element.Name.LocalName} '{nameAttr.Value}' -> '{newName}'");
                 nameAttr.Value = newName;
@@ -54,7 +59,11 @@ public static class SmpXmlRewriter
         }
 
         string? destDir = Path.GetDirectoryName(destXmlPath);
-        if (!string.IsNullOrEmpty(destDir)) Directory.CreateDirectory(destDir);
+        if (!string.IsNullOrEmpty(destDir))
+        {
+            Directory.CreateDirectory(destDir);
+        }
+
         doc.Save(destXmlPath);
         return renamed;
     }

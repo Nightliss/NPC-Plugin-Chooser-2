@@ -1,10 +1,7 @@
-﻿using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
@@ -12,24 +9,22 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Media;
 using DynamicData;
 using Microsoft.Build.Experimental.BuildCheck;
-using Mutagen.Bethesda.Archives; // For MessageBox
+using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
 using NPC2.Gui.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
-using Splat; // For Locator
 
 
 namespace NPC2.Gui.ViewModels;
@@ -60,13 +55,13 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     // Recreated by ShowMugshotsAsync; consumed by TriggerAsyncMugshotGeneration.
     private MugshotGenerationBatch? _mugshotGenerationBatch;
     private TaskCompletionSource<PackingResult> _packingCompletionSource;
-    private IDisposable? _packingCompletedSubscription;
+    private readonly IDisposable? _packingCompletedSubscription;
 
     private readonly CompositeDisposable _disposables = new();
 
     public const string BaseGameModSettingName = ReservedModNames.BaseGame;
     public const string CreationClubModsettingName = ReservedModNames.CreationClub;
-    const string tokenFileName = "NPC_Token.json";
+    private const string tokenFileName = "NPC_Token.json";
 
     private readonly ObservableAsPropertyHelper<PatchingMode> _currentPatchingMode;
     public PatchingMode CurrentPatchingMode => _currentPatchingMode.Value;
@@ -87,7 +82,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     [Reactive] public bool IsLoadingNpcData { get; private set; }
 
     // --- Data Lists (Left Panel) ---
-    private List<ModSettingViewModel> _allModSettingsInternal = new();
+    private readonly List<ModSettingViewModel> _allModSettingsInternal = new();
     public IReadOnlyList<ModSettingViewModel> AllModSettings => _allModSettingsInternal; // Public access
     public ObservableCollection<ModSettingViewModel> ModSettingsList { get; } = new();
 
@@ -109,7 +104,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     /// <summary>Lets a tile request a mugshot-panel re-size/re-pack, e.g. when
     /// it toggles Live Tile mode and its reported source dimensions change.</summary>
     public void RequestMugshotResize() => _refreshMugshotSizesSubject.OnNext(Unit.Default);
-    
+
     // Record for Refresh All Mods
     private record ModSettingsBackup(
         List<string> MugShotFolderPaths,
@@ -125,7 +120,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         bool HasAlteredHandleInjectedRecordsLogic,
         RecordOverrideHandlingMode? OverrideRecordOverrideHandlingMode
     );
-    
+
     // --- Batch Action Controls ---
     [Reactive] public bool ShouldRescanNonAppearanceMods { get; set; } = false;
     public ReactiveCommand<Unit, Unit> RefreshAllModsCommand { get; }
@@ -138,7 +133,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     public ReactiveCommand<Unit, Unit> BatchDisableInjectedRecordsCommand { get; }
     public ReactiveCommand<Unit, Unit> BatchEnableCopyAssetsCommand { get; }
     public ReactiveCommand<Unit, Unit> BatchDisableCopyAssetsCommand { get; }
-    
+
     [Reactive] public string CotRKeyword { get; set; }
     public ReactiveCommand<Unit, Unit> ApplyCotRKeywordCommand { get; }
     public ReactiveCommand<Unit, Unit> WriteRsvExclusionCommand { get; }
@@ -199,7 +194,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     public EnvironmentStateProvider EnvironmentStateProvider => _environmentStateProvider;
 
     // Concurrency management
-    private bool _isPopulatingModSettings = false;
+    private readonly bool _isPopulatingModSettings = false;
 
     // -------------------------------------------------------------------------
     // Targeted cleanup tracing: when a specific mod is suspected of pulling in a
@@ -221,7 +216,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         }
     }
     // -------------------------------------------------------------------------
-    
+
     public bool SuppressPopupWarnings => _settings.SuppressPopupWarnings;
 
     // Factory fields
@@ -229,16 +224,16 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     private readonly ModSettingViewModel.FromMugshotPathFactory _modSettingFromMugshotPathFactory;
     private readonly ModSettingViewModel.FromModFolderFactory _modSettingFromModFolderFactory;
     private readonly ModsMenuMugshotViewModel.Factory _mugshotFactory;
-    
+
     // Helpers
-    public  static readonly Regex MugshotNameRegex =
+    public static readonly Regex MugshotNameRegex =
         new(@"^(?<hex>[0-9A-F]{8})\.(png|jpg|jpeg|bmp)$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // *** Updated Constructor Signature ***
     public ModsViewModel(Settings settings, EnvironmentStateProvider environmentStateProvider,
         NpcSelectionBarViewModel npcSelectionBar, NpcConsistencyProvider consistencyProvider,
-        Lazy<MainWindowViewModel> lazyMainWindowVm, Lazy<SettingsViewModel> lazySettingsVm, Auxilliary aux, 
+        Lazy<MainWindowViewModel> lazyMainWindowVm, Lazy<SettingsViewModel> lazySettingsVm, Auxilliary aux,
         PluginProvider pluginProvider, BsaHandler bsaHandler,
         ModSettingViewModel.FromModelFactory modSettingFromModelFactory,
         ModSettingViewModel.FromMugshotPathFactory modSettingFromMugshotPathFactory,
@@ -272,7 +267,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             ScrollableMessageBox.ShowError($"Error loading mugshots: {ExceptionLogger.GetExceptionStack(ex)}");
             IsLoadingMugshots = false;
         }).DisposeWith(_disposables);
-        
+
         CancelMugshotLoadCommand = ReactiveCommand.Create(() =>
         {
             _mugshotLoadingCts?.Cancel();
@@ -282,7 +277,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         {
             ScrollableMessageBox.ShowError($"Error cancelling mugshot load: {ExceptionLogger.GetExceptionStack(ex)}");
         }).DisposeWith(_disposables);
-        
+
         CotRKeyword = _settings.CotRKeyword;
         this.WhenAnyValue(x => x.CotRKeyword)
             .Skip(1)
@@ -334,21 +329,22 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         ResetZoomModsCommand.ThrownExceptions
             .Subscribe(ex => Debug.WriteLine($"Error ResetZoomModsCommand: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
-        
+
         Observable.FromEventPattern<ImagePacker.PackingCompletedEventArgs>(
                 _imagePacker, nameof(ImagePacker.PackingCompleted))
             .Throttle(TimeSpan.FromMilliseconds(100))
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(evt => {
+            .Subscribe(evt =>
+            {
                 // Complete the TaskCompletionSource if we're waiting for it
                 if (_packingCompletionSource != null && !_packingCompletionSource.Task.IsCompleted)
                 {
-                    var result = evt.EventArgs.Result;
+                    PackingResult result = evt.EventArgs.Result;
                     _packingCompletionSource.SetResult(result);
                 }
-        
+
                 // Then trigger async generation as before
-                this.TriggerAsyncMugshotGeneration();
+                TriggerAsyncMugshotGeneration();
             })
             .DisposeWith(_disposables);
 
@@ -372,7 +368,11 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             .Select(_ =>
             {
                 var tiles = CurrentModNpcMugshots.ToList();
-                if (tiles.Count < 2) return Observable.Return(false);
+                if (tiles.Count < 2)
+                {
+                    return Observable.Return(false);
+                }
+
                 return Observable.CombineLatest(tiles.Select(m => m.WhenAnyValue(x => x.IsLiveTile)))
                     .Select(states => states.Count(s => s) > 1);
             })
@@ -395,7 +395,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             .DisposeWith(_disposables);
 
         // Command for setting the global source plugin
-        var canSetGlobalSource = this.WhenAnyValue(
+        IObservable<bool> canSetGlobalSource = this.WhenAnyValue(
             x => x.SelectedModForMugshots,
             x => x.SelectedSourcePluginForDisambiguation,
             (mod, selectedPlugin) => mod != null && selectedPlugin.HasValue && !selectedPlugin.Value.IsNull &&
@@ -415,7 +415,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
                 {
                     // Manually update the CurrentSourcePlugin for displayed mugshots
                     // This ensures their context menu checkmarks are correct without a full panel reload.
-                    foreach (var mugshotVM in CurrentModNpcMugshots)
+                    foreach (ModsMenuMugshotViewModel mugshotVM in CurrentModNpcMugshots)
                     {
                         if (changedKeys.Contains(mugshotVM.NpcFormKey))
                         {
@@ -560,10 +560,10 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
                 }
             })
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x._lazySettingsVM.Value.SelectedPatchingMode)
             .ToProperty(this, x => x.CurrentPatchingMode, out _currentPatchingMode);
-        
+
         // --- NEW: Initialize Batch Action Commands ---
         BatchIncludeOutfitsCommand = ReactiveCommand.Create(() =>
         {
@@ -573,8 +573,8 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             {
                 return;
             }
-            
-            foreach (var modSetting in _allModSettingsInternal)
+
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 modSetting.IsPerformingBatchAction = true;
                 modSetting.IncludeOutfits = true;
@@ -584,14 +584,14 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
         BatchExcludeOutfitsCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var modSetting in _allModSettingsInternal)
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 modSetting.IsPerformingBatchAction = true;
                 modSetting.IncludeOutfits = false;
                 modSetting.IsPerformingBatchAction = false;
             }
         }).DisposeWith(_disposables);
-        
+
         BatchEnableInjectedRecordsCommand = ReactiveCommand.Create(() =>
         {
             const string message = "Searching for injected records makes patching take longer, and most appearance mods don't need it. Are you sure you want to enable this for all mods?";
@@ -600,8 +600,8 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             {
                 return;
             }
-            
-            foreach (var modSetting in _allModSettingsInternal)
+
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 if (modSetting.MergeInDependencyRecords)
                 {
@@ -614,17 +614,17 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
         BatchDisableInjectedRecordsCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var modSetting in _allModSettingsInternal)
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 modSetting.IsPerformingBatchAction = true;
                 modSetting.HandleInjectedRecords = false;
                 modSetting.IsPerformingBatchAction = false;
             }
         }).DisposeWith(_disposables);
-        
+
         BatchEnableMergeInCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var modSetting in _allModSettingsInternal)
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 if (!modSetting.HasAlteredMergeLogic)
                 {
@@ -641,7 +641,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
             if (ScrollableMessageBox.Confirm(message, "Confirm Force Enable Merge-in"))
             {
-                foreach (var modSetting in _allModSettingsInternal)
+                foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
                 {
                     modSetting.MergeInDependencyRecords = true;
                 }
@@ -650,22 +650,22 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
         BatchDisableMergeInCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var modSetting in _allModSettingsInternal)
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 modSetting.MergeInDependencyRecords = false;
             }
         }).DisposeWith(_disposables);
-        
+
         BatchEnableCopyAssetsCommand = ReactiveCommand.Create(() =>
         {
-            foreach (var modSetting in _allModSettingsInternal)
+            foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
             {
                 modSetting.IsPerformingBatchAction = true;
                 modSetting.CopyAssets = true;
                 modSetting.IsPerformingBatchAction = false;
             }
         }).DisposeWith(_disposables);
-        
+
         BatchDisableCopyAssetsCommand = ReactiveCommand.Create(() =>
         {
             const string message =
@@ -675,7 +675,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
             if (ScrollableMessageBox.Confirm(message, "Confirm Disable All Asset Copying"))
             {
-                foreach (var modSetting in _allModSettingsInternal)
+                foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
                 {
                     modSetting.IsPerformingBatchAction = true;
                     modSetting.CopyAssets = false;
@@ -683,7 +683,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
                 }
             }
         }).DisposeWith(_disposables);
-        
+
         BatchIncludeOutfitsCommand.ThrownExceptions.Subscribe(ex => ScrollableMessageBox.ShowError($"Error including outfits: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
         BatchExcludeOutfitsCommand.ThrownExceptions.Subscribe(ex => ScrollableMessageBox.ShowError($"Error excluding outfits: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
         BatchEnableInjectedRecordsCommand.ThrownExceptions.Subscribe(ex => ScrollableMessageBox.ShowError($"Error enabling injected record handling: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
@@ -702,19 +702,26 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         WriteRsvExclusionCommand.ThrownExceptions
             .Subscribe(ex => ScrollableMessageBox.ShowError($"Error writing RSV exclusion: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
-        
+
         ApplyFilters(); // Apply initial filter
     }
-    
+
     private void TriggerAsyncMugshotGeneration()
     {
         // Always runs on the UI thread (the PackingCompleted subscription is
         // ObserveOn(MainThreadScheduler)), so the per-load batch state below is
         // accessed single-threaded — no lock needed except the Interlocked
         // counter the worker tasks decrement.
-        var batch = _mugshotGenerationBatch;
-        if (batch == null || batch.Token.IsCancellationRequested) return;
-        if (CurrentModNpcMugshots == null || CurrentModNpcMugshots.Count == 0) return;
+        MugshotGenerationBatch? batch = _mugshotGenerationBatch;
+        if (batch == null || batch.Token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (CurrentModNpcMugshots == null || CurrentModNpcMugshots.Count == 0)
+        {
+            return;
+        }
 
         // Collect placeholder tiles not already kicked for THIS load. The packer
         // raises PackingCompleted more than once per load (initial pack, then
@@ -724,18 +731,29 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         // set makes each tile fire exactly once while still letting these later
         // calls pick up newly-added tiles.
         var newTiles = new List<ModsMenuMugshotViewModel>();
-        foreach (var vm in CurrentModNpcMugshots)
+        foreach (ModsMenuMugshotViewModel vm in CurrentModNpcMugshots)
         {
             // Live tiles render themselves — no image generation applies.
-            if (vm.IsLiveTile) continue;
-            if (!vm.HasMugshot && batch.Kicked.Add(vm)) newTiles.Add(vm);
+            if (vm.IsLiveTile)
+            {
+                continue;
+            }
+
+            if (!vm.HasMugshot && batch.Kicked.Add(vm))
+            {
+                newTiles.Add(vm);
+            }
         }
         if (newTiles.Count == 0)
         {
             // Nothing new to generate. If nothing is in flight either (e.g. a
             // mod whose tiles are all already curated/cached), the load is done
             // — clear the flag ShowMugshotsAsync set so the Cancel button hides.
-            if (Volatile.Read(ref batch.ActiveCount) == 0) IsLoadingMugshots = false;
+            if (Volatile.Read(ref batch.ActiveCount) == 0)
+            {
+                IsLoadingMugshots = false;
+            }
+
             return;
         }
 
@@ -748,9 +766,9 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         Interlocked.Add(ref batch.ActiveCount, newTiles.Count);
         IsLoadingMugshots = true;
 
-        foreach (var mugshotVM in newTiles)
+        foreach (ModsMenuMugshotViewModel mugshotVM in newTiles)
         {
-            var vmCapture = mugshotVM;
+            ModsMenuMugshotViewModel vmCapture = mugshotVM;
             // Per-tile worker. Bound the fan-out via the load's shared gate:
             // each tile blocks on WaitAsync before LoadRealImageAsync sets
             // IsLoading=true, so only MaxParallelPortraitRenders tiles spin /
@@ -773,7 +791,11 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
                 }
                 finally
                 {
-                    if (acquired) batch.Gate.Release();
+                    if (acquired)
+                    {
+                        batch.Gate.Release();
+                    }
+
                     OnTileGenerationComplete(batch);
                 }
             });
@@ -789,15 +811,25 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     /// selected) doesn't clobber the current one's loading state.</summary>
     private void OnTileGenerationComplete(MugshotGenerationBatch batch)
     {
-        if (Interlocked.Decrement(ref batch.ActiveCount) != 0) return;
+        if (Interlocked.Decrement(ref batch.ActiveCount) != 0)
+        {
+            return;
+        }
 
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
-            if (batch.Token.IsCancellationRequested) return;
+            if (batch.Token.IsCancellationRequested)
+            {
+                return;
+            }
             // Another trigger may have queued more tiles between our decrement
             // and this dispatch (staggered large-mod population); if so, leave
             // the loading state up — that batch will clear it when it finishes.
-            if (Volatile.Read(ref batch.ActiveCount) != 0) return;
+            if (Volatile.Read(ref batch.ActiveCount) != 0)
+            {
+                return;
+            }
+
             IsLoadingMugshots = false;
             _refreshMugshotSizesSubject.OnNext(Unit.Default);
         });
@@ -842,11 +874,11 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         // Asynchronously refresh its NPC lists if it might have mod data (though unlink usually makes it mugshot-only)
         // For a new mugshot-only entry, RefreshNpcLists won't find much, but it's harmless.
 
-        var faceGenCache = await CacheFaceGenPathsOnLoadAsync(new[] { newVm }, null);
+        (Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles) faceGenCache = await CacheFaceGenPathsOnLoadAsync(new[] { newVm }, null);
 
         var modFolderPaths = newVm.CorrespondingFolderPaths.ToHashSet();
-        var plugins =
-            _pluginProvider.LoadPlugins(newVm.CorrespondingModKeys, modFolderPaths, out var loadedPaths);
+        HashSet<ISkyrimModGetter> plugins =
+            _pluginProvider.LoadPlugins(newVm.CorrespondingModKeys, modFolderPaths, out HashSet<string>? loadedPaths);
         await Task.Run(() => newVm.RefreshNpcLists(faceGenCache.allFaceGenLooseFiles, faceGenCache.allFaceGenBsaFiles, plugins, _settings.LocalizationLanguage));
         newVm.ScanForWigs(plugins);
         _pluginProvider.UnloadPlugins(loadedPaths);
@@ -867,7 +899,11 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     /// </summary>
     public async Task ScanForBaseGameAssetPathsAsync(ModSettingViewModel? vm)
     {
-        if (vm == null) return;
+        if (vm == null)
+        {
+            return;
+        }
+
         if (vm.IsAutoGenerated)
         {
             // The synthetic Base Game / Creation Club entries ARE the base game.
@@ -878,7 +914,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
 
         try
         {
-            var vanillaAssetPaths = await _bsaHandler.GetVanillaAssetPathsAsync();
+            IReadOnlySet<string> vanillaAssetPaths = await _bsaHandler.GetVanillaAssetPathsAsync();
             if (vanillaAssetPaths.Count == 0)
             {
                 return; // Environment not resolved — keep whatever the last successful scan found.
@@ -889,9 +925,9 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             var modKeys = vm.CorrespondingModKeys.ToList();
             await Task.Run(() =>
             {
-                foreach (var folder in folderPaths.Where(Directory.Exists))
+                foreach (string? folder in folderPaths.Where(Directory.Exists))
                 {
-                    var relPaths = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                    IEnumerable<string> relPaths = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
                         .Select(f => Path.GetRelativePath(folder, f));
                     CollectBaseGameAssetOverlaps(relPaths, vanillaAssetPaths, overlaps);
                 }
@@ -899,9 +935,9 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
                 // A mod can also ship colliding assets packed in its own BSAs — those flow
                 // through the same copy pipeline (extracted loose into the output), so scan
                 // archive contents too.
-                var bsaContents = _bsaHandler.GetAllFilePathsForMod(modKeys, folderPaths,
+                Dictionary<ModKey, HashSet<string>> bsaContents = _bsaHandler.GetAllFilePathsForMod(modKeys, folderPaths,
                     _settings.SkyrimRelease.ToGameRelease());
-                foreach (var containedPaths in bsaContents.Values)
+                foreach (HashSet<string> containedPaths in bsaContents.Values)
                 {
                     CollectBaseGameAssetOverlaps(containedPaths, vanillaAssetPaths, overlaps);
                 }
@@ -925,9 +961,13 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     public static void CollectBaseGameAssetOverlaps(IEnumerable<string> candidateRelPaths,
         IReadOnlySet<string> vanillaAssetPaths, HashSet<string> results)
     {
-        foreach (var candidate in candidateRelPaths)
+        foreach (string candidate in candidateRelPaths)
         {
-            if (string.IsNullOrEmpty(candidate)) continue;
+            if (string.IsNullOrEmpty(candidate))
+            {
+                continue;
+            }
+
             string normalized = candidate.Replace('/', '\\');
             if (!Auxilliary.IsFaceGenPath(normalized) && vanillaAssetPaths.Contains(normalized))
             {
@@ -944,8 +984,8 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         var sorted = inputs
             .OrderBy(vm => vm.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
 
-        var baseGameSetting = inputs.FirstOrDefault(x => x.DisplayName == BaseGameModSettingName);
-        var creationClubSetting =
+        ModSettingViewModel? baseGameSetting = inputs.FirstOrDefault(x => x.DisplayName == BaseGameModSettingName);
+        ModSettingViewModel? creationClubSetting =
             inputs.FirstOrDefault(x => x.DisplayName == CreationClubModsettingName);
 
         if (creationClubSetting != null)
@@ -968,7 +1008,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
     /// </summary>
     public void SortVMsInPlace()
     {
-        var sorted = SortVMs(_allModSettingsInternal);
+        List<ModSettingViewModel> sorted = SortVMs(_allModSettingsInternal);
         _allModSettingsInternal.Clear();
         _allModSettingsInternal.AddRange(sorted);
     }
@@ -1003,7 +1043,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
             ShowMugshotsCommand.Execute(SelectedModForMugshots).Subscribe().DisposeWith(_disposables);
         }
     }
-    
+
     // In ModsViewModel.cs
 
     // Disposes every mugshot tile before clearing the collection. Each
@@ -1017,234 +1057,283 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost
         CurrentModNpcMugshots.Clear();
     }
 
-private Task ShowMugshotsAsync(ModSettingViewModel selectedModSetting)
-{
-    _mugshotLoadingCts?.Cancel();
-    _mugshotLoadingCts?.Dispose(); // workers capture the token/batch, not the source
-    _mugshotLoadingCts = new CancellationTokenSource();
-    var token = _mugshotLoadingCts.Token;
-
-    if (selectedModSetting == null)
+    private Task ShowMugshotsAsync(ModSettingViewModel selectedModSetting)
     {
-        SelectedModForMugshots = null;
-        DisposeAndClearMugshots();
-        return Task.CompletedTask;
-    }
+        _mugshotLoadingCts?.Cancel();
+        _mugshotLoadingCts?.Dispose(); // workers capture the token/batch, not the source
+        _mugshotLoadingCts = new CancellationTokenSource();
+        CancellationToken token = _mugshotLoadingCts.Token;
 
-    IsLoadingMugshots = true;
-    SelectedModForMugshots = selectedModSetting;
-    DisposeAndClearMugshots();
-
-    // Fresh generation batch for this load. Sized to MaxParallelPortraitRenders
-    // (the renderer's effective ceiling). Worker tasks capture this instance, so
-    // a superseded load's stragglers can't corrupt the new load's counter/gate.
-    int maxParallel = Math.Max(1, _settings.MaxParallelPortraitRenders);
-    _mugshotGenerationBatch = new MugshotGenerationBatch
-    {
-        Gate = new SemaphoreSlim(maxParallel, maxParallel),
-        Token = token,
-    };
-
-    if (!ModsViewIsZoomLocked)
-    {
-        ModsViewHasUserManuallyZoomed = false;
-    }
-
-    _ = Task.Run(async () =>
-    {
-        try
+        if (selectedModSetting == null)
         {
-            // --- REVISED Phase 1: Cancellable Data Gathering ---
-            var mugshotData = new List<(string ImagePath, FormKey NpcFormKey, string NpcDisplayName)>();
+            SelectedModForMugshots = null;
+            DisposeAndClearMugshots();
+            return Task.CompletedTask;
+        }
 
-            // 1. Pre-scan and cache all existing mugshot file paths for this mod into a lookup dictionary.
-            //    Mods view shows mugshots from any source the user has on disk for this mod:
-            //    user-configured MugShotFolderPaths (curated), plus the per-mod AutoGen and
-            //    FaceFinder cache folders. NPC2's main mugshot index only tracks curated paths;
-            //    the fallback folders are scanned here independently so this view can still
-            //    surface generated images without polluting the user's persisted MugShotFolderPaths.
-            var existingMugshots = new Dictionary<FormKey, string>();
-            var candidateFolders = (selectedModSetting.MugShotFolderPaths ?? Enumerable.Empty<string>())
-                .Concat(new[]
-                {
+        IsLoadingMugshots = true;
+        SelectedModForMugshots = selectedModSetting;
+        DisposeAndClearMugshots();
+
+        // Fresh generation batch for this load. Sized to MaxParallelPortraitRenders
+        // (the renderer's effective ceiling). Worker tasks capture this instance, so
+        // a superseded load's stragglers can't corrupt the new load's counter/gate.
+        int maxParallel = Math.Max(1, _settings.MaxParallelPortraitRenders);
+        _mugshotGenerationBatch = new MugshotGenerationBatch
+        {
+            Gate = new SemaphoreSlim(maxParallel, maxParallel),
+            Token = token,
+        };
+
+        if (!ModsViewIsZoomLocked)
+        {
+            ModsViewHasUserManuallyZoomed = false;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // --- REVISED Phase 1: Cancellable Data Gathering ---
+                var mugshotData = new List<(string ImagePath, FormKey NpcFormKey, string NpcDisplayName)>();
+
+                // 1. Pre-scan and cache all existing mugshot file paths for this mod into a lookup dictionary.
+                //    Mods view shows mugshots from any source the user has on disk for this mod:
+                //    user-configured MugShotFolderPaths (curated), plus the per-mod AutoGen and
+                //    FaceFinder cache folders. NPC2's main mugshot index only tracks curated paths;
+                //    the fallback folders are scanned here independently so this view can still
+                //    surface generated images without polluting the user's persisted MugShotFolderPaths.
+                var existingMugshots = new Dictionary<FormKey, string>();
+                IEnumerable<string> candidateFolders = (selectedModSetting.MugShotFolderPaths ?? Enumerable.Empty<string>())
+                    .Concat(new[]
+                    {
                     BatchMugshotGenerator.GetAutoGenModFolder(_settings, selectedModSetting.DisplayName),
                     BatchMugshotGenerator.GetFaceFinderModFolder(_settings, selectedModSetting.DisplayName),
-                });
+                    });
 
-            var validFolders = candidateFolders
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Select(p => p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Where(Directory.Exists)
-                .ToList();
+                var validFolders = candidateFolders
+                    .Where(p => !string.IsNullOrWhiteSpace(p))
+                    .Select(p => p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Where(Directory.Exists)
+                    .ToList();
 
-            if (validFolders.Any())
-            {
-                var imageFiles = validFolders
-                    .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
-                    .Where(f => MugshotNameRegex.IsMatch(Path.GetFileName(f)));
-
-                foreach (var imagePath in imageFiles)
+                if (validFolders.Any())
                 {
-                    if (token.IsCancellationRequested) break;
-                    var fileName = Path.GetFileName(imagePath);
-                    var match = MugshotNameRegex.Match(fileName);
-                    if (!match.Success) continue;
+                    IEnumerable<string> imageFiles = validFolders
+                        .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
+                        .Where(f => MugshotNameRegex.IsMatch(Path.GetFileName(f)));
 
-                    var hexPart = match.Groups["hex"].Value;
-                    var pluginName = new DirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
-                    var tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
-                    var formKeyString = $"{tail6}:{pluginName}";
-
-                    if (FormKey.TryFactory(formKeyString, out var npcFormKey) && !existingMugshots.ContainsKey(npcFormKey))
+                    foreach (string? imagePath in imageFiles)
                     {
-                        existingMugshots[npcFormKey] = imagePath;
+                        if (token.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        string fileName = Path.GetFileName(imagePath);
+                        Match match = MugshotNameRegex.Match(fileName);
+                        if (!match.Success)
+                        {
+                            continue;
+                        }
+
+                        string hexPart = match.Groups["hex"].Value;
+                        string pluginName = new DirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
+                        string tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
+                        string formKeyString = $"{tail6}:{pluginName}";
+
+                        if (FormKey.TryFactory(formKeyString, out FormKey npcFormKey) && !existingMugshots.ContainsKey(npcFormKey))
+                        {
+                            existingMugshots[npcFormKey] = imagePath;
+                        }
                     }
                 }
-            }
-            if (token.IsCancellationRequested) return;
-
-            // 2. Iterate through ALL NPCs that belong to this mod.
-            foreach (var (npcFormKey, npcDisplayName) in selectedModSetting.NpcFormKeysToDisplayName)
-            {
-                if (token.IsCancellationRequested) break;
-
-                // 3. For each NPC, use its real image path if it exists in our lookup, otherwise use the placeholder.
-                //    This ensures every NPC gets an entry.
-                if (existingMugshots.TryGetValue(npcFormKey, out var imagePath))
+                if (token.IsCancellationRequested)
                 {
-                    mugshotData.Add((imagePath, npcFormKey, npcDisplayName));
+                    return;
+                }
+
+                // 2. Iterate through ALL NPCs that belong to this mod.
+                foreach ((FormKey npcFormKey, string? npcDisplayName) in selectedModSetting.NpcFormKeysToDisplayName)
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
+                    // 3. For each NPC, use its real image path if it exists in our lookup, otherwise use the placeholder.
+                    //    This ensures every NPC gets an entry.
+                    if (existingMugshots.TryGetValue(npcFormKey, out string? imagePath))
+                    {
+                        mugshotData.Add((imagePath, npcFormKey, npcDisplayName));
+                    }
+                    else
+                    {
+                        mugshotData.Add((FullPlaceholderPath, npcFormKey, npcDisplayName));
+                    }
+                }
+
+                if (token.IsCancellationRequested || !mugshotData.Any())
+                {
+                    await Application.Current.Dispatcher.InvokeAsync(() => IsLoadingMugshots = false, System.Windows.Threading.DispatcherPriority.Normal, token);
+                    return;
+                }
+
+                // --- Phase 2: UI Population with Correct Sizing ---
+                int maxToFit = _settings.MaxMugshotsToFit;
+
+                // Sort all data once by name before processing
+                var sortedMugshotData = mugshotData.OrderBy(d => d.NpcDisplayName).ToList();
+
+                if (sortedMugshotData.Count <= maxToFit)
+                {
+                    // ALGORITHM 1: Small Mod - Load all at once, then resize.
+                    var vms = sortedMugshotData
+                        .Select(data => CreateMugshotVmFromData(selectedModSetting, data.ImagePath, data.NpcFormKey, data.NpcDisplayName, token))
+                        .ToList();
+
+                    await Application.Current.Dispatcher.InvokeAsync(() =>
+                    {
+                        if (token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
+                        foreach (ModsMenuMugshotViewModel? vm in vms)
+                        {
+                            CurrentModNpcMugshots.Add(vm);
+                        }
+
+                        _refreshMugshotSizesSubject.OnNext(Unit.Default); // Resize the entire batch
+                    }, System.Windows.Threading.DispatcherPriority.Normal, token);
                 }
                 else
                 {
-                    mugshotData.Add((FullPlaceholderPath, npcFormKey, npcDisplayName));
-                }
-            }
+                    // ALGORITHM 2: Large Mod - Two-phase loading to prevent layout issues.
 
-            if (token.IsCancellationRequested || !mugshotData.Any())
-            {
-                 await Application.Current.Dispatcher.InvokeAsync(() => IsLoadingMugshots = false, System.Windows.Threading.DispatcherPriority.Normal, token);
-                 return;
-            }
+                    // 2a: Sizing Phase
+                    var firstChunkData = sortedMugshotData.Take(maxToFit).ToList();
+                    var firstChunkVMs = firstChunkData.Select(data => CreateMugshotVmFromData(selectedModSetting, data.ImagePath, data.NpcFormKey, data.NpcDisplayName, token)).ToList();
 
-            // --- Phase 2: UI Population with Correct Sizing ---
-            int maxToFit = _settings.MaxMugshotsToFit;
+                    _packingCompletionSource = new TaskCompletionSource<PackingResult>();
 
-            // Sort all data once by name before processing
-            var sortedMugshotData = mugshotData.OrderBy(d => d.NpcDisplayName).ToList();
-
-            if (sortedMugshotData.Count <= maxToFit)
-            {
-                // ALGORITHM 1: Small Mod - Load all at once, then resize.
-                var vms = sortedMugshotData
-                    .Select(data => CreateMugshotVmFromData(selectedModSetting, data.ImagePath, data.NpcFormKey, data.NpcDisplayName, token))
-                    .ToList();
-
-                await Application.Current.Dispatcher.InvokeAsync(() => {
-                    if (token.IsCancellationRequested) return;
-                    foreach (var vm in vms) CurrentModNpcMugshots.Add(vm);
-                    _refreshMugshotSizesSubject.OnNext(Unit.Default); // Resize the entire batch
-                }, System.Windows.Threading.DispatcherPriority.Normal, token);
-            }
-            else
-            {
-                // ALGORITHM 2: Large Mod - Two-phase loading to prevent layout issues.
-                
-                // 2a: Sizing Phase
-                var firstChunkData = sortedMugshotData.Take(maxToFit).ToList();
-                var firstChunkVMs = firstChunkData.Select(data => CreateMugshotVmFromData(selectedModSetting, data.ImagePath, data.NpcFormKey, data.NpcDisplayName, token)).ToList();
-                
-                _packingCompletionSource = new TaskCompletionSource<PackingResult>();
-
-                // Add the first batch to the UI and trigger the resize calculation
-                await Application.Current.Dispatcher.InvokeAsync(() => {
-                    if (token.IsCancellationRequested) return;
-                    foreach (var vm in firstChunkVMs) CurrentModNpcMugshots.Add(vm);
-                    _refreshMugshotSizesSubject.OnNext(Unit.Default);
-                }, System.Windows.Threading.DispatcherPriority.Normal, token);
-
-                // Asynchronously wait for the UI to report back with the definitive calculated size
-                PackingResult result = await _packingCompletionSource.Task;
-                if (token.IsCancellationRequested) return;
-
-                // 2b: Population Phase
-                var remainingData = sortedMugshotData.Skip(maxToFit);
-                const int batchSize = 100;
-                var batchVms = new List<ModsMenuMugshotViewModel>(batchSize);
-
-                foreach (var data in remainingData)
-                {
-                    if (token.IsCancellationRequested) break;
-
-                    var vm = CreateMugshotVmFromData(selectedModSetting, data.ImagePath, data.NpcFormKey, data.NpcDisplayName, token);
-
-                    // CRITICAL: Apply the definitive size BEFORE adding to the UI
-                    if (result.DefinitiveWidth > 0 && result.DefinitiveHeight > 0)
+                    // Add the first batch to the UI and trigger the resize calculation
+                    await Application.Current.Dispatcher.InvokeAsync(() =>
                     {
-                        vm.ImageWidth = result.DefinitiveWidth;
-                        vm.ImageHeight = result.DefinitiveHeight;
-                    }
-                    
-                    batchVms.Add(vm);
+                        if (token.IsCancellationRequested)
+                        {
+                            return;
+                        }
 
-                    if (batchVms.Count >= batchSize)
-                    {
-                        await Application.Current.Dispatcher.InvokeAsync(() => {
-                            if (!token.IsCancellationRequested) foreach(var item in batchVms) CurrentModNpcMugshots.Add(item);
-                        }, System.Windows.Threading.DispatcherPriority.Normal, token);
-                        batchVms.Clear();
-                        await Task.Yield(); // Allow UI to remain responsive
-                    }
-                }
-                
-                // Add the final batch
-                if (batchVms.Any() && !token.IsCancellationRequested)
-                {
-                    await Application.Current.Dispatcher.InvokeAsync(() => {
-                        foreach(var item in batchVms) CurrentModNpcMugshots.Add(item);
+                        foreach (ModsMenuMugshotViewModel? vm in firstChunkVMs)
+                        {
+                            CurrentModNpcMugshots.Add(vm);
+                        }
+
+                        _refreshMugshotSizesSubject.OnNext(Unit.Default);
                     }, System.Windows.Threading.DispatcherPriority.Normal, token);
+
+                    // Asynchronously wait for the UI to report back with the definitive calculated size
+                    PackingResult result = await _packingCompletionSource.Task;
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    // 2b: Population Phase
+                    IEnumerable<(string ImagePath, FormKey NpcFormKey, string NpcDisplayName)> remainingData = sortedMugshotData.Skip(maxToFit);
+                    const int batchSize = 100;
+                    var batchVms = new List<ModsMenuMugshotViewModel>(batchSize);
+
+                    foreach ((string ImagePath, FormKey NpcFormKey, string NpcDisplayName) data in remainingData)
+                    {
+                        if (token.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        ModsMenuMugshotViewModel vm = CreateMugshotVmFromData(selectedModSetting, data.ImagePath, data.NpcFormKey, data.NpcDisplayName, token);
+
+                        // CRITICAL: Apply the definitive size BEFORE adding to the UI
+                        if (result.DefinitiveWidth > 0 && result.DefinitiveHeight > 0)
+                        {
+                            vm.ImageWidth = result.DefinitiveWidth;
+                            vm.ImageHeight = result.DefinitiveHeight;
+                        }
+
+                        batchVms.Add(vm);
+
+                        if (batchVms.Count >= batchSize)
+                        {
+                            await Application.Current.Dispatcher.InvokeAsync(() =>
+                            {
+                                if (!token.IsCancellationRequested)
+                                {
+                                    foreach (ModsMenuMugshotViewModel item in batchVms)
+                                    {
+                                        CurrentModNpcMugshots.Add(item);
+                                    }
+                                }
+                            }, System.Windows.Threading.DispatcherPriority.Normal, token);
+                            batchVms.Clear();
+                            await Task.Yield(); // Allow UI to remain responsive
+                        }
+                    }
+
+                    // Add the final batch
+                    if (batchVms.Any() && !token.IsCancellationRequested)
+                    {
+                        await Application.Current.Dispatcher.InvokeAsync(() =>
+                        {
+                            foreach (ModsMenuMugshotViewModel item in batchVms)
+                            {
+                                CurrentModNpcMugshots.Add(item);
+                            }
+                        }, System.Windows.Threading.DispatcherPriority.Normal, token);
+                    }
                 }
             }
-        }
-        catch (TaskCanceledException) { /* Suppress cancellation error */ }
-        catch (Exception ex)
-        {
-            // Population failed, so TriggerAsyncMugshotGeneration won't run to
-            // clear the flag — clear it here so the Cancel button doesn't hang.
-            await Application.Current.Dispatcher.InvokeAsync(() => {
-                IsLoadingMugshots = false;
-                ScrollableMessageBox.ShowWarning($"Failed to load mugshot data for {selectedModSetting.DisplayName}:\n{ExceptionLogger.GetExceptionStack(ex)}", "Mugshot Load Error");
-            });
-        }
-        // NOTE: no finally clearing IsLoadingMugshots here. On the success path
-        // generation outlives population — OnTileGenerationComplete clears the
-        // flag (and runs the final repack) once the last tile finishes.
-    }, token);
+            catch (TaskCanceledException) { /* Suppress cancellation error */ }
+            catch (Exception ex)
+            {
+                // Population failed, so TriggerAsyncMugshotGeneration won't run to
+                // clear the flag — clear it here so the Cancel button doesn't hang.
+                await Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    IsLoadingMugshots = false;
+                    ScrollableMessageBox.ShowWarning($"Failed to load mugshot data for {selectedModSetting.DisplayName}:\n{ExceptionLogger.GetExceptionStack(ex)}", "Mugshot Load Error");
+                });
+            }
+            // NOTE: no finally clearing IsLoadingMugshots here. On the success path
+            // generation outlives population — OnTileGenerationComplete clears the
+            // flag (and runs the final repack) once the last tile finishes.
+        }, token);
 
-    return Task.CompletedTask;
-}
+        return Task.CompletedTask;
+    }
 
-// Helper method used by both algorithms
-private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel modSetting, string imagePath, FormKey npcFormKey, string npcDisplayName, CancellationToken token)
-{
-    bool isAmbiguous = modSetting.AmbiguousNpcFormKeys.Contains(npcFormKey);
-    var availableModKeys = modSetting.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out var keys) ? keys : new List<ModKey>();
-    var currentSource = modSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var source) ? (ModKey?)source : availableModKeys.FirstOrDefault();
-    
-    var vm = _mugshotFactory(
-        imagePath, 
-        npcFormKey, 
-        npcDisplayName, 
-        this, 
-        isAmbiguous, 
-        availableModKeys, 
-        currentSource, 
-        modSetting,
-        token
-    );
-    
-    return vm;
-}
+    // Helper method used by both algorithms
+    private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel modSetting, string imagePath, FormKey npcFormKey, string npcDisplayName, CancellationToken token)
+    {
+        bool isAmbiguous = modSetting.AmbiguousNpcFormKeys.Contains(npcFormKey);
+        List<ModKey> availableModKeys = modSetting.AvailablePluginsForNpcs.TryGetValue(npcFormKey, out List<ModKey>? keys) ? keys : new List<ModKey>();
+        ModKey? currentSource = modSetting.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey source) ? (ModKey?)source : availableModKeys.FirstOrDefault();
+
+        ModsMenuMugshotViewModel vm = _mugshotFactory(
+            imagePath,
+            npcFormKey,
+            npcDisplayName,
+            this,
+            isAmbiguous,
+            availableModKeys,
+            currentSource,
+            modSetting,
+            token
+        );
+
+        return vm;
+    }
 
     // --- NEW or MODIFIED IF NEEDED: Dispose method for cleaning up subscriptions ---
     public void Dispose() // If ModsViewModel needs to be disposable
@@ -1265,7 +1354,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // Use a slightly longer initial delay to ensure tab switch UI operations can start
         RxApp.MainThreadScheduler.Schedule(TimeSpan.FromMilliseconds(100), () =>
         {
-            var npcToSelect = _npcSelectionBar.AllNpcs.FirstOrDefault(npc => npc.NpcFormKey == npcFormKey);
+            NpcsMenuSelectionViewModel? npcToSelect = _npcSelectionBar.AllNpcs.FirstOrDefault(npc => npc.NpcFormKey == npcFormKey);
             if (npcToSelect != null)
             {
                 Debug.WriteLine(
@@ -1340,7 +1429,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 ScrollableMessageBox.ShowWarning(
                     $"Could not find NPC with FormKey {npcFormKey} in the main NPC list.", "NPC Not Found");
                 // Ensure flag is reset even if NPC not found.
-                if (_npcSelectionBar != null) _npcSelectionBar.IsProgrammaticNavigationInProgress = false;
+                if (_npcSelectionBar != null)
+                {
+                    _npcSelectionBar.IsProgrammaticNavigationInProgress = false;
+                }
             }
         });
     }
@@ -1361,25 +1453,37 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     private bool CheckMugshotValidity(IEnumerable<string>? mugshotFolderPaths)
     {
-        if (mugshotFolderPaths is null) return false;
-
-        foreach (var raw in mugshotFolderPaths)
+        if (mugshotFolderPaths is null)
         {
-            if (string.IsNullOrWhiteSpace(raw)) continue;
+            return false;
+        }
 
-            var path = raw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (!Directory.Exists(path)) continue;
+        foreach (string raw in mugshotFolderPaths)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            string path = raw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!Directory.Exists(path))
+            {
+                continue;
+            }
 
             try
             {
                 // Valid if ANY file matches 8-hex + image extension AND sits in a plugin-like folder
-                var anyValid = Directory.EnumerateFiles(path, "*.*", SearchOption.AllDirectories)
+                bool anyValid = Directory.EnumerateFiles(path, "*.*", SearchOption.AllDirectories)
                     .Any(f =>
                     {
-                        var fileName = Path.GetFileName(f);
-                        if (!MugshotNameRegex.IsMatch(fileName)) return false;
+                        string fileName = Path.GetFileName(f);
+                        if (!MugshotNameRegex.IsMatch(fileName))
+                        {
+                            return false;
+                        }
 
-                        var parent = new FileInfo(f).Directory?.Name ?? string.Empty;
+                        string parent = new FileInfo(f).Directory?.Name ?? string.Empty;
 
                         // Prefer strict plugin-like names; keep your old lenient check as fallback
                         return parent.EndsWith(".esp", StringComparison.OrdinalIgnoreCase)
@@ -1388,7 +1492,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                                || parent.Contains('.'); // fallback to previous behavior
                     });
 
-                if (anyValid) return true; // short-circuit: any folder passing makes the whole set valid
+                if (anyValid)
+                {
+                    return true; // short-circuit: any folder passing makes the whole set valid
+                }
             }
             catch (Exception ex)
             {
@@ -1408,19 +1515,19 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         StartupLogger.LogPhase("Mod Population - Phase 0: FaceGen Caching");
         splashReporter?.UpdateStep("Pre-caching asset file paths...");
         StartupLogger.Log("Starting FaceGen path caching");
-        var faceGenCache = await CacheFaceGenPathsOnLoadAsync(null, splashReporter); // pass null to force full scan of mods folder
+        (Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles) faceGenCache = await CacheFaceGenPathsOnLoadAsync(null, splashReporter); // pass null to force full scan of mods folder
         StartupLogger.Log("FaceGen path caching complete");
 
         // Phase 1: Initialize and load data from disk
         StartupLogger.LogPhase("Mod Population - Phase 1: Load From Disk");
         StartupLogger.Log("Initializing population");
-        var (tempList, loadedDisplayNames, claimedMugshotPaths, warnings) = InitializePopulation(splashReporter);
+        (List<ModSettingViewModel>? tempList, HashSet<string>? loadedDisplayNames, HashSet<string>? claimedMugshotPaths, List<string>? warnings) = InitializePopulation(splashReporter);
 
         StartupLogger.Log("Loading mods from settings");
         LoadModsFromSettings(tempList, loadedDisplayNames, claimedMugshotPaths);
 
         StartupLogger.Log("Scanning for mugshot-only mods");
-        var vmsFromMugshotsOnly =
+        List<ModSettingViewModel> vmsFromMugshotsOnly =
             ScanForMugshotOnlyMods(loadedDisplayNames, claimedMugshotPaths, warnings, splashReporter);
 
         StartupLogger.Log("Starting mod folder scan");
@@ -1445,8 +1552,8 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         try
         {
-            var analysisPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.Analysis);
-            var analysisFailedVms = await AnalyzeModSettingsAsync(splashReporter, faceGenCache, warnings);
+            DiscoveryMetrics.PhaseScope analysisPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.Analysis);
+            HashSet<ModSettingViewModel> analysisFailedVms = await AnalyzeModSettingsAsync(splashReporter, faceGenCache, warnings);
             analysisPhase.Dispose();
 
             PruneEmptyNewlyCreatedAppearanceMods(splashReporter, analysisFailedVms);
@@ -1464,7 +1571,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         catch (AggregateException aggEx)
         {
             // Handle exceptions from the analysis phase
-            foreach (var ex in aggEx.Flatten().InnerExceptions)
+            foreach (Exception ex in aggEx.Flatten().InnerExceptions)
             {
                 StartupLogger.Log($"Mod population error: {ExceptionLogger.GetExceptionStack(ex)}", "ERROR");
                 Debug.WriteLine($"Async NPC list refresh error (outer): {ExceptionLogger.GetExceptionStack(ex)}");
@@ -1497,7 +1604,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             splashReporter?.UpdateStep("Mod settings populated.");
         }
     }
-    
+
     // In ModsViewModel.cs
 
     /// <summary>
@@ -1517,7 +1624,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     public async Task<(bool Success, string FailureReason)> RefreshSingleModSettingAsync(ModSettingViewModel vmToRefresh)
     {
-        if (vmToRefresh == null) return (false, "VM is null");
+        if (vmToRefresh == null)
+        {
+            return (false, "VM is null");
+        }
 
         // Clear this mod's analysis logs up front rather than after the analysis: both of the paths
         // below that DROP the mod (own patch output, and nothing appearance-like left) return before
@@ -1533,7 +1643,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // entries (Base Game / Creation Club) carry no folder paths and are unaffected.
         if (!vmToRefresh.IsAutoGenerated && FolderPathsContainOwnOutputToken(vmToRefresh.CorrespondingFolderPaths))
         {
-            foreach (var path in vmToRefresh.CorrespondingFolderPaths)
+            foreach (string path in vmToRefresh.CorrespondingFolderPaths)
             {
                 if (!string.IsNullOrWhiteSpace(path))
                 {
@@ -1549,7 +1659,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // verdicts so a refresh after an environment change re-evaluates against the live state.
         _masterAppearanceClassificationCache.Clear();
 
-        var dbgTag = $"[Refresh:{vmToRefresh.DisplayName}]";
+        string dbgTag = $"[Refresh:{vmToRefresh.DisplayName}]";
         Debug.WriteLine($"{dbgTag} === Refresh start ===");
         Debug.WriteLine($"{dbgTag} Folder paths ({vmToRefresh.CorrespondingFolderPaths.Count}): {string.Join(" | ", vmToRefresh.CorrespondingFolderPaths)}");
         Debug.WriteLine($"{dbgTag} Mugshot paths ({vmToRefresh.MugShotFolderPaths.Count}): {string.Join(" | ", vmToRefresh.MugShotFolderPaths)}");
@@ -1557,7 +1667,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         Debug.WriteLine($"{dbgTag} ResourceOnlyModKeys before update ({vmToRefresh.ResourceOnlyModKeys.Count}): {string.Join(", ", vmToRefresh.ResourceOnlyModKeys.Select(k => k.FileName))}");
 
         // 1. Generate caches for the specific mod being refreshed.
-        var faceGenCache = await CacheFaceGenPathsOnLoadAsync(new[] { vmToRefresh }, null); // No splash screen
+        (Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles) faceGenCache = await CacheFaceGenPathsOnLoadAsync(new[] { vmToRefresh }, null); // No splash screen
         // The type check below has always asked "did the loose cache find anything?", and the loose cache used
         // to hold every mesh/texture the folders ship. The targeted cache holds FaceGen only, so the original
         // question gets its own early-exiting probe, over the same folders the cache was built from (master
@@ -1565,8 +1675,8 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         bool hasLooseMeshesOrTextures = FaceGenDiscovery.UseLegacyImplementation
             ? faceGenCache.allFaceGenLooseFiles.Any()
             : FaceGenDiscovery.AnyLooseMeshOrTexture(vmToRefresh.CorrespondingFolderPaths.ToList());
-        var faceGenLooseCount = faceGenCache.allFaceGenLooseFiles.Sum(kvp => kvp.Value.Count);
-        var faceGenBsaCount = faceGenCache.allFaceGenBsaFiles.TryGetValue(vmToRefresh.DisplayName, out var bsaSet) ? bsaSet.Count : 0;
+        int faceGenLooseCount = faceGenCache.allFaceGenLooseFiles.Sum(kvp => kvp.Value.Count);
+        int faceGenBsaCount = faceGenCache.allFaceGenBsaFiles.TryGetValue(vmToRefresh.DisplayName, out HashSet<string>? bsaSet) ? bsaSet.Count : 0;
         Debug.WriteLine($"{dbgTag} FaceGen cache: loose={faceGenLooseCount}, bsa={faceGenBsaCount}");
 
         // 2. Update the mod keys based on current folder contents
@@ -1589,7 +1699,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         // 3. Load the necessary plugins for this mod
         var modFolderPathsForVm = vmToRefresh.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var plugins = _pluginProvider.LoadPlugins(vmToRefresh.CorrespondingModKeys, modFolderPathsForVm, out var loadedPluginPaths);
+        HashSet<ISkyrimModGetter> plugins = _pluginProvider.LoadPlugins(vmToRefresh.CorrespondingModKeys, modFolderPathsForVm, out HashSet<string>? loadedPluginPaths);
         Debug.WriteLine($"{dbgTag} Loaded {plugins.Count} plugin(s): {string.Join(", ", plugins.Select(p => $"{p.ModKey.FileName}(npcs={p.Npcs.Count})"))}");
         Debug.WriteLine($"{dbgTag} Loaded plugin paths: {string.Join(" | ", loadedPluginPaths)}");
 
@@ -1609,7 +1719,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             // Step 2: Check if FaceGen files exist
             bool hasFaceGen = hasLooseMeshesOrTextures ||
-                              (faceGenCache.allFaceGenBsaFiles.TryGetValue(vmToRefresh.DisplayName, out var bsaFiles) &&
+                              (faceGenCache.allFaceGenBsaFiles.TryGetValue(vmToRefresh.DisplayName, out HashSet<string>? bsaFiles) &&
                                bsaFiles.Any());
             Debug.WriteLine($"{dbgTag} Type checks: hasAppearancePlugins={hasAppearancePlugins}, hasFaceGen={hasFaceGen}");
 
@@ -1633,7 +1743,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 Debug.WriteLine($"{dbgTag} REMOVING mod: no appearance plugins and no FaceGen. Reason='{failureReason}'");
 
                 // Cache the folder paths as non-appearance so they aren't automatically re-scanned next launch.
-                foreach (var path in vmToRefresh.CorrespondingFolderPaths)
+                foreach (string path in vmToRefresh.CorrespondingFolderPaths)
                 {
                     if (!string.IsNullOrWhiteSpace(path))
                     {
@@ -1648,15 +1758,15 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             if (vmToRefresh.IsFaceGenOnlyEntry)
             {
-                var scanResult = FaceGenScanner.CreateFaceGenScanResultFromCache(vmToRefresh,
+                FaceGenScanResult scanResult = FaceGenScanner.CreateFaceGenScanResultFromCache(vmToRefresh,
                     faceGenCache.allFaceGenLooseFiles, faceGenCache.allFaceGenBsaFiles);
 
                 vmToRefresh.FaceGenOnlyNpcFormKeys.Clear();
-                foreach (var (pluginName, npcIds) in scanResult.FaceGenFiles)
+                foreach ((string? pluginName, HashSet<string>? npcIds) in scanResult.FaceGenFiles)
                 {
-                    foreach (var id in npcIds.Where(id => id.Length == 8))
+                    foreach (string? id in npcIds.Where(id => id.Length == 8))
                     {
-                        if (FormKey.TryFactory($"{id.Substring(2, 6)}:{pluginName}", out var formKey))
+                        if (FormKey.TryFactory($"{id.Substring(2, 6)}:{pluginName}", out FormKey formKey))
                         {
                             vmToRefresh.FaceGenOnlyNpcFormKeys.Add(formKey);
                         }
@@ -1697,13 +1807,17 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     g => g.Select(npc => npc.FormKey).ToHashSet(),
                     StringComparer.OrdinalIgnoreCase);
 
-            var guests = await vmToRefresh.GetReplacerImportsAsync(environmentEditorIdMap, modEditorIdMap);
-            foreach (var (target, source, modDisplayName, npcDisplayName) in guests)
+            List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> guests = await vmToRefresh.GetReplacerImportsAsync(environmentEditorIdMap, modEditorIdMap);
+            foreach ((FormKey target, FormKey source, string? modDisplayName, string? npcDisplayName) in guests)
             {
                 // An NPC pointed at itself is not a share (see AddGuestAppearanceToSettings);
                 // skip before the template flag, which would otherwise hide a real NPC from
                 // the NPC list on behalf of a share that doesn't exist.
-                if (target.Equals(source)) continue;
+                if (target.Equals(source))
+                {
+                    continue;
+                }
+
                 _settings.CachedSkyPatcherTemplates.Add(source);
                 AddGuestAppearanceToSettings(target, source, modDisplayName, npcDisplayName);
             }
@@ -1758,7 +1872,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             // 6. Update NPC selection Bar
             var toUpdate = _npcSelectionBar.AllNpcs.Where(npc =>
                 vmToRefresh.NpcFormKeysToDisplayName.Keys.Contains(npc.NpcFormKey)).ToList();
-            foreach (var npc in toUpdate)
+            foreach (NpcsMenuSelectionViewModel? npc in toUpdate)
             {
                 if (!npc.AppearanceMods.Contains(vmToRefresh))
                 {
@@ -1771,7 +1885,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             var toRemove = _npcSelectionBar.AllNpcs.Where(npc =>
                 removedNpcs.Contains(npc.NpcFormKey)).ToList();
 
-            foreach (var npc in toRemove)
+            foreach (NpcsMenuSelectionViewModel? npc in toRemove)
             {
                 if (npc.AppearanceMods.Contains(vmToRefresh))
                 {
@@ -1822,7 +1936,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // population (Refresh All / environment change) leaks for the life of the
         // app. Population always rebuilds fresh VMs via the factory below, so these
         // instances are never reused. No-op on the first population (empty list).
-        foreach (var oldVm in _allModSettingsInternal)
+        foreach (ModSettingViewModel oldVm in _allModSettingsInternal)
         {
             oldVm.Dispose();
         }
@@ -1862,17 +1976,31 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     internal static bool IsHiddenByModlistFilter(ModSetting settingModel, string modsFolder,
         IReadOnlySet<string> enabledMods)
     {
-        if (settingModel.IsAutoGenerated || string.IsNullOrWhiteSpace(modsFolder)) return false;
+        if (settingModel.IsAutoGenerated || string.IsNullOrWhiteSpace(modsFolder))
+        {
+            return false;
+        }
+
         var folders = settingModel.CorrespondingFolderPaths.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
-        if (folders.Count == 0) return false;
+        if (folders.Count == 0)
+        {
+            return false;
+        }
 
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(modsFolder));
-        foreach (var folder in folders)
+        foreach (string? folder in folders)
         {
             string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
             string? parent = Path.GetDirectoryName(full);
-            if (parent == null || !string.Equals(parent, root, StringComparison.OrdinalIgnoreCase)) return false;
-            if (enabledMods.Contains(Path.GetFileName(full))) return false;
+            if (parent == null || !string.Equals(parent, root, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (enabledMods.Contains(Path.GetFileName(full)))
+            {
+                return false;
+            }
         }
         return true;
     }
@@ -1885,11 +2013,14 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             // The modlist filter used to apply only to the folder scan, so mods registered before it
             // was turned on stayed in the list. Apply it to the persisted entries too.
             _modlistFilteredOutSettings = new List<ModSetting>();
-            var enabledMods = GetEnabledModNamesFromModlist();
+            HashSet<string>? enabledMods = GetEnabledModNamesFromModlist();
 
-            foreach (var settingModel in _settings.ModSettings)
+            foreach (ModSetting settingModel in _settings.ModSettings)
             {
-                if (string.IsNullOrWhiteSpace(settingModel.DisplayName)) continue;
+                if (string.IsNullOrWhiteSpace(settingModel.DisplayName))
+                {
+                    continue;
+                }
 
                 if (enabledMods != null && IsHiddenByModlistFilter(settingModel, _settings.ModsFolder, enabledMods))
                 {
@@ -1897,9 +2028,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     // Claim the name and mugshots so the mugshot-only scan doesn't resurrect the
                     // entry as a mugshot-only mod.
                     loadedDisplayNames.Add(settingModel.DisplayName);
-                    foreach (var mugShotFolderPath in settingModel.MugShotFolderPaths)
+                    foreach (string mugShotFolderPath in settingModel.MugShotFolderPaths)
                     {
-                        if (!string.IsNullOrWhiteSpace(mugShotFolderPath)) claimedMugshotPaths.Add(mugShotFolderPath);
+                        if (!string.IsNullOrWhiteSpace(mugShotFolderPath))
+                        {
+                            claimedMugshotPaths.Add(mugShotFolderPath);
+                        }
                     }
                     continue;
                 }
@@ -1913,7 +2047,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 if (!settingModel.IsAutoGenerated &&
                     FolderPathsContainOwnOutputToken(settingModel.CorrespondingFolderPaths))
                 {
-                    foreach (var path in settingModel.CorrespondingFolderPaths)
+                    foreach (string path in settingModel.CorrespondingFolderPaths)
                     {
                         if (!string.IsNullOrWhiteSpace(path))
                         {
@@ -1924,10 +2058,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     continue;
                 }
 
-                var vm = _modSettingFromModelFactory(settingModel, this);
+                ModSettingViewModel vm = _modSettingFromModelFactory(settingModel, this);
 
                 bool hasMugShots = false;
-                foreach (var mugShotFolderPath in vm.MugShotFolderPaths)
+                foreach (string mugShotFolderPath in vm.MugShotFolderPaths)
                 {
                     if (!string.IsNullOrWhiteSpace(mugShotFolderPath) && Directory.Exists(mugShotFolderPath))
                     {
@@ -1967,13 +2101,15 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             {
                 try
                 {
-                    foreach (var dirPath in Directory.EnumerateDirectories(_settings.MugshotsFolder).ToList())
+                    foreach (string? dirPath in Directory.EnumerateDirectories(_settings.MugshotsFolder).ToList())
                     {
                         if (!claimedMugshotPaths.Contains(dirPath))
                         {
                             string folderName = Path.GetFileName(dirPath);
                             if (!loadedDisplayNames.Contains(folderName))
+                            {
                                 vmsFromMugshotsOnly.Add(_modSettingFromMugshotPathFactory(folderName, dirPath, this));
+                            }
                         }
                     }
                 }
@@ -2024,7 +2160,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         public string ModFolderPath { get; } = modFolderPath;
         public string Reason { get; } = reason;
     }
-    
+
     /// <summary>
     /// A data-transfer object holding the necessary information to create a ModSettingViewModel on the UI thread.
     /// </summary>
@@ -2066,7 +2202,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         try
         {
-            var enabledMods = ParseEnabledModNames(File.ReadLines(_settings.MO2ModlistPath));
+            HashSet<string> enabledMods = ParseEnabledModNames(File.ReadLines(_settings.MO2ModlistPath));
             StartupLogger.Log($"MO2 modlist filter: {enabledMods.Count} enabled mods loaded from {_settings.MO2ModlistPath}");
             return enabledMods;
         }
@@ -2083,11 +2219,16 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     private List<string> GetModDirectories()
     {
         if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder))
+        {
             return new List<string>();
+        }
 
         var allDirs = Directory.EnumerateDirectories(_settings.ModsFolder).ToList();
-        var enabledMods = GetEnabledModNamesFromModlist();
-        if (enabledMods == null) return allDirs;
+        HashSet<string>? enabledMods = GetEnabledModNamesFromModlist();
+        if (enabledMods == null)
+        {
+            return allDirs;
+        }
 
         var filtered = allDirs.Where(dir => enabledMods.Contains(Path.GetFileName(dir))).ToList();
         StartupLogger.Log($"MO2 modlist filter: {filtered.Count}/{allDirs.Count} mod folders passed filter");
@@ -2099,17 +2240,23 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles,
         HashSet<string> claimedMugshotPaths, SplashScreenViewModel? splashReporter, List<string> warnings)
     {
-        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder)) return;
+        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder))
+        {
+            return;
+        }
 
-        var modDirectories = GetModDirectories();
-        if (!modDirectories.Any()) return;
+        List<string> modDirectories = GetModDirectories();
+        if (!modDirectories.Any())
+        {
+            return;
+        }
 
         // Use a thread-safe bag to collect results from all parallel tasks.
         var scanResults = new ConcurrentBag<ModFolderScanResult>();
-        var scannedModFolders = 0;
+        int scannedModFolders = 0;
 
         var cachedNonAppearanceDirs = _settings.CachedNonAppearanceMods.Keys.ToHashSet();
-        var ignoredMods = _settings.IgnoredMods;
+        HashSet<string> ignoredMods = _settings.IgnoredMods;
 
         StartupLogger.Log($"Scanning {modDirectories.Count} mod folders (parallel)");
         splashReporter?.UpdateStep($"Scanning {modDirectories.Count} folders for new appearance mods",
@@ -2123,7 +2270,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             string modFolderName = Path.GetFileName(modFolderPath);
 
             // Update progress in a thread-safe manner.
-            var currentProgress = (double)Interlocked.Increment(ref scannedModFolders) / modDirectories.Count * 100.0;
+            double currentProgress = (double)Interlocked.Increment(ref scannedModFolders) / modDirectories.Count * 100.0;
 
             if (File.Exists(Path.Combine(modFolderPath, tokenFileName)) ||
                 cachedNonAppearanceDirs.Contains(modFolderPath) ||
@@ -2135,12 +2282,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             StartupLogger.Log($"Scanning mod folder: {modFolderName}");
 
-            var modKeysInFolder = _aux.GetModKeysInDirectory(modFolderPath, warnings, false);
+            List<ModKey> modKeysInFolder = _aux.GetModKeysInDirectory(modFolderPath, warnings, false);
 
             // Perform READ-ONLY checks against the original lists. This is thread-safe.
-            var existingVmFromSettings = tempList.FirstOrDefault(vm =>
+            ModSettingViewModel? existingVmFromSettings = tempList.FirstOrDefault(vm =>
                 vm.DisplayName.Equals(modFolderName, StringComparison.OrdinalIgnoreCase));
-            var mugshotOnlyVmToUpgrade = vmsFromMugshotsOnly.FirstOrDefault(vm =>
+            ModSettingViewModel? mugshotOnlyVmToUpgrade = vmsFromMugshotsOnly.FirstOrDefault(vm =>
                 vm.DisplayName.Equals(modFolderName, StringComparison.OrdinalIgnoreCase));
 
             if (existingVmFromSettings != null)
@@ -2156,7 +2303,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             else
             {
                 // This helper is called to create a new VM if warranted.
-                var newVmResult =
+                ModFolderScanResult? newVmResult =
                     await ProcessNewModFolderForParallelScanAsync(modFolderPath, modKeysInFolder, claimedMugshotPaths,
                         allFaceGenLooseFiles, allFaceGenBsaFiles, splashReporter, modDirectories);
                 if (newVmResult != null)
@@ -2182,8 +2329,8 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         catch (AggregateException aex) // Catch the specific AggregateException
         {
             // Flatten the exception tree and log every single error that occurred.
-            var flattenedExceptions = aex.Flatten();
-            foreach (var innerEx in flattenedExceptions.InnerExceptions)
+            AggregateException flattenedExceptions = aex.Flatten();
+            foreach (Exception innerEx in flattenedExceptions.InnerExceptions)
             {
                 warnings.Add(
                     $"An error occurred during parallel mod scanning: {Environment.NewLine}{ExceptionLogger.GetExceptionStack(innerEx)}");
@@ -2200,12 +2347,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // Create a lookup for fast access.
         var mugshotVmLookup = vmsFromMugshotsOnly.ToDictionary(vm => vm.DisplayName, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var result in scanResults)
+        foreach (ModFolderScanResult result in scanResults)
         {
             switch (result)
             {
                 case UpgradeVmResult upgrade:
-                    var vmToUpgrade = tempList.FirstOrDefault(vm => vm.DisplayName == upgrade.VmDisplayName)
+                    ModSettingViewModel? vmToUpgrade = tempList.FirstOrDefault(vm => vm.DisplayName == upgrade.VmDisplayName)
                                       ?? mugshotVmLookup.GetValueOrDefault(upgrade.VmDisplayName);
 
                     if (vmToUpgrade != null)
@@ -2225,18 +2372,18 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
                 case NewVmCreationData newData:
                     // This code now runs on the UI thread. It's safe to create the VM here.
-                    var newVm = _modSettingFromModFolderFactory(newData.ModFolderPath, newData.ModKeys, this);
-                    
+                    ModSettingViewModel newVm = _modSettingFromModFolderFactory(newData.ModFolderPath, newData.ModKeys, this);
+
                     // Replace the folder and key lists with the correctly ordered ones from the analysis.
                     // This preserves the dependency priority (dependencies first, main mod folder last).
                     newVm.CorrespondingFolderPaths.Clear();
-                    foreach (var path in newData.AllFolderPaths)
+                    foreach (string path in newData.AllFolderPaths)
                     {
                         newVm.CorrespondingFolderPaths.Add(path);
                     }
 
                     newVm.CorrespondingModKeys.Clear();
-                    foreach (var modKey in newData.ModKeys)
+                    foreach (ModKey modKey in newData.ModKeys)
                     {
                         newVm.CorrespondingModKeys.Add(modKey);
                     }
@@ -2267,7 +2414,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                         newVm.IsFaceGenOnlyEntry = true;
                         newVm.FaceGenOnlyNpcFormKeys = newData.FaceGenFormKeys;
                     }
-            
+
                     // Link to existing mugshot folder if one exists
                     string potentialMugshotPath = Path.Combine(_settings.MugshotsFolder, newVm.DisplayName);
                     if (Directory.Exists(potentialMugshotPath) && !claimedMugshotPaths.Contains(potentialMugshotPath))
@@ -2292,7 +2439,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     /// instead of directly modifying collections, making it safe for parallel execution.
     /// </summary>
     private async Task<ModFolderScanResult?> ProcessNewModFolderForParallelScanAsync(string modFolderPath,
-        List<ModKey> modKeysInFolder, ICollection<string> claimedMugshotPaths, Dictionary<string, HashSet<string>> allFaceGenLooseFiles, 
+        List<ModKey> modKeysInFolder, ICollection<string> claimedMugshotPaths, Dictionary<string, HashSet<string>> allFaceGenLooseFiles,
         Dictionary<string, HashSet<string>> allFaceGenBsaFiles, SplashScreenViewModel? splashReporter,
         IReadOnlyCollection<string> allModDirectories)
     {
@@ -2349,12 +2496,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         }
         if (splashReporter != null && !warnings.IsEmpty)
         {
-            foreach (var warning in warnings)
+            foreach (InitializationWarning warning in warnings)
             {
                 splashReporter.ReportWarning(warning);
             }
         }
-    
+
         // Determine if the plugin explicitly modifies NPCs (Standard Appearance Mod)
         StartupLogger.Log($"  [{modFolderName}] Checking for appearance plugins");
         bool isStandardAppearanceMod = false;
@@ -2399,7 +2546,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 UnresolvedMastersAtScan: tempVmForAnalysis.UnresolvedMastersAtScan.ToList()
             );
         }
-        
+
         // PATH B: Fallthrough (Nordic Faces Case)
         // If we reach here, it's because:
         // 1. There are NO plugins (Pure FaceGen mod)
@@ -2408,11 +2555,11 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // We accept this as a FaceGen-Only entry.
 
         var faceGenKeys = new HashSet<FormKey>();
-        foreach (var (pluginName, npcIds) in scanResult.FaceGenFiles)
+        foreach ((string? pluginName, HashSet<string>? npcIds) in scanResult.FaceGenFiles)
         {
-            foreach (var id in npcIds.Where(id => id.Length == 8))
+            foreach (string? id in npcIds.Where(id => id.Length == 8))
             {
-                if (FormKey.TryFactory($"{id.Substring(2, 6)}:{pluginName}", out var formKey))
+                if (FormKey.TryFactory($"{id.Substring(2, 6)}:{pluginName}", out FormKey formKey))
                 {
                     faceGenKeys.Add(formKey);
                 }
@@ -2448,7 +2595,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             vm.CorrespondingFolderPaths.Add(modFolderPath);
         }
 
-        foreach (var key in modKeysInFolder)
+        foreach (ModKey key in modKeysInFolder)
         {
             if (!vm.CorrespondingModKeys.Contains(key))
             {
@@ -2459,7 +2606,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     private void FinalizeModList(List<ModSettingViewModel> tempList, List<ModSettingViewModel> vmsFromMugshotsOnly)
     {
-        foreach (var mugshotVm in vmsFromMugshotsOnly)
+        foreach (ModSettingViewModel mugshotVm in vmsFromMugshotsOnly)
         {
             if (!tempList.Any(existing =>
                     existing.DisplayName.Equals(mugshotVm.DisplayName, StringComparison.OrdinalIgnoreCase)))
@@ -2468,7 +2615,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
         }
 
-        foreach (var vm in tempList)
+        foreach (ModSettingViewModel vm in tempList)
         {
             if (vm.IsMugshotOnlyEntry && (vm.CorrespondingFolderPaths.Any() || vm.CorrespondingModKeys.Any()))
             {
@@ -2479,21 +2626,31 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     private void AddBaseAndCreationClubMods(List<ModSettingViewModel> tempList)
     {
-        var baseGameModKeys = _environmentStateProvider.BaseGamePlugins ?? new();
-        var creationClubModKeys = _environmentStateProvider.CreationClubPlugins ?? new();
+        HashSet<ModKey> baseGameModKeys = _environmentStateProvider.BaseGamePlugins ?? new();
+        HashSet<ModKey> creationClubModKeys = _environmentStateProvider.CreationClubPlugins ?? new();
 
         // Helper to determine if a plugin is "claimed" by a valid VM (one without the token file)
         bool IsPluginClaimedByValidVm(ModKey modKey)
         {
             return tempList.Any(vm =>
             {
-                if (vm.IsFaceGenOnlyEntry || vm.IsMugshotOnlyEntry) return false;
-                if (!vm.CorrespondingModKeys.Contains(modKey)) return false;
+                if (vm.IsFaceGenOnlyEntry || vm.IsMugshotOnlyEntry)
+                {
+                    return false;
+                }
+
+                if (!vm.CorrespondingModKeys.Contains(modKey))
+                {
+                    return false;
+                }
 
                 // Check each folder in the VM
-                foreach (var folderPath in vm.CorrespondingFolderPaths)
+                foreach (string folderPath in vm.CorrespondingFolderPaths)
                 {
-                    if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) continue;
+                    if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+                    {
+                        continue;
+                    }
 
                     // Does this folder contain the plugin?
                     string potentialPluginPath = Path.Combine(folderPath, modKey.FileName.String);
@@ -2532,7 +2689,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 return; // Nothing to assign (e.g. environment not resolved) — don't create an empty entry.
             }
 
-            var existing = tempList.FirstOrDefault(vm =>
+            ModSettingViewModel? existing = tempList.FirstOrDefault(vm =>
                 vm.DisplayName.Equals(displayName, StringComparison.OrdinalIgnoreCase));
 
             if (existing != null)
@@ -2546,7 +2703,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 // the NPC menu. Ensure keys exist, mark it auto-generated, and drop the
                 // mugshot-only flag while preserving its MugShotFolderPaths.
                 bool changed = false;
-                foreach (var key in keys)
+                foreach (ModKey key in keys)
                 {
                     if (!existing.CorrespondingModKeys.Contains(key))
                     {
@@ -2570,10 +2727,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             var model = new ModSetting()
             {
-                DisplayName = displayName, CorrespondingModKeys = keys,
-                IsAutoGenerated = true, MergeInDependencyRecords = false
+                DisplayName = displayName,
+                CorrespondingModKeys = keys,
+                IsAutoGenerated = true,
+                MergeInDependencyRecords = false
             };
-            var vm = _modSettingFromModelFactory(model, this);
+            ModSettingViewModel vm = _modSettingFromModelFactory(model, this);
             vm.MergeInDependencyRecordsVisible = false;
             tempList.Add(vm);
         }
@@ -2592,18 +2751,18 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     /// (their NPC lists are empty or partial) rather than as genuinely empty mods.
     /// </returns>
     private async Task<HashSet<ModSettingViewModel>> AnalyzeModSettingsAsync(SplashScreenViewModel? splashReporter,
-        (Dictionary<string,HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles) faceGenCache,
+        (Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles) faceGenCache,
         List<string> warnings)
     {
-        var maxParallelism = Environment.ProcessorCount;
+        int maxParallelism = Environment.ProcessorCount;
         var semaphore = new SemaphoreSlim(maxParallelism);
-        
+
         // --- NEW: Setup for SkyPatcher import ---
         var environmentEditorIdMap = _environmentStateProvider.LoadOrder.PriorityOrder.Npc().WinningOverrides()
             .Where(npc => !string.IsNullOrWhiteSpace(npc.EditorID))
             .GroupBy(npc => npc.EditorID!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, 
-                g => g.Select(npc => npc.FormKey).ToHashSet(), 
+            .ToDictionary(g => g.Key,
+                g => g.Select(npc => npc.FormKey).ToHashSet(),
                 StringComparer.OrdinalIgnoreCase);
 
         var allSkyPatcherGuests = new ConcurrentBag<(FormKey Target, FormKey Source, string ModDisplayName, string SourceNpcDisplayName)>();
@@ -2617,14 +2776,14 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         var allVMs = _allModSettingsInternal.ToList(); // Create a copy to iterate over
         var vmsToAnalyze = new List<ModSettingViewModel>();
 
-        var modSettingsToLogCount = _allModSettingsInternal.Count(x => x.IsNewlyCreated);
-        var analyzedCount = 0;
+        int modSettingsToLogCount = _allModSettingsInternal.Count(x => x.IsNewlyCreated);
+        int analyzedCount = 0;
         splashReporter?.UpdateStep($"Preparing to analyze data for {modSettingsToLogCount} Mods...");
 
         // --- CACHING LOGIC ---
         using (ContextualPerformanceTracer.Trace("AnalyzeModSettings.CacheValidation"))
         {
-            foreach (var vm in allVMs)
+            foreach (ModSettingViewModel? vm in allVMs)
             {
                 // Don't use cache for newly discovered mods or facegen-only entries
                 if (vm.IsNewlyCreated || vm.IsFaceGenOnlyEntry)
@@ -2634,7 +2793,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     continue;
                 }
 
-                var currentSnapshot = vm.GenerateSnapshot();
+                ModStateSnapshot? currentSnapshot = vm.GenerateSnapshot();
                 if (currentSnapshot != null && vm.LastKnownState != null && currentSnapshot.Equals(vm.LastKnownState))
                 {
                     // CACHE HIT: The mod is unchanged. Do nothing.
@@ -2669,7 +2828,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 {
                     StartupLogger.Log($"Analyzing mod: {vm.DisplayName}");
                     var modFolderPathsForVm = vm.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    var plugins = _pluginProvider.LoadPlugins(vm.CorrespondingModKeys, modFolderPathsForVm, out var loadedPluginPathsForVm);
+                    HashSet<ISkyrimModGetter> plugins = _pluginProvider.LoadPlugins(vm.CorrespondingModKeys, modFolderPathsForVm, out HashSet<string>? loadedPluginPathsForVm);
                     try
                     {
                         using (ContextualPerformanceTracer.Trace("RefreshNpcLists"))
@@ -2693,12 +2852,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                             var modEditorIdMap = plugins.SelectMany(x => x.Npcs)
                                 .Where(npc => !string.IsNullOrWhiteSpace(npc.EditorID))
                                 .GroupBy(npc => npc.EditorID!, StringComparer.OrdinalIgnoreCase)
-                                .ToDictionary(g => g.Key, 
-                                    g => g.Select(npc => npc.FormKey).ToHashSet(), 
+                                .ToDictionary(g => g.Key,
+                                    g => g.Select(npc => npc.FormKey).ToHashSet(),
                                     StringComparer.OrdinalIgnoreCase);
 
-                            var guests = await vm.GetReplacerImportsAsync(environmentEditorIdMap, modEditorIdMap);
-                            foreach (var guest in guests)
+                            List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> guests = await vm.GetReplacerImportsAsync(environmentEditorIdMap, modEditorIdMap);
+                            foreach ((FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName) guest in guests)
                             {
                                 allSkyPatcherGuests.Add(guest);
                             }
@@ -2735,8 +2894,8 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     finally
                     {
                         _pluginProvider.UnloadPlugins(loadedPluginPathsForVm);
-                        var currentAnalyzed = Interlocked.Increment(ref analyzedCount);
-                        var progress = modSettingsToLogCount > 0
+                        int currentAnalyzed = Interlocked.Increment(ref analyzedCount);
+                        double progress = modSettingsToLogCount > 0
                             ? (double)currentAnalyzed / modSettingsToLogCount * 100.0
                             : 0;
                         splashReporter?.UpdateProgress(progress, $"Analyzed: {vm.DisplayName}");
@@ -2791,18 +2950,26 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             .GroupBy(g => g.ModDisplayName, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Select(x => (x.Target, x.Source)).ToHashSet(),
                 StringComparer.OrdinalIgnoreCase);
-        foreach (var (vm, liveDonorKeys) in analyzedDonorKeys)
+        foreach ((ModSettingViewModel? vm, HashSet<FormKey>? liveDonorKeys) in analyzedDonorKeys)
         {
-            if (analysisFailedVms.Contains(vm)) continue;
-            var freshDonorKeys = freshDonorsByMod.TryGetValue(vm.DisplayName, out var fresh)
+            if (analysisFailedVms.Contains(vm))
+            {
+                continue;
+            }
+
+            HashSet<FormKey> freshDonorKeys = freshDonorsByMod.TryGetValue(vm.DisplayName, out HashSet<FormKey>? fresh)
                 ? fresh
                 : new HashSet<FormKey>();
             // Every analyzed mod had its inis/TOMLs scanned, so a mod with no entry here simply
             // produced no pairs — an empty set, not "unknown" (which would be null).
-            var freshImportPairs = freshPairsByMod.TryGetValue(vm.DisplayName, out var pairs)
+            HashSet<(FormKey, FormKey)> freshImportPairs = freshPairsByMod.TryGetValue(vm.DisplayName, out HashSet<(FormKey Target, FormKey Source)>? pairs)
                 ? pairs
                 : new HashSet<(FormKey, FormKey)>();
-            if (liveDonorKeys.Count == 0 && freshDonorKeys.Count == 0) continue;
+            if (liveDonorKeys.Count == 0 && freshDonorKeys.Count == 0)
+            {
+                continue;
+            }
+
             _npcSelectionBar.PruneStaleGuestAppearances(vm.DisplayName, liveDonorKeys, freshDonorKeys,
                 freshImportPairs);
         }
@@ -2838,9 +3005,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                          && vm.NpcFormKeysToDisplayName.Count == 0)
             .ToList();
 
-        if (!emptyVms.Any()) return;
+        if (!emptyVms.Any())
+        {
+            return;
+        }
 
-        foreach (var vm in emptyVms)
+        foreach (ModSettingViewModel? vm in emptyVms)
         {
             bool hasUnresolvedMasters = vm.UnresolvedMastersAtScan.Any();
 
@@ -2864,9 +3034,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     UnresolvedMasters: vm.UnresolvedMastersAtScan.ToList()));
             }
 
-            foreach (var path in vm.CorrespondingFolderPaths)
+            foreach (string path in vm.CorrespondingFolderPaths)
             {
-                if (string.IsNullOrWhiteSpace(path)) continue;
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    continue;
+                }
+
                 _settings.CachedNonAppearanceMods.TryAdd(path, failureReason);
                 if (hasUnresolvedMasters)
                 {
@@ -2883,7 +3057,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             vm.Dispose(); // pruned (non-appearance) mod; discarded, so release its subscriptions
         }
     }
-    
+
     public async Task<(bool Success, string FailureReason)> RescanSingleModFolderAsync(string modFolderPath)
     {
         if (string.IsNullOrWhiteSpace(modFolderPath) || !Directory.Exists(modFolderPath))
@@ -2898,31 +3072,31 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             return (false, "Mod already exists in the list");
         }
 
-        var modKeysInFolder = _aux.GetModKeysInDirectory(modFolderPath, new List<string>(), false);
-        var newVm = _modSettingFromModFolderFactory(modFolderPath, modKeysInFolder, this);
+        List<ModKey> modKeysInFolder = _aux.GetModKeysInDirectory(modFolderPath, new List<string>(), false);
+        ModSettingViewModel newVm = _modSettingFromModFolderFactory(modFolderPath, modKeysInFolder, this);
         newVm.IsNewlyCreated = true;
 
         _allModSettingsInternal.Add(newVm);
         SortVMsInPlace();
-    
+
         // Capture the result and reason from the refresh logic
-        var (isValid, failureReason) = await RefreshSingleModSettingAsync(newVm);
+        (bool isValid, string? failureReason) = await RefreshSingleModSettingAsync(newVm);
 
         // RefreshSingleModSettingAsync handles the removal of the VM if it's invalid.
-    
+
         ApplyFilters();
 
         // Return the tuple
         return (isValid, failureReason);
     }
-    
+
     // This NEW helper method contains the logic to resolve and save guest appearances.
     // It is called only once by AnalyzeModSettingsAsync.
     private async Task ResolveAndApplySkyPatcherGuests(IReadOnlyCollection<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)> guests)
     {
         Debug.WriteLine($"Resolving {guests.Count} discovered SkyPatcher guest appearances...");
         int addedCount = 0;
-        foreach (var (targetNpcKey, sourceNpcKey, modDisplayName, npcDisplayName) in guests)
+        foreach ((FormKey targetNpcKey, FormKey sourceNpcKey, string? modDisplayName, string? npcDisplayName) in guests)
         {
             if (AddGuestAppearanceToSettings(targetNpcKey, sourceNpcKey, modDisplayName, npcDisplayName))
             {
@@ -2938,7 +3112,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         StartupLogger.Log($"Applying {_allModSettingsInternal.Count} mod settings to UI ({warnings.Count} warning(s))");
         await Application.Current.Dispatcher.InvokeAsync(() =>
         {
-            foreach (var vm in _allModSettingsInternal)
+            foreach (ModSettingViewModel vm in _allModSettingsInternal)
             {
                 RecalculateMugshotValidity(vm);
             }
@@ -2952,12 +3126,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
         });
     }
-    
+
     private async Task<(Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>>
             allFaceGenBsaFiles)>
         CacheFaceGenPathsOnLoadAsync(IEnumerable<ModSettingViewModel>? vmsToProcess, SplashScreenViewModel? splashReporter)
     {
-        using var _ = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.FaceGenCacheTotal);
+        using DiscoveryMetrics.PhaseScope _ = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.FaceGenCacheTotal);
         if (FaceGenDiscovery.UseLegacyImplementation)
         {
             return await CacheFaceGenPathsOnLoadLegacyAsync(vmsToProcess, splashReporter);
@@ -2989,13 +3163,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // --- Part 2: archives each entry's plugins own, then FaceGen inside them ---
         splashReporter?.UpdateStep("Pre-caching BSA file paths...");
         var gameRelease = _settings.SkyrimRelease.ToGameRelease();
-        var (bsaPathsByEntry, allRelevantBsaPaths) = await Task.Run(() =>
+        (Dictionary<string, Dictionary<ModKey, HashSet<string>>>? bsaPathsByEntry, HashSet<string>? allRelevantBsaPaths) = await Task.Run(() =>
         {
-            using var associationPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.ArchiveAssociation);
+            using DiscoveryMetrics.PhaseScope associationPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.ArchiveAssociation);
             var byEntry = new Dictionary<string, Dictionary<ModKey, HashSet<string>>>();
             var all = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var processed = 0;
-            foreach (var candidate in candidates)
+            int processed = 0;
+            foreach (DiscoveryCandidate candidate in candidates)
             {
                 var pathsToSearch = new HashSet<string>(candidate.FolderPaths);
                 if (candidate.IsAutoGenerated)
@@ -3003,14 +3177,14 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     pathsToSearch.Add(_environmentStateProvider.DataFolderPath);
                 }
 
-                var bsaDict = _bsaHandler.GetBsaPathsForPluginsInDirs(candidate.ModKeys, pathsToSearch, gameRelease);
+                Dictionary<ModKey, HashSet<string>> bsaDict = _bsaHandler.GetBsaPathsForPluginsInDirs(candidate.ModKeys, pathsToSearch, gameRelease);
                 byEntry[candidate.DisplayName] = bsaDict;
                 all.UnionWith(bsaDict.Values.SelectMany(paths => paths));
 
                 processed++;
                 if (splashReporter != null)
                 {
-                    var progress = (double)processed / candidates.Count * 100.0;
+                    double progress = (double)processed / candidates.Count * 100.0;
                     Application.Current.Dispatcher.Invoke(() =>
                         splashReporter.UpdateProgress(progress, $"Analyzing assets: {candidate.DisplayName}"));
                 }
@@ -3030,9 +3204,9 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 {
                     // Readers come from BsaHandler (uncached open, or the shared cached reader if a
                     // renderer already holds one), exactly as the full enumeration obtained them.
-                    var faceGenFiles = FaceGenDiscovery.GetArchiveFaceGenPaths(bsaPath, path =>
+                    HashSet<string> faceGenFiles = FaceGenDiscovery.GetArchiveFaceGenPaths(bsaPath, path =>
                         _bsaHandler.OpenBsaArchiveReaders(new[] { path }, gameRelease, false)
-                            .TryGetValue(path, out var reader) ? reader : null);
+                            .TryGetValue(path, out IArchiveReader? reader) ? reader : null);
                     bsaContentCache.TryAdd(bsaPath, faceGenFiles);
                 }
                 catch (Exception ex)
@@ -3046,12 +3220,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         // --- Part 3: per-entry union of its archives' FaceGen (same keys and contents as before) ---
         var allFaceGenBsaFiles = new Dictionary<string, HashSet<string>>();
-        foreach (var (displayName, bsaDict) in bsaPathsByEntry)
+        foreach ((string? displayName, Dictionary<ModKey, HashSet<string>>? bsaDict) in bsaPathsByEntry)
         {
             var bsaFilePathsForEntry = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var bsaPath in bsaDict.Values.SelectMany(paths => paths).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (string? bsaPath in bsaDict.Values.SelectMany(paths => paths).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                if (bsaContentCache.TryGetValue(bsaPath, out var cachedContent))
+                if (bsaContentCache.TryGetValue(bsaPath, out HashSet<string>? cachedContent))
                 {
                     bsaFilePathsForEntry.UnionWith(cachedContent);
                 }
@@ -3082,20 +3256,20 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             modDirectories = new List<string>();
         }
 
-        foreach (var modDir in modDirectories)
+        foreach (string modDir in modDirectories)
         {
             candidates.Add(new DiscoveryCandidate(Path.GetFileName(modDir) ?? "Invalid Path", new[] { modDir },
                 _aux.GetModKeysInDirectory(modDir, new(), false), IsAutoGenerated: false));
         }
 
-        var baseGameModKeys = _environmentStateProvider.BaseGamePlugins ?? new();
+        HashSet<ModKey> baseGameModKeys = _environmentStateProvider.BaseGamePlugins ?? new();
         if (baseGameModKeys.Any())
         {
             candidates.Add(new DiscoveryCandidate(BaseGameModSettingName, Array.Empty<string>(),
                 baseGameModKeys.ToList(), IsAutoGenerated: true));
         }
 
-        var creationClubModKeys = _environmentStateProvider.CreationClubPlugins ?? new();
+        HashSet<ModKey> creationClubModKeys = _environmentStateProvider.CreationClubPlugins ?? new();
         if (creationClubModKeys.Any())
         {
             candidates.Add(new DiscoveryCandidate(CreationClubModsettingName, Array.Empty<string>(),
@@ -3119,7 +3293,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         var vmsToProcessList = vmsToProcess?.ToList();
 
         // --- Part 1: Cache loose files ---
-        var loosePhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.LooseFaceGenDiscovery);
+        DiscoveryMetrics.PhaseScope loosePhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.LooseFaceGenDiscovery);
         Debug.WriteLine("Caching loose FaceGen file paths...");
         List<string> allPathsToScanForLooseFiles;
         if (vmsToProcessList != null && vmsToProcessList.Any())
@@ -3146,30 +3320,34 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         var allFaceGenLooseFiles = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var modPath in allPathsToScanForLooseFiles)
+        foreach (string modPath in allPathsToScanForLooseFiles)
         {
-            if (!Directory.Exists(modPath)) continue;
+            if (!Directory.Exists(modPath))
+            {
+                continue;
+            }
+
             DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseFoldersScanned);
             long candidatePaths = 0;
 
             var looseFilesInMod = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var texturesPath = Path.Combine(modPath, "Textures");
+            string texturesPath = Path.Combine(modPath, "Textures");
             if (Directory.Exists(texturesPath))
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
-                foreach (var file in Directory.EnumerateFiles(texturesPath, "*.dds", SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(texturesPath, "*.dds", SearchOption.AllDirectories))
                 {
                     candidatePaths++;
                     looseFilesInMod.Add(Path.GetRelativePath(modPath, file).Replace('\\', '/'));
                 }
             }
 
-            var meshesPath = Path.Combine(modPath, "Meshes");
+            string meshesPath = Path.Combine(modPath, "Meshes");
             if (Directory.Exists(meshesPath))
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
-                foreach (var file in Directory.EnumerateFiles(meshesPath, "*.nif", SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(meshesPath, "*.nif", SearchOption.AllDirectories))
                 {
                     candidatePaths++;
                     looseFilesInMod.Add(Path.GetRelativePath(modPath, file).Replace('\\', '/'));
@@ -3191,13 +3369,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         splashReporter?.UpdateStep("Pre-caching BSA file paths...");
         Debug.WriteLine("Pre-caching all relevant BSA paths...");
 
-        var (vmBsaPathsCache, allRelevantBsaPaths) = await Task.Run(() =>
+        (Dictionary<string, Dictionary<ModKey, HashSet<string>>>? vmBsaPathsCache, HashSet<string>? allRelevantBsaPaths) = await Task.Run(() =>
         {
             var localVmBsaPathsCache = new Dictionary<string, Dictionary<ModKey, HashSet<string>>>();
             var localAllRelevantBsaPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             List<ModSettingViewModel> vmsToIterate;
-            var candidatesPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.PreliminaryCandidates);
+            DiscoveryMetrics.PhaseScope candidatesPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.PreliminaryCandidates);
             if (vmsToProcessList != null && vmsToProcessList.Any())
             {
                 // Scenario 1: Specific VMs were provided.
@@ -3207,30 +3385,32 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             {
                 // Scenario 2: Full scan. Create temporary VMs for every mod folder to discover their plugins and associated BSAs.
                 var tempVmsForFullScan = new List<ModSettingViewModel>();
-                foreach (var modDir in GetModDirectories())
+                foreach (string modDir in GetModDirectories())
                 {
-                    var modKeys = _aux.GetModKeysInDirectory(modDir, new(), false);
+                    List<ModKey> modKeys = _aux.GetModKeysInDirectory(modDir, new(), false);
                     tempVmsForFullScan.Add(_modSettingFromModFolderFactory(modDir, modKeys, this));
                 }
 
                 // Also include Base Game and Creation Club in a full scan.
-                var baseGameModKeys = _environmentStateProvider.BaseGamePlugins ?? new();
+                HashSet<ModKey> baseGameModKeys = _environmentStateProvider.BaseGamePlugins ?? new();
                 if (baseGameModKeys.Any())
                 {
                     var baseMod = new ModSetting()
                     {
-                        DisplayName = BaseGameModSettingName, CorrespondingModKeys = baseGameModKeys.ToList(),
+                        DisplayName = BaseGameModSettingName,
+                        CorrespondingModKeys = baseGameModKeys.ToList(),
                         IsAutoGenerated = true
                     };
                     tempVmsForFullScan.Add(_modSettingFromModelFactory(baseMod, this));
                 }
 
-                var creationClubModKeys = _environmentStateProvider.CreationClubPlugins ?? new();
+                HashSet<ModKey> creationClubModKeys = _environmentStateProvider.CreationClubPlugins ?? new();
                 if (creationClubModKeys.Any())
                 {
                     var ccMod = new ModSetting()
                     {
-                        DisplayName = CreationClubModsettingName, CorrespondingModKeys = creationClubModKeys.ToList(),
+                        DisplayName = CreationClubModsettingName,
+                        CorrespondingModKeys = creationClubModKeys.ToList(),
                         IsAutoGenerated = true
                     };
                     tempVmsForFullScan.Add(_modSettingFromModelFactory(ccMod, this));
@@ -3241,12 +3421,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
             DiscoveryMetrics.Add(DiscoveryMetrics.Counter.PreliminaryCandidates, vmsToIterate.Count);
             candidatesPhase.Dispose();
-            using var associationPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.ArchiveAssociation);
+            using DiscoveryMetrics.PhaseScope associationPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.ArchiveAssociation);
 
-            var totalVmCount = vmsToIterate.Count;
-            var processedVmCount = 0;
+            int totalVmCount = vmsToIterate.Count;
+            int processedVmCount = 0;
 
-            foreach (var vm in vmsToIterate)
+            foreach (ModSettingViewModel vm in vmsToIterate)
             {
                 var pathsToSearch = new HashSet<string>(vm.CorrespondingFolderPaths);
                 if (vm.IsAutoGenerated)
@@ -3254,18 +3434,18 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     pathsToSearch.Add(_environmentStateProvider.DataFolderPath);
                 }
 
-                var bsaDictForVm = _bsaHandler.GetBsaPathsForPluginsInDirs(vm.CorrespondingModKeys, pathsToSearch,
+                Dictionary<ModKey, HashSet<string>> bsaDictForVm = _bsaHandler.GetBsaPathsForPluginsInDirs(vm.CorrespondingModKeys, pathsToSearch,
                     _settings.SkyrimRelease.ToGameRelease());
 
                 localVmBsaPathsCache[vm.DisplayName] = bsaDictForVm;
 
-                foreach (var bsaPath in bsaDictForVm.Values.SelectMany(paths => paths))
+                foreach (string bsaPath in bsaDictForVm.Values.SelectMany(paths => paths))
                 {
                     localAllRelevantBsaPaths.Add(bsaPath);
                 }
 
                 processedVmCount++;
-                var progress = totalVmCount > 0 ? (double)processedVmCount / totalVmCount * 100.0 : 100.0;
+                double progress = totalVmCount > 0 ? (double)processedVmCount / totalVmCount * 100.0 : 100.0;
                 Application.Current.Dispatcher.Invoke(() =>
                 {
                     splashReporter?.UpdateProgress(progress, $"Analyzing assets: {vm.DisplayName}");
@@ -3278,7 +3458,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchivesConsidered, allRelevantBsaPaths.Count);
 
         splashReporter?.UpdateStep("Caching asset contents...");
-        var indexingPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.ArchiveFaceGenIndexing);
+        DiscoveryMetrics.PhaseScope indexingPhase = DiscoveryMetrics.Time(DiscoveryMetrics.Phase.ArchiveFaceGenIndexing);
         var bsaContentCache = new ConcurrentDictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var processingTasks = allRelevantBsaPaths.Select(bsaPath => Task.Run(() =>
         {
@@ -3286,13 +3466,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             long entries = 0;
             try
             {
-                var bsaReaders =
+                Dictionary<string, IArchiveReader> bsaReaders =
                     _bsaHandler.OpenBsaArchiveReaders(new[] { bsaPath }, _settings.SkyrimRelease.ToGameRelease(), false);
 
-                if (bsaReaders.TryGetValue(bsaPath, out var reader) && reader.Files.Any())
+                if (bsaReaders.TryGetValue(bsaPath, out IArchiveReader? reader) && reader.Files.Any())
                 {
                     DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchivesFullyIndexed);
-                    foreach (var fileRecord in reader.Files)
+                    foreach (IArchiveFile fileRecord in reader.Files)
                     {
                         entries++;
                         string path = fileRecord.Path.ToLowerInvariant().Replace('\\', '/');
@@ -3323,18 +3503,18 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         // --- Part 3: Assemble the final dictionary for each VM using the caches ---
         var allFaceGenBsaFiles = new Dictionary<string, HashSet<string>>();
-        foreach (var vmDisplayName in vmBsaPathsCache.Keys)
+        foreach (string vmDisplayName in vmBsaPathsCache.Keys)
         {
             var bsaFilePathsForVm = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            if (vmBsaPathsCache.TryGetValue(vmDisplayName, out var bsaDict))
+            if (vmBsaPathsCache.TryGetValue(vmDisplayName, out Dictionary<ModKey, HashSet<string>>? bsaDict))
             {
                 var uniqueBsaPathsForVm = bsaDict.Values.SelectMany(paths => paths)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                foreach (var bsaPath in uniqueBsaPathsForVm)
+                foreach (string? bsaPath in uniqueBsaPathsForVm)
                 {
-                    if (bsaContentCache.TryGetValue(bsaPath, out var cachedContent))
+                    if (bsaContentCache.TryGetValue(bsaPath, out HashSet<string>? cachedContent))
                     {
                         bsaFilePathsForVm.UnionWith(cachedContent);
                     }
@@ -3390,7 +3570,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 // Same provenance classifier as ModSettingViewModel.CheckMergeInSuitability (they must
                 // not diverge). A lone master is its own "internal set", and SkyPatcher INIs
                 // don't apply to a bare dependency plugin.
-                var counts = MergeInClassifier.CountPlugin(mod, new HashSet<ModKey> { key });
+                MergeInClassifier.Counts counts = MergeInClassifier.CountPlugin(mod, new HashSet<ModKey> { key });
                 return MergeInClassifier.Classify(counts, skyPatcherTargets: 0) ==
                        MergeInClassifier.Verdict.AppearanceReplacer;
             }
@@ -3426,7 +3606,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // is only populated by AnalyzeModSettingsAsync, which means the initial run still
         // attaches the foundation folder so Mutagen can resolve masters; the subsequent
         // CleanupCorrespondingFolders pass then prunes it because the targets are now known.
-        var npcSourcePluginKeys = excludeNpcSourcePlugins
+        HashSet<ModKey> npcSourcePluginKeys = excludeNpcSourcePlugins
             ? vm.NpcFormKeys.Select(fk => fk.ModKey)
                 .Concat(vm.ReplacerTargetModKeys)
                 .ToHashSet()
@@ -3453,13 +3633,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         var appearanceMastersToAttach = new HashSet<ModKey>();
 
         // Step 1: Find all missing masters from the VM's current set of plugins.
-        var plugins = _pluginProvider.LoadPlugins(vm.CorrespondingModKeys, currentFoldersInVm);
+        HashSet<ISkyrimModGetter> plugins = _pluginProvider.LoadPlugins(vm.CorrespondingModKeys, currentFoldersInVm);
         CleanupTrace(vm, $"  loaded {plugins.Count} plugin(s) for master scan: [{string.Join(", ", plugins.Select(p => p.ModKey.FileName.String))}]");
-        foreach (var plugin in plugins)
+        foreach (ISkyrimModGetter plugin in plugins)
         {
-            foreach (var masterRef in plugin.ModHeader.MasterReferences)
+            foreach (Mutagen.Bethesda.Plugins.Records.IMasterReferenceGetter masterRef in plugin.ModHeader.MasterReferences)
             {
-                var masterKey = masterRef.Master;
+                ModKey masterKey = masterRef.Master;
                 bool inLoadOrder = loadOrderKeys.Contains(masterKey);
                 bool inKnown = knownPluginKeysInVm.Contains(masterKey);
                 bool inNpcSources = npcSourcePluginKeys.Contains(masterKey);
@@ -3518,7 +3698,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         void SearchAndStageMaster(ModKey master, bool reportUnresolvedIfMissing)
         {
             var candidates = new List<(string Path, DateTime LastWrite)>();
-            foreach (var folder in foldersToSearch)
+            foreach (string? folder in foldersToSearch)
             {
                 string pluginPath = Path.Combine(folder, master.FileName.String);
                 if (File.Exists(pluginPath))
@@ -3529,7 +3709,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             if (candidates.Any())
             {
-                var winner = candidates.OrderByDescending(c => c.LastWrite).First();
+                (string Path, DateTime LastWrite) winner = candidates.OrderByDescending(c => c.LastWrite).First();
                 StartupLogger.Log($"{LogTag} '{vm.DisplayName}'   master '{master.FileName}' -> chose folder '{Path.GetFileName(winner.Path)}' from {candidates.Count} candidate(s): [{string.Join(", ", candidates.Select(c => Path.GetFileName(c.Path)))}]");
                 CleanupTrace(vm, $"    master '{master.FileName}' candidates ({candidates.Count})=[{string.Join(", ", candidates.Select(c => $"{Path.GetFileName(c.Path)}@{c.LastWrite:o}"))}], winner='{Path.GetFileName(winner.Path)}'");
                 if (candidates.Count > 1)
@@ -3544,7 +3724,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 // If we haven't already decided to add this folder, add it now.
                 if (!newResourceFoldersToAdd.ContainsKey(winner.Path))
                 {
-                    var pluginsInWinnerFolder = _aux.GetModKeysInDirectory(winner.Path, new List<string>(), false);
+                    List<ModKey> pluginsInWinnerFolder = _aux.GetModKeysInDirectory(winner.Path, new List<string>(), false);
                     newResourceFoldersToAdd[winner.Path] = pluginsInWinnerFolder;
                     CleanupTrace(vm, $"      will add folder '{Path.GetFileName(winner.Path)}' bringing plugins=[{string.Join(", ", pluginsInWinnerFolder.Select(k => k.FileName.String))}]");
                 }
@@ -3565,22 +3745,29 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
         }
 
-        foreach (var master in missingMastersToFind) SearchAndStageMaster(master, reportUnresolvedIfMissing: true);
-        foreach (var master in appearanceMastersToAttach) SearchAndStageMaster(master, reportUnresolvedIfMissing: false);
+        foreach (ModKey master in missingMastersToFind)
+        {
+            SearchAndStageMaster(master, reportUnresolvedIfMissing: true);
+        }
+
+        foreach (ModKey master in appearanceMastersToAttach)
+        {
+            SearchAndStageMaster(master, reportUnresolvedIfMissing: false);
+        }
 
         // Step 3: Apply the newly discovered folders and plugins to the VM.
         if (newResourceFoldersToAdd.Any())
         {
             StartupLogger.Log($"{LogTag} '{vm.DisplayName}' adding {newResourceFoldersToAdd.Count} resource folder(s): [{string.Join(", ", newResourceFoldersToAdd.Keys.Select(Path.GetFileName))}]");
             vm.IsPerformingBatchAction = true; // prevent popups
-            foreach (var (folderPath, pluginsInFolder) in newResourceFoldersToAdd)
+            foreach ((string? folderPath, List<ModKey>? pluginsInFolder) in newResourceFoldersToAdd)
             {
                 if (!vm.CorrespondingFolderPaths.Contains(folderPath, StringComparer.OrdinalIgnoreCase))
                 {
                     vm.CorrespondingFolderPaths.Insert(0, folderPath);
                 }
 
-                foreach (var pluginKey in pluginsInFolder)
+                foreach (ModKey pluginKey in pluginsInFolder)
                 {
                     vm.ResourceOnlyModKeys.Add(pluginKey);
                     if (!vm.CorrespondingModKeys.Contains(pluginKey))
@@ -3643,14 +3830,14 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             var loadOrder = _environmentStateProvider.LoadOrderModKeys.ToHashSet();
             CleanupTrace(vm, $"LoadOrder.Count={loadOrder.Count}");
-            foreach (var mk in vm.CorrespondingModKeys)
+            foreach (ModKey mk in vm.CorrespondingModKeys)
             {
                 CleanupTrace(vm, $"  CMK '{mk.FileName}' inLoadOrder={loadOrder.Contains(mk)}");
             }
         }
 
         // Identify the primary folder by name match against DisplayName.
-        var primary = vm.CorrespondingFolderPaths.FirstOrDefault(p =>
+        string? primary = vm.CorrespondingFolderPaths.FirstOrDefault(p =>
             string.Equals(
                 Path.GetFileName(p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
                 vm.DisplayName,
@@ -3665,7 +3852,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         CleanupTrace(vm, $"primary='{Path.GetFileName(primary)}'");
 
         var originalFolders = vm.CorrespondingFolderPaths.ToList();
-        if (originalFolders.Count == 1) return;
+        if (originalFolders.Count == 1)
+        {
+            return;
+        }
 
         // Reset to primary only and rebuild keys.
         vm.IsPerformingBatchAction = true;
@@ -3678,7 +3868,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             // Re-add only what the current detector says is genuinely needed.
             var allModDirectories = Directory.EnumerateDirectories(_settings.ModsFolder).ToList();
-            var localWarnings = warnings ?? new ConcurrentBag<InitializationWarning>();
+            ConcurrentBag<InitializationWarning> localWarnings = warnings ?? new ConcurrentBag<InitializationWarning>();
             FindAndAddMissingMasters(vm, allModDirectories, localWarnings, true);
 
             // Pin the user's locked folders back into the rebuilt list. Must run before the final
@@ -3719,9 +3909,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     private void ReapplyLockedFolders(ModSettingViewModel vm, IReadOnlyList<string> originalOrder)
     {
         vm.PrunePrimaryFolderLocks();
-        if (vm.LockedFolderPaths.Count == 0) return;
+        if (vm.LockedFolderPaths.Count == 0)
+        {
+            return;
+        }
 
-        var reconciled = LockedFolderOrdering.Reconcile(
+        List<string> reconciled = LockedFolderOrdering.Reconcile(
             vm.CorrespondingFolderPaths, originalOrder, vm.LockedFolderPaths);
 
         if (reconciled.SequenceEqual(vm.CorrespondingFolderPaths, StringComparer.OrdinalIgnoreCase))
@@ -3731,7 +3924,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         }
 
         vm.CorrespondingFolderPaths.Clear();
-        foreach (var path in reconciled)
+        foreach (string path in reconciled)
         {
             vm.CorrespondingFolderPaths.Add(path);
         }
@@ -3803,7 +3996,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         await Task.Run(() =>
         {
             int processed = 0;
-            foreach (var vm in newlyCreated)
+            foreach (ModSettingViewModel? vm in newlyCreated)
             {
                 try
                 {
@@ -3856,7 +4049,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         }
 
         IEnumerable<ModSettingViewModel> filtered = _allModSettingsInternal;
-        
+
         if (!ShowMugshotOnlyMods)
         {
             filtered = filtered.Where(vm => !vm.IsMugshotOnlyEntry);
@@ -3905,11 +4098,11 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         }
         // *** End NPC Filter ***
 
-        var previouslySelectedMod = SelectedModForMugshots; // Preserve selection if possible
+        ModSettingViewModel? previouslySelectedMod = SelectedModForMugshots; // Preserve selection if possible
 
         ModSettingsList.Clear();
         var filteredList = filtered.ToList(); // Materialize the list
-        foreach (var vm in filteredList)
+        foreach (ModSettingViewModel? vm in filteredList)
         {
             ModSettingsList.Add(vm);
         }
@@ -3941,7 +4134,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             return false;
         }
 
-        if (!_settings.GuestAppearances.TryGetValue(targetNpcKey, out var guestSet))
+        if (!_settings.GuestAppearances.TryGetValue(targetNpcKey, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? guestSet))
         {
             guestSet = new HashSet<(string, FormKey, string)>();
             _settings.GuestAppearances[targetNpcKey] = guestSet;
@@ -3952,7 +4145,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     public bool TryGetWinningNpc(FormKey fk, out INpcGetter? npcGetter)
     {
-        var matchingNpc = _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(fk, out npcGetter);
+        bool matchingNpc = _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(fk, out npcGetter);
         return matchingNpc;
     }
 
@@ -3969,7 +4162,11 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     /// after a manual head-part designation in the 3D preview).</summary>
     public void RefreshModSettingAntlerState(string? modName)
     {
-        if (string.IsNullOrEmpty(modName)) return;
+        if (string.IsNullOrEmpty(modName))
+        {
+            return;
+        }
+
         _allModSettingsInternal.FirstOrDefault(m => m.DisplayName == modName)?.RecomputeHasAntlers();
     }
 
@@ -3985,7 +4182,11 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     /// after a manual wig designation in the 3D preview).</summary>
     public void RefreshModSettingWigState(string? modName)
     {
-        if (string.IsNullOrEmpty(modName)) return;
+        if (string.IsNullOrEmpty(modName))
+        {
+            return;
+        }
+
         _allModSettingsInternal.FirstOrDefault(m => m.DisplayName == modName)?.RecomputeHasWigs();
     }
 
@@ -4005,26 +4206,26 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // ModSettings yet) is still allowed through so the startup sync works.
         if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid && before > 0)
         {
-            var msg = $"SaveModSettingsToModel SKIPPED — environment status is {_environmentStateProvider.Status}; preserving {before} existing persisted ModSettings rather than overwriting from {internalCount} in-memory entries.";
+            string msg = $"SaveModSettingsToModel SKIPPED — environment status is {_environmentStateProvider.Status}; preserving {before} existing persisted ModSettings rather than overwriting from {internalCount} in-memory entries.";
             BsaContentsDiag.Log(msg);
             StartupLogger.Log(msg, "WARN");
             return;
         }
 
         _settings.ModSettings.Clear();
-        foreach (var vm in _allModSettingsInternal) // Save from the full list
+        foreach (ModSettingViewModel vm in _allModSettingsInternal) // Save from the full list
         {
             // Only save if it has meaningful data (Key, Folder Paths, or Mugshot Path)
             if (!string.IsNullOrWhiteSpace(vm.DisplayName) &&
                 (vm.CorrespondingModKeys.Any() || vm.CorrespondingFolderPaths.Any())) // Check if any keys exist
             {
                 // Create a new ModSetting model instance
-                var model = vm.SaveToModel();
+                ModSetting model = vm.SaveToModel();
                 _settings.ModSettings.Add(model);
             }
         }
         // Entries hidden by the modlist filter are not in _allModSettingsInternal; keep them.
-        foreach (var hidden in _modlistFilteredOutSettings ?? new List<ModSetting>())
+        foreach (ModSetting hidden in _modlistFilteredOutSettings ?? new List<ModSetting>())
         {
             if (!_settings.ModSettings.Any(m => m.DisplayName.Equals(hidden.DisplayName, StringComparison.OrdinalIgnoreCase)))
             {
@@ -4032,7 +4233,9 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
         }
         if (_modlistFilteredOutSettings?.Count > 0)
+        {
             StartupLogger.Log($"MO2 modlist filter: kept {_modlistFilteredOutSettings.Count} hidden mod entries in settings");
+        }
 
         BsaContentsDiag.Log($"SaveModSettingsToModel EXIT — _settings.ModSettings.Count={_settings.ModSettings.Count} (was {before}, internal source {internalCount})");
 
@@ -4063,7 +4266,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     /// <returns>True if the item was successfully found and removed; otherwise, false.</returns>
     public bool RemoveModSetting(ModSettingViewModel modSettingToRemove)
     {
-        if (modSettingToRemove == null) return false;
+        if (modSettingToRemove == null)
+        {
+            return false;
+        }
 
         bool removed = _allModSettingsInternal.Remove(modSettingToRemove);
         if (removed)
@@ -4081,7 +4287,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             // iterates that snapshot, so without this cleanup the NPCs view
             // would re-surface a placeholder tile (no AssociatedModSetting,
             // no ImagePath) for every NPC the removed mod used to provide.
-            foreach (var npc in _npcSelectionBar.AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npc in _npcSelectionBar.AllNpcs)
             {
                 if (npc.AppearanceMods.Contains(modSettingToRemove))
                 {
@@ -4118,7 +4324,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             // ThrownExceptions channel is disposed too, so the fault escalates to the default
             // handler). The membership re-check keeps a re-added instance from being disposed out
             // from under the list.
-            var vmToDispose = modSettingToRemove;
+            ModSettingViewModel vmToDispose = modSettingToRemove;
             RxApp.MainThreadScheduler.Schedule(() =>
             {
                 if (!_allModSettingsInternal.Contains(vmToDispose))
@@ -4182,14 +4388,20 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     public async Task CheckForAndPerformMergeAsync(ModSettingViewModel modifiedVm, string addedOrSetPath, PathType pathType,
         bool hadMugshotPathBefore, bool hadModPathsBefore)
     {
-        if (modifiedVm == null || string.IsNullOrEmpty(addedOrSetPath)) return;
+        if (modifiedVm == null || string.IsNullOrEmpty(addedOrSetPath))
+        {
+            return;
+        }
 
         ModSettingViewModel? sourceVm = null; // The potential VM to merge *from*
 
         // Find a potential source VM that contains the path added/set to the modified VM
-        foreach (var vm in _allModSettingsInternal)
+        foreach (ModSettingViewModel vm in _allModSettingsInternal)
         {
-            if (vm == modifiedVm) continue; // Don't compare to self
+            if (vm == modifiedVm)
+            {
+                continue; // Don't compare to self
+            }
 
             bool pathMatches = false;
             if (pathType == PathType.ModFolder &&
@@ -4210,7 +4422,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
         }
 
-        if (sourceVm == null) return; // No other VM contains this specific path
+        if (sourceVm == null)
+        {
+            return; // No other VM contains this specific path
+        }
 
         // Now check if the merge conditions based on initial states are met
         bool mergeConditionsMet = false;
@@ -4263,14 +4478,14 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             // Mugshot Path (only if winner doesn't have one)
             if (!winner.HasMugshotPathAssigned && loser.HasMugshotPathAssigned)
             {
-                foreach (var path in loser.MugShotFolderPaths)
+                foreach (string path in loser.MugShotFolderPaths)
                 {
                     winner.MugShotFolderPaths.Add(path);
                 }
             }
 
             // Mod Folder Paths (add paths from loser not already in winner)
-            foreach (var path in loser.CorrespondingFolderPaths)
+            foreach (string path in loser.CorrespondingFolderPaths)
             {
                 if (!winner.CorrespondingFolderPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
                 {
@@ -4280,13 +4495,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             // Carry the loser's folder locks across with the folders themselves — the winner now owns
             // those paths, and an unlocked copy would be dropped by its next Refresh.
-            foreach (var lockedPath in loser.LockedFolderPaths.ToList())
+            foreach (string? lockedPath in loser.LockedFolderPaths.ToList())
             {
                 winner.SetFolderLocked(lockedPath, true);
             }
 
             // Merge Corresponding Mod Keys (add keys from loser not already in winner)
-            foreach (var key in loser.CorrespondingModKeys)
+            foreach (ModKey key in loser.CorrespondingModKeys)
             {
                 if (!winner.CorrespondingModKeys.Contains(key))
                 {
@@ -4295,7 +4510,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
 
             // Merge NpcPluginDisambiguation: Loser's choices might be relevant if winner didn't have them
-            foreach (var disambiguationEntry in loser.NpcPluginDisambiguation)
+            foreach (KeyValuePair<FormKey, ModKey> disambiguationEntry in loser.NpcPluginDisambiguation)
             {
                 if (!winner.NpcPluginDisambiguation.ContainsKey(disambiguationEntry.Key))
                 {
@@ -4313,11 +4528,11 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
             // Refresh NPC lists for the winner as its sources may have changed/**/
 
-            var faceGenCache = await CacheFaceGenPathsOnLoadAsync(new[] { winner }, null);
+            (Dictionary<string, HashSet<string>> allFaceGenLooseFiles, Dictionary<string, HashSet<string>> allFaceGenBsaFiles) faceGenCache = await CacheFaceGenPathsOnLoadAsync(new[] { winner }, null);
 
             var winnerFolderPaths = winner.CorrespondingFolderPaths.ToHashSet();
-            var plugins = _pluginProvider.LoadPlugins(winner.CorrespondingModKeys,
-                winnerFolderPaths, out var loadedWinnerPaths);
+            HashSet<ISkyrimModGetter> plugins = _pluginProvider.LoadPlugins(winner.CorrespondingModKeys,
+                winnerFolderPaths, out HashSet<string>? loadedWinnerPaths);
             Task.Run(() => winner.RefreshNpcLists(faceGenCache.allFaceGenLooseFiles, faceGenCache.allFaceGenBsaFiles, plugins, _settings.LocalizationLanguage));
             _pluginProvider.UnloadPlugins(loadedWinnerPaths);
 
@@ -4332,10 +4547,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             {
                 Debug.WriteLine(
                     $"Updating {selectionsToUpdate.Count} NPC selections from '{loserName}' to '{winnerName}'.");
-                foreach (var selection in selectionsToUpdate)
+                foreach (KeyValuePair<FormKey, (string ModName, FormKey NpcFormKey)> selection in selectionsToUpdate)
                 {
-                    var targetNpcKey = selection.Key;
-                    var originalSourceNpcKey = selection.Value.NpcFormKey;
+                    FormKey targetNpcKey = selection.Key;
+                    FormKey originalSourceNpcKey = selection.Value.NpcFormKey;
 
                     // Call SetSelectedMod with the new winner mod name, but the original source NPC key.
                     _consistencyProvider.SetSelectedMod(targetNpcKey, winnerName, originalSourceNpcKey);
@@ -4343,9 +4558,9 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
 
             // 3. Update the stale data cache within the NPC view model's list
-            foreach (var npcVM in _npcSelectionBar.AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npcVM in _npcSelectionBar.AllNpcs)
             {
-                var modToRemove = npcVM.AppearanceMods.FirstOrDefault(m => m == loser);
+                ModSettingViewModel? modToRemove = npcVM.AppearanceMods.FirstOrDefault(m => m == loser);
                 if (modToRemove != null)
                 {
                     npcVM.AppearanceMods.Remove(modToRemove);
@@ -4402,7 +4617,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     vm.OverrideRecordOverrideHandlingMode
                 )
             );
-            
+
             if (ShouldRescanNonAppearanceMods)
             {
                 splashReporter.UpdateStep("Clearing non-appearance mod cache...");
@@ -4435,7 +4650,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             _consistencyProvider.ClearAllSelections();
             // Dispose before clearing: this reset clears the list before the
             // repopulation below, so InitializePopulation's disposal won't see these.
-            foreach (var oldVm in _allModSettingsInternal)
+            foreach (ModSettingViewModel oldVm in _allModSettingsInternal)
             {
                 oldVm.Dispose();
             }
@@ -4458,9 +4673,9 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 .ToDictionary(vm => vm.DisplayName, StringComparer.OrdinalIgnoreCase);
 
             // e) Restore settings for each mod that still exists
-            foreach (var vm in _allModSettingsInternal)
+            foreach (ModSettingViewModel vm in _allModSettingsInternal)
             {
-                if (settingsBackup.TryGetValue(vm.DisplayName, out var backup))
+                if (settingsBackup.TryGetValue(vm.DisplayName, out ModSettingsBackup? backup))
                 {
                     try
                     {
@@ -4468,7 +4683,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                         vm.IsPerformingBatchAction = true;
 
                         // Restore mugshot folders and check for redundancy
-                        foreach (var path in backup.MugShotFolderPaths)
+                        foreach (string path in backup.MugShotFolderPaths)
                         {
                             if (!vm.MugShotFolderPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
                             {
@@ -4476,7 +4691,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                                 string folderName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar,
                                     Path.AltDirectorySeparatorChar));
                                 if (!string.IsNullOrEmpty(folderName) &&
-                                    mugshotOnlyVmLookup.TryGetValue(folderName, out var redundantVm))
+                                    mugshotOnlyVmLookup.TryGetValue(folderName, out ModSettingViewModel? redundantVm))
                                 {
                                     redundantMugshotOnlyVmsToRemove.Add(redundantVm);
                                 }
@@ -4518,7 +4733,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             if (redundantMugshotOnlyVmsToRemove.Any())
             {
                 _allModSettingsInternal.RemoveAll(redundantMugshotOnlyVmsToRemove.Contains);
-                foreach (var redundantVm in redundantMugshotOnlyVmsToRemove)
+                foreach (ModSettingViewModel redundantVm in redundantMugshotOnlyVmsToRemove)
                 {
                     redundantVm.Dispose(); // redundant mugshot-only VM; discarded
                 }
@@ -4565,24 +4780,33 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     /// </summary>
     private void RestoreLockedFoldersAfterFullRebuild(ModSettingViewModel vm, ModSettingsBackup backup)
     {
-        if (vm.IsAutoGenerated || backup.LockedFolderPaths.Count == 0) return;
+        if (vm.IsAutoGenerated || backup.LockedFolderPaths.Count == 0)
+        {
+            return;
+        }
 
-        foreach (var lockedPath in backup.LockedFolderPaths)
+        foreach (string lockedPath in backup.LockedFolderPaths)
         {
             vm.SetFolderLocked(lockedPath, true);
         }
 
         // Reconcile against the VM's own lock list, not the backup: SetFolderLocked drops locks that
         // land on the rebuilt VM's primary folder, and that folder must not be repositioned.
-        if (vm.LockedFolderPaths.Count == 0) return;
+        if (vm.LockedFolderPaths.Count == 0)
+        {
+            return;
+        }
 
-        var reconciled = LockedFolderOrdering.Reconcile(
+        List<string> reconciled = LockedFolderOrdering.Reconcile(
             vm.CorrespondingFolderPaths, backup.CorrespondingFolderPaths, vm.LockedFolderPaths);
 
-        if (reconciled.SequenceEqual(vm.CorrespondingFolderPaths, StringComparer.OrdinalIgnoreCase)) return;
+        if (reconciled.SequenceEqual(vm.CorrespondingFolderPaths, StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         vm.CorrespondingFolderPaths.Clear();
-        foreach (var path in reconciled)
+        foreach (string path in reconciled)
         {
             vm.CorrespondingFolderPaths.Add(path);
         }
@@ -4608,7 +4832,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             .Where(path => !Directory.Exists(path))
             .ToList();
 
-        foreach (var path in missing)
+        foreach (string? path in missing)
         {
             _settings.CachedNonAppearanceMods.Remove(path);
             _settings.CachedMissingMasterMods.Remove(path); // Keyed on the above; keep the subset invariant.
@@ -4640,7 +4864,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         try
         {
-            var settingsVm = _lazySettingsVM.Value;
+            SettingsViewModel settingsVm = _lazySettingsVM.Value;
             settingsVm.RefreshNonAppearanceMods();
             settingsVm.RejectedNpcs.Invalidate();
         }
@@ -4731,7 +4955,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     private async Task<bool> ContainsAppearancePluginsAsync(IEnumerable<ModKey> modKeysInMod,
         HashSet<string> modFolderPaths)
     {
-        foreach (var modKey in modKeysInMod)
+        foreach (ModKey modKey in modKeysInMod)
         {
             if (_environmentStateProvider.BaseGamePlugins.Contains(modKey))
             {
@@ -4739,7 +4963,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
 
             // TryGetPlugin is likely a fast, synchronous operation.
-            if (_pluginProvider.TryGetPlugin(modKey, modFolderPaths, out var plugin) && plugin != null)
+            if (_pluginProvider.TryGetPlugin(modKey, modFolderPaths, out ISkyrimModGetter? plugin) && plugin != null)
             {
                 StartupLogger.Log($"    Checking plugin: {modKey.FileName} for new NPCs");
                 bool pluginProvidesNewNpcs = false;
@@ -4770,7 +4994,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // Use Task.Run to execute the synchronous, CPU-bound logic on a thread pool thread.
         return Task.Run(() =>
         {
-            foreach (var npc in mod.Npcs)
+            foreach (INpcGetter npc in mod.Npcs)
             {
                 if (npc.FormKey.ModKey.Equals(mod.ModKey))
                 {
@@ -4798,22 +5022,22 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 .Where(x => candidateMasters.Contains(x.ModKey))
                 .ToList();
 
-            var tempLinkCache = mod.ToImmutableLinkCache();
-            foreach (var npc in mod.Npcs)
+            ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter> tempLinkCache = mod.ToImmutableLinkCache();
+            foreach (INpcGetter npc in mod.Npcs)
             {
                 if (npc.FormKey.ModKey.Equals(mod.ModKey))
                 {
                     continue; // not an overridden NPC
                 }
 
-                if (!tempLinkCache.TryResolve<INpcGetter>(npc.FormKey, out var npcGetter))
+                if (!tempLinkCache.TryResolve<INpcGetter>(npc.FormKey, out INpcGetter? npcGetter))
                 {
                     continue;
                 }
 
-                foreach (var listing in enabledMasters)
+                foreach (IModListingGetter<ISkyrimModGetter>? listing in enabledMasters)
                 {
-                    var baseNpcGetter = listing.Mod?.Npcs.FirstOrDefault(x => x.FormKey.Equals(npc.FormKey));
+                    INpcGetter? baseNpcGetter = listing.Mod?.Npcs.FirstOrDefault(x => x.FormKey.Equals(npc.FormKey));
                     if (baseNpcGetter != null)
                     {
                         // A series of comparisons to check for appearance changes.
@@ -4834,7 +5058,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                             return true;
                         }
 
-                        foreach (var headPart in npcGetter.HeadParts)
+                        foreach (IFormLinkGetter<IHeadPartGetter> headPart in npcGetter.HeadParts)
                         {
                             if (!baseNpcGetter.HeadParts.Contains(headPart))
                             {
@@ -4842,7 +5066,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                             }
                         }
 
-                        foreach (var tintLayer in npcGetter.TintLayers)
+                        foreach (ITintLayerGetter tintLayer in npcGetter.TintLayers)
                         {
                             if (!baseNpcGetter.TintLayers.Contains(tintLayer))
                             {
@@ -4885,10 +5109,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         List<string> errorMessages = new();
 
         Dictionary<ModKey, ISkyrimModGetter> plugins = new();
-        foreach (var modKey in modSettingVM.CorrespondingModKeys)
+        foreach (ModKey modKey in modSettingVM.CorrespondingModKeys)
         {
             if (_pluginProvider.TryGetPlugin(modKey, modSettingVM.CorrespondingFolderPaths.ToHashSet(),
-                    out var plugin) && plugin != null)
+                    out ISkyrimModGetter? plugin) && plugin != null)
             {
                 plugins.Add(modKey, plugin);
             }
@@ -4898,10 +5122,13 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         // If onboarding already determined this NPC's chain ends in a Leveled NPC, skip the full traversal.
         INpcGetter? earlyNpcGetter = null;
         // Try to resolve from the mod's own plugins first
-        foreach (var plugin in plugins.Values)
+        foreach (ISkyrimModGetter plugin in plugins.Values)
         {
             earlyNpcGetter = plugin.Npcs.FirstOrDefault(n => n.FormKey == npcFormKey);
-            if (earlyNpcGetter != null) break;
+            if (earlyNpcGetter != null)
+            {
+                break;
+            }
         }
         // Fall back to link cache
         if (earlyNpcGetter == null)
@@ -4909,7 +5136,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out earlyNpcGetter);
         }
 
-        if (earlyNpcGetter != null && 
+        if (earlyNpcGetter != null &&
             Auxilliary.IsValidTemplatedNpc(earlyNpcGetter) &&
             _aux.TemplateChainTerminatesInLeveledNpc(earlyNpcGetter, plugins.Values))
         {
@@ -4925,14 +5152,14 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         List<FormKey> fromLinkCacheOnly = new(); // don't try to set the appearance mod for these NPCs
         while (cycleCount < maxCycleCount)
         {
-            var availablePlugins = modSettingVM.AvailablePluginsForNpcs.TryGetValue(npcFormKey);
+            List<ModKey>? availablePlugins = modSettingVM.AvailablePluginsForNpcs.TryGetValue(npcFormKey);
             // note: availablePlugins might be null if the given template doesn't come with FaceGen, causing the modSetting to reject it as an appearance mod.
             // Fall back to the link cache in this case
             if (availablePlugins != null && availablePlugins.Any())
             {
                 if (availablePlugins != null && availablePlugins.Count == 1)
                 {
-                    if (plugins.TryGetValue(availablePlugins.First(), out var plugin))
+                    if (plugins.TryGetValue(availablePlugins.First(), out ISkyrimModGetter? plugin))
                     {
                         sourcePlugin = plugin;
                     }
@@ -4943,9 +5170,9 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                         break;
                     }
                 }
-                else if (modSettingVM.NpcPluginDisambiguation.TryGetValue(npcFormKey, out var disambiguation))
+                else if (modSettingVM.NpcPluginDisambiguation.TryGetValue(npcFormKey, out ModKey disambiguation))
                 {
-                    if (plugins.TryGetValue(disambiguation, out var plugin))
+                    if (plugins.TryGetValue(disambiguation, out ISkyrimModGetter? plugin))
                     {
                         sourcePlugin = plugin;
                     }
@@ -4964,12 +5191,12 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                 }
             }
             else if (_environmentStateProvider.LinkCache.TryResolve<ILeveledNpcGetter>(npcFormKey,
-                         out var leveledNpcGetter))
+                         out ILeveledNpcGetter? leveledNpcGetter))
             {
-                var newEntry = (leveledNpcGetter.FormKey, Auxilliary.GetLogString(leveledNpcGetter, _settings.LocalizationLanguage, true));
+                (FormKey FormKey, string) newEntry = (leveledNpcGetter.FormKey, Auxilliary.GetLogString(leveledNpcGetter, _settings.LocalizationLanguage, true));
                 templateChain.Add(newEntry);
-                
-                ScrollableMessageBox.ShowWarning("This NPC appearance uses a template whose template chain ends with a Leveled NPC. Therefore, you cannot select a unique appearance for it." 
+
+                ScrollableMessageBox.ShowWarning("This NPC appearance uses a template whose template chain ends with a Leveled NPC. Therefore, you cannot select a unique appearance for it."
                                                  + Environment.NewLine + $"Template Chain: {string.Join(" -> ", templateChain.Select(x => x.displayName))}");
                 return false;
             }
@@ -4980,8 +5207,8 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             }
             else
             {
-                 errorMessages.Add(
-                    $"Could not find any available plugins for {npcFormKey} within {modSettingVM.DisplayName}");
+                errorMessages.Add(
+                   $"Could not find any available plugins for {npcFormKey} within {modSettingVM.DisplayName}");
                 break;
             }
 
@@ -4989,9 +5216,9 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             {
                 if (sourcePlugin != null)
                 {
-                    currentNpcGetter =  sourcePlugin.Npcs.Where(x => x.FormKey.Equals(npcFormKey)).FirstOrDefault();   
+                    currentNpcGetter = sourcePlugin.Npcs.Where(x => x.FormKey.Equals(npcFormKey)).FirstOrDefault();
                 }
-                    
+
                 if (currentNpcGetter is null)
                 {
                     errorMessages.Add(
@@ -4999,7 +5226,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
                     break;
                 }
 
-                var newEntry = (currentNpcGetter.FormKey, Auxilliary.GetLogString(currentNpcGetter, _settings.LocalizationLanguage, true));
+                (FormKey FormKey, string) newEntry = (currentNpcGetter.FormKey, Auxilliary.GetLogString(currentNpcGetter, _settings.LocalizationLanguage, true));
                 templateChain.Add(newEntry);
 
                 if (Auxilliary.HasTraitsFlag(currentNpcGetter))
@@ -5041,7 +5268,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             if (ScrollableMessageBox.Confirm(message.ToString(), "Update template chain?"))
             {
                 int index = 0;
-                foreach (var entry in templateChain)
+                foreach ((FormKey formKey, string displayName) entry in templateChain)
                 {
                     index++;
                     if (index == 1)
@@ -5069,8 +5296,8 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     private void ApplyCotRKeyword()
     {
-        var baseDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
-        var pluginListFiles = Directory.GetFiles(baseDirectory, "CotR_Plugins*.txt");
+        string baseDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
+        string[] pluginListFiles = Directory.GetFiles(baseDirectory, "CotR_Plugins*.txt");
 
         if (!pluginListFiles.Any())
         {
@@ -5092,11 +5319,11 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         }
 
         var cotRPluginFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var filePath in pluginListFiles)
+        foreach (string filePath in pluginListFiles)
         {
-            foreach (var line in File.ReadLines(filePath))
+            foreach (string line in File.ReadLines(filePath))
             {
-                var trimmed = line.Trim();
+                string trimmed = line.Trim();
                 if (!string.IsNullOrEmpty(trimmed))
                 {
                     cotRPluginFileNames.Add(trimmed);
@@ -5110,7 +5337,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             return;
         }
 
-        var keyword = CotRKeyword?.Trim();
+        string? keyword = CotRKeyword?.Trim();
         if (string.IsNullOrEmpty(keyword))
         {
             ScrollableMessageBox.ShowError("CotR Keyword cannot be empty.");
@@ -5118,7 +5345,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         }
 
         var taggedModNames = new List<string>();
-        foreach (var modSetting in _allModSettingsInternal)
+        foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
         {
             bool hasMatch = modSetting.CorrespondingModKeys
                 .Any(modKey => cotRPluginFileNames.Contains(modKey.FileName.String));
@@ -5135,7 +5362,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
         if (taggedModNames.Any())
         {
-            var message = $"Applied '{keyword}' keyword to {taggedModNames.Count} mod setting(s):\n\n" +
+            string message = $"Applied '{keyword}' keyword to {taggedModNames.Count} mod setting(s):\n\n" +
                           string.Join("\n", taggedModNames.OrderBy(n => n));
             ScrollableMessageBox.Show(message, "CotR Keyword Applied");
         }
@@ -5149,7 +5376,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
 
     private void WriteRsvExclusion()
     {
-        var keyword = CotRKeyword?.Trim();
+        string? keyword = CotRKeyword?.Trim();
         if (string.IsNullOrEmpty(keyword))
         {
             ScrollableMessageBox.ShowError("CotR Keyword cannot be empty.");
@@ -5159,7 +5386,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
         const string rsvIgnoreKeyword = "RSVignore";
         int matchCount = 0;
 
-        foreach (var modSetting in _allModSettingsInternal)
+        foreach (ModSettingViewModel modSetting in _allModSettingsInternal)
         {
             if (modSetting.Keywords.Contains(keyword, StringComparer.OrdinalIgnoreCase))
             {
@@ -5178,10 +5405,10 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
     {
         StringBuilder sb = new();
         sb.AppendLine("Installed Appearance Mods:");
-        foreach (var mod in _allModSettingsInternal)
+        foreach (ModSettingViewModel mod in _allModSettingsInternal)
         {
-            sb.AppendLine($"{mod.DisplayName}" + 
-                          (mod.IsFaceGenOnlyEntry ? " (FaceGen-Only)" : string.Empty) + 
+            sb.AppendLine($"{mod.DisplayName}" +
+                          (mod.IsFaceGenOnlyEntry ? " (FaceGen-Only)" : string.Empty) +
                           (mod.IsMugshotOnlyEntry ? " (Mugshots-Only)" : string.Empty));
             if (!mod.IsFaceGenOnlyEntry && !mod.IsMugshotOnlyEntry)
             {
@@ -5192,7 +5419,7 @@ private ModsMenuMugshotViewModel CreateMugshotVmFromData(ModSettingViewModel mod
             sb.AppendLine($"\tInjected Record Handling: {mod.HandleInjectedRecords}");
             sb.AppendLine($"\tInclude Outfits: {mod.IncludeOutfits}");
         }
-        
+
         return sb.ToString();
     }
 }

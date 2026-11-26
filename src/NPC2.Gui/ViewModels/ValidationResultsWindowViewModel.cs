@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -96,7 +93,7 @@ public sealed class ValidationResultsWindowViewModel : ReactiveObject, IDisposab
     {
         FilteredIssues.Clear();
         IEnumerable<ValidationIssue> query = _allIssues.Where(IsSeverityShown);
-        var s = FilterText?.Trim();
+        string? s = FilterText?.Trim();
         if (!string.IsNullOrEmpty(s))
         {
             query = query.Where(i =>
@@ -109,14 +106,17 @@ public sealed class ValidationResultsWindowViewModel : ReactiveObject, IDisposab
                 i.CheckText.Contains(s, StringComparison.OrdinalIgnoreCase) ||
                 i.SeverityText.Contains(s, StringComparison.OrdinalIgnoreCase));
         }
-        foreach (var i in query) FilteredIssues.Add(i);
+        foreach (ValidationIssue i in query)
+        {
+            FilteredIssues.Add(i);
+        }
     }
 
     private void CopyTsv()
     {
         var sb = new StringBuilder();
         sb.AppendLine(string.Join("\t", Headers));
-        foreach (var i in FilteredIssues)
+        foreach (ValidationIssue i in FilteredIssues)
         {
             sb.AppendLine(string.Join("\t", Row(i).Select(CleanTsv)));
         }
@@ -132,14 +132,17 @@ public sealed class ValidationResultsWindowViewModel : ReactiveObject, IDisposab
             Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
             FileName = "ValidationReport.csv"
         };
-        if (dlg.ShowDialog() != true) return;
+        if (dlg.ShowDialog() != true)
+        {
+            return;
+        }
 
         // Deliberately NOT the filtered view: the saved file is the archive, and Info is
         // suppressed by default, so exporting what's on screen would silently drop the rows
         // that exist precisely to be a durable record. Copy TSV still follows the view.
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(",", Headers.Select(CsvField)));
-        foreach (var i in _allIssues)
+        foreach (ValidationIssue i in _allIssues)
         {
             sb.AppendLine(string.Join(",", Row(i).Select(CsvField)));
         }

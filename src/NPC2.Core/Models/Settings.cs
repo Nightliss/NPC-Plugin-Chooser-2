@@ -1,11 +1,10 @@
-﻿using SkyRender;
+using System.ComponentModel;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using System.Collections.Generic;
-using System.ComponentModel;
 using Mutagen.Bethesda.Strings;
 using Newtonsoft.Json;
 using NPC2.Core.Services;
+using SkyRender;
 
 namespace NPC2.Core.Models;
 
@@ -114,8 +113,8 @@ public class Settings
     public string SkyrimGamePath { get; set; } = string.Empty;
 
     // Output Settings
-    public string OutputDirectory { get; set; } = "NPC Output"; 
-    public bool AppendTimestampToOutputDirectory { get; set; } = false; 
+    public string OutputDirectory { get; set; } = "NPC Output";
+    public bool AppendTimestampToOutputDirectory { get; set; } = false;
     public string OutputPluginName { get; set; } = string.Empty;
     public PatchingMode PatchingMode { get; set; } = PatchingMode.CreateAndPatch;
     public OutputBackend OutputBackend { get; set; } = OutputBackend.ESP;
@@ -131,7 +130,13 @@ public class Settings
     [JsonProperty("UseSkyPatcherMode")]
     private bool LegacyUseSkyPatcherMode
     {
-        set { if (value) OutputBackend = OutputBackend.SkyPatcher; }
+        set
+        {
+            if (value)
+            {
+                OutputBackend = OutputBackend.SkyPatcher;
+            }
+        }
     }
 
     /// <summary>Output delivers appearances through a surrogate NPC applied at runtime
@@ -143,7 +148,8 @@ public class Settings
     [JsonIgnore] public bool UsesSkyPatcherAppearance => OutputBackend == OutputBackend.SkyPatcher;
 
     /// <summary>A SkyPatcher INI may carry race, outfit and keyword directives.</summary>
-    [JsonIgnore] public bool SkyPatcherDirectivesAvailable =>
+    [JsonIgnore]
+    public bool SkyPatcherDirectivesAvailable =>
         OutputBackend == OutputBackend.SkyPatcher ||
         (OutputBackend == OutputBackend.Recast && RecastMode == RecastMode.Hybrid);
 
@@ -161,9 +167,9 @@ public class Settings
     public bool SplitOutput { get; set; } = false;
     public bool SplitOutputByGender { get; set; } = false;
     public bool SplitOutputByRace { get; set; } = false;
-    public int? SplitOutputMaxNpcs { get; set; } = null; 
+    public int? SplitOutputMaxNpcs { get; set; } = null;
 
-    
+
     // Default Overrideable Settings
 
     public RecordOverrideHandlingMode DefaultRecordOverrideHandlingMode { get; set; } = RecordOverrideHandlingMode.Ignore;
@@ -252,8 +258,16 @@ public class Settings
     /// </summary>
     public WigHandlingMode GetEffectiveWigMode(ModSetting? modSetting)
     {
-        if (modSetting == null || !ModHasWigs(modSetting)) return WigHandlingMode.None;
-        if (!WigHandlingActiveForOutputMode) return WigHandlingMode.None;
+        if (modSetting == null || !ModHasWigs(modSetting))
+        {
+            return WigHandlingMode.None;
+        }
+
+        if (!WigHandlingActiveForOutputMode)
+        {
+            return WigHandlingMode.None;
+        }
+
         return modSetting.ModWigHandlingMode ?? DefaultWigHandlingMode;
     }
 
@@ -274,8 +288,12 @@ public class Settings
     /// override in Create-and-Patch, the appearance record in plain Create.</param>
     public WigHandlingMode GetEffectiveWigModeForNpc(ModSetting? modSetting, INpcGetter? writtenRecord)
     {
-        var mode = GetEffectiveWigMode(modSetting);
-        if (mode != WigHandlingMode.ForwardToOutfit) return mode;
+        WigHandlingMode mode = GetEffectiveWigMode(modSetting);
+        if (mode != WigHandlingMode.ForwardToOutfit)
+        {
+            return mode;
+        }
+
         return OutfitFieldIsInert(writtenRecord) ? WigHandlingMode.ConvertToHeadParts : mode;
     }
 
@@ -307,7 +325,11 @@ public class Settings
     /// </summary>
     public WigHairTintMode GetEffectiveWigHairTintMode(ModSetting? modSetting)
     {
-        if (modSetting == null || !ModHasWigs(modSetting)) return DefaultWigHairTintMode;
+        if (modSetting == null || !ModHasWigs(modSetting))
+        {
+            return DefaultWigHairTintMode;
+        }
+
         return modSetting.ModWigHairTintMode ?? DefaultWigHairTintMode;
     }
 
@@ -340,8 +362,16 @@ public class Settings
     /// </summary>
     public AntlerHandlingMode GetEffectiveAntlerMode(ModSetting? modSetting)
     {
-        if (modSetting == null || !ModHasAntlers(modSetting)) return AntlerHandlingMode.None;
-        if (!WigHandlingActiveForOutputMode) return AntlerHandlingMode.None;
+        if (modSetting == null || !ModHasAntlers(modSetting))
+        {
+            return AntlerHandlingMode.None;
+        }
+
+        if (!WigHandlingActiveForOutputMode)
+        {
+            return AntlerHandlingMode.None;
+        }
+
         return modSetting.ModAntlerHandlingMode ?? DefaultAntlerHandlingMode;
     }
 
@@ -352,10 +382,18 @@ public class Settings
     /// requires the mod's Antler Handling Mode to be Remove.</summary>
     public bool IsManualAntlerHeadPart(string? editorId, string? modName, FormKey npcFormKey)
     {
-        if (string.IsNullOrEmpty(editorId)) return false;
-        var entry = ManualAntlerHeadParts.FirstOrDefault(
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return false;
+        }
+
+        ManualAntlerHeadPart? entry = ManualAntlerHeadParts.FirstOrDefault(
             d => string.Equals(d.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
-        if (entry == null || entry.Sources.Count == 0) return false;
+        if (entry == null || entry.Sources.Count == 0)
+        {
+            return false;
+        }
+
         return ManualAntlerBlockScope switch
         {
             AntlerBlockScope.SameMod => !string.IsNullOrEmpty(modName) &&
@@ -387,8 +425,12 @@ public class Settings
     /// with the mod + NPC it was made on (idempotent per source).</summary>
     public void AddManualAntlerHeadPart(string editorId, string modName, FormKey npcFormKey)
     {
-        if (string.IsNullOrEmpty(editorId)) return;
-        var entry = ManualAntlerHeadParts.FirstOrDefault(
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return;
+        }
+
+        ManualAntlerHeadPart? entry = ManualAntlerHeadParts.FirstOrDefault(
             d => string.Equals(d.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
         if (entry == null)
         {
@@ -406,13 +448,24 @@ public class Settings
     /// drops the whole entry when its last source is gone.</summary>
     public void RemoveManualAntlerHeadPart(string editorId, string modName, FormKey npcFormKey)
     {
-        if (string.IsNullOrEmpty(editorId)) return;
-        var entry = ManualAntlerHeadParts.FirstOrDefault(
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return;
+        }
+
+        ManualAntlerHeadPart? entry = ManualAntlerHeadParts.FirstOrDefault(
             d => string.Equals(d.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
-        if (entry == null) return;
+        if (entry == null)
+        {
+            return;
+        }
+
         entry.Sources.RemoveAll(s => s.NpcFormKey == npcFormKey &&
             string.Equals(s.ModName, modName, StringComparison.OrdinalIgnoreCase));
-        if (entry.Sources.Count == 0) ManualAntlerHeadParts.Remove(entry);
+        if (entry.Sources.Count == 0)
+        {
+            ManualAntlerHeadParts.Remove(entry);
+        }
     }
 
     /// <summary>Whether a mod has any antlers at all — scan-detected OR
@@ -421,7 +474,11 @@ public class Settings
     /// Remove).</summary>
     public bool ModHasAntlers(ModSetting? modSetting)
     {
-        if (modSetting == null) return false;
+        if (modSetting == null)
+        {
+            return false;
+        }
+
         return modSetting.HasDetectedAntlers || ModHasManualAntlerDesignation(modSetting.DisplayName);
     }
 
@@ -429,10 +486,18 @@ public class Settings
     private bool IsInManualWigList(List<ManualWigArmature> list, string? editorId, string? modName,
         FormKey npcFormKey)
     {
-        if (string.IsNullOrEmpty(editorId)) return false;
-        var entry = list.FirstOrDefault(
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return false;
+        }
+
+        ManualWigArmature? entry = list.FirstOrDefault(
             d => string.Equals(d.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
-        if (entry == null || entry.Sources.Count == 0) return false;
+        if (entry == null || entry.Sources.Count == 0)
+        {
+            return false;
+        }
+
         return ManualWigBlockScope switch
         {
             AntlerBlockScope.SameMod => !string.IsNullOrEmpty(modName) &&
@@ -464,7 +529,11 @@ public class Settings
     public bool IsWigArmature(ModSetting modSetting, FormKey armaFormKey, string? armaEditorId,
         FormKey npcFormKey)
     {
-        if (IsManualWigArmature(armaEditorId, modSetting.DisplayName, npcFormKey)) return true;
+        if (IsManualWigArmature(armaEditorId, modSetting.DisplayName, npcFormKey))
+        {
+            return true;
+        }
+
         return modSetting.DetectedWigArmatures.Contains(armaFormKey) &&
                !IsManualNonWigArmature(armaEditorId, modSetting.DisplayName, npcFormKey);
     }
@@ -483,10 +552,14 @@ public class Settings
     /// other — a designation is a single checkbox, never both directions.</summary>
     public void AddManualWigArmature(string editorId, string modName, FormKey npcFormKey, bool isWig)
     {
-        if (string.IsNullOrEmpty(editorId)) return;
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return;
+        }
+
         RemoveManualWigArmature(editorId, modName, npcFormKey, !isWig);
-        var list = isWig ? ManualWigArmatures : ManualNonWigArmatures;
-        var entry = list.FirstOrDefault(
+        List<ManualWigArmature> list = isWig ? ManualWigArmatures : ManualNonWigArmatures;
+        ManualWigArmature? entry = list.FirstOrDefault(
             d => string.Equals(d.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
         if (entry == null)
         {
@@ -504,14 +577,25 @@ public class Settings
     /// the requested list; drops the whole entry when its last source is gone.</summary>
     public void RemoveManualWigArmature(string editorId, string modName, FormKey npcFormKey, bool isWig)
     {
-        if (string.IsNullOrEmpty(editorId)) return;
-        var list = isWig ? ManualWigArmatures : ManualNonWigArmatures;
-        var entry = list.FirstOrDefault(
+        if (string.IsNullOrEmpty(editorId))
+        {
+            return;
+        }
+
+        List<ManualWigArmature> list = isWig ? ManualWigArmatures : ManualNonWigArmatures;
+        ManualWigArmature? entry = list.FirstOrDefault(
             d => string.Equals(d.EditorId, editorId, StringComparison.OrdinalIgnoreCase));
-        if (entry == null) return;
+        if (entry == null)
+        {
+            return;
+        }
+
         entry.Sources.RemoveAll(s => s.NpcFormKey == npcFormKey &&
             string.Equals(s.ModName, modName, StringComparison.OrdinalIgnoreCase));
-        if (entry.Sources.Count == 0) list.Remove(entry);
+        if (entry.Sources.Count == 0)
+        {
+            list.Remove(entry);
+        }
     }
 
     /// <summary>Whether a mod has any wigs at all — scan-detected (either
@@ -519,7 +603,11 @@ public class Settings
     /// dropdown (a manual-only mod still needs the mode dropdown).</summary>
     public bool ModHasWigs(ModSetting? modSetting)
     {
-        if (modSetting == null) return false;
+        if (modSetting == null)
+        {
+            return false;
+        }
+
         return modSetting.HasWigSources || ModHasManualWigDesignation(modSetting.DisplayName);
     }
 
@@ -537,18 +625,29 @@ public class Settings
     public List<NpcWigSource> GetEffectiveNpcWigSources(ModSetting? modSetting, FormKey npcFormKey)
     {
         var result = new List<NpcWigSource>();
-        if (modSetting == null) return result;
-        if (!modSetting.NpcWigSources.TryGetValue(npcFormKey, out var entries) || entries == null)
+        if (modSetting == null)
         {
             return result;
         }
-        foreach (var entry in entries)
+
+        if (!modSetting.NpcWigSources.TryGetValue(npcFormKey, out List<NpcWigSource>? entries) || entries == null)
         {
-            if (entry == null) continue;
+            return result;
+        }
+        foreach (NpcWigSource entry in entries)
+        {
+            if (entry == null)
+            {
+                continue;
+            }
+
             bool effective = entry.Kind == NpcWigSourceKind.WornArmor
                 ? IsWigArmature(modSetting, entry.RecordFormKey, entry.EditorId, npcFormKey)
                 : modSetting.DetectedWigArmors.Contains(entry.RecordFormKey);
-            if (effective) result.Add(entry);
+            if (effective)
+            {
+                result.Add(entry);
+            }
         }
         return result;
     }
@@ -568,8 +667,16 @@ public class Settings
     /// </summary>
     public WigHandlingMode GetEffectiveRenderWigMode(ModSetting? modSetting)
     {
-        if (modSetting == null || !ModHasWigs(modSetting)) return WigHandlingMode.None;
-        if (InternalMugshot.WigModeOverride is { } forced) return forced;
+        if (modSetting == null || !ModHasWigs(modSetting))
+        {
+            return WigHandlingMode.None;
+        }
+
+        if (InternalMugshot.WigModeOverride is { } forced)
+        {
+            return forced;
+        }
+
         return GetEffectiveWigMode(modSetting);
     }
 
@@ -578,8 +685,16 @@ public class Settings
     /// <see cref="InternalMugshotSettings.AntlerModeOverride"/>.</summary>
     public AntlerHandlingMode GetEffectiveRenderAntlerMode(ModSetting? modSetting)
     {
-        if (modSetting == null || !ModHasAntlers(modSetting)) return AntlerHandlingMode.None;
-        if (InternalMugshot.AntlerModeOverride is { } forced) return forced;
+        if (modSetting == null || !ModHasAntlers(modSetting))
+        {
+            return AntlerHandlingMode.None;
+        }
+
+        if (InternalMugshot.AntlerModeOverride is { } forced)
+        {
+            return forced;
+        }
+
         return GetEffectiveAntlerMode(modSetting);
     }
 
@@ -654,7 +769,7 @@ public class Settings
     public (bool IncludeDefaultOutfit, bool IncludeHeadgear) GetEffectiveAttireFlags(FormKey npcFormKey)
     {
         bool outfit, headgear;
-        if (NpcRenderOverrides.TryGetValue(npcFormKey, out var ovr) && ovr != null && ovr.OverrideGlobalAttire)
+        if (NpcRenderOverrides.TryGetValue(npcFormKey, out NpcRenderOverride? ovr) && ovr != null && ovr.OverrideGlobalAttire)
         {
             (outfit, headgear) = (ovr.IncludeDefaultOutfit, ovr.IncludeHeadgear);
         }
@@ -690,7 +805,7 @@ public class Settings
     public string TabStyle { get; set; } = "Underline";
     public string NpcSelectionIndicator { get; set; } = "Text Color";
     public string CotRKeyword { get; set; } = "CotR";
-    
+
     // --- NPC Display ---
     public bool ShowNpcNameInList { get; set; } = true;
     public bool ShowNpcEditorIdInList { get; set; }
@@ -708,18 +823,18 @@ public class Settings
     public bool HideInheritingTemplatedNpcs { get; set; }
 
     // EasyNPC Interchangeability / Settings
-    public Dictionary<FormKey, ModKey> EasyNpcDefaultPlugins { get; set; } = new(); 
-    public HashSet<ModKey> EasyNpcDefaultPluginExclusions { get; set; } = new() { ModKey.FromFileName("Synthesis.esp")};
+    public Dictionary<FormKey, ModKey> EasyNpcDefaultPlugins { get; set; } = new();
+    public HashSet<ModKey> EasyNpcDefaultPluginExclusions { get; set; } = new() { ModKey.FromFileName("Synthesis.esp") };
     public bool AddMissingNpcsOnUpdate { get; set; } = false;
-    
+
     // Bat File Settings
     public string BatFilePreCommands { get; set; } = string.Empty;
     public string BatFilePostCommands { get; set; } = string.Empty;
 
     // Zoom Control Settings
-    public double NpcsViewZoomLevel { get; set; } = 100.0; 
+    public double NpcsViewZoomLevel { get; set; } = 100.0;
     public bool NpcsViewIsZoomLocked { get; set; } = false;
-    public double ModsViewZoomLevel { get; set; } = 100.0; 
+    public double ModsViewZoomLevel { get; set; } = 100.0;
     public bool ModsViewIsZoomLocked { get; set; } = false;
     public double SummaryViewZoomLevel { get; set; } = 100.0;
     public bool SummaryViewIsZoomLocked { get; set; } = false;
@@ -748,14 +863,14 @@ public class Settings
 
     // Last Selected NPC ***
     public FormKey LastSelectedNpcFormKey { get; set; } // Will be FormKey.Null if none or invalid
-    
+
     // --- Mugshot Fallback Settings ---
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(false)]
     public bool UseFaceFinderFallback { get; set; } = false;
-    
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(false)]
     public bool LogFaceFinderRequests { get; set; } = false;
-    
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(true)]
     public bool CacheFaceFinderImages { get; set; } = true;
     public HashSet<string> CachedFaceFinderPaths { get; set; } = new();
@@ -796,7 +911,7 @@ public class Settings
     // -- Portrait Creator Parameters --
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate)]
     [DefaultValue(4)]
-    public int MaxParallelPortraitRenders { get; set; } = 4;    
+    public int MaxParallelPortraitRenders { get; set; } = 4;
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate)]
     [DefaultValue(true)]
     public bool AutoUpdateOldMugshots { get; set; } = true;
@@ -887,19 +1002,19 @@ public class Settings
     public RgbaColor MugshotBackgroundColor { get; set; } = RgbaColor.FromRgb(58, 61, 64);
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(true)]
     public bool EnableNormalMapHack { get; set; } = true;
-    
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(true)]
     public bool UseModdedFallbackTextures { get; set; } = true;
 
-    
+
     public float VerticalFOV { get; set; } = 25;
-    
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(0.20f)]
     public float HeadTopOffset { get; set; } = 0.0f;
 
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(-0.05f)]
     public float HeadBottomOffset { get; set; } = -0.05f;
-    
+
     // Fixed camera position properties
     public float CamX { get; set; } = 0.0f;
     public float CamY { get; set; } = 0.0f;
@@ -907,10 +1022,10 @@ public class Settings
     public float CamPitch { get; set; } = 2.0f;
     public float CamYaw { get; set; } = 90.0f;
     public float CamRoll { get; set; } = 0.0f;
-    
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(750)]
     public int ImageXRes { get; set; } = 750;
-    
+
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(750)]
     public int ImageYRes { get; set; } = 750;
     public HashSet<string> GeneratedMugshotPaths { get; set; } = new();
@@ -944,14 +1059,14 @@ public class Settings
     /// entry carries the source NIF's SHA256 so a mod author bumping their
     /// FaceGen geometry auto-invalidates the cached numbers on next view.</summary>
     public Dictionary<string, CachedFaceGenStats> FaceGenAnalysisCache { get; set; } = new();
-    
+
     // --- Window State Properties ---
     public double MainWindowTop { get; set; } = 100; // Default a reasonable position
     public double MainWindowLeft { get; set; } = 100;
     public double MainWindowHeight { get; set; } = 700; // Default to your design height
     public double MainWindowWidth { get; set; } = 1000; // Default to your design width
     public PersistedWindowState MainWindowState { get; set; } = PersistedWindowState.Normal;
-    
+
     // --- Update migration bookkeeping ---
     // The former one-shot flags/counters here — HasUpdatedTo2_0_7, HasUpdatedTo2_0_7_templates,
     // HasUpdatedTo2_2_2, RecordlessFaceGenRescanVersion, WigScanRescanVersion — were removed in

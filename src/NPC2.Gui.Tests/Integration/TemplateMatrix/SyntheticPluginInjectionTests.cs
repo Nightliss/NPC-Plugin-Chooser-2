@@ -4,8 +4,8 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
@@ -38,8 +38,12 @@ public class SyntheticPluginInjectionTests
 
     private static bool IsVanillaOrCc(ModKey key)
     {
-        if (BaseMasters.Contains(key)) return true;
-        var fn = key.FileName.String;
+        if (BaseMasters.Contains(key))
+        {
+            return true;
+        }
+
+        string fn = key.FileName.String;
         return fn.StartsWith("cc", StringComparison.OrdinalIgnoreCase)
                || fn.Equals("_ResourcePack.esl", StringComparison.OrdinalIgnoreCase);
     }
@@ -57,10 +61,10 @@ public class SyntheticPluginInjectionTests
     [InlineData(false)]
     public async Task SyntheticPlugin_IsInjected_ScreenedAndPatched(bool writeFaceGen)
     {
-        var root = Path.Combine(Path.GetTempPath(), "NpcSpike_" + Guid.NewGuid().ToString("N"));
-        var modFolder = Path.Combine(root, "SpikeMod");
-        var outDir = Path.Combine(root, "Output");
-        var envOutDir = Path.Combine(root, "EnvOutput");
+        string root = Path.Combine(Path.GetTempPath(), "NpcSpike_" + Guid.NewGuid().ToString("N"));
+        string modFolder = Path.Combine(root, "SpikeMod");
+        string outDir = Path.Combine(root, "Output");
+        string envOutDir = Path.Combine(root, "EnvOutput");
         Directory.CreateDirectory(modFolder);
         Directory.CreateDirectory(outDir);
         Directory.CreateDirectory(envOutDir);
@@ -70,14 +74,14 @@ public class SyntheticPluginInjectionTests
             // --- 1. Author the fixture plugin ------------------------------------------------
             var fixtureKey = ModKey.FromFileName("NPC2SpikeFixture.esp");
             var mod = new SkyrimMod(fixtureKey, SkyrimRelease.SkyrimSE);
-            var npc = mod.Npcs.AddNew();
+            Npc npc = mod.Npcs.AddNew();
             npc.EditorID = "NPC2Spike_PlainSelf";
             npc.Name = "NPC2 Spike Plain Self";
             npc.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.NordRace);
-            var npcFormKey = npc.FormKey;
+            FormKey npcFormKey = npc.FormKey;
 
-            var pluginPath = Path.Combine(modFolder, fixtureKey.FileName);
-            var writeOrder = BaseMasters.Append(fixtureKey).ToArray();
+            string pluginPath = Path.Combine(modFolder, fixtureKey.FileName);
+            ModKey[] writeOrder = BaseMasters.Append(fixtureKey).ToArray();
             mod.BeginWrite
                 .ToPath(pluginPath)
                 .WithLoadOrder(writeOrder)
@@ -89,11 +93,11 @@ public class SyntheticPluginInjectionTests
 
             // --- 2. Placeholder FaceGen under the NPC's own FormID path ------------------------
             // NOTE: regularized paths already carry their "meshes\" / "textures\" root.
-            var (meshSub, texSub) = Auxilliary.GetFaceGenSubPathStrings(npcFormKey, regularized: true);
+            (string? meshSub, string? texSub) = Auxilliary.GetFaceGenSubPathStrings(npcFormKey, regularized: true);
             if (writeFaceGen)
             {
-                var meshPath = Path.Combine(modFolder, meshSub);
-                var texPath = Path.Combine(modFolder, texSub);
+                string meshPath = Path.Combine(modFolder, meshSub);
+                string texPath = Path.Combine(modFolder, texSub);
                 Directory.CreateDirectory(Path.GetDirectoryName(meshPath)!);
                 Directory.CreateDirectory(Path.GetDirectoryName(texPath)!);
                 File.WriteAllText(meshPath, "spike-placeholder-nif");
@@ -108,7 +112,7 @@ public class SyntheticPluginInjectionTests
                 var result = input.OnlyEnabledAndExisting()
                     .Where(l => IsVanillaOrCc(l.ModKey))
                     .ToList();
-                var loaded = SkyrimMod.CreateFromBinaryOverlay(pluginPath, SkyrimRelease.SkyrimSE);
+                ISkyrimModDisposableGetter loaded = SkyrimMod.CreateFromBinaryOverlay(pluginPath, SkyrimRelease.SkyrimSE);
                 result.Add(new ModListing<ISkyrimModGetter>(fixtureKey, loaded, enabled: true));
                 return result;
             }
@@ -127,7 +131,7 @@ public class SyntheticPluginInjectionTests
                 "the synthetic plugin must land in the resolved load order");
 
             // The decisive seam question: can the link cache resolve a record the test authored?
-            provider.LinkCache!.TryResolve<INpcGetter>(npcFormKey, out var resolved).Should().BeTrue(
+            provider.LinkCache!.TryResolve<INpcGetter>(npcFormKey, out INpcGetter? resolved).Should().BeTrue(
                 "the patcher resolves every target NPC through the link cache");
             resolved!.EditorID.Should().Be("NPC2Spike_PlainSelf");
             _output.WriteLine("Link cache resolved the synthetic NPC.");
@@ -171,19 +175,23 @@ public class SyntheticPluginInjectionTests
             };
 
             // --- 5. Run the real patcher --------------------------------------------------------
-            var run = await GoldenPatchRunner.RunAsync(provider, settings);
+            GoldenPatchResult run = await GoldenPatchRunner.RunAsync(provider, settings);
             _output.WriteLine($"patched={run.PatchedTargets.Count} invalid={run.InvalidSelections.Count}");
-            foreach (var inv in run.InvalidSelections) _output.WriteLine("  INVALID: " + inv);
+            foreach (string inv in run.InvalidSelections)
+            {
+                _output.WriteLine("  INVALID: " + inv);
+            }
+
             _output.WriteLine("--- RUN LOG ---\n" + run.Log + "\n--- END RUN LOG ---");
 
             run.PatchedTargets.Should().Contain(npcFormKey,
                 "the synthetic NPC must survive screening and be patched");
 
             // --- 6. Read the output back ---------------------------------------------------------
-            var outPlugin = Path.Combine(outDir, "NPC.esp");
+            string outPlugin = Path.Combine(outDir, "NPC.esp");
             File.Exists(outPlugin).Should().BeTrue("the patcher must write an output plugin");
             _output.WriteLine($"output plugin size: {new FileInfo(outPlugin).Length} bytes");
-            using var outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
+            using ISkyrimModDisposableGetter outHandle = SkyrimMod.CreateFromBinaryOverlay(outPlugin, SkyrimRelease.SkyrimSE);
             ISkyrimModGetter outMod = outHandle;
             _output.WriteLine("output masters: " + string.Join(", ",
                 outMod.ModHeader.MasterReferences.Select(m => m.Master.FileName.String)));
@@ -207,7 +215,7 @@ public class SyntheticPluginInjectionTests
                 "the patched record must be identifiable by EditorID (FormKeys are remapped)");
 
             // --- 7. Did the FaceGen land? ---------------------------------------------------------
-            var writtenMeshes = Directory.Exists(Path.Combine(outDir, "meshes"))
+            string[] writtenMeshes = Directory.Exists(Path.Combine(outDir, "meshes"))
                 ? Directory.GetFiles(Path.Combine(outDir, "meshes"), "*", SearchOption.AllDirectories)
                 : Array.Empty<string>();
             _output.WriteLine("output meshes:\n  " + string.Join("\n  ",
@@ -216,7 +224,7 @@ public class SyntheticPluginInjectionTests
         }
         finally
         {
-            try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { /* overlay may hold a map */ }
+            try { if (Directory.Exists(root)) { Directory.Delete(root, true); } } catch { /* overlay may hold a map */ }
         }
     }
 }

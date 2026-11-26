@@ -1,10 +1,9 @@
 using System.IO;
 using FluentAssertions;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -30,7 +29,7 @@ public class RecastPatchReaderTests
     [Fact]
     public void Manifest_NameAndPriorityAreRead()
     {
-        var file = Parse("");
+        RecastPatchFile file = Parse("");
         file.IsLoaded.Should().BeTrue();
         file.ManifestName.Should().Be("Pack");
         file.Priority.Should().Be(100);
@@ -44,7 +43,7 @@ public class RecastPatchReaderTests
     [InlineData("[manifest\napi_version = 1\n", "TOML parse error")]
     public void BadFile_IsSkippedWhole(string manifest, string because)
     {
-        var file = Parse("[[npcs]]\ntarget = \"Lydia\"\nface = \"Other\"\n", manifest);
+        RecastPatchFile file = Parse("[[npcs]]\ntarget = \"Lydia\"\nface = \"Other\"\n", manifest);
         file.IsLoaded.Should().BeFalse();
         file.Faces.Should().BeEmpty();
         file.Errors.Should().ContainSingle().Which.Should().Contain(because);
@@ -61,7 +60,7 @@ public class RecastPatchReaderTests
     [Fact]
     public void AllThreeSyntaxes_CoexistInOneFile()
     {
-        var file = Parse(
+        RecastPatchFile file = Parse(
             "[[npcs]]\ntarget = \"Lydia\"\nface = \"VIS2_FDN_Lydia\"\n" +
             "[[npcs]]\ntarget = \"0x000A2C8E~Skyrim.esm\"\nsource = \"VIS2_FDN_LydiaAlt\"\n" +
             "[[npcs]]\ntarget = \"Aela\"\nbody = \"SomeSkin\"\n" +
@@ -82,7 +81,7 @@ public class RecastPatchReaderTests
     [Fact]
     public void NpcsBlock_WithFaceAndSource_IsSkipped()
     {
-        var file = Parse("[[npcs]]\ntarget = \"Lydia\"\nface = \"A\"\nsource = \"B\"\n");
+        RecastPatchFile file = Parse("[[npcs]]\ntarget = \"Lydia\"\nface = \"A\"\nsource = \"B\"\n");
         file.IsLoaded.Should().BeTrue();
         file.Faces.Should().BeEmpty();
         file.Errors.Should().ContainSingle().Which.Should().Contain("choose one");
@@ -91,7 +90,7 @@ public class RecastPatchReaderTests
     [Fact]
     public void BadEntry_SkipsOnlyThatEntry()
     {
-        var file = Parse(
+        RecastPatchFile file = Parse(
             "[[npcs]]\ntarget = \"A2C8E~Skyrim.esm\"\nface = \"X\"\n" +
             "[[npcs]]\ntarget = \"Lydia\"\nface = \"Y\"\n");
         file.Faces.Should().ContainSingle().Which.Source.EditorId.Should().Be("Y");
@@ -108,7 +107,7 @@ public class RecastPatchReaderTests
     [InlineData("0x801~Light.esl", "000801:Light.esl")]
     public void FormIdSelector_KeepsTheLocalIdOnly(string raw, string expected)
     {
-        RecastPatchReader.TryParseSelectorString(raw, "t", out var sel, out var error).Should().BeTrue(error);
+        RecastPatchReader.TryParseSelectorString(raw, "t", out RecastSelector sel, out string? error).Should().BeTrue(error);
         sel.FormKey.Should().Be(FormKey.Factory(expected));
     }
 
@@ -126,9 +125,9 @@ public class RecastPatchReaderTests
     [Fact]
     public void SelectorIdentity_DiffersBetweenFormIdAndEditorIdForms()
     {
-        RecastPatchReader.TryParseSelectorString("0xA2C8E~SKYRIM.ESM", "t", out var a, out _);
-        RecastPatchReader.TryParseSelectorString("0x000A2C8E~Skyrim.esm", "t", out var b, out _);
-        RecastPatchReader.TryParseSelectorString("Lydia", "t", out var c, out _);
+        RecastPatchReader.TryParseSelectorString("0xA2C8E~SKYRIM.ESM", "t", out RecastSelector a, out _);
+        RecastPatchReader.TryParseSelectorString("0x000A2C8E~Skyrim.esm", "t", out RecastSelector b, out _);
+        RecastPatchReader.TryParseSelectorString("Lydia", "t", out RecastSelector c, out _);
         a.Identity.Should().Be(b.Identity);
         c.Identity.Should().NotBe(b.Identity);
     }
@@ -163,7 +162,7 @@ public class RecastPatchReaderTests
     public void EnumeratePatchFiles_IsRecursiveAndCaseInsensitive()
     {
         using var tmp = new TempDir("recastread");
-        var dir = RecastPatchReader.GetPatchesDir(tmp.Path);
+        string dir = RecastPatchReader.GetPatchesDir(tmp.Path);
         Directory.CreateDirectory(Path.Combine(dir, "Sub"));
         File.WriteAllText(Path.Combine(dir, "b.toml"), "");
         File.WriteAllText(Path.Combine(dir, "Sub", "a.TOML"), "");
@@ -178,14 +177,14 @@ public class RecastPatchReaderTests
     public void RoundTrip_ReadsWhatRecastInterfaceWrites()
     {
         using var tmp = new TempDir("recastread");
-        var env = NpcChooserTestEnvironment.Invalid();
+        EnvironmentStateProvider env = NpcChooserTestEnvironment.Invalid();
         env.OutputMod = new SkyrimMod(ModKey.FromName("NPCTest", ModType.Plugin), SkyrimRelease.SkyrimSE);
         var writer = new RecastInterface(env, new Settings { RecastPatchPriority = 1000 });
         var surrogate = FormKey.Factory("000801:NPCTest.esp");
         writer.AddFace(Lydia, surrogate, "Lydia \"Housecarl\"");
         writer.WriteToml(tmp.Path).Should().BeTrue();
 
-        var file = RecastPatchReader.ReadFile(RecastPatchReader.EnumeratePatchFiles(tmp.Path).Single());
+        RecastPatchFile file = RecastPatchReader.ReadFile(RecastPatchReader.EnumeratePatchFiles(tmp.Path).Single());
 
         file.Errors.Should().BeEmpty();
         file.ManifestName.Should().Be(RecastInterface.ManifestName);

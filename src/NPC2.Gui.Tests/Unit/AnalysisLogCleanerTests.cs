@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using FluentAssertions;
 using NPC2.Core.Services;
@@ -24,9 +23,9 @@ public class AnalysisLogCleanerTests
     public void ClearAllRemovesLogsFromBothFolders()
     {
         using var temp = new TempDir(nameof(ClearAllRemovesLogsFromBothFolders));
-        var rejected = temp.WriteText(Path.Combine(Rejected, "Some Mod.txt"), "Discarded ...");
-        var errors = temp.WriteText(Path.Combine(Errors, "Some Mod.txt"), "boom");
-        var injection = temp.WriteText(Path.Combine(Errors, "Some Mod_InjectionCheck.txt"), "boom");
+        string rejected = temp.WriteText(Path.Combine(Rejected, "Some Mod.txt"), "Discarded ...");
+        string errors = temp.WriteText(Path.Combine(Errors, "Some Mod.txt"), "boom");
+        string injection = temp.WriteText(Path.Combine(Errors, "Some Mod_InjectionCheck.txt"), "boom");
 
         AnalysisLogCleaner.ClearAll(temp.Path);
 
@@ -57,8 +56,8 @@ public class AnalysisLogCleanerTests
     public void ClearAllLeavesNonTxtFilesAlone()
     {
         using var temp = new TempDir(nameof(ClearAllLeavesNonTxtFilesAlone));
-        var log = temp.WriteText(Path.Combine(Rejected, "Some Mod.txt"), "Discarded ...");
-        var keep = temp.WriteText(Path.Combine(Rejected, "notes.csv"), "mine");
+        string log = temp.WriteText(Path.Combine(Rejected, "Some Mod.txt"), "Discarded ...");
+        string keep = temp.WriteText(Path.Combine(Rejected, "notes.csv"), "mine");
 
         AnalysisLogCleaner.ClearAll(temp.Path);
 
@@ -71,7 +70,7 @@ public class AnalysisLogCleanerTests
     {
         using var temp = new TempDir(nameof(ClearAllOnMissingFoldersDoesNotThrow));
 
-        var act = () => AnalysisLogCleaner.ClearAll(temp.Path);
+        Action act = () => AnalysisLogCleaner.ClearAll(temp.Path);
 
         act.Should().NotThrow();
     }
@@ -80,9 +79,9 @@ public class AnalysisLogCleanerTests
     public void ClearForModRemovesAllThreeOfThatModsLogs()
     {
         using var temp = new TempDir(nameof(ClearForModRemovesAllThreeOfThatModsLogs));
-        var rejected = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded ...");
-        var errors = temp.WriteText(Path.Combine(Errors, "Lawless.txt"), "boom");
-        var injection = temp.WriteText(Path.Combine(Errors, "Lawless_InjectionCheck.txt"), "boom");
+        string rejected = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded ...");
+        string errors = temp.WriteText(Path.Combine(Errors, "Lawless.txt"), "boom");
+        string injection = temp.WriteText(Path.Combine(Errors, "Lawless_InjectionCheck.txt"), "boom");
 
         AnalysisLogCleaner.ClearForMod("Lawless", temp.Path);
 
@@ -95,8 +94,8 @@ public class AnalysisLogCleanerTests
     public void ClearForModLeavesOtherModsAlone()
     {
         using var temp = new TempDir(nameof(ClearForModLeavesOtherModsAlone));
-        var target = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded ...");
-        var other = temp.WriteText(Path.Combine(Rejected, "Bijin.txt"), "Discarded ...");
+        string target = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded ...");
+        string other = temp.WriteText(Path.Combine(Rejected, "Bijin.txt"), "Discarded ...");
 
         AnalysisLogCleaner.ClearForMod("Lawless", temp.Path);
 
@@ -114,10 +113,10 @@ public class AnalysisLogCleanerTests
     {
         using var temp = new TempDir(nameof(ClearForModMatchesThePathSafeFormOfTheDisplayName));
         const string displayName = "Bandits: A Overhaul";
-        var safeName = Auxilliary.MakeStringPathSafe(displayName);
+        string safeName = Auxilliary.MakeStringPathSafe(displayName);
         safeName.Should().NotBe(displayName, "the test is meaningless if the name needs no sanitizing");
 
-        var log = temp.WriteText(Path.Combine(Rejected, safeName + ".txt"), "Discarded ...");
+        string log = temp.WriteText(Path.Combine(Rejected, safeName + ".txt"), "Discarded ...");
 
         AnalysisLogCleaner.ClearForMod(displayName, temp.Path);
 
@@ -129,7 +128,7 @@ public class AnalysisLogCleanerTests
     {
         using var temp = new TempDir(nameof(ClearForModOnMissingFilesDoesNotThrow));
 
-        var act = () => AnalysisLogCleaner.ClearForMod("Never Scanned", temp.Path);
+        Action act = () => AnalysisLogCleaner.ClearForMod("Never Scanned", temp.Path);
 
         act.Should().NotThrow();
     }
@@ -145,11 +144,11 @@ public class AnalysisLogCleanerTests
     public void ClearForModWithNoUsableNameTargetsNothing(string? displayName)
     {
         using var temp = new TempDir(nameof(ClearForModWithNoUsableNameTargetsNothing));
-        var bystander = temp.WriteText(Path.Combine(Rejected, "Some Mod.txt"), "Discarded ...");
+        string bystander = temp.WriteText(Path.Combine(Rejected, "Some Mod.txt"), "Discarded ...");
 
         AnalysisLogCleaner.GetLogPathsForMod(displayName!, temp.Path).Should().BeEmpty();
 
-        var act = () => AnalysisLogCleaner.ClearForMod(displayName!, temp.Path);
+        Action act = () => AnalysisLogCleaner.ClearForMod(displayName!, temp.Path);
         act.Should().NotThrow();
         File.Exists(bystander).Should().BeTrue();
     }
@@ -162,7 +161,7 @@ public class AnalysisLogCleanerTests
     public void WriteOrClearRejectionLogDeletesTheLogWhenNothingWasRejected()
     {
         using var temp = new TempDir(nameof(WriteOrClearRejectionLogDeletesTheLogWhenNothingWasRejected));
-        var log = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded someone ...");
+        string log = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded someone ...");
 
         AnalysisLogCleaner.WriteOrClearRejectionLog("Lawless", Array.Empty<string>(), temp.Path);
 
@@ -173,7 +172,7 @@ public class AnalysisLogCleanerTests
     public void WriteOrClearRejectionLogReplacesTheWholeFileRatherThanAppending()
     {
         using var temp = new TempDir(nameof(WriteOrClearRejectionLogReplacesTheWholeFileRatherThanAppending));
-        var log = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded a stale NPC ...");
+        string log = temp.WriteText(Path.Combine(Rejected, "Lawless.txt"), "Discarded a stale NPC ...");
 
         AnalysisLogCleaner.WriteOrClearRejectionLog("Lawless", new[] { "Discarded a current NPC ..." }, temp.Path);
 
@@ -196,7 +195,7 @@ public class AnalysisLogCleanerTests
     {
         using var temp = new TempDir(nameof(WriteOrClearRejectionLogWithNothingToDoDoesNotCreateAnything));
 
-        var act = () => AnalysisLogCleaner.WriteOrClearRejectionLog("Lawless", Array.Empty<string>(), temp.Path);
+        Action act = () => AnalysisLogCleaner.WriteOrClearRejectionLog("Lawless", Array.Empty<string>(), temp.Path);
 
         act.Should().NotThrow();
         Directory.Exists(Path.Combine(temp.Path, Rejected)).Should().BeFalse();
@@ -211,7 +210,7 @@ public class AnalysisLogCleanerTests
     {
         using var temp = new TempDir(nameof(GetLogPathsForModCoversBothFoldersAndTheInjectionCheckFile));
 
-        var paths = AnalysisLogCleaner.GetLogPathsForMod("Lawless", temp.Path);
+        IReadOnlyList<string> paths = AnalysisLogCleaner.GetLogPathsForMod("Lawless", temp.Path);
 
         paths.Should().BeEquivalentTo(new[]
         {

@@ -1,10 +1,9 @@
-using System.Linq;
 using Autofac;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Tests.Integration.Memory;
 using NPC2.Gui.Tests.TestSupport;
 using SkyRender.Character;
@@ -40,7 +39,7 @@ public class OutfitResolutionVanillaTests
     [Fact]
     public async Task GuardSonsOutfit_DrawsBootsOnAFemaleSoldier_AndOnlyTheFullHelmet()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _out.WriteLine("SKIP: " + skip);
             return;
@@ -51,13 +50,16 @@ public class OutfitResolutionVanillaTests
             using var _ = new StaticStateGuard(immediateSchedulers: false);
             FrontendVmHarness.InstallStaMainThreadScheduler();
             using var harness = new FrontendVmHarness(env!.Provider, new Settings { SkyrimRelease = SkyrimRelease.SkyrimSE });
-            var resolver = harness.Container.Resolve<NpcMeshResolver>();
+            NpcMeshResolver resolver = harness.Container.Resolve<NpcMeshResolver>();
 
-            foreach (var npc in new[] { FemaleSonsGuard, SonsCommander })
+            foreach (FormKey npc in new[] { FemaleSonsGuard, SonsCommander })
             {
-                var overrides = resolver.ResolveAttireMeshOverrides(
+                IReadOnlyList<MeshOverride> overrides = resolver.ResolveAttireMeshOverrides(
                     npc, null, includeDefaultOutfit: true, includeHeadgear: true);
-                foreach (var o in overrides) _out.WriteLine($"{npc}: {o.Kind} slots={o.BipedSlots} {o.MeshPath}");
+                foreach (MeshOverride o in overrides)
+                {
+                    _out.WriteLine($"{npc}: {o.Kind} slots={o.BipedSlots} {o.MeshPath}");
+                }
 
                 var paths = overrides.Select(o => o.MeshPath).ToList();
                 paths.Should().Contain(p => p.EndsWith(@"StormCloaks\BootsM_1.nif", StringComparison.OrdinalIgnoreCase),

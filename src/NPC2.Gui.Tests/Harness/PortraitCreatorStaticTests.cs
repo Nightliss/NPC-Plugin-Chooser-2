@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using FluentAssertions;
-using NPC2.Core.Services;
 using NPC2.Gui.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -124,8 +123,8 @@ public class PortraitCreatorStaticTests
     {
         // The method calls .Trim() on both operands before TryParse, so padded but
         // otherwise valid versions still parse (and would NOT fall into the unparseable->true path).
-        var result = Reflect.InvokeStatic<PortraitCreator, bool>("IsOlderVersion", pngVersion, exeVersion);
-        var expected = pngVersion.Trim() != exeVersion.Trim() && pngVersion.Trim() == "1.0.0";
+        bool result = Reflect.InvokeStatic<PortraitCreator, bool>("IsOlderVersion", pngVersion, exeVersion);
+        bool expected = pngVersion.Trim() != exeVersion.Trim() && pngVersion.Trim() == "1.0.0";
         result.Should().Be(expected);
     }
 
@@ -135,9 +134,9 @@ public class PortraitCreatorStaticTests
     public void CalculateSha256_EmptyFile_ReturnsKnownHash()
     {
         using var tmp = new TempDir();
-        var path = tmp.WriteText("empty.bin", "");
+        string path = tmp.WriteText("empty.bin", "");
 
-        var hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path);
+        string? hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path);
 
         // Well-known SHA-256 of zero bytes.
         hash.Should().Be("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
@@ -148,10 +147,10 @@ public class PortraitCreatorStaticTests
     {
         using var tmp = new TempDir();
         // Write the exact bytes 'a','b','c' with no BOM / trailing newline.
-        var path = tmp.Combine("abc.bin");
+        string path = tmp.Combine("abc.bin");
         System.IO.File.WriteAllBytes(path, Encoding.ASCII.GetBytes("abc"));
 
-        var hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path);
+        string? hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path);
 
         // Canonical NIST SHA-256("abc") test vector.
         hash.Should().Be("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -161,10 +160,10 @@ public class PortraitCreatorStaticTests
     public void CalculateSha256_IsLowercaseHexNoDashes64Chars()
     {
         using var tmp = new TempDir();
-        var path = tmp.Combine("blob.bin");
+        string path = tmp.Combine("blob.bin");
         System.IO.File.WriteAllBytes(path, Encoding.UTF8.GetBytes("some arbitrary content éè"));
 
-        var hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path)!;
+        string hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path)!;
 
         hash.Should().HaveLength(64, "SHA-256 is 32 bytes = 64 hex chars");
         hash.Should().NotContain("-", "the helper strips BitConverter dashes");
@@ -176,13 +175,13 @@ public class PortraitCreatorStaticTests
     public void CalculateSha256_MatchesIndependentReferenceImplementation()
     {
         using var tmp = new TempDir();
-        var bytes = Encoding.UTF8.GetBytes("The quick brown fox jumps over the lazy dog");
-        var path = tmp.Combine("fox.bin");
+        byte[] bytes = Encoding.UTF8.GetBytes("The quick brown fox jumps over the lazy dog");
+        string path = tmp.Combine("fox.bin");
         System.IO.File.WriteAllBytes(path, bytes);
 
-        var hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path);
+        string? hash = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", path);
 
-        var expected = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        string expected = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         hash.Should().Be(expected);
     }
 
@@ -190,12 +189,12 @@ public class PortraitCreatorStaticTests
     public void CalculateSha256_IdenticalContentSameDifferentPath_ProducesSameHash()
     {
         using var tmp = new TempDir();
-        var content = "deterministic payload µ 1234567890";
-        var a = tmp.WriteText("dir1/a.bin", content);
-        var b = tmp.WriteText("dir2/b.bin", content);
+        string content = "deterministic payload µ 1234567890";
+        string a = tmp.WriteText("dir1/a.bin", content);
+        string b = tmp.WriteText("dir2/b.bin", content);
 
-        var hashA = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", a);
-        var hashB = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", b);
+        string? hashA = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", a);
+        string? hashB = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", b);
 
         hashA.Should().Be(hashB, "the hash is content-derived, not path-derived");
     }
@@ -204,11 +203,11 @@ public class PortraitCreatorStaticTests
     public void CalculateSha256_DifferentContent_ProducesDifferentHash()
     {
         using var tmp = new TempDir();
-        var a = tmp.WriteText("a.bin", "content-A");
-        var b = tmp.WriteText("b.bin", "content-B");
+        string a = tmp.WriteText("a.bin", "content-A");
+        string b = tmp.WriteText("b.bin", "content-B");
 
-        var hashA = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", a);
-        var hashB = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", b);
+        string? hashA = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", a);
+        string? hashB = Reflect.InvokeStatic<PortraitCreator, string>("CalculateSha256", b);
 
         hashA.Should().NotBe(hashB);
     }

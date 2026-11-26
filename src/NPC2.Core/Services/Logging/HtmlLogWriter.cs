@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-
 namespace NPC2.Core.Services.Logging;
 
 /// <summary>
@@ -59,7 +55,11 @@ public sealed class HtmlLogWriter : IDisposable
     /// Rows written afterwards land inside it.</summary>
     public void BeginSection(string title)
     {
-        if (_sectionOpen) _out.Write(HtmlLog.SectionClose);
+        if (_sectionOpen)
+        {
+            _out.Write(HtmlLog.SectionClose);
+        }
+
         _out.Write(HtmlLog.SectionOpen(title));
         _sectionOpen = true;
     }
@@ -68,11 +68,19 @@ public sealed class HtmlLogWriter : IDisposable
     /// Safe to call more than once.</summary>
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
+
         _disposed = true;
         try
         {
-            if (_sectionOpen) _out.Write(HtmlLog.SectionClose);
+            if (_sectionOpen)
+            {
+                _out.Write(HtmlLog.SectionClose);
+            }
+
             _out.Write(HtmlLog.Epilogue(_tableMode));
         }
         catch

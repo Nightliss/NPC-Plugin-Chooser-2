@@ -1,11 +1,8 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 
@@ -72,11 +69,18 @@ public sealed class DataFolderAssetAttributor
     /// background thread — first-time lookups touch disk.</summary>
     public IReadOnlyList<string> GetProviders(string relPath)
     {
-        if (string.IsNullOrWhiteSpace(relPath)) return Empty;
+        if (string.IsNullOrWhiteSpace(relPath))
+        {
+            return Empty;
+        }
+
         string rel = relPath.Replace('/', '\\').TrimStart('\\').Trim();
 
-        var locator = GetCurrentLocator();
-        if (!locator.IsAvailable) return Empty; // not memoized: the setting may be filled in later
+        ModsFolderAssetLocator locator = GetCurrentLocator();
+        if (!locator.IsAvailable)
+        {
+            return Empty; // not memoized: the setting may be filled in later
+        }
 
         return _providersByPath.GetOrAdd(rel, key =>
             ResolveProvidersCore(key, locator, WinningEnabledArchiveFileName));
@@ -89,8 +93,11 @@ public sealed class DataFolderAssetAttributor
     internal static IReadOnlyList<string> ResolveProvidersCore(
         string relPath, ModsFolderAssetLocator locator, Func<string, string?> winningArchiveFileName)
     {
-        var loose = locator.FindLooseProviders(relPath);
-        if (loose.Count > 0) return loose;
+        IReadOnlyList<string> loose = locator.FindLooseProviders(relPath);
+        if (loose.Count > 0)
+        {
+            return loose;
+        }
 
         string? archiveName;
         try { archiveName = winningArchiveFileName(relPath); }
@@ -116,13 +123,13 @@ public sealed class DataFolderAssetAttributor
     private string? WinningEnabledArchiveFileName(string relPath)
     {
         EnsureEnabledArchivesIndexed();
-        var winner = _bsaHandler.LocateWinningEnabledArchive(relPath, GetEnabledLoadOrderKeysAscending());
+        (ModKey ModKey, string BsaPath)? winner = _bsaHandler.LocateWinningEnabledArchive(relPath, GetEnabledLoadOrderKeysAscending());
         return winner == null ? null : Path.GetFileName(winner.Value.BsaPath);
     }
 
     private IReadOnlyList<ModKey> GetEnabledLoadOrderKeysAscending()
     {
-        var loadOrder = _env.LoadOrder;
+        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _env.LoadOrder;
         return loadOrder == null
             ? Array.Empty<ModKey>()
             : loadOrder.ListedOrder.Where(l => l.Enabled).Select(l => l.ModKey).ToList();
@@ -136,14 +143,26 @@ public sealed class DataFolderAssetAttributor
     /// either way.</summary>
     private void EnsureEnabledArchivesIndexed()
     {
-        if (_archivesEnsured) return;
+        if (_archivesEnsured)
+        {
+            return;
+        }
+
         lock (_stateLock)
         {
-            if (_archivesEnsured) return;
+            if (_archivesEnsured)
+            {
+                return;
+            }
+
             try
             {
-                var enabledKeys = GetEnabledLoadOrderKeysAscending();
-                if (enabledKeys.Count == 0) return; // environment unresolved — retry later
+                IReadOnlyList<ModKey> enabledKeys = GetEnabledLoadOrderKeysAscending();
+                if (enabledKeys.Count == 0)
+                {
+                    return; // environment unresolved — retry later
+                }
+
                 var toIndex = enabledKeys
                     .Where(k => !_env.BaseGamePlugins.Contains(k))
                     .Where(k => !_env.CreationClubPlugins.Contains(k))
@@ -178,10 +197,10 @@ public sealed class DataFolderAssetAttributor
         sb.Append("The following assets were loaded from your data folder because they were not found in this mod's Corresponding Mod Folders. Whichever mod these assets come from must stay activated, or else that mod needs to be added to ")
           .Append(modDisplayName)
           .Append("'s Corresponding Mod Folders:");
-        foreach (var p in paths)
+        foreach (string p in paths)
         {
             sb.Append('\n').Append(p);
-            if (providersByPath != null && providersByPath.TryGetValue(p, out var providers) &&
+            if (providersByPath != null && providersByPath.TryGetValue(p, out IReadOnlyList<string>? providers) &&
                 providers.Count > 0)
             {
                 sb.Append("  [from ")

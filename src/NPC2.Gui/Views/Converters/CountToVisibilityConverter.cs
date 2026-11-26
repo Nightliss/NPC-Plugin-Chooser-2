@@ -1,26 +1,24 @@
-﻿using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 
-namespace NPC2.Gui.Views
-{
-    [ValueConversion(typeof(int), typeof(Visibility))]
-    public class CountToVisibilityConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            if (value is int count)
-            {
-                return count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            }
-            return Visibility.Collapsed; // Default to collapsed if value is not an int
-        }
+namespace NPC2.Gui.Views;
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+[ValueConversion(typeof(int), typeof(Visibility))]
+public class CountToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is int count)
         {
-            // Not typically needed for one-way display
-            throw new NotImplementedException();
+            return count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+        return Visibility.Collapsed; // Default to collapsed if value is not an int
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        // Not typically needed for one-way display
+        throw new NotImplementedException();
     }
 }

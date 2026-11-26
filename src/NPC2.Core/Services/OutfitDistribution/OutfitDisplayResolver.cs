@@ -1,13 +1,10 @@
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
@@ -355,16 +352,23 @@ public class OutfitDisplayResolver
         ModSetting? modSetting,
         bool includeDefaultOutfitRenderFlag)
     {
-        if (!includeDefaultOutfitRenderFlag) return OutfitDisplayResult.NoOutfit;
+        if (!includeDefaultOutfitRenderFlag)
+        {
+            return OutfitDisplayResult.NoOutfit;
+        }
 
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return OutfitDisplayResult.NoOutfit;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return OutfitDisplayResult.NoOutfit;
+        }
+
         EnsureCachesCurrent(linkCache);
 
         // 1. Donor + winner plugin-level outfits — the RAW record fields, since those are the
         // values the patcher moves around.
         FormKey? donorOutfit = ResolveDonorOutfit(sourceNpcFormKey, modSetting, linkCache);
-        linkCache.TryResolve<INpcGetter>(targetNpcFormKey, out var winnerNpc);
+        linkCache.TryResolve<INpcGetter>(targetNpcFormKey, out INpcGetter? winnerNpc);
         FormKey? winnerOutfit = (winnerNpc?.DefaultOutfit != null && !winnerNpc.DefaultOutfit.IsNull)
             ? winnerNpc.DefaultOutfit.FormKey
             : null;
@@ -376,7 +380,7 @@ public class OutfitDisplayResolver
         // in Create-and-Patch, the donor in Create — exactly as Patcher.RecordOutfitIsInert picks
         // it. SkyPatcher mode is exempt: its outfitDefault= directive acts on the actor and
         // bypasses record-level template resolution entirely.
-        var writtenNpc = _settings.PatchingMode == PatchingMode.CreateAndPatch
+        INpcGetter? writtenNpc = _settings.PatchingMode == PatchingMode.CreateAndPatch
             ? winnerNpc
             : ResolveDonorNpc(sourceNpcFormKey, modSetting, linkCache);
         FormKey? inventoryTemplateSource = null;
@@ -425,7 +429,7 @@ public class OutfitDisplayResolver
         // 3. Runtime layers need the winner record's facts (that is the record
         // the distributors see; NPC2's own plugin edit is modeled through
         // pluginLevel, which doubles as SPID's "initial outfit").
-        var facts = winnerNpc != null ? GetFacts(targetNpcFormKey, winnerNpc, linkCache) : null;
+        NpcRuntimeFacts? facts = winnerNpc != null ? GetFacts(targetNpcFormKey, winnerNpc, linkCache) : null;
         bool npc2IniActive = _settings.SkyPatcherDirectivesAvailable && modSetting != null && includeOutfit && donorOutfit != null;
 
         FormKey? skyOutfit = null;
@@ -441,7 +445,7 @@ public class OutfitDisplayResolver
 
         if (facts != null)
         {
-            foreach (var entry in GetConfigs().SkyPatcherEntries)
+            foreach (OrderedSkyPatcherEntry entry in GetConfigs().SkyPatcherEntries)
             {
                 if (entry.IsNpc2Marker)
                 {
@@ -459,14 +463,17 @@ public class OutfitDisplayResolver
                     continue;
                 }
 
-                var instruction = entry.Instruction!;
-                var match = _skyPatcherParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier);
-                if (!match.Applies) continue;
+                SkyPatcherOutfitInstruction instruction = entry.Instruction!;
+                SkyPatcherOutfitConfigParser.MatchResult match = _skyPatcherParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier);
+                if (!match.Applies)
+                {
+                    continue;
+                }
 
                 // "In the user's load order" gate: the outfit must resolve as
                 // an Outfit record, otherwise SkyPatcher leaves the previous
                 // assignment in place — mirrored by keeping the prior winner.
-                var outfitKey = ResolveSkyPatcherIdentifier(instruction.OutfitIdentifier);
+                FormKey? outfitKey = ResolveSkyPatcherIdentifier(instruction.OutfitIdentifier);
                 if (outfitKey == null || !linkCache.TryResolve<IOutfitGetter>(outfitKey.Value, out _))
                 {
                     Debug.WriteLine($"OutfitDisplayResolver: SkyPatcher outfit '{instruction.OutfitIdentifier}' " +
@@ -479,7 +486,10 @@ public class OutfitDisplayResolver
                 skySourceLine = instruction.LineNumber;
                 skyIsNpc2 = false;
                 skyMatchAfterMarker = markerPassed;
-                foreach (var a in match.Approximations) approximations.Add($"SkyPatcher {instruction.SourceFile}: {a}");
+                foreach (string a in match.Approximations)
+                {
+                    approximations.Add($"SkyPatcher {instruction.SourceFile}: {a}");
+                }
             }
         }
 
@@ -496,12 +506,15 @@ public class OutfitDisplayResolver
         var spidApproximations = new List<string>();
         if (facts != null)
         {
-            foreach (var entry in GetConfigs().SpidEntries)
+            foreach (SpidOutfitEntry entry in GetConfigs().SpidEntries)
             {
-                var match = _spidParser.MatchesNpc(entry, facts, ResolveSpidFilterForm);
-                if (!match.Applies) continue;
+                SpidOutfitConfigParser.MatchResult match = _spidParser.MatchesNpc(entry, facts, ResolveSpidFilterForm);
+                if (!match.Applies)
+                {
+                    continue;
+                }
 
-                var outfitKey = ResolveSpidFormIdentifier(entry.OutfitForm);
+                FormKey? outfitKey = ResolveSpidFormIdentifier(entry.OutfitForm);
                 if (outfitKey == null || !linkCache.TryResolve<IOutfitGetter>(outfitKey.Value, out _))
                 {
                     Debug.WriteLine($"OutfitDisplayResolver: SPID outfit '{entry.OutfitForm.Raw}' " +
@@ -512,11 +525,18 @@ public class OutfitDisplayResolver
                 spidOutfit = outfitKey;
                 spidSourceFile = entry.SourceFile;
                 spidSourceLine = entry.LineNumber;
-                foreach (var a in match.Approximations) spidApproximations.Add($"SPID {entry.SourceFile}: {a}");
+                foreach (string a in match.Approximations)
+                {
+                    spidApproximations.Add($"SPID {entry.SourceFile}: {a}");
+                }
+
                 break; // for_first_form: first passing entry wins
             }
         }
-        if (!spidSuspended) approximations.AddRange(spidApproximations);
+        if (!spidSuspended)
+        {
+            approximations.AddRange(spidApproximations);
+        }
 
         // 5. Final pick: SkyPatcher > SPID > plugin level.
         FormKey? finalOutfit;
@@ -618,35 +638,72 @@ public class OutfitDisplayResolver
     public IReadOnlyList<DormantOutfitDistribution> FindDormantDistributions(
         FormKey targetNpcFormKey, ModSetting? modSetting)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return Array.Empty<DormantOutfitDistribution>();
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return Array.Empty<DormantOutfitDistribution>();
+        }
+
         EnsureCachesCurrent(linkCache);
 
-        var configs = GetConfigs();
+        ConfigCache configs = GetConfigs();
         if (configs.DormantSkyPatcherEntries.Count == 0 && configs.DormantSpidEntries.Count == 0)
+        {
             return Array.Empty<DormantOutfitDistribution>();
-        if (!linkCache.TryResolve<INpcGetter>(targetNpcFormKey, out var winnerNpc))
+        }
+
+        if (!linkCache.TryResolve<INpcGetter>(targetNpcFormKey, out INpcGetter? winnerNpc))
+        {
             return Array.Empty<DormantOutfitDistribution>();
-        var facts = GetFacts(targetNpcFormKey, winnerNpc, linkCache);
-        if (facts == null) return Array.Empty<DormantOutfitDistribution>();
+        }
+
+        NpcRuntimeFacts? facts = GetFacts(targetNpcFormKey, winnerNpc, linkCache);
+        if (facts == null)
+        {
+            return Array.Empty<DormantOutfitDistribution>();
+        }
 
         var results = new List<DormantOutfitDistribution>();
         var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var instruction in configs.DormantSkyPatcherEntries)
+        foreach (SkyPatcherOutfitInstruction instruction in configs.DormantSkyPatcherEntries)
         {
-            if (seenFiles.Contains("sky|" + instruction.SourceFile)) continue;
-            if (!_skyPatcherParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier).Applies) continue;
-            var dataRelative = Path.Combine("SKSE", "Plugins", "SkyPatcher", "npc", instruction.SourceFile);
-            if (modSetting != null && !ModShipsDataFile(modSetting, dataRelative)) continue;
+            if (seenFiles.Contains("sky|" + instruction.SourceFile))
+            {
+                continue;
+            }
+
+            if (!_skyPatcherParser.MatchesNpc(instruction, facts, ResolveSkyPatcherIdentifier).Applies)
+            {
+                continue;
+            }
+
+            string dataRelative = Path.Combine("SKSE", "Plugins", "SkyPatcher", "npc", instruction.SourceFile);
+            if (modSetting != null && !ModShipsDataFile(modSetting, dataRelative))
+            {
+                continue;
+            }
+
             seenFiles.Add("sky|" + instruction.SourceFile);
             results.Add(new DormantOutfitDistribution("SkyPatcher", dataRelative, instruction.LineNumber,
                 SkyPatcherDllRelativePath));
         }
-        foreach (var entry in configs.DormantSpidEntries)
+        foreach (SpidOutfitEntry entry in configs.DormantSpidEntries)
         {
-            if (seenFiles.Contains("spid|" + entry.SourceFile)) continue;
-            if (!_spidParser.MatchesNpc(entry, facts, ResolveSpidFilterForm).Applies) continue;
-            if (modSetting != null && !ModShipsDataFile(modSetting, entry.SourceFile)) continue;
+            if (seenFiles.Contains("spid|" + entry.SourceFile))
+            {
+                continue;
+            }
+
+            if (!_spidParser.MatchesNpc(entry, facts, ResolveSpidFilterForm).Applies)
+            {
+                continue;
+            }
+
+            if (modSetting != null && !ModShipsDataFile(modSetting, entry.SourceFile))
+            {
+                continue;
+            }
+
             seenFiles.Add("spid|" + entry.SourceFile);
             results.Add(new DormantOutfitDistribution("Spell Perk Item Distributor (SPID)", entry.SourceFile,
                 entry.LineNumber, SpidDllRelativePath));
@@ -656,12 +713,19 @@ public class OutfitDisplayResolver
 
     private static bool ModShipsDataFile(ModSetting modSetting, string dataRelativePath)
     {
-        foreach (var folder in modSetting.CorrespondingFolderPaths)
+        foreach (string folder in modSetting.CorrespondingFolderPaths)
         {
-            if (string.IsNullOrWhiteSpace(folder)) continue;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                continue;
+            }
+
             try
             {
-                if (File.Exists(Path.Combine(folder, dataRelativePath))) return true;
+                if (File.Exists(Path.Combine(folder, dataRelativePath)))
+                {
+                    return true;
+                }
             }
             catch
             {
@@ -681,15 +745,30 @@ public class OutfitDisplayResolver
     public ModOutfitComparison? CompareModOutfit(FormKey targetNpcFormKey, FormKey sourceNpcFormKey,
         ModSetting? modSetting)
     {
-        if (modSetting == null) return null;
-        var linkCache = _env?.LinkCache;
-        if (linkCache == null) return null;
+        if (modSetting == null)
+        {
+            return null;
+        }
+
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env?.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
+
         EnsureCachesCurrent(linkCache);
 
-        var modOutfit = ResolveDonorOutfit(sourceNpcFormKey, modSetting, linkCache);
-        if (modOutfit == null) return null;
-        var inGame = ResolveForDisplay(targetNpcFormKey, sourceNpcFormKey, modSetting, true);
-        if (inGame.OutfitFormKey != null && inGame.OutfitFormKey.Value.Equals(modOutfit.Value)) return null;
+        FormKey? modOutfit = ResolveDonorOutfit(sourceNpcFormKey, modSetting, linkCache);
+        if (modOutfit == null)
+        {
+            return null;
+        }
+
+        OutfitDisplayResult inGame = ResolveForDisplay(targetNpcFormKey, sourceNpcFormKey, modSetting, true);
+        if (inGame.OutfitFormKey != null && inGame.OutfitFormKey.Value.Equals(modOutfit.Value))
+        {
+            return null;
+        }
 
         string mod = DescribeOutfit(modOutfit.Value, linkCache);
         string actual = inGame.OutfitFormKey != null ? DescribeOutfit(inGame.OutfitFormKey.Value, linkCache) : "no outfit";
@@ -748,11 +827,17 @@ public class OutfitDisplayResolver
         FormKey sourceNpcFormKey, FormKey targetNpcFormKey, ModSetting? modSetting,
         bool includeRuntimeReplacement = true)
     {
-        if (modSetting == null) return WigPersistenceResult.Persisted;
+        if (modSetting == null)
+        {
+            return WigPersistenceResult.Persisted;
+        }
 
         var outfitWigs = _settings.GetEffectiveNpcWigSources(modSetting, sourceNpcFormKey)
             .Where(s => s.Kind == NpcWigSourceKind.Outfit).ToList();
-        if (outfitWigs.Count == 0) return WigPersistenceResult.Persisted;
+        if (outfitWigs.Count == 0)
+        {
+            return WigPersistenceResult.Persisted;
+        }
 
         // Runtime replacement first: with the wig left in its outfit (no active handling
         // mode — plain Create included, where handling can't run), an external SPID or
@@ -764,7 +849,7 @@ public class OutfitDisplayResolver
         // tile constructor on the UI thread): the check simulates the SPID/SkyPatcher stack.
         if (includeRuntimeReplacement && _settings.GetEffectiveWigMode(modSetting) == WigHandlingMode.None)
         {
-            var loss = FindRuntimeDroppedOutfitPieces(sourceNpcFormKey, targetNpcFormKey, modSetting,
+            RuntimeOutfitLoss loss = FindRuntimeDroppedOutfitPieces(sourceNpcFormKey, targetNpcFormKey, modSetting,
                 outfitWigs.Select(s => s.RecordFormKey).ToList());
             if (loss.AnyDropped)
             {
@@ -784,8 +869,8 @@ public class OutfitDisplayResolver
         // inertness, so it stays quiet rather than false-alarming.
         if (!_settings.WigHandlingActiveForOutputMode)
         {
-            var linkCache = _env?.LinkCache;
-            var writtenNpc = linkCache != null
+            ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env?.LinkCache;
+            INpcGetter? writtenNpc = linkCache != null
                 ? ResolveDonorNpc(sourceNpcFormKey, modSetting, linkCache)
                 : null;
             return _settings.OutfitFieldIsInert(writtenNpc)
@@ -794,22 +879,31 @@ public class OutfitDisplayResolver
         }
 
         if (_settings.GetEffectiveWigMode(modSetting) != WigHandlingMode.None)
+        {
             return WigPersistenceResult.Persisted;
+        }
+
         if (ComputeIncludeOutfitIntent(targetNpcFormKey, modSetting))
+        {
             return WigPersistenceResult.Persisted;
+        }
 
         // The donor outfit isn't forwarded, but the outfit the NPC keeps (the load-order
         // winner's) may carry the wig anyway — typically when this mod IS the winning
         // override. The mugshot leaves a dropped wig off, so a false drop here would
         // hide a wig the game shows. Needs the load order; without one (unit tests) or
         // on the cheap path the record-level answer stands.
-        var lc = _env?.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? lc = _env?.LinkCache;
         if (includeRuntimeReplacement && lc != null)
         {
-            var display = ResolveForDisplay(targetNpcFormKey, sourceNpcFormKey, modSetting, true);
-            var worn = WornOutfitItems(display, modSetting, lc);
+            OutfitDisplayResult display = ResolveForDisplay(targetNpcFormKey, sourceNpcFormKey, modSetting, true);
+            HashSet<FormKey> worn = WornOutfitItems(display, modSetting, lc);
             var stillDropped = outfitWigs.Where(s => !worn.Contains(s.RecordFormKey)).ToList();
-            if (stillDropped.Count == 0) return WigPersistenceResult.Persisted;
+            if (stillDropped.Count == 0)
+            {
+                return WigPersistenceResult.Persisted;
+            }
+
             return new WigPersistenceResult(WigDropReason.ModeLeaveAsIs, stillDropped);
         }
 
@@ -823,13 +917,16 @@ public class OutfitDisplayResolver
     private HashSet<FormKey> WornOutfitItems(OutfitDisplayResult display, ModSetting? modSetting, ILinkCache linkCache)
     {
         var items = new HashSet<FormKey>();
-        if (display.OutfitFormKey == null) return items;
+        if (display.OutfitFormKey == null)
+        {
+            return items;
+        }
 
         IOutfitGetter? outfit = null;
         if (display.UseModScopedResolution && modSetting != null &&
             _recordHandler.TryGetRecordFromMods(display.OutfitFormKey.Value.ToLink<IOutfitGetter>(),
                 modSetting.CorrespondingModKeys, modSetting.CorrespondingFolderPaths.ToHashSet(),
-                RecordHandler.RecordLookupFallBack.Winner, out var rec) && rec is IOutfitGetter scoped)
+                RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? rec) && rec is IOutfitGetter scoped)
         {
             outfit = scoped;
         }
@@ -839,8 +936,16 @@ public class OutfitDisplayResolver
         }
 
         if (outfit?.Items != null)
-            foreach (var item in outfit.Items)
-                if (item != null && !item.IsNull) items.Add(item.FormKey);
+        {
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in outfit.Items)
+            {
+                if (item != null && !item.IsNull)
+                {
+                    items.Add(item.FormKey);
+                }
+            }
+        }
+
         return items;
     }
 
@@ -855,20 +960,35 @@ public class OutfitDisplayResolver
     public RuntimeOutfitLoss FindRuntimeDroppedOutfitPieces(FormKey sourceNpcFormKey,
         FormKey targetNpcFormKey, ModSetting? modSetting, IReadOnlyCollection<FormKey> pieces)
     {
-        var linkCache = _env?.LinkCache;
-        if (linkCache == null || pieces.Count == 0) return RuntimeOutfitLoss.None;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env?.LinkCache;
+        if (linkCache == null || pieces.Count == 0)
+        {
+            return RuntimeOutfitLoss.None;
+        }
 
-        var display = ResolveForDisplay(targetNpcFormKey, sourceNpcFormKey, modSetting, true);
+        OutfitDisplayResult display = ResolveForDisplay(targetNpcFormKey, sourceNpcFormKey, modSetting, true);
         if (display.Source is not (OutfitDisplaySource.Spid or OutfitDisplaySource.SkyPatcher)
             || display.OutfitFormKey == null)
+        {
             return RuntimeOutfitLoss.None;
-        if (!linkCache.TryResolve<IOutfitGetter>(display.OutfitFormKey.Value, out var outfit))
+        }
+
+        if (!linkCache.TryResolve<IOutfitGetter>(display.OutfitFormKey.Value, out IOutfitGetter? outfit))
+        {
             return RuntimeOutfitLoss.None;
+        }
 
         var worn = new HashSet<FormKey>();
         if (outfit.Items != null)
-            foreach (var item in outfit.Items)
-                if (item != null && !item.IsNull) worn.Add(item.FormKey);
+        {
+            foreach (IFormLinkGetter<IOutfitTargetGetter> item in outfit.Items)
+            {
+                if (item != null && !item.IsNull)
+                {
+                    worn.Add(item.FormKey);
+                }
+            }
+        }
 
         var dropped = pieces.Where(p => !worn.Contains(p)).ToList();
         return dropped.Count == 0
@@ -880,8 +1000,12 @@ public class OutfitDisplayResolver
     /// override (keyed by the TARGET NPC) wins over the mod-level flag.</summary>
     private bool ComputeIncludeOutfitIntent(FormKey targetNpcFormKey, ModSetting? modSetting)
     {
-        if (modSetting == null) return false;
-        if (_settings.NpcOutfitOverrides.TryGetValue(targetNpcFormKey, out var choice))
+        if (modSetting == null)
+        {
+            return false;
+        }
+
+        if (_settings.NpcOutfitOverrides.TryGetValue(targetNpcFormKey, out OutfitOverride choice))
         {
             return choice switch
             {
@@ -902,8 +1026,12 @@ public class OutfitDisplayResolver
     /// answered by <see cref="ResolveInventoryOutfitSource"/>.</summary>
     private FormKey? ResolveDonorOutfit(FormKey sourceNpcFormKey, ModSetting? modSetting, ILinkCache linkCache)
     {
-        var donor = ResolveDonorNpc(sourceNpcFormKey, modSetting, linkCache);
-        if (donor?.DefaultOutfit == null || donor.DefaultOutfit.IsNull) return null;
+        INpcGetter? donor = ResolveDonorNpc(sourceNpcFormKey, modSetting, linkCache);
+        if (donor?.DefaultOutfit == null || donor.DefaultOutfit.IsNull)
+        {
+            return null;
+        }
+
         return donor.DefaultOutfit.FormKey;
     }
 
@@ -913,8 +1041,12 @@ public class OutfitDisplayResolver
     private FormKey? ResolveWornOutfit(INpcGetter npc, ILinkCache linkCache, ModSetting? modSetting,
         out FormKey? inheritedFrom)
     {
-        var source = ResolveInventoryOutfitSource(npc, linkCache, modSetting, out inheritedFrom);
-        if (source.DefaultOutfit == null || source.DefaultOutfit.IsNull) return null;
+        INpcGetter source = ResolveInventoryOutfitSource(npc, linkCache, modSetting, out inheritedFrom);
+        if (source.DefaultOutfit == null || source.DefaultOutfit.IsNull)
+        {
+            return null;
+        }
+
         return source.DefaultOutfit.FormKey;
     }
 
@@ -937,16 +1069,32 @@ public class OutfitDisplayResolver
         ModSetting? modSetting, out FormKey? inheritedFrom)
     {
         inheritedFrom = null;
-        var current = npc;
+        INpcGetter current = npc;
         var visited = new HashSet<FormKey> { npc.FormKey };
         int guard = 0;
         while (guard++ < 10)
         {
-            if (!current.Configuration.TemplateFlags.HasFlag(NpcConfiguration.TemplateFlag.Inventory)) break;
-            if (current.Template is not { IsNull: false } templateLink) break;
-            if (!visited.Add(templateLink.FormKey)) break; // cycle
-            var next = ResolveDonorNpc(templateLink.FormKey, modSetting, linkCache);
-            if (next == null) break; // dangling, or a leveled template — nothing to read an outfit off
+            if (!current.Configuration.TemplateFlags.HasFlag(NpcConfiguration.TemplateFlag.Inventory))
+            {
+                break;
+            }
+
+            if (current.Template is not { IsNull: false } templateLink)
+            {
+                break;
+            }
+
+            if (!visited.Add(templateLink.FormKey))
+            {
+                break; // cycle
+            }
+
+            INpcGetter? next = ResolveDonorNpc(templateLink.FormKey, modSetting, linkCache);
+            if (next == null)
+            {
+                break; // dangling, or a leveled template — nothing to read an outfit off
+            }
+
             inheritedFrom = next.FormKey;
             current = next;
         }
@@ -962,17 +1110,17 @@ public class OutfitDisplayResolver
         INpcGetter? donor = null;
         if (modSetting != null && modSetting.CorrespondingModKeys.Count > 0)
         {
-            var link = sourceNpcFormKey.ToLink<INpcGetter>();
+            FormLink<INpcGetter> link = sourceNpcFormKey.ToLink<INpcGetter>();
             var folders = modSetting.CorrespondingFolderPaths.ToHashSet();
-            if (modSetting.NpcPluginDisambiguation.TryGetValue(sourceNpcFormKey, out var disKey) &&
+            if (modSetting.NpcPluginDisambiguation.TryGetValue(sourceNpcFormKey, out ModKey disKey) &&
                 _recordHandler.TryGetRecordGetterFromMod(link, disKey, folders,
-                    RecordHandler.RecordLookupFallBack.None, out var disRec) &&
+                    RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? disRec) &&
                 disRec is INpcGetter disNpc)
             {
                 donor = disNpc;
             }
             else if (_recordHandler.TryGetRecordFromMods(link, modSetting.CorrespondingModKeys, folders,
-                         RecordHandler.RecordLookupFallBack.Winner, out var rec, reverseOrder: true) &&
+                         RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? rec, reverseOrder: true) &&
                      rec is INpcGetter recNpc)
             {
                 donor = recNpc;
@@ -1000,7 +1148,10 @@ public class OutfitDisplayResolver
     public string ComputeWigIdentitySuffix(FormKey sourceNpcFormKey, ModSetting? modSetting,
         bool includeDefaultOutfitRenderFlag, FormKey? targetNpcFormKey = null)
     {
-        if (modSetting == null) return string.Empty;
+        if (modSetting == null)
+        {
+            return string.Empty;
+        }
 
         // RaceMenu tint-emulation marker. The emulation only repaints a WORN
         // hair-slot wig, so it belongs on the per-tile identity rather than the
@@ -1018,8 +1169,8 @@ public class OutfitDisplayResolver
                 ? "+wigtint"
                 : string.Empty;
 
-        var wigMode = _settings.GetEffectiveRenderWigMode(modSetting);
-        var antlerMode = _settings.GetEffectiveRenderAntlerMode(modSetting);
+        WigHandlingMode wigMode = _settings.GetEffectiveRenderWigMode(modSetting);
+        AntlerHandlingMode antlerMode = _settings.GetEffectiveRenderAntlerMode(modSetting);
         // Both modes inert still needs the walk when the mod has outfit wigs or
         // antlers: the mugshot depicts those regardless of mode (+wigdepict /
         // +antlerdepict below). HasWigArmors/HasAntlerArmors are the cheap
@@ -1030,11 +1181,18 @@ public class OutfitDisplayResolver
         {
             return tintMarker;
         }
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return tintMarker;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return tintMarker;
+        }
 
-        var donor = ResolveDonorNpc(sourceNpcFormKey, modSetting, linkCache);
-        if (donor == null) return tintMarker;
+        INpcGetter? donor = ResolveDonorNpc(sourceNpcFormKey, modSetting, linkCache);
+        if (donor == null)
+        {
+            return tintMarker;
+        }
+
         bool hasWnam = donor.WornArmor != null && !donor.WornArmor.IsNull;
 
         // Same INVENTORY-template walk ResolveForDisplay does, so the wig stamp and the outfit
@@ -1043,7 +1201,7 @@ public class OutfitDisplayResolver
         // the record's template flag says, so the donor's own outfit IS what gets worn and the
         // chain must not be followed. (The WNAM segment further down is Traits-governed, not
         // Inventory-governed, and deliberately does not walk this chain at all.)
-        var outfitSource = _settings.SkyPatcherDirectivesAvailable
+        INpcGetter outfitSource = _settings.SkyPatcherDirectivesAvailable
             ? donor
             : ResolveInventoryOutfitSource(donor, linkCache, modSetting, out _);
 
@@ -1057,7 +1215,7 @@ public class OutfitDisplayResolver
         {
             IOutfitGetter? donorOutfit = null;
             if (_recordHandler.TryGetRecordFromMods(outfitSource.DefaultOutfit, modSetting.CorrespondingModKeys, folders,
-                    RecordHandler.RecordLookupFallBack.Winner, out var outfitRec) && outfitRec is IOutfitGetter scoped)
+                    RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? outfitRec) && outfitRec is IOutfitGetter scoped)
             {
                 donorOutfit = scoped;
             }
@@ -1091,7 +1249,9 @@ public class OutfitDisplayResolver
                         .DroppedSources.Select(s => s.RecordFormKey.ToString()).ToHashSet();
                     var depictedWigs = wigKeys.Where(k => !dropped.Contains(k)).ToList();
                     if (depictedWigs.Count > 0)
+                    {
                         sb.Append("+wigdepict[" + string.Join(",", depictedWigs) + "]");
+                    }
                 }
 
                 // Wig segment — content-based (mode + sorted keys) so adding/removing a wig
@@ -1100,7 +1260,7 @@ public class OutfitDisplayResolver
                 // ForwardToOutfit wig (incl. the no-WNAM fallback) only with the outfit on.
                 if (wigMode != WigHandlingMode.None && wigKeys.Count > 0)
                 {
-                    var effWig = (wigMode == WigHandlingMode.ForwardToSkin && !hasWnam)
+                    WigHandlingMode effWig = (wigMode == WigHandlingMode.ForwardToSkin && !hasWnam)
                         ? WigHandlingMode.ForwardToOutfit
                         : wigMode;
                     if (effWig == WigHandlingMode.ForwardToSkin || effWig == WigHandlingMode.ConvertToHeadParts ||
@@ -1127,7 +1287,9 @@ public class OutfitDisplayResolver
                         .Dropped.Select(k => k.ToString()).ToHashSet();
                     var depicted = antlerKeys.Where(k => !lost.Contains(k)).ToList();
                     if (depicted.Count > 0)
+                    {
                         sb.Append("+antlerdepict[" + string.Join(",", depicted) + "]");
+                    }
                 }
 
                 // Antler segment — the outfit (source 1) antlers the preview reflects.
@@ -1137,7 +1299,7 @@ public class OutfitDisplayResolver
                 // they're deliberately left out to avoid needless re-renders.)
                 if (antlerMode != AntlerHandlingMode.None && antlerKeys.Count > 0)
                 {
-                    var effAntler = (antlerMode == AntlerHandlingMode.ForwardToSkin && !hasWnam)
+                    AntlerHandlingMode effAntler = (antlerMode == AntlerHandlingMode.ForwardToSkin && !hasWnam)
                         ? AntlerHandlingMode.ForwardToOutfit
                         : antlerMode;
                     bool depicted = effAntler == AntlerHandlingMode.ForwardToSkin ||
@@ -1167,7 +1329,7 @@ public class OutfitDisplayResolver
         {
             IArmorGetter? wnamGetter = null;
             if (_recordHandler.TryGetRecordFromMods(donor.WornArmor!, modSetting.CorrespondingModKeys, folders,
-                    RecordHandler.RecordLookupFallBack.Winner, out var wnamRec) && wnamRec is IArmorGetter scopedWnam)
+                    RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? wnamRec) && wnamRec is IArmorGetter scopedWnam)
             {
                 wnamGetter = scopedWnam;
             }
@@ -1185,7 +1347,7 @@ public class OutfitDisplayResolver
             {
                 IRaceGetter? raceGetter = null;
                 if (_recordHandler.TryGetRecordFromMods(donor.Race, modSetting.CorrespondingModKeys, folders,
-                        RecordHandler.RecordLookupFallBack.Winner, out var raceRec) && raceRec is IRaceGetter scopedRace)
+                        RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? raceRec) && raceRec is IRaceGetter scopedRace)
                 {
                     raceGetter = scopedRace;
                 }
@@ -1198,10 +1360,10 @@ public class OutfitDisplayResolver
             var effectiveArmaKeys = WigDetector.EffectiveWnamWigArmatures(
                 wnamGetter,
                 link => _recordHandler.TryGetRecordFromMods(link, modSetting.CorrespondingModKeys, folders,
-                            RecordHandler.RecordLookupFallBack.Winner, out var armaRec) &&
+                            RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? armaRec) &&
                         armaRec is IArmorAddonGetter scopedArma
                     ? scopedArma
-                    : linkCache.TryResolve<IArmorAddonGetter>(link.FormKey, out var armaWinner)
+                    : linkCache.TryResolve<IArmorAddonGetter>(link.FormKey, out IArmorAddonGetter? armaWinner)
                         ? armaWinner
                         : null,
                 arma => _settings.IsWigArmature(modSetting, arma.FormKey, arma.EditorID, donor.FormKey),
@@ -1231,7 +1393,7 @@ public class OutfitDisplayResolver
         // switching the mod to Remove never re-staled the tile. The render hid
         // the antlers correctly all along (NpcMeshResolver resolves mod-scoped),
         // so only the cached mugshot was wrong, and only deleting it fixed that.
-        var hiddenAntlerShapes = NpcRenderRules.CollectAntlerHiddenShapeNames(
+        IReadOnlySet<string> hiddenAntlerShapes = NpcRenderRules.CollectAntlerHiddenShapeNames(
             donor, modSetting, _settings,
             link => ResolveHeadPart(link, modSetting, folders, linkCache));
         if (hiddenAntlerShapes.Count > 0)
@@ -1247,8 +1409,16 @@ public class OutfitDisplayResolver
     /// race / no restrictions = universal).</summary>
     private static bool ArmaAppliesToRace(IArmorAddonGetter arma, FormKey? npcRaceKey, FormKey? armorRaceKey)
     {
-        if (npcRaceKey == null) return true;
-        if (arma.Race.IsNull && (arma.AdditionalRaces == null || arma.AdditionalRaces.Count == 0)) return true;
+        if (npcRaceKey == null)
+        {
+            return true;
+        }
+
+        if (arma.Race.IsNull && (arma.AdditionalRaces == null || arma.AdditionalRaces.Count == 0))
+        {
+            return true;
+        }
+
         return Auxilliary.ArmaNamesRace(arma, npcRaceKey, armorRaceKey);
     }
 
@@ -1258,10 +1428,17 @@ public class OutfitDisplayResolver
     private bool DonorHasHairHeadPart(INpcGetter donor, ModSetting modSetting, HashSet<string> folders,
         ILinkCache linkCache)
     {
-        foreach (var hpLink in donor.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hpLink in donor.HeadParts)
         {
-            if (hpLink == null || hpLink.IsNull) continue;
-            if (ResolveHeadPart(hpLink, modSetting, folders, linkCache)?.Type == HeadPart.TypeEnum.Hair) return true;
+            if (hpLink == null || hpLink.IsNull)
+            {
+                continue;
+            }
+
+            if (ResolveHeadPart(hpLink, modSetting, folders, linkCache)?.Type == HeadPart.TypeEnum.Hair)
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -1275,16 +1452,16 @@ public class OutfitDisplayResolver
         HashSet<string> folders, ILinkCache linkCache)
     {
         if (_recordHandler.TryGetRecordFromMods(link, modSetting.CorrespondingModKeys, folders,
-                RecordHandler.RecordLookupFallBack.Winner, out var rec) && rec is IHeadPartGetter scoped)
+                RecordHandler.RecordLookupFallBack.Winner, out IMajorRecordGetter? rec) && rec is IHeadPartGetter scoped)
         {
             return scoped;
         }
-        return linkCache.TryResolve<IHeadPartGetter>(link.FormKey, out var winner) ? winner : null;
+        return linkCache.TryResolve<IHeadPartGetter>(link.FormKey, out IHeadPartGetter? winner) ? winner : null;
     }
 
     private static string DescribeOutfit(FormKey outfit, ILinkCache linkCache)
     {
-        if (linkCache.TryResolve<IOutfitGetter>(outfit, out var rec) && !string.IsNullOrEmpty(rec.EditorID))
+        if (linkCache.TryResolve<IOutfitGetter>(outfit, out IOutfitGetter? rec) && !string.IsNullOrEmpty(rec.EditorID))
         {
             return $"'{rec.EditorID}'";
         }
@@ -1293,7 +1470,7 @@ public class OutfitDisplayResolver
 
     private static string DescribeNpc(FormKey npc, ILinkCache linkCache)
     {
-        if (linkCache.TryResolve<INpcGetter>(npc, out var rec) && !string.IsNullOrEmpty(rec.EditorID))
+        if (linkCache.TryResolve<INpcGetter>(npc, out INpcGetter? rec) && !string.IsNullOrEmpty(rec.EditorID))
         {
             return $"'{rec.EditorID}'";
         }
@@ -1321,14 +1498,21 @@ public class OutfitDisplayResolver
             }
 
             long now = Environment.TickCount64;
-            if (_configs != null && now - _lastSignatureCheckTick < ConfigSignatureRecheckMs) return;
+            if (_configs != null && now - _lastSignatureCheckTick < ConfigSignatureRecheckMs)
+            {
+                return;
+            }
+
             _lastSignatureCheckTick = now;
 
-            var (skyFiles, spidFiles) = DiscoverConfigInputs();
+            (List<SkyPatcherOutfitConfigParser.DiscoveredConfig>? skyFiles, List<string>? spidFiles) = DiscoverConfigInputs();
             bool skyInstalled = IsDataFilePresent(SkyPatcherDllRelativePath);
             bool spidInstalled = IsDataFilePresent(SpidDllRelativePath);
-            var signature = $"sky={skyInstalled};spid={spidInstalled}||" + BuildSignature(skyFiles, spidFiles);
-            if (_configs != null && _configs.Signature == signature) return;
+            string signature = $"sky={skyInstalled};spid={spidInstalled}||" + BuildSignature(skyFiles, spidFiles);
+            if (_configs != null && _configs.Signature == signature)
+            {
+                return;
+            }
 
             _configs = BuildConfigCache(skyFiles, spidFiles, skyInstalled, spidInstalled, signature);
         }
@@ -1349,7 +1533,7 @@ public class OutfitDisplayResolver
         // NPC2's own leftover ini(s) from previous runs live in the dedicated
         // subfolder — excluded from the external scan (the live entry is
         // simulated from current selections at the marker position instead).
-        var sky = _skyPatcherParser.DiscoverConfigFiles(
+        List<SkyPatcherOutfitConfigParser.DiscoveredConfig> sky = _skyPatcherParser.DiscoverConfigFiles(
             SkyPatcherNpcRoot,
             IsPluginInstalled,
             rel => rel.StartsWith(Npc2SkyPatcherSubfolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
@@ -1365,7 +1549,11 @@ public class OutfitDisplayResolver
 
     private bool IsPluginInstalled(string pluginFileName)
     {
-        if (!ModKey.TryFromNameAndExtension(pluginFileName, out var modKey)) return false;
+        if (!ModKey.TryFromNameAndExtension(pluginFileName, out ModKey modKey))
+        {
+            return false;
+        }
+
         return _env.LoadOrderModKeys.Contains(modKey);
     }
 
@@ -1373,9 +1561,17 @@ public class OutfitDisplayResolver
         List<SkyPatcherOutfitConfigParser.DiscoveredConfig> skyFiles, List<string> spidFiles)
     {
         var sb = new StringBuilder();
-        foreach (var f in skyFiles) AppendFileStamp(sb, f.AbsolutePath);
+        foreach (SkyPatcherOutfitConfigParser.DiscoveredConfig f in skyFiles)
+        {
+            AppendFileStamp(sb, f.AbsolutePath);
+        }
+
         sb.Append("||");
-        foreach (var f in spidFiles) AppendFileStamp(sb, f);
+        foreach (string f in spidFiles)
+        {
+            AppendFileStamp(sb, f);
+        }
+
         return sb.ToString();
 
         static void AppendFileStamp(StringBuilder sb, string path)
@@ -1407,7 +1603,7 @@ public class OutfitDisplayResolver
         // lands after. (Deeper nesting shifts by queue order; those layouts are
         // rare enough that subfolder-name order is the faithful approximation.)
         bool markerPlaced = false;
-        foreach (var file in skyFiles)
+        foreach (SkyPatcherOutfitConfigParser.DiscoveredConfig file in skyFiles)
         {
             if (!markerPlaced && IsOrderedAfterNpc2Folder(file.RelativePath))
             {
@@ -1422,17 +1618,24 @@ public class OutfitDisplayResolver
                 Debug.WriteLine($"OutfitDisplayResolver: failed reading '{file.AbsolutePath}': {ex.Message}");
                 continue;
             }
-            foreach (var instruction in _skyPatcherParser.ParseFile(lines, file.RelativePath))
+            foreach (SkyPatcherOutfitInstruction instruction in _skyPatcherParser.ParseFile(lines, file.RelativePath))
             {
                 if (skyPatcherInstalled)
+                {
                     cache.SkyPatcherEntries.Add(new OrderedSkyPatcherEntry(instruction, false, file.RelativePath));
+                }
                 else
+                {
                     cache.DormantSkyPatcherEntries.Add(instruction);
+                }
             }
         }
-        if (!markerPlaced) cache.SkyPatcherEntries.Add(MakeNpc2Marker());
+        if (!markerPlaced)
+        {
+            cache.SkyPatcherEntries.Add(MakeNpc2Marker());
+        }
 
-        foreach (var file in spidFiles)
+        foreach (string file in spidFiles)
         {
             List<string> lines;
             try { lines = File.ReadAllLines(file).ToList(); }
@@ -1441,7 +1644,7 @@ public class OutfitDisplayResolver
                 Debug.WriteLine($"OutfitDisplayResolver: failed reading '{file}': {ex.Message}");
                 continue;
             }
-            var parsed = _spidParser.ParseFile(lines, Path.GetFileName(file));
+            List<SpidOutfitEntry> parsed = _spidParser.ParseFile(lines, Path.GetFileName(file));
             (spidInstalled ? cache.SpidEntries : cache.DormantSpidEntries).AddRange(parsed);
         }
 
@@ -1465,8 +1668,12 @@ public class OutfitDisplayResolver
     private static bool IsOrderedAfterNpc2Folder(string relativePath)
     {
         int sep = relativePath.IndexOfAny(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar });
-        if (sep < 0) return false; // root-level file — before every subfolder
-        var topFolder = relativePath.Substring(0, sep);
+        if (sep < 0)
+        {
+            return false; // root-level file — before every subfolder
+        }
+
+        string topFolder = relativePath.Substring(0, sep);
         return StringComparer.OrdinalIgnoreCase.Compare(topFolder, Npc2SkyPatcherSubfolder) > 0;
     }
 
@@ -1481,7 +1688,7 @@ public class OutfitDisplayResolver
     {
         return _skyPatcherIdCache.GetOrAdd(raw, key =>
         {
-            var id = SkyPatcherOutfitConfigParser.ParseIdentifier(key);
+            RuntimeFormIdentifier id = SkyPatcherOutfitConfigParser.ParseIdentifier(key);
             return id.Kind switch
             {
                 RuntimeFormIdentifierKind.ModAndLocalId => ResolveModLocalId(id.ModName!, id.LocalOrRuntimeId),
@@ -1493,14 +1700,28 @@ public class OutfitDisplayResolver
 
     private FormKey? ResolveModLocalId(string modName, uint localId)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return null;
-        if (!ModKey.TryFromNameAndExtension(modName, out var modKey)) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
+
+        if (!ModKey.TryFromNameAndExtension(modName, out ModKey modKey))
+        {
+            return null;
+        }
 
         var full = new FormKey(modKey, localId & 0xFFFFFF);
-        if (linkCache.TryResolve(full, out IMajorRecordGetter _)) return full;
+        if (linkCache.TryResolve(full, out IMajorRecordGetter _))
+        {
+            return full;
+        }
+
         var light = new FormKey(modKey, localId & 0xFFF);
-        if (!light.Equals(full) && linkCache.TryResolve(light, out IMajorRecordGetter _)) return light;
+        if (!light.Equals(full) && linkCache.TryResolve(light, out IMajorRecordGetter _))
+        {
+            return light;
+        }
         // Not resolvable — return the nominal key so equality filters simply
         // never match, mirroring a missing form.
         return _env.LoadOrderModKeys.Contains(modKey) ? full : null;
@@ -1512,7 +1733,7 @@ public class OutfitDisplayResolver
     {
         return _spidFormCache.GetOrAdd(id.Raw + "" + id.Kind, _ =>
         {
-            var fk = ResolveSpidFormIdentifier(id);
+            FormKey? fk = ResolveSpidFormIdentifier(id);
             return fk == null ? null : ClassifyForm(fk.Value, depth: 0);
         });
     }
@@ -1526,26 +1747,26 @@ public class OutfitDisplayResolver
             case RuntimeFormIdentifierKind.EditorId:
                 return LookupEditorId(id.EditorId!)?.Key;
             case RuntimeFormIdentifierKind.RuntimeFormId:
-            {
-                // Runtime FormIDs carry a load-order slot in the top byte. In
-                // the wild these come from SPID's own sanitizer rewriting
-                // zero-padded vanilla IDs, so only the base-game slots (0-4,
-                // always the five vanilla masters at the head of any SE load
-                // order, before light plugins can perturb full-index counting)
-                // are mapped; anything else is load-order-dependent guesswork.
-                uint slot = id.LocalOrRuntimeId >> 24;
-                if (slot <= 4)
                 {
-                    var head = _env.LoadOrderModKeys.Take((int)slot + 1).ToList();
-                    if (head.Count > (int)slot)
+                    // Runtime FormIDs carry a load-order slot in the top byte. In
+                    // the wild these come from SPID's own sanitizer rewriting
+                    // zero-padded vanilla IDs, so only the base-game slots (0-4,
+                    // always the five vanilla masters at the head of any SE load
+                    // order, before light plugins can perturb full-index counting)
+                    // are mapped; anything else is load-order-dependent guesswork.
+                    uint slot = id.LocalOrRuntimeId >> 24;
+                    if (slot <= 4)
                     {
-                        return new FormKey(head[(int)slot], id.LocalOrRuntimeId & 0xFFFFFF);
+                        var head = _env.LoadOrderModKeys.Take((int)slot + 1).ToList();
+                        if (head.Count > (int)slot)
+                        {
+                            return new FormKey(head[(int)slot], id.LocalOrRuntimeId & 0xFFFFFF);
+                        }
                     }
+                    Debug.WriteLine($"OutfitDisplayResolver: runtime FormID '{id.Raw}' targets load-order slot " +
+                                    $"0x{slot:X2}; only base-game slots are simulated — treated as unresolved.");
+                    return null;
                 }
-                Debug.WriteLine($"OutfitDisplayResolver: runtime FormID '{id.Raw}' targets load-order slot " +
-                                $"0x{slot:X2}; only base-game slots are simulated — treated as unresolved.");
-                return null;
-            }
             default:
                 return null;
         }
@@ -1553,35 +1774,93 @@ public class OutfitDisplayResolver
 
     private ResolvedFilterForm? ClassifyForm(FormKey fk, int depth)
     {
-        var linkCache = _env.LinkCache;
-        if (linkCache == null) return null;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
+        if (linkCache == null)
+        {
+            return null;
+        }
 
-        if (linkCache.TryResolve<IKeywordGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Keyword);
-        if (linkCache.TryResolve<IFactionGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Faction);
-        if (linkCache.TryResolve<IRaceGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Race);
-        if (linkCache.TryResolve<IClassGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Class);
-        if (linkCache.TryResolve<ICombatStyleGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.CombatStyle);
-        if (linkCache.TryResolve<IVoiceTypeGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.VoiceType);
-        if (linkCache.TryResolve<INpcGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Npc);
-        if (linkCache.TryResolve<IOutfitGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Outfit);
-        if (linkCache.TryResolve<ISpellGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Spell);
-        if (linkCache.TryResolve<IPerkGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Perk);
-        if (linkCache.TryResolve<IArmorGetter>(fk, out _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Armor);
-        if (linkCache.TryResolve<IFormListGetter>(fk, out var formList))
+        if (linkCache.TryResolve<IKeywordGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Keyword);
+        }
+
+        if (linkCache.TryResolve<IFactionGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Faction);
+        }
+
+        if (linkCache.TryResolve<IRaceGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Race);
+        }
+
+        if (linkCache.TryResolve<IClassGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Class);
+        }
+
+        if (linkCache.TryResolve<ICombatStyleGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.CombatStyle);
+        }
+
+        if (linkCache.TryResolve<IVoiceTypeGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.VoiceType);
+        }
+
+        if (linkCache.TryResolve<INpcGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Npc);
+        }
+
+        if (linkCache.TryResolve<IOutfitGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Outfit);
+        }
+
+        if (linkCache.TryResolve<ISpellGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Spell);
+        }
+
+        if (linkCache.TryResolve<IPerkGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Perk);
+        }
+
+        if (linkCache.TryResolve<IArmorGetter>(fk, out _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Armor);
+        }
+
+        if (linkCache.TryResolve<IFormListGetter>(fk, out IFormListGetter? formList))
         {
             var members = new List<ResolvedFilterForm>();
             if (depth < 5 && formList.Items != null)
             {
-                foreach (var item in formList.Items)
+                foreach (IFormLinkGetter<ISkyrimMajorRecordGetter> item in formList.Items)
                 {
-                    if (item == null || item.FormKey.IsNull) continue;
-                    var member = ClassifyForm(item.FormKey, depth + 1);
-                    if (member != null) members.Add(member);
+                    if (item == null || item.FormKey.IsNull)
+                    {
+                        continue;
+                    }
+
+                    ResolvedFilterForm? member = ClassifyForm(item.FormKey, depth + 1);
+                    if (member != null)
+                    {
+                        members.Add(member);
+                    }
                 }
             }
             return new ResolvedFilterForm(fk, SpidFilterFormType.FormList, members);
         }
-        if (linkCache.TryResolve(fk, out IMajorRecordGetter _)) return new ResolvedFilterForm(fk, SpidFilterFormType.Unsupported);
+        if (linkCache.TryResolve(fk, out IMajorRecordGetter _))
+        {
+            return new ResolvedFilterForm(fk, SpidFilterFormType.Unsupported);
+        }
+
         return null;
     }
 
@@ -1589,7 +1868,7 @@ public class OutfitDisplayResolver
     /// types the distributors reference. Built lazily once per environment.</summary>
     private (FormKey Key, SpidFilterFormType Type)? LookupEditorId(string editorId)
     {
-        var index = _editorIdIndex;
+        Dictionary<string, (FormKey Key, SpidFilterFormType Type)>? index = _editorIdIndex;
         if (index == null)
         {
             lock (_gate)
@@ -1597,29 +1876,36 @@ public class OutfitDisplayResolver
                 index = _editorIdIndex ??= BuildEditorIdIndex();
             }
         }
-        return index.TryGetValue(editorId, out var hit) ? hit : null;
+        return index.TryGetValue(editorId, out (FormKey Key, SpidFilterFormType Type) hit) ? hit : null;
     }
 
     private Dictionary<string, (FormKey Key, SpidFilterFormType Type)> BuildEditorIdIndex()
     {
         var sw = Stopwatch.StartNew();
         var index = new Dictionary<string, (FormKey, SpidFilterFormType)>(StringComparer.OrdinalIgnoreCase);
-        var loadOrder = _env.LoadOrder;
-        if (loadOrder == null) return index;
+        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _env.LoadOrder;
+        if (loadOrder == null)
+        {
+            return index;
+        }
 
         void Add(IEnumerable<IMajorRecordGetter> records, SpidFilterFormType type)
         {
-            foreach (var rec in records)
+            foreach (IMajorRecordGetter rec in records)
             {
-                var edid = rec.EditorID;
-                if (string.IsNullOrEmpty(edid)) continue;
+                string? edid = rec.EditorID;
+                if (string.IsNullOrEmpty(edid))
+                {
+                    continue;
+                }
+
                 index.TryAdd(edid, (rec.FormKey, type));
             }
         }
 
         try
         {
-            var priority = loadOrder.PriorityOrder;
+            IEnumerable<IModListingGetter<ISkyrimModGetter>> priority = loadOrder.PriorityOrder;
             Add(priority.Outfit().WinningOverrides(), SpidFilterFormType.Outfit);
             Add(priority.Npc().WinningOverrides(), SpidFilterFormType.Npc);
             Add(priority.Keyword().WinningOverrides(), SpidFilterFormType.Keyword);
@@ -1654,12 +1940,20 @@ public class OutfitDisplayResolver
         var keywordKeys = new HashSet<FormKey>();
         void AddKeywords(IReadOnlyList<IFormLinkGetter<IKeywordGetter>>? keywords)
         {
-            if (keywords == null) return;
-            foreach (var link in keywords)
+            if (keywords == null)
             {
-                if (link == null || link.IsNull) continue;
+                return;
+            }
+
+            foreach (IFormLinkGetter<IKeywordGetter> link in keywords)
+            {
+                if (link == null || link.IsNull)
+                {
+                    continue;
+                }
+
                 keywordKeys.Add(link.FormKey);
-                if (linkCache.TryResolve<IKeywordGetter>(link.FormKey, out var kw) && !string.IsNullOrEmpty(kw.EditorID))
+                if (linkCache.TryResolve<IKeywordGetter>(link.FormKey, out IKeywordGetter? kw) && !string.IsNullOrEmpty(kw.EditorID))
                 {
                     keywordEdids.Add(kw.EditorID);
                 }
@@ -1671,7 +1965,10 @@ public class OutfitDisplayResolver
         if (npc.Race != null && !npc.Race.IsNull)
         {
             linkCache.TryResolve<IRaceGetter>(npc.Race.FormKey, out race);
-            if (race != null) AddKeywords(race.Keywords);
+            if (race != null)
+            {
+                AddKeywords(race.Keywords);
+            }
         }
 
         bool isChild = race != null &&
@@ -1681,37 +1978,49 @@ public class OutfitDisplayResolver
         var factions = new HashSet<FormKey>();
         if (npc.Factions != null)
         {
-            foreach (var rank in npc.Factions)
+            foreach (IRankPlacementGetter rank in npc.Factions)
             {
-                if (rank?.Faction != null && !rank.Faction.IsNull) factions.Add(rank.Faction.FormKey);
+                if (rank?.Faction != null && !rank.Faction.IsNull)
+                {
+                    factions.Add(rank.Faction.FormKey);
+                }
             }
         }
 
         var spells = new HashSet<FormKey>();
         if (npc.ActorEffect != null)
         {
-            foreach (var link in npc.ActorEffect)
+            foreach (IFormLinkGetter<ISpellRecordGetter> link in npc.ActorEffect)
             {
-                if (link != null && !link.FormKey.IsNull) spells.Add(link.FormKey);
+                if (link != null && !link.FormKey.IsNull)
+                {
+                    spells.Add(link.FormKey);
+                }
             }
         }
 
         var perks = new HashSet<FormKey>();
         if (npc.Perks != null)
         {
-            foreach (var perk in npc.Perks)
+            foreach (IPerkPlacementGetter perk in npc.Perks)
             {
-                if (perk?.Perk != null && !perk.Perk.IsNull) perks.Add(perk.Perk.FormKey);
+                if (perk?.Perk != null && !perk.Perk.IsNull)
+                {
+                    perks.Add(perk.Perk.FormKey);
+                }
             }
         }
 
         var items = new HashSet<FormKey>();
         if (npc.Items != null)
         {
-            foreach (var entry in npc.Items)
+            foreach (IContainerEntryGetter entry in npc.Items)
             {
-                var itemLink = entry?.Item?.Item;
-                if (itemLink != null && !itemLink.IsNull) items.Add(itemLink.FormKey);
+                IFormLinkGetter<IItemGetter>? itemLink = entry?.Item?.Item;
+                if (itemLink != null && !itemLink.IsNull)
+                {
+                    items.Add(itemLink.FormKey);
+                }
             }
         }
 
@@ -1719,32 +2028,51 @@ public class OutfitDisplayResolver
         // bases too; a leveled template ends the walk).
         var selfKeys = new HashSet<FormKey> { npc.FormKey };
         var selfEdids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrEmpty(npc.EditorID)) selfEdids.Add(npc.EditorID);
+        if (!string.IsNullOrEmpty(npc.EditorID))
+        {
+            selfEdids.Add(npc.EditorID);
+        }
+
         bool isLeveled = false;
-        var templateLink = npc.Template;
+        IFormLinkNullableGetter<INpcSpawnGetter> templateLink = npc.Template;
         int guard = 0;
         while (templateLink != null && !templateLink.IsNull && guard++ < 10)
         {
-            var templateKey = templateLink.FormKey;
-            if (!selfKeys.Add(templateKey)) break;
-            if (linkCache.TryResolve<INpcGetter>(templateKey, out var templateNpc))
+            FormKey templateKey = templateLink.FormKey;
+            if (!selfKeys.Add(templateKey))
             {
-                if (!string.IsNullOrEmpty(templateNpc.EditorID)) selfEdids.Add(templateNpc.EditorID);
+                break;
+            }
+
+            if (linkCache.TryResolve<INpcGetter>(templateKey, out INpcGetter? templateNpc))
+            {
+                if (!string.IsNullOrEmpty(templateNpc.EditorID))
+                {
+                    selfEdids.Add(templateNpc.EditorID);
+                }
+
                 templateLink = templateNpc.Template;
                 continue;
             }
-            if (linkCache.TryResolve<ILeveledNpcGetter>(templateKey, out var lvln))
+            if (linkCache.TryResolve<ILeveledNpcGetter>(templateKey, out ILeveledNpcGetter? lvln))
             {
-                if (!string.IsNullOrEmpty(lvln.EditorID)) selfEdids.Add(lvln.EditorID);
+                if (!string.IsNullOrEmpty(lvln.EditorID))
+                {
+                    selfEdids.Add(lvln.EditorID);
+                }
+
                 isLeveled = true;
             }
             break;
         }
 
         var originPlugins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var key in selfKeys) originPlugins.Add(key.ModKey.FileName.String);
+        foreach (FormKey key in selfKeys)
+        {
+            originPlugins.Add(key.ModKey.FileName.String);
+        }
 
-        var cfg = npc.Configuration;
+        INpcConfigurationGetter cfg = npc.Configuration;
         bool hasPcLevelMult = cfg.Level is IPcLevelMultGetter;
         ushort level = cfg.Level is INpcLevelGetter npcLevel ? (ushort)Math.Max((int)npcLevel.Level, 0) : (ushort)0;
 

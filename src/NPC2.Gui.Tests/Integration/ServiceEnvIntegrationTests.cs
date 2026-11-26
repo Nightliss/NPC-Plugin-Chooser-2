@@ -1,7 +1,8 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
+using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -23,14 +24,14 @@ public class ServiceEnvIntegrationTests
     [Fact]
     public void PluginProvider_TryGetPlugin_ResolvesVanillaPluginFromDataFolder()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
         using (env)
         {
             var provider = new PluginProvider(env!.Provider, new Settings());
             try
             {
                 // Null fallback folders -> provider falls back to the game Data folder.
-                provider.TryGetPlugin(Skyrim, null, out var plugin, out var path, asReadOnly: true)
+                provider.TryGetPlugin(Skyrim, null, out ISkyrimModGetter? plugin, out string? path, asReadOnly: true)
                     .Should().BeTrue("Skyrim.esm lives in the Data folder");
                 plugin.Should().NotBeNull();
                 plugin!.ModKey.Should().Be(Skyrim);
@@ -47,14 +48,14 @@ public class ServiceEnvIntegrationTests
     [Fact]
     public void PluginProvider_GetMasterPlugins_ReturnsDeclaredMasters()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
         using (env)
         {
             var provider = new PluginProvider(env!.Provider, new Settings());
             try
             {
                 // Dawnguard.esm declares Skyrim.esm (and Update.esm) as masters.
-                var masters = provider.GetMasterPlugins(Dawnguard, null);
+                HashSet<ModKey> masters = provider.GetMasterPlugins(Dawnguard, null);
                 if (masters.Count == 0)
                 {
                     _output.WriteLine("SKIPPED: Dawnguard.esm not present in this install.");
@@ -72,13 +73,13 @@ public class ServiceEnvIntegrationTests
     [Fact]
     public void PluginProvider_TryGetPlugin_UnresolvablePlugin_ReturnsFalse()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
         using (env)
         {
             var provider = new PluginProvider(env!.Provider, new Settings());
             try
             {
-                provider.TryGetPlugin(ModKey.FromFileName("ZZZ_NoSuchPlugin_987.esp"), null, out var plugin, out _)
+                provider.TryGetPlugin(ModKey.FromFileName("ZZZ_NoSuchPlugin_987.esp"), null, out ISkyrimModGetter? plugin, out _)
                     .Should().BeFalse();
                 plugin.Should().BeNull();
             }
@@ -92,12 +93,12 @@ public class ServiceEnvIntegrationTests
     [Fact]
     public void Auxilliary_TryFormKeyToFormIDString_VanillaPlugin_PrefixesWithZeroZero()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
         using (env)
         {
             var aux = new Auxilliary(env!.Provider);
             // Prefix is looked up by ModKey from the load order; the record need not exist.
-            aux.TryFormKeyToFormIDString(FormKey.Factory("012345:Skyrim.esm"), out var formId).Should().BeTrue();
+            aux.TryFormKeyToFormIDString(FormKey.Factory("012345:Skyrim.esm"), out string? formId).Should().BeTrue();
             formId.Should().Be("00012345");
         }
     }
@@ -105,11 +106,11 @@ public class ServiceEnvIntegrationTests
     [Fact]
     public void Auxilliary_TryFormKeyToFormIDString_UnknownPlugin_ReturnsFalse()
     {
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip)) { _output.WriteLine("SKIPPED: " + skip); return; }
         using (env)
         {
             var aux = new Auxilliary(env!.Provider);
-            aux.TryFormKeyToFormIDString(FormKey.Factory("000800:ZZZ_NoSuch.esp"), out var formId).Should().BeFalse();
+            aux.TryFormKeyToFormIDString(FormKey.Factory("000800:ZZZ_NoSuch.esp"), out string? formId).Should().BeFalse();
             formId.Should().BeEmpty();
         }
     }

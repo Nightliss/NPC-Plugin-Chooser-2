@@ -62,7 +62,7 @@ internal sealed class GoldenOutputConfig
         config = null;
         skipReason = string.Empty;
 
-        var mapPath = GoldenPaths.LocalMapPath;
+        string? mapPath = GoldenPaths.LocalMapPath;
         if (mapPath == null)
         {
             skipReason = "Could not locate the src/NPC2.Gui.Tests/TestData directory.";
@@ -93,9 +93,9 @@ internal sealed class GoldenOutputConfig
             return false;
         }
 
-        foreach (var env in parsed.EnvironmentPlugins)
+        foreach (EnvironmentPluginEntry env in parsed.EnvironmentPlugins)
         {
-            var path = Path.Combine(env.Folder, env.Plugin);
+            string path = Path.Combine(env.Folder, env.Plugin);
             if (!File.Exists(path))
             {
                 skipReason = $"Environment plugin '{env.Plugin}' not found at '{path}'.";
@@ -103,9 +103,9 @@ internal sealed class GoldenOutputConfig
             }
         }
 
-        foreach (var (name, mod) in parsed.AppearanceMods)
+        foreach ((string? name, AppearanceModEntry? mod) in parsed.AppearanceMods)
         {
-            foreach (var folder in mod.Folders)
+            foreach (string folder in mod.Folders)
             {
                 if (!Directory.Exists(folder))
                 {

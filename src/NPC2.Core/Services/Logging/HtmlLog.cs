@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Text;
 
 namespace NPC2.Core.Services.Logging;
@@ -62,7 +60,11 @@ public static class HtmlLog
     /// <summary>HTML-encodes text destined for markup. Null-safe (returns "").</summary>
     public static string Escape(string? text)
     {
-        if (string.IsNullOrEmpty(text)) return string.Empty;
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
         var sb = new StringBuilder(text.Length + 16);
         foreach (char c in text)
         {
@@ -83,8 +85,16 @@ public static class HtmlLog
     /// "ERROR", "DONE", ...) to a row severity, so existing call sites keep their signatures.</summary>
     public static HtmlLogSeverity SeverityFromCategory(string? category)
     {
-        if (string.IsNullOrEmpty(category)) return HtmlLogSeverity.Info;
-        if (category.Contains("WARN", StringComparison.OrdinalIgnoreCase)) return HtmlLogSeverity.Warning;
+        if (string.IsNullOrEmpty(category))
+        {
+            return HtmlLogSeverity.Info;
+        }
+
+        if (category.Contains("WARN", StringComparison.OrdinalIgnoreCase))
+        {
+            return HtmlLogSeverity.Warning;
+        }
+
         if (category.Contains("ERROR", StringComparison.OrdinalIgnoreCase) ||
             category.Contains("FATAL", StringComparison.OrdinalIgnoreCase) ||
             category.Contains("CRITICAL", StringComparison.OrdinalIgnoreCase) ||
@@ -92,7 +102,11 @@ public static class HtmlLog
         {
             return HtmlLogSeverity.Error;
         }
-        if (category.Contains("DONE", StringComparison.OrdinalIgnoreCase)) return HtmlLogSeverity.Success;
+        if (category.Contains("DONE", StringComparison.OrdinalIgnoreCase))
+        {
+            return HtmlLogSeverity.Success;
+        }
+
         return HtmlLogSeverity.Info;
     }
 
@@ -132,7 +146,7 @@ public static class HtmlLog
         if (meta != null && meta.Count > 0)
         {
             sb.Append("<div class=\"meta\">");
-            foreach (var kv in meta)
+            foreach (KeyValuePair<string, string> kv in meta)
             {
                 sb.Append("<div><span class=\"k\">").Append(Escape(kv.Key))
                   .Append("</span><span class=\"v\">").Append(Escape(kv.Value)).Append("</span></div>");
@@ -144,7 +158,7 @@ public static class HtmlLog
         if (tableColumns != null)
         {
             sb.Append("<table>\n<thead><tr>");
-            foreach (var col in tableColumns)
+            foreach (string col in tableColumns)
             {
                 sb.Append("<th>").Append(Escape(col)).Append("</th>");
             }
@@ -164,16 +178,32 @@ public static class HtmlLog
     {
         var sb = new StringBuilder(128 + message.Length);
         sb.Append("<div class=\"row").Append(CssClass(severity)).Append("\">");
-        if (time != null) sb.Append("<span class=\"t\">").Append(Escape(time)).Append("</span>");
-        if (thread != null) sb.Append("<span class=\"th\">").Append(Escape(thread)).Append("</span>");
-        if (chip != null) sb.Append("<span class=\"chip\">").Append(Escape(chip)).Append("</span>");
+        if (time != null)
+        {
+            sb.Append("<span class=\"t\">").Append(Escape(time)).Append("</span>");
+        }
+
+        if (thread != null)
+        {
+            sb.Append("<span class=\"th\">").Append(Escape(thread)).Append("</span>");
+        }
+
+        if (chip != null)
+        {
+            sb.Append("<span class=\"chip\">").Append(Escape(chip)).Append("</span>");
+        }
+
         sb.Append("<span class=\"msg\"");
-        if (indent > 0) sb.Append(" style=\"padding-left:").Append(indent).Append("ch\"");
+        if (indent > 0)
+        {
+            sb.Append(" style=\"padding-left:").Append(indent).Append("ch\"");
+        }
+
         sb.Append('>').Append(Escape(message));
         if (fields != null && fields.Count > 0)
         {
             sb.Append("<span class=\"mfields\">");
-            foreach (var f in fields)
+            foreach (KeyValuePair<string, string> f in fields)
             {
                 sb.Append("<span class=\"fchip").Append(ValueToneClass(f.Value)).Append("\">");
                 if (f.Key.Length > 0)
@@ -193,7 +223,7 @@ public static class HtmlLog
     {
         var sb = new StringBuilder(128);
         sb.Append("<tr class=\"row").Append(CssClass(severity)).Append("\">");
-        foreach (var cell in cells)
+        foreach (string cell in cells)
         {
             sb.Append("<td>").Append(Escape(cell)).Append("</td>");
         }
@@ -236,12 +266,20 @@ public static class HtmlLog
     public static bool TryParseFieldList(string text, out List<KeyValuePair<string, string>> fields)
     {
         fields = new List<KeyValuePair<string, string>>();
-        foreach (var segment in text.Split(", "))
+        foreach (string segment in text.Split(", "))
         {
             int eq = segment.IndexOf('=');
-            if (eq <= 0) return false;
+            if (eq <= 0)
+            {
+                return false;
+            }
+
             string key = segment[..eq].Trim();
-            if (key.Length == 0 || key.Contains(':') || key.Contains(' ')) return false;
+            if (key.Length == 0 || key.Contains(':') || key.Contains(' '))
+            {
+                return false;
+            }
+
             fields.Add(new KeyValuePair<string, string>(key, segment[(eq + 1)..].Trim()));
         }
         return fields.Count >= 2;
@@ -267,7 +305,11 @@ public static class HtmlLog
             sb.Append("<pre>");
             for (int i = 0; i < detailLines.Count; i++)
             {
-                if (i > 0) sb.Append('\n');
+                if (i > 0)
+                {
+                    sb.Append('\n');
+                }
+
                 sb.Append(Escape(detailLines[i]));
             }
             sb.Append("</pre>");
@@ -289,7 +331,7 @@ public static class HtmlLog
 
     private static void AppendBlocks(StringBuilder sb, IReadOnlyList<HtmlDetailBlock> blocks)
     {
-        foreach (var block in blocks)
+        foreach (HtmlDetailBlock block in blocks)
         {
             switch (block)
             {
@@ -305,7 +347,7 @@ public static class HtmlLog
                     {
                         sb.Append("<span class=\"fk\">").Append(Escape(row.Label)).Append("</span>");
                     }
-                    foreach (var f in row.Fields)
+                    foreach (KeyValuePair<string, string> f in row.Fields)
                     {
                         sb.Append("<span class=\"fchip").Append(ValueToneClass(f.Value)).Append("\"><b>")
                           .Append(Escape(f.Key)).Append("</b> ").Append(Escape(f.Value)).Append("</span>");
@@ -315,15 +357,15 @@ public static class HtmlLog
 
                 case HtmlDetailTable table:
                     sb.Append("<div class=\"dtwrap\"><table class=\"dt\"><thead><tr><th></th>");
-                    foreach (var col in table.Columns)
+                    foreach (string col in table.Columns)
                     {
                         sb.Append("<th>").Append(Escape(col)).Append("</th>");
                     }
                     sb.Append("</tr></thead><tbody>");
-                    foreach (var (label, cells) in table.Rows)
+                    foreach ((string? label, IReadOnlyList<string?>? cells) in table.Rows)
                     {
                         sb.Append("<tr><th scope=\"row\">").Append(Escape(label)).Append("</th>");
-                        foreach (var cell in cells)
+                        foreach (string? cell in cells)
                         {
                             sb.Append("<td").Append(cell == null ? " class=\"na\"" : ValueToneAttr(cell))
                               .Append('>').Append(Escape(cell ?? "")).Append("</td>");
@@ -353,7 +395,11 @@ public static class HtmlLog
     {
         string v = value.Trim();
         int paren = v.IndexOf(" (", StringComparison.Ordinal);
-        if (paren > 0) v = v[..paren]; // "yes (Skyrim - Meshes0.bsa)" → "yes"
+        if (paren > 0)
+        {
+            v = v[..paren]; // "yes (Skyrim - Meshes0.bsa)" → "yes"
+        }
+
         return v switch
         {
             "False" or "no" or "NotFound" => " bad",

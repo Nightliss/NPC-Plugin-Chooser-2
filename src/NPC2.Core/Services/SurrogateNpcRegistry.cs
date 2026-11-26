@@ -83,7 +83,7 @@ public class SurrogateNpcRegistry
                 nameof(targetNpcFormKey));
         }
 
-        var npcCopy = _environmentStateProvider.OutputMod.Npcs.AddNew();
+        Npc npcCopy = _environmentStateProvider.OutputMod.Npcs.AddNew();
         try
         {
             npcCopy.DeepCopyIn(appearanceDonor, out _);
@@ -101,7 +101,7 @@ public class SurrogateNpcRegistry
                 StripNonAppearanceData(npcCopy, includeOutfit);
             }
 
-            var edid = appearanceDonor.EditorID ?? "NoEditorID";
+            string edid = appearanceDonor.EditorID ?? "NoEditorID";
             npcCopy.EditorID = edid + "_Template";
         }
         catch
@@ -159,7 +159,11 @@ public class SurrogateNpcRegistry
     private static void StripNonAppearanceData(Npc npc, bool includeOutfit)
     {
         // Outfits: an opinion the surrogate is only entitled to when one is actually applied.
-        if (!includeOutfit) npc.DefaultOutfit.SetToNull();
+        if (!includeOutfit)
+        {
+            npc.DefaultOutfit.SetToNull();
+        }
+
         npc.SleepingOutfit.SetToNull();
 
         // NOT npc.Class — see the CNAM note above.

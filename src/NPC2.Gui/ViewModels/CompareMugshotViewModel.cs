@@ -1,4 +1,3 @@
-using System;
 using System.Windows.Media;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -72,7 +71,7 @@ public sealed class CompareMugshotViewModel : ReactiveObject, IHasMugshotImage, 
 
     public void Dispose()
     {
-        var preview = LiveTilePreview;
+        InternalMugshotPreviewViewModel? preview = LiveTilePreview;
         if (preview != null && !preview.RequestViewShutdown())
         {
             preview.Dispose();

@@ -1,12 +1,11 @@
-using System.Collections.Generic;
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -46,7 +45,7 @@ public class ValidatorInjectedRecordTests
     /// into the master's ID space. Returns the folder both live in.</summary>
     private static string BuildFixture(TempDir dir)
     {
-        var folder = dir.Path;
+        string folder = dir.Path;
 
         var master = new SkyrimMod(MasterKey, SkyrimRelease.SkyrimSE);
         master.HeadParts.AddNew().EditorID = "MasterOwnHeadPart";
@@ -77,13 +76,13 @@ public class ValidatorInjectedRecordTests
         // PluginProvider reads exactly one thing off the environment on this path — the release to
         // parse binaries as — and never reaches the data folder, because the mod's own folder paths
         // are consulted first and hit. So a stubbed release is the whole environment this needs.
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "SkyrimVersion", SkyrimRelease.SkyrimSE);
 
         var pluginProvider = new PluginProvider(env, settings);
         var recordHandler = new RecordHandler(env, pluginProvider, settings);
 
-        var validator = Reflect.Uninitialized<Validator>();
+        Validator validator = Reflect.Uninitialized<Validator>();
         Reflect.SetField(validator, "_recordHandler", recordHandler);
         Reflect.SetField(validator, "_pluginProvider", pluginProvider);
         Reflect.SetField(validator, "_settings", settings);
@@ -101,10 +100,10 @@ public class ValidatorInjectedRecordTests
     public void InjectedRecord_IsFoundInTheModsOwnPlugin()
     {
         using var dir = new TempDir("injected");
-        var folder = BuildFixture(dir);
-        var validator = MakeValidator();
+        string folder = BuildFixture(dir);
+        Validator validator = MakeValidator();
 
-        var source = FindSource(validator, InjectedHeadPart, Mod(folder, handleInjected: true), folder);
+        ModKey? source = FindSource(validator, InjectedHeadPart, Mod(folder, handleInjected: true), folder);
 
         source.Should().NotBeNull("the replacer defines this record even though its FormKey belongs to the master");
         source!.Value.Should().Be(ReplacerKey);
@@ -116,8 +115,8 @@ public class ValidatorInjectedRecordTests
         // The LOTD v5-vs-v6 case the check was written for: the appearance mod references a record
         // that the installed master no longer has, and does not carry it either. Must stay rejected.
         using var dir = new TempDir("drift");
-        var folder = BuildFixture(dir);
-        var validator = MakeValidator();
+        string folder = BuildFixture(dir);
+        Validator validator = MakeValidator();
 
         FindSource(validator, DriftedHeadPart, Mod(folder, handleInjected: true), folder)
             .Should().BeNull();
@@ -130,8 +129,8 @@ public class ValidatorInjectedRecordTests
         // HandleInjectedRecords branch lives in the caller. Keeping the two separate is what lets
         // the flag-off case report the actionable reason instead of the drift one.
         using var dir = new TempDir("flagoff");
-        var folder = BuildFixture(dir);
-        var validator = MakeValidator();
+        string folder = BuildFixture(dir);
+        Validator validator = MakeValidator();
 
         FindSource(validator, InjectedHeadPart, Mod(folder, handleInjected: false), folder)
             .Should().Be(ReplacerKey);
@@ -143,10 +142,10 @@ public class ValidatorInjectedRecordTests
         // Merge-in off means the patcher copies no records from this mod at all, so an injected
         // record could not be delivered and the rejection must stand.
         using var dir = new TempDir("nomerge");
-        var folder = BuildFixture(dir);
-        var validator = MakeValidator();
+        string folder = BuildFixture(dir);
+        Validator validator = MakeValidator();
 
-        var mod = Mod(folder, handleInjected: true);
+        ModSetting mod = Mod(folder, handleInjected: true);
         mod.MergeInDependencyRecords = false;
 
         FindSource(validator, InjectedHeadPart, mod, folder).Should().BeNull();
@@ -158,10 +157,10 @@ public class ValidatorInjectedRecordTests
         // The patcher builds importSourceModKeys excluding the donor NPC's defining plugin, so a
         // record that only that plugin carries is never duplicated. Screening must agree.
         using var dir = new TempDir("donorexcl");
-        var folder = BuildFixture(dir);
-        var validator = MakeValidator();
+        string folder = BuildFixture(dir);
+        Validator validator = MakeValidator();
 
-        var source = Reflect.Invoke<ModKey?>(validator, "FindInjectedRecordSource",
+        ModKey? source = Reflect.Invoke<ModKey?>(validator, "FindInjectedRecordSource",
             InjectedHeadPart, typeof(IHeadPartGetter), Mod(folder, handleInjected: true),
             new HashSet<string>(new[] { folder }, StringComparer.OrdinalIgnoreCase),
             ReplacerKey, // donor's own plugin == the only plugin that could supply it

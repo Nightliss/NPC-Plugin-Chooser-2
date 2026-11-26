@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace NPC2.Core.Models;
 
 /// <summary>

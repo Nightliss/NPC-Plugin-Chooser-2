@@ -35,7 +35,7 @@ public class CreationClubListingsTests : IDisposable
     [Fact]
     public void FindNextTo_ReturnsCccInDataFolderParent()
     {
-        var ccc = Path.Combine(_gameDir, "Skyrim.ccc");
+        string ccc = Path.Combine(_gameDir, "Skyrim.ccc");
         File.WriteAllText(ccc, "ccBGSSSE001-Fish.esm\r\n");
 
         EnvironmentStateProvider.FindCreationClubListingsNextTo(_dataDir).Should().Be(ccc);
@@ -55,7 +55,7 @@ public class CreationClubListingsTests : IDisposable
     [InlineData("\n")]
     public void GetCreationClubPlugins_ParsesEitherLineEnding(string newline)
     {
-        var ccc = Path.Combine(_gameDir, "Skyrim.ccc");
+        string ccc = Path.Combine(_gameDir, "Skyrim.ccc");
         File.WriteAllText(ccc, string.Join(newline,
             "ccBGSSSE001-Fish.esm", "ccQDRSSE001-SurvivalMode.esl", "ccBGSSSE025-AdvDSGS.esm", ""));
 
@@ -80,20 +80,20 @@ public class CreationClubListingsTests : IDisposable
         var probe = ModKey.FromFileName("ccNPC2Test001-Probe.esm");
         WriteEmptyPlugin("Skyrim.esm");
         WriteEmptyPlugin(probe.FileName);
-        var ccc = Path.Combine(_gameDir, "Skyrim.ccc");
+        string ccc = Path.Combine(_gameDir, "Skyrim.ccc");
         File.WriteAllText(ccc, probe.FileName + "\n");
 
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> NewBuilder() =>
             GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(GameRelease.SkyrimSE)
                 .WithTargetDataFolder(_dataDir);
 
-        using (var control = NewBuilder().Build())
+        using (IGameEnvironment<ISkyrimMod, ISkyrimModGetter> control = NewBuilder().Build())
         {
             control.LoadOrder.ContainsKey(probe).Should().BeFalse(
                 "Mutagen's own .ccc lookup ignores the target Data folder");
         }
 
-        using var env = EnvironmentStateProvider
+        using IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env = EnvironmentStateProvider
             .WithCreationClubListingsPath(NewBuilder(), EnvironmentStateProvider.FindCreationClubListingsNextTo(_dataDir))
             .Build();
 

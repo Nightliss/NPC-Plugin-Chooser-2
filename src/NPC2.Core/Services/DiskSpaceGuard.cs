@@ -1,7 +1,3 @@
-using System;
-using System.IO;
-using System.Threading;
-
 namespace NPC2.Core.Services;
 
 /// <summary>
@@ -55,12 +51,18 @@ public static class DiskSpaceGuard
     /// Win32 out-of-space error.</summary>
     public static bool IsDiskFullError(Exception? ex)
     {
-        for (var e = ex; e != null; e = e.InnerException)
+        for (Exception? e = ex; e != null; e = e.InnerException)
         {
-            if (e is not IOException) continue;
+            if (e is not IOException)
+            {
+                continue;
+            }
+
             int win32Code = e.HResult & 0xFFFF;
             if (win32Code == 112 /* ERROR_DISK_FULL */ || win32Code == 39 /* ERROR_HANDLE_DISK_FULL */)
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -79,7 +81,7 @@ public static class DiskSpaceGuard
     /// probe failure) never blocks a render.</summary>
     public static bool CheckRenderPreflight(string outputPath)
     {
-        foreach (var path in new[] { RenderCacheFolder, outputPath })
+        foreach (string? path in new[] { RenderCacheFolder, outputPath })
         {
             long? free = TryGetFreeBytes(path);
             if (free.HasValue && free.Value < MinFreeBytes)
@@ -98,7 +100,11 @@ public static class DiskSpaceGuard
         try
         {
             string? root = Path.GetPathRoot(Path.GetFullPath(path));
-            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\")) return null;
+            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\"))
+            {
+                return null;
+            }
+
             return new DriveInfo(root).AvailableFreeSpace;
         }
         catch
@@ -111,7 +117,7 @@ public static class DiskSpaceGuard
     public static string BuildWarningMessage(string driveRoot, long? freeBytes, bool legacyCacheExists)
     {
         string freeText = freeBytes.HasValue ? $" ({FormatBytes(freeBytes.Value)} free)" : "";
-        var msg =
+        string msg =
             $"Drive {driveRoot} is out of space{freeText}.\n\n" +
             "Mugshot rendering is paused: the renderer extracts files from BSA archives to\n" +
             $"{RenderCacheFolder}\n" +
@@ -132,13 +138,16 @@ public static class DiskSpaceGuard
 
     private static void RaiseWarning(string driveRoot, long? freeBytes)
     {
-        if (Interlocked.Exchange(ref _warningActive, 1) == 1) return;
+        if (Interlocked.Exchange(ref _warningActive, 1) == 1)
+        {
+            return;
+        }
 
         bool legacyCacheExists = false;
         try { legacyCacheExists = Directory.Exists(LegacyCacheFolder); } catch { /* best-effort hint */ }
         string message = BuildWarningMessage(driveRoot, freeBytes, legacyCacheExists);
 
-        var sink = WarningSinkForTests;
+        Action<string>? sink = WarningSinkForTests;
         if (sink != null)
         {
             sink(message);
@@ -156,8 +165,16 @@ public static class DiskSpaceGuard
 
     private static string FormatBytes(long bytes)
     {
-        if (bytes >= 1024L * 1024 * 1024) return $"{bytes / (1024.0 * 1024 * 1024):0.#} GB";
-        if (bytes >= 1024L * 1024) return $"{bytes / (1024.0 * 1024):0.#} MB";
+        if (bytes >= 1024L * 1024 * 1024)
+        {
+            return $"{bytes / (1024.0 * 1024 * 1024):0.#} GB";
+        }
+
+        if (bytes >= 1024L * 1024)
+        {
+            return $"{bytes / (1024.0 * 1024):0.#} MB";
+        }
+
         return $"{bytes / 1024.0:0.#} KB";
     }
 }

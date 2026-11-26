@@ -1,16 +1,14 @@
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
-using System.Threading;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
-using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -49,19 +47,27 @@ public class RecordHandlerDeepChainTests
         var outputMod = new SkyrimMod(OutputKey, SkyrimRelease.SkyrimSE);
 
         var lists = new List<FormList>(ChainLength);
-        for (int i = 0; i < ChainLength; i++) lists.Add(baseMod.FormLists.AddNew());
-        for (int i = 0; i < ChainLength - 1; i++) lists[i].Items.Add(lists[i + 1]);
-        foreach (var list in lists)
+        for (int i = 0; i < ChainLength; i++)
         {
-            var ovr = appearanceMod.FormLists.GetOrAddAsOverride(list);
+            lists.Add(baseMod.FormLists.AddNew());
+        }
+
+        for (int i = 0; i < ChainLength - 1; i++)
+        {
+            lists[i].Items.Add(lists[i + 1]);
+        }
+
+        foreach (FormList list in lists)
+        {
+            FormList ovr = appearanceMod.FormLists.GetOrAddAsOverride(list);
             ovr.EditorID = "Overridden";
         }
 
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "OutputMod", outputMod);
         var handler = new RecordHandler(env, null!, new Settings());
 
-        var caches = Reflect.GetField<
+        ConcurrentDictionary<ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>> caches = Reflect.GetField<
             System.Collections.Concurrent.ConcurrentDictionary<
                 ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>>>(handler, "_modLinkCaches");
         caches[BaseKey] = new ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>(baseMod, new LinkCachePreferences());
@@ -92,7 +98,7 @@ public class RecordHandlerDeepChainTests
     [Fact]
     public void IncludeAsNewWalk_DeepOverrideChain_DoesNotOverflowTheStack()
     {
-        var fx = Build();
+        Fixture fx = Build();
         bool mergeParent = false;
 
         RunOnSmallStack(() =>
@@ -113,7 +119,7 @@ public class RecordHandlerDeepChainTests
     [Fact]
     public void IncludeWalk_DeepOverrideChain_DoesNotOverflowTheStack()
     {
-        var fx = Build();
+        Fixture fx = Build();
         var collected = new HashSet<IModContext<ISkyrimMod, ISkyrimModGetter, IMajorRecord, IMajorRecordGetter>>();
 
         RunOnSmallStack(() =>

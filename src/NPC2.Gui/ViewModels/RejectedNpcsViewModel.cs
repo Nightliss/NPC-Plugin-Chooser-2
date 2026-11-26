@@ -1,12 +1,8 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Text;
-using System.Threading.Tasks;
 using NPC2.Core.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -68,8 +64,16 @@ public sealed class RejectedNpcEntryViewModel : RejectedNodeViewModel
         get
         {
             var sb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(EditorId)) sb.AppendLine("EditorID: " + EditorId);
-            if (!string.IsNullOrWhiteSpace(FormKey)) sb.AppendLine("FormKey: " + FormKey);
+            if (!string.IsNullOrWhiteSpace(EditorId))
+            {
+                sb.AppendLine("EditorID: " + EditorId);
+            }
+
+            if (!string.IsNullOrWhiteSpace(FormKey))
+            {
+                sb.AppendLine("FormKey: " + FormKey);
+            }
+
             if (!string.IsNullOrWhiteSpace(NpcIdentifier) && NpcIdentifier != Label)
             {
                 sb.AppendLine("Logged as: " + NpcIdentifier);
@@ -143,10 +147,13 @@ public sealed class RejectedModGroupViewModel : RejectedNodeViewModel
     {
         get
         {
-            if (Entries.Count == 0) return "No entries match the current filter.";
+            if (Entries.Count == 0)
+            {
+                return "No entries match the current filter.";
+            }
 
             var sb = new StringBuilder("Reasons:");
-            foreach (var group in Entries.GroupBy(e => e.Reason).OrderByDescending(g => g.Count()))
+            foreach (IGrouping<string, RejectedNpcEntryViewModel>? group in Entries.GroupBy(e => e.Reason).OrderByDescending(g => g.Count()))
             {
                 sb.AppendLine();
                 sb.Append($"  {group.Count():N0} ×  {group.Key}");
@@ -261,11 +268,11 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
         IsLoading = true;
         StatusText = "Reading logs…";
         SelectedNode = null;
-        var directory = _logDirectory;
+        string directory = _logDirectory;
 
         try
         {
-            var groups = await Task.Run(() => ReadGroups(directory));
+            IReadOnlyList<RejectedModGroupViewModel> groups = await Task.Run(() => ReadGroups(directory));
 
             _allGroups = groups;
             HasLoaded = true;
@@ -292,7 +299,7 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
         }
 
         var groups = new List<RejectedModGroupViewModel>();
-        foreach (var file in Directory.EnumerateFiles(directory, "*.txt"))
+        foreach (string file in Directory.EnumerateFiles(directory, "*.txt"))
         {
             List<RejectedNpcRecord> records;
             try
@@ -312,7 +319,7 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
 
             // The file name is the path-safe form of the mod's display name, so prefer the name the
             // log lines themselves recorded and fall back to the file name.
-            var modName = records.Select(r => r.ModName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
+            string modName = records.Select(r => r.ModName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
                           ?? Path.GetFileNameWithoutExtension(file);
 
             var entries = records
@@ -333,11 +340,11 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
             return;
         }
 
-        var filter = (FilterText ?? string.Empty).Trim().ToLowerInvariant();
+        string filter = (FilterText ?? string.Empty).Trim().ToLowerInvariant();
         var matched = new List<RejectedModGroupViewModel>();
         long shownEntries = 0;
 
-        foreach (var group in _allGroups)
+        foreach (RejectedModGroupViewModel group in _allGroups)
         {
             if (group.ApplyFilter(filter))
             {
@@ -346,8 +353,8 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
             }
         }
 
-        var autoExpand = filter.Length > 0 && shownEntries <= AutoExpandEntryLimit;
-        foreach (var group in matched)
+        bool autoExpand = filter.Length > 0 && shownEntries <= AutoExpandEntryLimit;
+        foreach (RejectedModGroupViewModel group in matched)
         {
             group.IsExpanded = autoExpand;
         }
@@ -365,7 +372,7 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
             SelectedNode = null;
         }
 
-        var totalEntries = _allGroups.Sum(g => (long)g.AllEntries.Count);
+        long totalEntries = _allGroups.Sum(g => (long)g.AllEntries.Count);
         if (_allGroups.Count == 0)
         {
             StatusText = Directory.Exists(_logDirectory)

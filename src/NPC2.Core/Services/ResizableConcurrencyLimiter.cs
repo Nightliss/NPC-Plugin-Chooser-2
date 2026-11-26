@@ -1,7 +1,3 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-
 namespace NPC2.Core.Services;
 
 /// <summary>
@@ -26,7 +22,7 @@ public sealed class ResizableConcurrencyLimiter
         _semaphore = new SemaphoreSlim(_limit, int.MaxValue);
     }
 
-    public int Limit { get { lock (_lock) return _limit; } }
+    public int Limit { get { lock (_lock) { return _limit; } } }
 
     public Task WaitAsync(CancellationToken token = default) => _semaphore.WaitAsync(token);
 
@@ -52,12 +48,19 @@ public sealed class ResizableConcurrencyLimiter
                 int repaid = Math.Min(delta, _debt);
                 _debt -= repaid;
                 delta -= repaid;
-                if (delta > 0) _semaphore.Release(delta);
+                if (delta > 0)
+                {
+                    _semaphore.Release(delta);
+                }
             }
             else
             {
                 int shrink = -delta;
-                while (shrink > 0 && _semaphore.Wait(0)) shrink--;   // free slots first
+                while (shrink > 0 && _semaphore.Wait(0))
+                {
+                    shrink--;   // free slots first
+                }
+
                 _debt += shrink;                                     // the rest as work finishes
             }
         }

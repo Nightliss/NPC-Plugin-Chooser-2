@@ -1,6 +1,5 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
@@ -39,17 +38,17 @@ public class WigHandlingModeResolutionTests
     private static Settings NewSettings(PatchingMode mode, bool skyPatcher = false,
         WigHandlingMode globalDefault = WigHandlingMode.ForwardToSkin,
         AntlerHandlingMode antlerDefault = AntlerHandlingMode.ForwardToSkin) => new()
-    {
-        PatchingMode = mode,
-        OutputBackend = skyPatcher ? OutputBackend.SkyPatcher : OutputBackend.ESP,
-        DefaultWigHandlingMode = globalDefault,
-        DefaultAntlerHandlingMode = antlerDefault,
-    };
+        {
+            PatchingMode = mode,
+            OutputBackend = skyPatcher ? OutputBackend.SkyPatcher : OutputBackend.ESP,
+            DefaultWigHandlingMode = globalDefault,
+            DefaultAntlerHandlingMode = antlerDefault,
+        };
 
     [Fact]
     public void NoDetections_IsAlwaysNone()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         var mod = new ModSetting { DisplayName = "Plain" };
 
         settings.GetEffectiveWigMode(mod).Should().Be(WigHandlingMode.None);
@@ -75,7 +74,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void PerModOverride_BeatsGlobalDefault()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToSkin);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToSkin);
 
         settings.GetEffectiveWigMode(ModWithWig(WigHandlingMode.None)).Should().Be(WigHandlingMode.None);
         settings.GetEffectiveWigMode(ModWithWig(WigHandlingMode.ForwardToOutfit))
@@ -94,7 +93,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void RenderOverride_ForcesDepictedMode_OnlyWithDetections()
     {
-        var settings = NewSettings(PatchingMode.Create); // patch-side inert
+        Settings settings = NewSettings(PatchingMode.Create); // patch-side inert
         settings.InternalMugshot.WigModeOverride = WigHandlingMode.ForwardToSkin;
 
         settings.GetEffectiveRenderWigMode(ModWithWig()).Should().Be(WigHandlingMode.ForwardToSkin,
@@ -108,7 +107,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void RenderMode_MatchesPatchMode_WhenNoOverride()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
         settings.GetEffectiveRenderWigMode(ModWithWig())
             .Should().Be(settings.GetEffectiveWigMode(ModWithWig()));
     }
@@ -134,7 +133,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void Antler_NoDetections_IsAlwaysNone()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.GetEffectiveAntlerMode(new ModSetting { DisplayName = "Plain" })
             .Should().Be(AntlerHandlingMode.None);
         settings.GetEffectiveAntlerMode(null).Should().Be(AntlerHandlingMode.None);
@@ -161,7 +160,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void Antler_PerModOverride_BeatsGlobalDefault()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch, antlerDefault: AntlerHandlingMode.ForwardToSkin);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, antlerDefault: AntlerHandlingMode.ForwardToSkin);
         settings.GetEffectiveAntlerMode(ModWithAntler(AntlerHandlingMode.Remove)).Should().Be(AntlerHandlingMode.Remove);
         settings.GetEffectiveAntlerMode(ModWithAntler(AntlerHandlingMode.None)).Should().Be(AntlerHandlingMode.None);
     }
@@ -176,7 +175,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void Antler_RenderOverride_ForcesDepictedMode_OnlyWithDetections()
     {
-        var settings = NewSettings(PatchingMode.Create); // patch-side inert
+        Settings settings = NewSettings(PatchingMode.Create); // patch-side inert
         settings.InternalMugshot.AntlerModeOverride = AntlerHandlingMode.Remove;
 
         settings.GetEffectiveRenderAntlerMode(ModWithAntler()).Should().Be(AntlerHandlingMode.Remove,
@@ -190,7 +189,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void WigOrAntlerHandlingActive_TrueWhenEitherClassActs()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.WigOrAntlerHandlingActive(ModWithWig()).Should().BeTrue();
         settings.WigOrAntlerHandlingActive(ModWithAntler()).Should().BeTrue();
         settings.WigOrAntlerHandlingActive(new ModSetting { DisplayName = "Plain" }).Should().BeFalse();
@@ -210,7 +209,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void ManualDesignation_ActivatesHandling_AndResolvesMode_ForAScanUndetectedMod()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         var mod = new ModSetting { DisplayName = "FoxGlove" }; // no keyword detection at all
 
         settings.ModHasAntlers(mod).Should().BeFalse();
@@ -234,8 +233,8 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void IsAntlerHeadPart_UnionsDetected_AndManual()
     {
-        var detected = MutagenFixtures.Fk("000111:M.esp");
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        FormKey detected = MutagenFixtures.Fk("000111:M.esp");
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         var mod = new ModSetting { DisplayName = "M", DetectedAntlerHeadParts = { detected } };
         settings.AddManualAntlerHeadPart("ManualAntler", "M", NpcA);
 
@@ -247,7 +246,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void BlockScope_AllNpcs_BlocksTheEditorIdEverywhere()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.ManualAntlerBlockScope = AntlerBlockScope.AllNpcs;
         settings.AddManualAntlerHeadPart("Antler01", "FoxGlove", NpcA);
 
@@ -259,7 +258,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void BlockScope_SameMod_BlocksOnlyWithinTheDesignatingMod()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.ManualAntlerBlockScope = AntlerBlockScope.SameMod;
         settings.AddManualAntlerHeadPart("Antler01", "FoxGlove", NpcA);
 
@@ -270,7 +269,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void BlockScope_SpecificNpc_BlocksOnlyOnTheDesignatedNpc()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.ManualAntlerBlockScope = AntlerBlockScope.SpecificNpc;
         settings.AddManualAntlerHeadPart("Antler01", "FoxGlove", NpcA);
 
@@ -281,7 +280,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void RemoveManualAntlerHeadPart_DropsOnlyThatSource()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.ManualAntlerBlockScope = AntlerBlockScope.SpecificNpc;
         settings.AddManualAntlerHeadPart("Antler01", "FoxGlove", NpcA);
         settings.AddManualAntlerHeadPart("Antler01", "FoxGlove", NpcB);
@@ -310,7 +309,7 @@ public class WigHandlingModeResolutionTests
     {
         // The coarse gate must fold DetectedWigArmatures — a mod with only
         // skin-carried wigs (no outfit wig ARMOs) still gets a wig mode.
-        var settings = NewSettings(PatchingMode.CreateAndPatch,
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch,
             globalDefault: WigHandlingMode.ConvertToHeadParts);
 
         settings.GetEffectiveWigMode(ModWithWigArmature())
@@ -322,7 +321,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void ManualPositiveDesignationOnly_ActivatesWigHandling()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         var mod = new ModSetting { DisplayName = "HPNO" }; // no scan detections
 
         settings.ModHasWigs(mod).Should().BeFalse();
@@ -338,8 +337,8 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void NegativeDesignation_DoesNotDeactivateTheCoarseGate_ButVetoesTheArma()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
-        var mod = ModWithWigArmature();
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
+        ModSetting mod = ModWithWigArmature();
 
         settings.IsWigArmature(mod, ArmaKey, "0Sky205Addon", NpcA).Should().BeTrue("scan-detected");
 
@@ -354,7 +353,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void IsWigArmature_PositivePromotion_WinsOverNoDetection()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         var mod = new ModSetting { DisplayName = "HPNO" };
 
         settings.IsWigArmature(mod, ArmaKey, "0Sky205Addon", NpcA).Should().BeFalse();
@@ -365,7 +364,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void AddManualWigArmature_SwitchingDirection_RemovesTheOppositeEntry()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
 
         settings.AddManualWigArmature("0Sky205Addon", "HPNO", NpcA, isWig: false);
         settings.ManualNonWigArmatures.Should().ContainSingle();
@@ -380,7 +379,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void WigScope_Matrix_AppliesToBothDirections()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.AddManualWigArmature("Addon01", "HPNO", NpcA, isWig: true);
         settings.AddManualWigArmature("Veto01", "HPNO", NpcA, isWig: false);
 
@@ -402,7 +401,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void RemoveManualWigArmature_DropsOnlyThatSource_AndDirection()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch);
         settings.ManualWigBlockScope = AntlerBlockScope.SpecificNpc;
         settings.AddManualWigArmature("Addon01", "HPNO", NpcA, isWig: true);
         settings.AddManualWigArmature("Addon01", "HPNO", NpcB, isWig: true);
@@ -440,7 +439,7 @@ public class WigHandlingModeResolutionTests
     public void WigHairTint_PerModOverrideBeatsGlobalDefault()
     {
         var settings = new Settings { DefaultWigHairTintMode = WigHairTintMode.Always };
-        var mod = ModWithWig();
+        ModSetting mod = ModWithWig();
         mod.ModWigHairTintMode = WigHairTintMode.Never;
 
         settings.GetEffectiveWigHairTintMode(mod).Should().Be(WigHairTintMode.Never);
@@ -479,8 +478,8 @@ public class WigHandlingModeResolutionTests
 
     private static Npc TemplatedNpc(SkyrimMod mod, NpcConfiguration.TemplateFlag flags)
     {
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var npc = MutagenFixtures.NewNpc(mod, "Generic");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Generic");
         npc.Configuration.TemplateFlags = flags;
         npc.Template.SetTo(template.FormKey);
         return npc;
@@ -489,9 +488,9 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void ForwardToOutfit_InventoryTemplatedNpc_ResolvesToConvertToHeadParts()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Inventory);
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Inventory);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
 
         settings.GetEffectiveWigModeForNpc(ModWithWig(), npc)
             .Should().Be(WigHandlingMode.ConvertToHeadParts,
@@ -501,9 +500,9 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void ForwardToOutfit_UntemplatedNpc_StaysForwardToOutfit()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Named");
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Named");
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
 
         settings.GetEffectiveWigModeForNpc(ModWithWig(), npc).Should().Be(WigHandlingMode.ForwardToOutfit);
     }
@@ -512,10 +511,10 @@ public class WigHandlingModeResolutionTests
     public void InventoryFlagWithoutATemplate_IsNotInert()
     {
         // The flag alone changes nothing — the engine needs somewhere to take the inventory FROM.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Orphan");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Orphan");
         npc.Configuration.TemplateFlags = NpcConfiguration.TemplateFlag.Inventory;
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
 
         settings.OutfitFieldIsInert(npc).Should().BeFalse();
         settings.GetEffectiveWigModeForNpc(ModWithWig(), npc).Should().Be(WigHandlingMode.ForwardToOutfit);
@@ -525,9 +524,9 @@ public class WigHandlingModeResolutionTests
     public void OtherTemplateFlags_DoNotMakeTheOutfitInert()
     {
         // Traits is the flag this app usually reasons about; it says nothing about inventory.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Traits | NpcConfiguration.TemplateFlag.Stats);
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Traits | NpcConfiguration.TemplateFlag.Stats);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
 
         settings.OutfitFieldIsInert(npc).Should().BeFalse();
     }
@@ -537,9 +536,9 @@ public class WigHandlingModeResolutionTests
     {
         // There the outfit is applied at runtime by directive, which bypasses record-level
         // template resolution entirely — so there is nothing to route around.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Inventory);
-        var settings = NewSettings(PatchingMode.CreateAndPatch, skyPatcher: true,
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Inventory);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, skyPatcher: true,
             globalDefault: WigHandlingMode.ForwardToOutfit);
 
         settings.OutfitFieldIsInert(npc).Should().BeFalse();
@@ -552,9 +551,9 @@ public class WigHandlingModeResolutionTests
     [InlineData(WigHandlingMode.None)]
     public void OtherModes_AreUnaffectedByAnInertOutfit(WigHandlingMode mode)
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Inventory);
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: mode);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = TemplatedNpc(mod, NpcConfiguration.TemplateFlag.Inventory);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: mode);
 
         settings.GetEffectiveWigModeForNpc(ModWithWig(), npc)
             .Should().Be(settings.GetEffectiveWigMode(ModWithWig()),
@@ -564,7 +563,7 @@ public class WigHandlingModeResolutionTests
     [Fact]
     public void NullRecord_FallsBackToTheModLevelMode()
     {
-        var settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
+        Settings settings = NewSettings(PatchingMode.CreateAndPatch, globalDefault: WigHandlingMode.ForwardToOutfit);
 
         settings.OutfitFieldIsInert(null).Should().BeFalse();
         settings.GetEffectiveWigModeForNpc(ModWithWig(), null).Should().Be(WigHandlingMode.ForwardToOutfit);

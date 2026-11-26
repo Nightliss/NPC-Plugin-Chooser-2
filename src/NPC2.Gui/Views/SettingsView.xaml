@@ -1,4 +1,4 @@
-﻿<!-- SettingsView.xaml -->
+<!-- SettingsView.xaml -->
 <reactiveui:ReactiveUserControl x:Class="NPC2.Gui.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

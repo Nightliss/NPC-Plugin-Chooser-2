@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -81,12 +78,12 @@ public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDisposable
             : "Select a mod. Every one of its appearances will be removed from your favorites.";
         ConfirmButtonText = action == FavoriteBatchAction.Add ? "Add" : "Remove";
 
-        foreach (var option in BuildOptions(action, allModSettings, favorites))
+        foreach (ModOption option in BuildOptions(action, allModSettings, favorites))
         {
             AvailableMods.Add(option);
         }
 
-        var canConfirm = this.WhenAnyValue(x => x.SelectedMod).Select(mod => mod != null);
+        IObservable<bool> canConfirm = this.WhenAnyValue(x => x.SelectedMod).Select(mod => mod != null);
 
         ConfirmCommand = ReactiveCommand.Create(() =>
         {
@@ -115,23 +112,33 @@ public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDisposable
         // Case-insensitive, matching how the Favorites window resolves a favorite's ModName
         // back to its mod entry.
         var favoriteCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (_, favoriteModName) in favorites)
+        foreach ((FormKey _, string? favoriteModName) in favorites)
         {
-            if (string.IsNullOrWhiteSpace(favoriteModName)) continue;
+            if (string.IsNullOrWhiteSpace(favoriteModName))
+            {
+                continue;
+            }
+
             favoriteCounts[favoriteModName] = favoriteCounts.GetValueOrDefault(favoriteModName) + 1;
         }
 
         var options = new List<ModOption>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var mod in allModSettings)
+        foreach (ModSettingViewModel mod in allModSettings)
         {
-            if (string.IsNullOrWhiteSpace(mod.DisplayName)) continue;
+            if (string.IsNullOrWhiteSpace(mod.DisplayName))
+            {
+                continue;
+            }
 
             int npcCount = mod.NpcFormKeysToDisplayName.Count;
             int favoriteCount = favoriteCounts.GetValueOrDefault(mod.DisplayName);
             bool relevant = action == FavoriteBatchAction.Add ? npcCount > 0 : favoriteCount > 0;
-            if (!relevant || !seen.Add(mod.DisplayName)) continue;
+            if (!relevant || !seen.Add(mod.DisplayName))
+            {
+                continue;
+            }
 
             options.Add(new ModOption(mod.DisplayName, npcCount, favoriteCount,
                 Describe(action, mod.DisplayName, npcCount, favoriteCount)));
@@ -139,9 +146,13 @@ public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDisposable
 
         if (action == FavoriteBatchAction.Remove)
         {
-            foreach (var (favoriteModName, favoriteCount) in favoriteCounts)
+            foreach ((string? favoriteModName, int favoriteCount) in favoriteCounts)
             {
-                if (!seen.Add(favoriteModName)) continue;
+                if (!seen.Add(favoriteModName))
+                {
+                    continue;
+                }
+
                 options.Add(new ModOption(favoriteModName, 0, favoriteCount,
                     Describe(action, favoriteModName, 0, favoriteCount)));
             }

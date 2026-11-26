@@ -1,16 +1,14 @@
-using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using SkyRender;
-using SkyRender.Character;
-using SkyRender.Offscreen;
-using SkyRender.Character.Offscreen;
-using NPC2.Gui.Services.CharacterViewerHost.Adapters;
 using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost.Adapters;
 using NPC2.Gui.ViewModels;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Wpf;
+using SkyRender;
+using SkyRender.Character;
+using SkyRender.Character.Offscreen;
 
 namespace NPC2.Gui.Views;
 
@@ -151,9 +149,12 @@ public partial class LiveTileViewportView : UserControl
     /// participate.</summary>
     private void UpdateSyncMembership()
     {
-        var group = GetSyncGroup(this);
-        var camera = group != null ? _viewer?.Camera : null;
-        if (ReferenceEquals(group, _joinedGroup) && ReferenceEquals(camera, _joinedCamera)) return;
+        LiveTileCameraSyncGroup? group = GetSyncGroup(this);
+        OrbitCamera? camera = group != null ? _viewer?.Camera : null;
+        if (ReferenceEquals(group, _joinedGroup) && ReferenceEquals(camera, _joinedCamera))
+        {
+            return;
+        }
 
         LeaveSyncGroup();
         if (group != null && camera != null)
@@ -215,11 +216,26 @@ public partial class LiveTileViewportView : UserControl
     /// </summary>
     private void ApplyMugshotFraming()
     {
-        if (_viewer == null || _settings == null) return;
-        if (_userAdjustedCamera) return;
-        if (!_viewer.IsSceneReady) return; // Retried on the next SceneCommitted.
+        if (_viewer == null || _settings == null)
+        {
+            return;
+        }
 
-        if (!ApplyOwnFraming()) return;
+        if (_userAdjustedCamera)
+        {
+            return;
+        }
+
+        if (!_viewer.IsSceneReady)
+        {
+            return; // Retried on the next SceneCommitted.
+        }
+
+        if (!ApplyOwnFraming())
+        {
+            return;
+        }
+
         _joinedGroup?.SetBaseline(_viewer.Camera);
         _joinedGroup?.TryAdoptLockedView(_viewer.Camera);
     }
@@ -227,7 +243,10 @@ public partial class LiveTileViewportView : UserControl
     /// <summary>Applies this tile's own framing; false if the fit failed.</summary>
     private bool ApplyOwnFraming()
     {
-        if (_viewer == null || _settings == null) return false;
+        if (_viewer == null || _settings == null)
+        {
+            return false;
+        }
 
         // An explicit pose (Compare window opening a live analogue at the source
         // tile's current angle) wins over the mugshot framing.
@@ -241,7 +260,7 @@ public partial class LiveTileViewportView : UserControl
             return true;
         }
 
-        var cfg = _settings.InternalMugshot;
+        InternalMugshotSettings cfg = _settings.InternalMugshot;
         if (cfg.CameraMode == InternalMugshotCameraMode.Manual)
         {
             _viewer.Camera.Distance = cfg.ManualDistance;
@@ -252,7 +271,7 @@ public partial class LiveTileViewportView : UserControl
             return true;
         }
 
-        var framing = InternalMugshotPreviewView.BuildAutoFramingSpec(cfg);
+        CameraFraming.MeshAware framing = InternalMugshotPreviewView.BuildAutoFramingSpec(cfg);
         try
         {
             // Pass the OUTPUT dimensions, not the tile's: the fitter reads the
@@ -274,10 +293,17 @@ public partial class LiveTileViewportView : UserControl
 
     private void GlControl_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (_viewer == null) return;
-        if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Middle) return;
+        if (_viewer == null)
+        {
+            return;
+        }
 
-        var pos = e.GetPosition(GlControl);
+        if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Middle)
+        {
+            return;
+        }
+
+        Point pos = e.GetPosition(GlControl);
         _viewer.Camera.OnMouseDown((float)pos.X, (float)pos.Y,
             e.LeftButton == MouseButtonState.Pressed,
             middleButton: e.MiddleButton == MouseButtonState.Pressed);
@@ -292,8 +318,12 @@ public partial class LiveTileViewportView : UserControl
 
     private void GlControl_MouseMove(object sender, MouseEventArgs e)
     {
-        if (_viewer == null) return;
-        var pos = e.GetPosition(GlControl);
+        if (_viewer == null)
+        {
+            return;
+        }
+
+        Point pos = e.GetPosition(GlControl);
         _viewer.Camera.OnMouseMove((float)pos.X, (float)pos.Y, (float)GlControl.ActualHeight);
         if (_leftDragActive
             && (Math.Abs(pos.X - _leftDragStart.X) >= SystemParameters.MinimumHorizontalDragDistance
@@ -317,7 +347,11 @@ public partial class LiveTileViewportView : UserControl
 
     private void GlControl_MouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (_viewer == null) return;
+        if (_viewer == null)
+        {
+            return;
+        }
+
         _viewer.Camera.OnMouseUp();
         GlControl.ReleaseMouseCapture();
 
@@ -337,7 +371,11 @@ public partial class LiveTileViewportView : UserControl
 
     private void GlControl_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_viewer == null) return;
+        if (_viewer == null)
+        {
+            return;
+        }
+
         _viewer.Camera.OnMouseWheel(e.Delta);
         _userAdjustedCamera = true;
         PublishUserCameraChange();
@@ -349,10 +387,25 @@ public partial class LiveTileViewportView : UserControl
 
     private void TryStartGl()
     {
-        if (_glStarted) return;
-        if (_vm == null) return;
-        if (!IsLoaded) return;
-        if (GlControl.ActualWidth <= 0 || GlControl.ActualHeight <= 0) return;
+        if (_glStarted)
+        {
+            return;
+        }
+
+        if (_vm == null)
+        {
+            return;
+        }
+
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        if (GlControl.ActualWidth <= 0 || GlControl.ActualHeight <= 0)
+        {
+            return;
+        }
 
         var settings = new GLWpfControlSettings
         {
@@ -372,14 +425,21 @@ public partial class LiveTileViewportView : UserControl
 
     private void InstallContextPinningMarshaller()
     {
-        if (_viewer == null || !_glStarted) return;
+        if (_viewer == null || !_glStarted)
+        {
+            return;
+        }
+
         _viewer.RenderThreadMarshaller =
             _pinningMarshaller ??= new GlContextPinningMarshaller(GlControl);
     }
 
     private void GlControl_OnRender(TimeSpan delta)
     {
-        if (_viewer == null) return;
+        if (_viewer == null)
+        {
+            return;
+        }
 
         // Dead-context detection: WPF recreated this UC (or GL was restarted)
         // while the viewer still holds GL IDs minted by the dead context.
@@ -450,7 +510,10 @@ public partial class LiveTileViewportView : UserControl
 
     private void EnsureMsaaFbo(int width, int height)
     {
-        if (_msaaFbo != -1 && _msaaSize == (width, height)) return;
+        if (_msaaFbo != -1 && _msaaSize == (width, height))
+        {
+            return;
+        }
 
         DestroyMsaaFbo();
 
@@ -473,7 +536,7 @@ public partial class LiveTileViewportView : UserControl
             FramebufferAttachment.DepthStencilAttachment,
             RenderbufferTarget.Renderbuffer, _msaaDepthRbo);
 
-        var status = GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer);
+        FramebufferErrorCode status = GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer);
         if (status != FramebufferErrorCode.FramebufferComplete)
         {
             System.Diagnostics.Debug.WriteLine(

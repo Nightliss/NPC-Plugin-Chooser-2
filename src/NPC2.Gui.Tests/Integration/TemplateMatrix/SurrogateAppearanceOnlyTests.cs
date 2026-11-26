@@ -69,48 +69,48 @@ public class SurrogateAppearanceOnlyTests
     public async Task Surrogate_CarriesAppearanceOnly_AndMergesWhatRecordModeMerges()
     {
         using var fx = new WigRouteFixture("appearance-only");
-        var npc = fx.AddBaseNpc("NPC2Route_Bleed");
+        Npc npc = fx.AddBaseNpc("NPC2Route_Bleed");
 
         // --- appearance: must be merged, in both modes -------------------------------------------
-        var bodyArma = fx.AddResArmorAddon("BLEED_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("BLEED_Skin", bodyArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("BLEED_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("BLEED_Skin", bodyArma);
 
-        var headTxst = fx.ResMod.TextureSets.AddNew();
+        TextureSet headTxst = fx.ResMod.TextureSets.AddNew();
         headTxst.EditorID = "BLEED_HeadTXST";
         headTxst.Diffuse = "textures/bleed/head.dds";
 
         // --- non-appearance: must NOT be merged, in either mode -----------------------------------
-        var dress = fx.AddResArmor("BLEED_Dress", bodyArma);
-        var outfit = fx.AddResOutfit("BLEED_Outfit", dress);
-        var sleepingOutfit = fx.AddResOutfit("BLEED_SleepingOutfit", dress);
-        var farAway = fx.AddResArmor("BLEED_FarAwayModel", bodyArma);
+        Armor dress = fx.AddResArmor("BLEED_Dress", bodyArma);
+        Outfit outfit = fx.AddResOutfit("BLEED_Outfit", dress);
+        Outfit sleepingOutfit = fx.AddResOutfit("BLEED_SleepingOutfit", dress);
+        Armor farAway = fx.AddResArmor("BLEED_FarAwayModel", bodyArma);
 
-        var faction = fx.ResMod.Factions.AddNew();
+        Faction faction = fx.ResMod.Factions.AddNew();
         faction.EditorID = "BLEED_Faction";
-        var crimeFaction = fx.ResMod.Factions.AddNew();
+        Faction crimeFaction = fx.ResMod.Factions.AddNew();
         crimeFaction.EditorID = "BLEED_CrimeFaction";
-        var package = fx.ResMod.Packages.AddNew();
+        Package package = fx.ResMod.Packages.AddNew();
         package.EditorID = "BLEED_Package";
-        var packageList = fx.ResMod.FormLists.AddNew();
+        FormList packageList = fx.ResMod.FormLists.AddNew();
         packageList.EditorID = "BLEED_PackageList";
-        var voice = fx.ResMod.VoiceTypes.AddNew();
+        VoiceType voice = fx.ResMod.VoiceTypes.AddNew();
         voice.EditorID = "BLEED_Voice";
-        var cls = fx.ResMod.Classes.AddNew();
+        Class cls = fx.ResMod.Classes.AddNew();
         cls.EditorID = "BLEED_Class";
-        var combat = fx.ResMod.CombatStyles.AddNew();
+        CombatStyle combat = fx.ResMod.CombatStyles.AddNew();
         combat.EditorID = "BLEED_CombatStyle";
-        var spell = fx.ResMod.Spells.AddNew();
+        Spell spell = fx.ResMod.Spells.AddNew();
         spell.EditorID = "BLEED_Spell";
-        var perk = fx.ResMod.Perks.AddNew();
+        Perk perk = fx.ResMod.Perks.AddNew();
         perk.EditorID = "BLEED_Perk";
-        var invItem = fx.ResMod.MiscItems.AddNew();
+        MiscItem invItem = fx.ResMod.MiscItems.AddNew();
         invItem.EditorID = "BLEED_InvItem";
-        var keyword = fx.ResMod.Keywords.AddNew();
+        Keyword keyword = fx.ResMod.Keywords.AddNew();
         keyword.EditorID = "BLEED_Keyword";
-        var deathItem = fx.ResMod.LeveledItems.AddNew();
+        LeveledItem deathItem = fx.ResMod.LeveledItems.AddNew();
         deathItem.EditorID = "BLEED_DeathItem";
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.HeadTexture.SetTo(headTxst);
         modNpc.DefaultOutfit.SetTo(outfit);
@@ -140,11 +140,11 @@ public class SurrogateAppearanceOnlyTests
         fx.WritePlugins();
 
         var merged = new Dictionary<bool, HashSet<string>>();
-        foreach (var skyPatcherMode in new[] { false, true })
+        foreach (bool skyPatcherMode in new[] { false, true })
         {
-            var label = skyPatcherMode ? "skypatcher" : "record";
-            var settings = fx.NewSettings(skyPatcherMode, label);
-            var modSetting = fx.NewModSetting();
+            string label = skyPatcherMode ? "skypatcher" : "record";
+            Settings settings = fx.NewSettings(skyPatcherMode, label);
+            ModSetting modSetting = fx.NewModSetting();
             modSetting.IncludeOutfits = false;
             settings.ModSettings = new List<ModSetting> { modSetting };
             settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
@@ -152,8 +152,11 @@ public class SurrogateAppearanceOnlyTests
                 [npc.FormKey] = (WigRouteFixture.ModName, npc.FormKey),
             };
 
-            using var run = await fx.RunAsync(settings, _output, label);
-            if (run == null) return;
+            using RouteRun? run = await fx.RunAsync(settings, _output, label);
+            if (run == null)
+            {
+                return;
+            }
 
             run.Log.Should().NotContain("FATAL SAVE ERROR", $"[{label}] the plugin must be writable");
             run.PluginExists.Should().BeTrue($"[{label}] the patcher must write an output plugin");
@@ -163,7 +166,7 @@ public class SurrogateAppearanceOnlyTests
             OutputLinkSweep.AssertNoLinksOutsideLoadOrder(run.Output, run.LoadOrderKeys, _output,
                 $"[{label}] stripping the surrogate must not strand a reference");
 
-            var identities = OutputLinkSweep.MergedRecordIdentities(run.Output);
+            HashSet<string> identities = OutputLinkSweep.MergedRecordIdentities(run.Output);
 
             // The appearance still arrives — a surrogate stripped down to nothing would otherwise
             // satisfy every assertion below.
@@ -171,17 +174,17 @@ public class SurrogateAppearanceOnlyTests
             identities.Should().Contain("ArmorAddon 'BLEED_BodyAA'", $"[{label}] merged recursively");
             identities.Should().Contain("TextureSet 'BLEED_HeadTXST'", $"[{label}] head texture is appearance");
 
-            var outNpc = run.Output.Npcs.Single();
+            INpcGetter outNpc = run.Output.Npcs.Single();
             outNpc.WornArmor.FormKey.ModKey.Should().Be(run.Output.ModKey, $"[{label}] skin is applied");
             outNpc.HeadTexture.FormKey.ModKey.Should().Be(run.Output.ModKey, $"[{label}] head texture is applied");
 
-            foreach (var bleed in NonAppearanceIdentities)
+            foreach (string bleed in NonAppearanceIdentities)
             {
                 identities.Should().NotContain(bleed,
                     $"[{label}] the donor's non-appearance data must not be forwarded into the output");
             }
 
-            var outNpcClass = run.Output.Npcs.Single().Class;
+            IFormLinkGetter<IClassGetter> outNpcClass = run.Output.Npcs.Single().Class;
             if (skyPatcherMode)
             {
                 outNpcClass.IsNull.Should().BeFalse(
@@ -222,16 +225,16 @@ public class SurrogateAppearanceOnlyTests
     public async Task Surrogate_DropsNonAppearanceLinksEvenWhenTheyResolve()
     {
         using var fx = new WigRouteFixture("appearance-only-vanilla");
-        var npc = fx.AddBaseNpc("NPC2Route_VanillaLinks");
+        Npc npc = fx.AddBaseNpc("NPC2Route_VanillaLinks");
 
-        var bodyArma = fx.AddResArmorAddon("VAN_BodyAA", BipedObjectFlag.Body);
-        var skin = fx.AddResArmor("VAN_Skin", bodyArma);
+        ArmorAddon bodyArma = fx.AddResArmorAddon("VAN_BodyAA", BipedObjectFlag.Body);
+        Armor skin = fx.AddResArmor("VAN_Skin", bodyArma);
 
         // Vanilla class/voice — in the load order, so nothing has to be merged for them.
-        var vanillaVoice = Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.VoiceType.MaleNord.FormKey;
-        var vanillaClass = Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Class.CWSoldierClass.FormKey;
+        FormKey vanillaVoice = Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.VoiceType.MaleNord.FormKey;
+        FormKey vanillaClass = Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Class.CWSoldierClass.FormKey;
 
-        var modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
+        Npc modNpc = fx.AppearanceMod.Npcs.GetOrAddAsOverride(npc);
         modNpc.WornArmor.SetTo(skin);
         modNpc.Voice.SetTo(vanillaVoice);
         modNpc.Class.SetTo(vanillaClass);
@@ -239,22 +242,25 @@ public class SurrogateAppearanceOnlyTests
         fx.WriteFaceGen(npc.FormKey);
         fx.WritePlugins();
 
-        var settings = fx.NewSettings(skyPatcherMode: true, "skypatcher");
-        var modSetting = fx.NewModSetting();
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "skypatcher");
+        ModSetting modSetting = fx.NewModSetting();
         settings.ModSettings = new List<ModSetting> { modSetting };
         settings.SelectedAppearanceMods = new Dictionary<FormKey, (string, FormKey)>
         {
             [npc.FormKey] = (WigRouteFixture.ModName, npc.FormKey),
         };
 
-        using var run = await fx.RunAsync(settings, _output, "skypatcher");
-        if (run == null) return;
+        using RouteRun? run = await fx.RunAsync(settings, _output, "skypatcher");
+        if (run == null)
+        {
+            return;
+        }
 
         run.Log.Should().NotContain("FATAL SAVE ERROR");
         OutputLinkSweep.AssertNoLinksOutsideLoadOrder(run.Output, run.LoadOrderKeys, _output,
             "keeping load-order links must stay writable");
 
-        var outNpc = run.Output.Npcs.Single();
+        INpcGetter outNpc = run.Output.Npcs.Single();
         outNpc.Voice.IsNull.Should().BeTrue(
             "nothing reads a face donor's voice type, and keeping non-appearance links is what let " +
             "a donor built against another version of its master put null references in the output");

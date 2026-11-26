@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using FluentAssertions;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using Xunit;
@@ -60,59 +57,80 @@ public class WigDetectorHpnoBenchmarkTests
             _output.WriteLine("SKIPPED: HPNO mod folders not found.");
             return;
         }
-        if (!NpcChooserTestEnvironment.TryBuild(out var envHandle, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? envHandle, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
 
-        using var env = envHandle;
-        var linkCache = env!.Provider.LinkCache!;
+        using NpcChooserTestEnvironment? env = envHandle;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter> linkCache = env!.Provider.LinkCache!;
 
-        using var resources = SkyrimMod.CreateFromBinaryOverlay(ResourcesEsp, SkyrimRelease.SkyrimSE);
-        using var main = SkyrimMod.CreateFromBinaryOverlay(MainEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter resources = SkyrimMod.CreateFromBinaryOverlay(ResourcesEsp, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter main = SkyrimMod.CreateFromBinaryOverlay(MainEsp, SkyrimRelease.SkyrimSE);
         var plugins = new ISkyrimModGetter[] { resources, main };
 
         // The same fallback trio production's ScanForWigs supplies.
         var sw = Stopwatch.StartNew();
-        var r = WigDetector.Scan(plugins,
-            fk => linkCache.TryResolve<IArmorAddonGetter>(fk, out var arma) ? arma : null,
-            fk => linkCache.TryResolve<IArmorGetter>(fk, out var armor) ? armor : null,
-            fk => linkCache.TryResolve<IRaceGetter>(fk, out var race) ? race : null);
+        WigDetector.WigScanResult r = WigDetector.Scan(plugins,
+            fk => linkCache.TryResolve<IArmorAddonGetter>(fk, out IArmorAddonGetter? arma) ? arma : null,
+            fk => linkCache.TryResolve<IArmorGetter>(fk, out IArmorGetter? armor) ? armor : null,
+            fk => linkCache.TryResolve<IRaceGetter>(fk, out IRaceGetter? race) ? race : null);
         sw.Stop();
 
         // Coverage: NPCs whose WNAM (resolvable within these plugins) carries a
         // detected wig ARMA.
         var localArmors = new Dictionary<FormKey, IArmorGetter>();
-        foreach (var p in plugins)
-        foreach (var armor in p.Armors)
-            localArmors[armor.FormKey] = armor;
+        foreach (ISkyrimModGetter p in plugins)
+        {
+            foreach (IArmorGetter armor in p.Armors)
+            {
+                localArmors[armor.FormKey] = armor;
+            }
+        }
 
         int npcsWithWnam = 0, npcsWithDetectedWig = 0, totalNpcs = 0;
-        foreach (var p in plugins)
-        foreach (var npc in p.Npcs)
+        foreach (ISkyrimModGetter p in plugins)
         {
-            totalNpcs++;
-            if (npc.WornArmor.IsNull || !localArmors.TryGetValue(npc.WornArmor.FormKey, out var wnam))
-                continue;
-            npcsWithWnam++;
-            if (wnam.Armature != null &&
-                wnam.Armature.Any(a => a != null && !a.IsNull && r.WigArmatures.Contains(a.FormKey)))
+            foreach (INpcGetter npc in p.Npcs)
             {
-                npcsWithDetectedWig++;
+                totalNpcs++;
+                if (npc.WornArmor.IsNull || !localArmors.TryGetValue(npc.WornArmor.FormKey, out IArmorGetter? wnam))
+                {
+                    continue;
+                }
+
+                npcsWithWnam++;
+                if (wnam.Armature != null &&
+                    wnam.Armature.Any(a => a != null && !a.IsNull && r.WigArmatures.Contains(a.FormKey)))
+                {
+                    npcsWithDetectedWig++;
+                }
             }
         }
 
         // Race-default-skin guard: no detected ARMA may be reachable from any
         // resolvable race's default skin (beast-form and vanilla-race anatomy).
         var raceSkinViolations = new List<string>();
-        foreach (var armaKey in r.WigArmatures)
+        foreach (FormKey armaKey in r.WigArmatures)
         {
-            if (!linkCache.TryResolve<IArmorAddonGetter>(armaKey, out var arma)) continue;
-            foreach (var raceLink in EnumerateArmaRaces(arma))
+            if (!linkCache.TryResolve<IArmorAddonGetter>(armaKey, out IArmorAddonGetter? arma))
             {
-                if (!linkCache.TryResolve<IRaceGetter>(raceLink, out var race) || race.Skin.IsNull) continue;
-                if (!linkCache.TryResolve<IArmorGetter>(race.Skin.FormKey, out var raceSkin)) continue;
+                continue;
+            }
+
+            foreach (FormKey raceLink in EnumerateArmaRaces(arma))
+            {
+                if (!linkCache.TryResolve<IRaceGetter>(raceLink, out IRaceGetter? race) || race.Skin.IsNull)
+                {
+                    continue;
+                }
+
+                if (!linkCache.TryResolve<IArmorGetter>(race.Skin.FormKey, out IArmorGetter? raceSkin))
+                {
+                    continue;
+                }
+
                 if (raceSkin.Armature != null && raceSkin.Armature.Any(a => a?.FormKey == armaKey))
                 {
                     raceSkinViolations.Add(arma.EditorID ?? armaKey.ToString());
@@ -122,12 +140,20 @@ public class WigDetectorHpnoBenchmarkTests
         }
 
         var sampleEids = new List<string>();
-        foreach (var p in plugins)
-        foreach (var arma in p.ArmorAddons)
+        foreach (ISkyrimModGetter p in plugins)
         {
-            if (sampleEids.Count >= 12) break;
-            if (r.WigArmatures.Contains(arma.FormKey) && !string.IsNullOrEmpty(arma.EditorID))
-                sampleEids.Add(arma.EditorID);
+            foreach (IArmorAddonGetter arma in p.ArmorAddons)
+            {
+                if (sampleEids.Count >= 12)
+                {
+                    break;
+                }
+
+                if (r.WigArmatures.Contains(arma.FormKey) && !string.IsNullOrEmpty(arma.EditorID))
+                {
+                    sampleEids.Add(arma.EditorID);
+                }
+            }
         }
 
         _output.WriteLine($"HPNO WNAM wig scan: {sw.ElapsedMilliseconds} ms over {totalNpcs} NPCs");
@@ -150,10 +176,22 @@ public class WigDetectorHpnoBenchmarkTests
 
     private static IEnumerable<FormKey> EnumerateArmaRaces(IArmorAddonGetter arma)
     {
-        if (!arma.Race.IsNull) yield return arma.Race.FormKey;
-        if (arma.AdditionalRaces == null) yield break;
-        foreach (var extra in arma.AdditionalRaces)
+        if (!arma.Race.IsNull)
+        {
+            yield return arma.Race.FormKey;
+        }
+
+        if (arma.AdditionalRaces == null)
+        {
+            yield break;
+        }
+
+        foreach (IFormLinkGetter<IRaceGetter> extra in arma.AdditionalRaces)
+        {
             if (extra != null && !extra.IsNull)
+            {
                 yield return extra.FormKey;
+            }
+        }
     }
 }

@@ -1,6 +1,4 @@
-using System;
 using System.Diagnostics;
-using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -42,8 +40,15 @@ public static class GlViewportFailsafe
     public static void OnDispatcherUnhandledException(
         Func<SettingsViewModel?> resolveSettings, DispatcherUnhandledExceptionEventArgs e)
     {
-        if (e.Handled || !IsGlViewportFailure(e.Exception)) return;
-        if (++_handledFailures > MaxHandledFailures) return;
+        if (e.Handled || !IsGlViewportFailure(e.Exception))
+        {
+            return;
+        }
+
+        if (++_handledFailures > MaxHandledFailures)
+        {
+            return;
+        }
 
         e.Handled = true;
 
@@ -51,7 +56,7 @@ public static class GlViewportFailsafe
 
         // Defer the settings change and the dialog: we are inside a layout/render pass, and
         // both would re-enter layout (tile rebuild) or pump a nested message loop (ShowDialog).
-        var exception = e.Exception;
+        Exception exception = e.Exception;
         Dispatcher.CurrentDispatcher.InvokeAsync(() =>
         {
             DisableViewportFeatures(resolveSettings);
@@ -63,9 +68,9 @@ public static class GlViewportFailsafe
     /// interop layer (namespace <c>OpenTK.Wpf</c>, which includes its <c>Interop</c> types).</summary>
     public static bool IsGlViewportFailure(Exception? ex)
     {
-        for (var current = ex; current != null; current = current.InnerException)
+        for (Exception? current = ex; current != null; current = current.InnerException)
         {
-            var frames = new StackTrace(current, false).GetFrames();
+            StackFrame[] frames = new StackTrace(current, false).GetFrames();
             if (frames.Any(f => f.GetMethod()?.DeclaringType?.Namespace?
                     .StartsWith("OpenTK.Wpf", StringComparison.Ordinal) == true))
             {
@@ -105,8 +110,11 @@ public static class GlViewportFailsafe
     {
         try
         {
-            var settings = resolveSettings();
-            if (settings == null) return;
+            SettingsViewModel? settings = resolveSettings();
+            if (settings == null)
+            {
+                return;
+            }
             // Persists to the model and rebuilds the current NPC's tiles without a live tile.
             settings.EnableLiveTilesOnSelection = false;
             settings.InternalShowPreview = false;
@@ -119,7 +127,11 @@ public static class GlViewportFailsafe
 
     private static void NotifyUserOnce(Exception ex)
     {
-        if (_userNotified) return;
+        if (_userNotified)
+        {
+            return;
+        }
+
         _userNotified = true;
         try
         {

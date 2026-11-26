@@ -1,6 +1,6 @@
 using FluentAssertions;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -14,7 +14,7 @@ public class OutputBackendSettingsTests
 {
     private static Settings Load(string json)
     {
-        var settings = JSONhandler<Settings>.Deserialize(json, out bool success, out string exception);
+        Settings? settings = JSONhandler<Settings>.Deserialize(json, out bool success, out string exception);
         success.Should().BeTrue(exception);
         return settings!;
     }
@@ -34,7 +34,7 @@ public class OutputBackendSettingsTests
     [Fact]
     public void AbsentKeys_DefaultToEspHybridAndPriority1000()
     {
-        var s = Load("{}");
+        Settings s = Load("{}");
         s.OutputBackend.Should().Be(OutputBackend.ESP);
         s.RecastMode.Should().Be(RecastMode.Hybrid);
         s.RecastPatchPriority.Should().Be(1000);
@@ -57,7 +57,7 @@ public class OutputBackendSettingsTests
             .And.NotContain("UseSkyPatcherMode")
             .And.NotContain("UsesSurrogates");
 
-        var back = Load(json);
+        Settings back = Load(json);
         back.OutputBackend.Should().Be(OutputBackend.Recast);
         back.RecastMode.Should().Be(RecastMode.RecastOnly);
         back.RecastPatchPriority.Should().Be(250);
@@ -65,12 +65,12 @@ public class OutputBackendSettingsTests
 
     [Theory]
     //          backend                    recastMode               surrogates skyAppearance skyDirectives recast
-    [InlineData(OutputBackend.ESP,        RecastMode.Hybrid,       false,     false,        false,        false)]
-    [InlineData(OutputBackend.ESP,        RecastMode.RecastOnly,   false,     false,        false,        false)]
-    [InlineData(OutputBackend.SkyPatcher, RecastMode.Hybrid,       true,      true,         true,         false)]
-    [InlineData(OutputBackend.SkyPatcher, RecastMode.RecastOnly,   true,      true,         true,         false)]
-    [InlineData(OutputBackend.Recast,     RecastMode.Hybrid,       true,      false,        true,         true)]
-    [InlineData(OutputBackend.Recast,     RecastMode.RecastOnly,   true,      false,        false,        true)]
+    [InlineData(OutputBackend.ESP, RecastMode.Hybrid, false, false, false, false)]
+    [InlineData(OutputBackend.ESP, RecastMode.RecastOnly, false, false, false, false)]
+    [InlineData(OutputBackend.SkyPatcher, RecastMode.Hybrid, true, true, true, false)]
+    [InlineData(OutputBackend.SkyPatcher, RecastMode.RecastOnly, true, true, true, false)]
+    [InlineData(OutputBackend.Recast, RecastMode.Hybrid, true, false, true, true)]
+    [InlineData(OutputBackend.Recast, RecastMode.RecastOnly, true, false, false, true)]
     public void IntentProperties_FollowTheBackend(OutputBackend backend, RecastMode recastMode,
         bool surrogates, bool skyAppearance, bool skyDirectives, bool recast)
     {

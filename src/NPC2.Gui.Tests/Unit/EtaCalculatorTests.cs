@@ -78,9 +78,17 @@ public class EtaCalculatorTests
         // Heavy early items then a fast steady window should pull the estimate below
         // the cumulative average once the window is full.
         var calc = new EtaCalculator(3);
-        for (int i = 0; i < 5; i++) calc.RecordItem(10); // history heavy
-        for (int i = 0; i < 3; i++) calc.RecordItem(1);  // window now all 1s
-        var est = calc.Estimate(1)!.Value.TotalSeconds;
+        for (int i = 0; i < 5; i++)
+        {
+            calc.RecordItem(10); // history heavy
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            calc.RecordItem(1);  // window now all 1s
+        }
+
+        double est = calc.Estimate(1)!.Value.TotalSeconds;
         est.Should().BeApproximately(1.0, 1e-9); // full window dominates
     }
 

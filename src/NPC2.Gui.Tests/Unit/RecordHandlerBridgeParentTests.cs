@@ -1,5 +1,5 @@
-using System.Collections.Generic;
-using System.Threading;
+using System.Collections.Concurrent;
+using System.Reflection;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -7,8 +7,8 @@ using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Cache.Internals.Implementations;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
@@ -51,14 +51,14 @@ public class RecordHandlerBridgeParentTests
         var appearanceMod = new SkyrimMod(ModKeyEsp, SkyrimRelease.SkyrimSE);
         var outputMod = new SkyrimMod(OutputKey, SkyrimRelease.SkyrimSE);
 
-        var env = Reflect.Uninitialized<EnvironmentStateProvider>();
+        EnvironmentStateProvider env = Reflect.Uninitialized<EnvironmentStateProvider>();
         Reflect.SetField(env, "OutputMod", outputMod);
 
         var handler = new RecordHandler(env, null!, new Settings());
 
         // Seeding both caches keeps the parent-record lookup off the LoadOrder (and therefore off
         // the uninitialised env): it only consults LoadOrder when the ModKey is absent here.
-        var caches = Reflect.GetField<
+        ConcurrentDictionary<ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>> caches = Reflect.GetField<
             System.Collections.Concurrent.ConcurrentDictionary<
                 ModKey, ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>>>(handler, "_modLinkCaches");
         caches[BaseKey] = new ImmutableModLinkCache<ISkyrimMod, ISkyrimModGetter>(
@@ -68,8 +68,10 @@ public class RecordHandlerBridgeParentTests
 
         return new Fixture
         {
-            Handler = handler, BaseMod = baseMod,
-            AppearanceMod = appearanceMod, OutputMod = outputMod,
+            Handler = handler,
+            BaseMod = baseMod,
+            AppearanceMod = appearanceMod,
+            OutputMod = outputMod,
         };
     }
 
@@ -83,7 +85,7 @@ public class RecordHandlerBridgeParentTests
             new Dictionary<FormKey, FormKey>(), new HashSet<IMajorRecord>(),
             10, 0, exceptions, new HashSet<FormKey>(), null, CancellationToken.None,
         };
-        var method = typeof(RecordHandler).GetMethod("TraverseAndDuplicateInOverrideRecords",
+        MethodInfo method = typeof(RecordHandler).GetMethod("TraverseAndDuplicateInOverrideRecords",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         return (bool)method.Invoke(fx.Handler, args)!;
     }
@@ -106,19 +108,19 @@ public class RecordHandlerBridgeParentTests
     [Fact]
     public void BridgeFailure_DoesNotDragTheAncestorIn()
     {
-        var fx = Build();
+        Fixture fx = Build();
 
         // Base.esm: FormList -> Cell -> Faction. Appearance.esp overrides only the Faction, so the
         // Cell and the FormList are both pure bridges on the way to it.
-        var faction = fx.BaseMod.Factions.AddNew();
-        var cell = AddCell(fx.BaseMod);
+        Faction faction = fx.BaseMod.Factions.AddNew();
+        Cell cell = AddCell(fx.BaseMod);
         cell.Owner.SetTo(faction);
-        var formList = fx.BaseMod.FormLists.AddNew();
+        FormList formList = fx.BaseMod.FormLists.AddNew();
         formList.Items.Add(cell);
 
         fx.AppearanceMod.Factions.GetOrAddAsOverride(faction);
 
-        var mergeParent = Traverse(fx, formList.ToLink());
+        bool mergeParent = Traverse(fx, formList.ToLink());
 
         // The genuine override is delivered...
         fx.OutputMod.Factions.Should().HaveCount(1, "the mod really does override that Faction");
@@ -131,20 +133,20 @@ public class RecordHandlerBridgeParentTests
     [Fact]
     public void BridgeSucceeds_WhenTheWholeChainIsCopyable()
     {
-        var fx = Build();
+        Fixture fx = Build();
 
         // The case bridging exists for: FormList -> Outfit -> Armor, mod overrides only the Armor.
         // Every link is a top-level type, so the private chain is buildable and must be built.
-        var armor = fx.BaseMod.Armors.AddNew();
-        var outfit = fx.BaseMod.Outfits.AddNew();
+        Armor armor = fx.BaseMod.Armors.AddNew();
+        Outfit outfit = fx.BaseMod.Outfits.AddNew();
         outfit.Items ??= new(); // null by default on a fresh Outfit
         outfit.Items.Add(armor);
-        var formList = fx.BaseMod.FormLists.AddNew();
+        FormList formList = fx.BaseMod.FormLists.AddNew();
         formList.Items.Add(outfit);
 
         fx.AppearanceMod.Armors.GetOrAddAsOverride(armor);
 
-        var mergeParent = Traverse(fx, formList.ToLink());
+        bool mergeParent = Traverse(fx, formList.ToLink());
 
         fx.OutputMod.Armors.Should().HaveCount(1);
         fx.OutputMod.Outfits.Should().HaveCount(1, "the Outfit bridges the NPC's field to the copy");
@@ -155,14 +157,14 @@ public class RecordHandlerBridgeParentTests
     [Fact]
     public void NothingOverridden_MintsNothing()
     {
-        var fx = Build();
+        Fixture fx = Build();
 
-        var armor = fx.BaseMod.Armors.AddNew();
-        var outfit = fx.BaseMod.Outfits.AddNew();
+        Armor armor = fx.BaseMod.Armors.AddNew();
+        Outfit outfit = fx.BaseMod.Outfits.AddNew();
         outfit.Items ??= new(); // null by default on a fresh Outfit
         outfit.Items.Add(armor);
 
-        var mergeParent = Traverse(fx, outfit.ToLink());
+        bool mergeParent = Traverse(fx, outfit.ToLink());
 
         fx.OutputMod.Armors.Should().BeEmpty();
         fx.OutputMod.Outfits.Should().BeEmpty();

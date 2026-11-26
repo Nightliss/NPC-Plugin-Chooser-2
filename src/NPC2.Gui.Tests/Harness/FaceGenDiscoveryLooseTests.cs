@@ -38,19 +38,36 @@ public class FaceGenDiscoveryLooseTests
     private static Dictionary<string, HashSet<string>> OriginalLooseCache(params string[] folders)
     {
         var all = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var modPath in folders.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (string? modPath in folders.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (!Directory.Exists(modPath)) continue;
+            if (!Directory.Exists(modPath))
+            {
+                continue;
+            }
+
             var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var textures = Path.Combine(modPath, "Textures");
+            string textures = Path.Combine(modPath, "Textures");
             if (Directory.Exists(textures))
-                foreach (var f in Directory.EnumerateFiles(textures, "*.dds", SearchOption.AllDirectories))
+            {
+                foreach (string f in Directory.EnumerateFiles(textures, "*.dds", SearchOption.AllDirectories))
+                {
                     files.Add(Path.GetRelativePath(modPath, f).Replace('\\', '/'));
-            var meshes = Path.Combine(modPath, "Meshes");
+                }
+            }
+
+            string meshes = Path.Combine(modPath, "Meshes");
             if (Directory.Exists(meshes))
-                foreach (var f in Directory.EnumerateFiles(meshes, "*.nif", SearchOption.AllDirectories))
+            {
+                foreach (string f in Directory.EnumerateFiles(meshes, "*.nif", SearchOption.AllDirectories))
+                {
                     files.Add(Path.GetRelativePath(modPath, f).Replace('\\', '/'));
-            if (files.Count > 0) all[modPath] = files;
+                }
+            }
+
+            if (files.Count > 0)
+            {
+                all[modPath] = files;
+            }
         }
         return all;
     }
@@ -76,25 +93,29 @@ public class FaceGenDiscoveryLooseTests
 
     private static void AssertConsumersSeeTheSameFaceGen(string folder, Dictionary<string, HashSet<string>> targeted)
     {
-        var original = OriginalLooseCache(folder);
+        Dictionary<string, HashSet<string>> original = OriginalLooseCache(folder);
         var none = new Dictionary<string, HashSet<string>>();
 
-        var before = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { folder }, "Mod", original, none);
-        var after = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { folder }, "Mod", targeted, none);
+        FaceGenScanResult before = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { folder }, "Mod", original, none);
+        FaceGenScanResult after = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { folder }, "Mod", targeted, none);
         after.MeshesExist.Should().Be(before.MeshesExist);
         after.TexturesExist.Should().Be(before.TexturesExist);
         after.FaceGenFiles.Keys.Should().Equal(before.FaceGenFiles.Keys, "plugin spellings and their order must match");
-        foreach (var (plugin, ids) in before.FaceGenFiles)
+        foreach ((string? plugin, HashSet<string>? ids) in before.FaceGenFiles)
         {
             after.FaceGenFiles[plugin].Should().BeEquivalentTo(ids);
         }
 
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
         Reflect.SetField(vm, "<CorrespondingFolderPaths>k__BackingField", new ObservableCollection<string>(new[] { folder }));
-        foreach (var id in before.FaceGenFiles.SelectMany(kv => kv.Value.Select(v => (kv.Key, v))).Where(x => x.v.Length == 8))
+        foreach ((string Key, string v) id in before.FaceGenFiles.SelectMany(kv => kv.Value.Select(v => (kv.Key, v))).Where(x => x.v.Length == 8))
         {
             // Plugin folders like "backup" are not plugin names; FormKey parsing rejects them in both caches.
-            if (!FormKey.TryFactory($"{id.v.Substring(2)}:{id.Key}", out var fk)) continue;
+            if (!FormKey.TryFactory($"{id.v.Substring(2)}:{id.Key}", out FormKey fk))
+            {
+                continue;
+            }
+
             vm.FaceGenExists(fk, targeted, new HashSet<string>())
                 .Should().Be(vm.FaceGenExists(fk, original, new HashSet<string>()), $"FaceGenExists({fk})");
         }
@@ -106,9 +127,9 @@ public class FaceGenDiscoveryLooseTests
         using var dir = new TempDir(nameof(MixedMod_KeepsExactlyTheFaceGenPaths_InTheOriginalFormat));
         SeedMixedMod(dir);
 
-        var targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
+        Dictionary<string, HashSet<string>> targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
 
-        var original = OriginalLooseCache(dir.Path)[dir.Path];
+        HashSet<string> original = OriginalLooseCache(dir.Path)[dir.Path];
         var expected = original.Where(p =>
             p.StartsWith(Geom + "/", StringComparison.OrdinalIgnoreCase) ||
             p.StartsWith(Tint + "/", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -146,17 +167,24 @@ public class FaceGenDiscoveryLooseTests
         using var dir = new TempDir("layout_" + layout);
         Touch(dir, "Meshes/weapons/sword.nif");
         Touch(dir, "Textures/weapons/sword.dds");
-        if (layout == "mesh-only") Touch(dir, $"{Geom}/Skyrim.esm/0001A696.nif");
-        if (layout == "tint-only") Touch(dir, $"{Tint}/Skyrim.esm/0001A696.dds");
+        if (layout == "mesh-only")
+        {
+            Touch(dir, $"{Geom}/Skyrim.esm/0001A696.nif");
+        }
 
-        var targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
+        if (layout == "tint-only")
+        {
+            Touch(dir, $"{Tint}/Skyrim.esm/0001A696.dds");
+        }
+
+        Dictionary<string, HashSet<string>> targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
 
         if (layout == "none")
         {
             targeted.Should().NotContainKey(dir.Path, "a folder with no FaceGen gets no entry");
         }
         AssertConsumersSeeTheSameFaceGen(dir.Path, targeted);
-        var scan = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { dir.Path }, "Mod", targeted, new());
+        FaceGenScanResult scan = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { dir.Path }, "Mod", targeted, new());
         scan.MeshesExist.Should().Be(layout == "mesh-only");
         scan.TexturesExist.Should().Be(layout == "tint-only");
     }
@@ -175,7 +203,7 @@ public class FaceGenDiscoveryLooseTests
         Touch(dir, "Meshes/actors/character/FaceGenData/FaceGeom/stray.nif");
         Touch(dir, "Textures/actors/character/FaceGenData/FaceTint/Skyrim.esm/00013BA1-.dds");
 
-        var targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
+        Dictionary<string, HashSet<string>> targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
 
         targeted[dir.Path].Should().HaveCount(6);
         targeted[dir.Path].Should().BeEquivalentTo(OriginalLooseCache(dir.Path)[dir.Path]);
@@ -192,8 +220,8 @@ public class FaceGenDiscoveryLooseTests
         Touch(dir, $"{Geom}/glenmoril.esm/00007B80.nif");
         Touch(dir, $"{Tint}/Glenmoril.esm/00007B80.dds");
 
-        var targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
-        var scan = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { dir.Path }, "Mod", targeted, new());
+        Dictionary<string, HashSet<string>> targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
+        FaceGenScanResult scan = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { dir.Path }, "Mod", targeted, new());
 
         scan.FaceGenFiles.Keys.Should().Equal("Glenmoril.esm");
         AssertConsumersSeeTheSameFaceGen(dir.Path, targeted);
@@ -217,8 +245,8 @@ public class FaceGenDiscoveryLooseTests
     {
         using var dir = new TempDir(nameof(DuplicateFolderReferences_AreEnumeratedOnce_AndServeEverySpelling));
         SeedMixedMod(dir);
-        var trailing = dir.Path + Path.DirectorySeparatorChar;
-        var upper = dir.Path.ToUpperInvariant();
+        string trailing = dir.Path + Path.DirectorySeparatorChar;
+        string upper = dir.Path.ToUpperInvariant();
 
         DiscoveryMetrics.Reset();
         DiscoveryMetrics.Enabled = true;
@@ -226,7 +254,7 @@ public class FaceGenDiscoveryLooseTests
         try
         {
             targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path, trailing, dir.Path, upper });
-            var counters = DiscoveryMetrics.SnapshotCounters();
+            Dictionary<string, long> counters = DiscoveryMetrics.SnapshotCounters();
             counters["LooseFoldersScanned"].Should().Be(1);
             counters["LooseDuplicateFolderReferences"].Should().Be(1, "the trailing-separator spelling is the same folder");
         }
@@ -251,7 +279,7 @@ public class FaceGenDiscoveryLooseTests
 
         Touch(dir, $"{Tint}/Skyrim.esm/00013BA1.dds");
         File.Delete(Path.Combine(dir.Path, $"{Geom}/Skyrim.esm/00013BA1.nif"));
-        var refreshed = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path })[dir.Path];
+        HashSet<string> refreshed = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path })[dir.Path];
 
         refreshed.Should().BeEquivalentTo(new[] { $"{Tint}/Skyrim.esm/00013BA1.dds" });
     }
@@ -263,12 +291,12 @@ public class FaceGenDiscoveryLooseTests
         using var b = new TempDir("multi_b");
         Touch(a, $"{Geom}/Skyrim.esm/00013BA1.nif");
         Touch(b, $"{Tint}/Other.esp/00000800.dds");
-        var missing = Path.Combine(a.Path, "does-not-exist");
+        string missing = Path.Combine(a.Path, "does-not-exist");
 
-        var targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { a.Path, missing, b.Path });
+        Dictionary<string, HashSet<string>> targeted = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { a.Path, missing, b.Path });
 
         targeted.Keys.Should().BeEquivalentTo(new[] { a.Path, b.Path });
-        var scan = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { a.Path, b.Path }, "Mod", targeted, new());
+        FaceGenScanResult scan = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { a.Path, b.Path }, "Mod", targeted, new());
         scan.FaceGenFiles.Keys.Should().BeEquivalentTo(new[] { "Skyrim.esm", "Other.esp" });
     }
 
@@ -295,17 +323,17 @@ public class FaceGenDiscoveryLooseTests
     {
         using var dir = new TempDir(nameof(PlainDataScannerOverload_MatchesTheViewModelOverload));
         SeedMixedMod(dir);
-        var loose = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
+        Dictionary<string, HashSet<string>> loose = FaceGenDiscovery.DiscoverLooseFaceGen(new[] { dir.Path });
         var bsa = new Dictionary<string, HashSet<string>>
         {
             ["My Mod"] = new() { "meshes/actors/character/facegendata/facegeom/archived.esp/00000801.nif" },
         };
-        var vm = Reflect.Uninitialized<ModSettingViewModel>();
+        ModSettingViewModel vm = Reflect.Uninitialized<ModSettingViewModel>();
         Reflect.SetField(vm, "<CorrespondingFolderPaths>k__BackingField", new ObservableCollection<string>(new[] { dir.Path }));
         Reflect.SetField(vm, "<DisplayName>k__BackingField", "My Mod");
 
-        var viaVm = FaceGenScanner.CreateFaceGenScanResultFromCache(vm, loose, bsa);
-        var viaData = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { dir.Path }, "My Mod", loose, bsa);
+        FaceGenScanResult viaVm = FaceGenScanner.CreateFaceGenScanResultFromCache(vm, loose, bsa);
+        FaceGenScanResult viaData = FaceGenScanner.CreateFaceGenScanResultFromCache(new[] { dir.Path }, "My Mod", loose, bsa);
 
         viaData.FaceGenFiles.Should().BeEquivalentTo(viaVm.FaceGenFiles);
         viaData.FaceGenFiles.Should().ContainKey("archived.esp");

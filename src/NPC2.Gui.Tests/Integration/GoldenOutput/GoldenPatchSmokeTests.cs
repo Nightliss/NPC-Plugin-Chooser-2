@@ -1,6 +1,6 @@
 using System.IO;
-using System.Linq;
 using FluentAssertions;
+using NPC2.Core.Models;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -20,32 +20,35 @@ public class GoldenPatchSmokeTests
     [Fact]
     public async Task CreateAndPatch_Include_ProducesPluginTokenAndAssets()
     {
-        if (!GoldenOutputConfig.TryLoad(out var config, out var skip))
+        if (!GoldenOutputConfig.TryLoad(out GoldenOutputConfig? config, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
 
-        var combo = GoldenCombos.All.First(c => c.Index == 2); // CreateAndPatch / Include / non-SkyPatcher
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcGoldenSmoke_" + Guid.NewGuid().ToString("N"));
+        GoldenCombo combo = GoldenCombos.All.First(c => c.Index == 2); // CreateAndPatch / Include / non-SkyPatcher
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcGoldenSmoke_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
 
         try
         {
-            if (!GoldenEnvironmentBuilder.TryBuild(config!, outDir, "NPC", out var env, out var envSkip))
+            if (!GoldenEnvironmentBuilder.TryBuild(config!, outDir, "NPC", out GoldenEnvironment? env, out string? envSkip))
             {
                 _output.WriteLine("SKIPPED: " + envSkip);
                 return;
             }
 
-            var settings = GoldenComboSettingsBuilder.Build(config!, combo, outDir);
-            var result = await GoldenPatchRunner.RunAsync(env!.Provider, settings);
+            Settings settings = GoldenComboSettingsBuilder.Build(config!, combo, outDir);
+            GoldenPatchResult result = await GoldenPatchRunner.RunAsync(env!.Provider, settings);
 
             _output.WriteLine($"Patched {result.PatchedTargets.Count} targets; {result.InvalidSelections.Count} invalid.");
-            foreach (var inv in result.InvalidSelections) _output.WriteLine("  INVALID: " + inv);
+            foreach (string inv in result.InvalidSelections)
+            {
+                _output.WriteLine("  INVALID: " + inv);
+            }
 
-            var pluginPath = Path.Combine(outDir, "NPC.esp");
-            var tokenPath = Path.Combine(outDir, "NPC_Token.json");
+            string pluginPath = Path.Combine(outDir, "NPC.esp");
+            string tokenPath = Path.Combine(outDir, "NPC_Token.json");
 
             File.Exists(pluginPath).Should().BeTrue("the output plugin must be written. Log tail:\n" + Tail(result.Log));
             File.Exists(tokenPath).Should().BeTrue("the token file must be written");
@@ -53,9 +56,9 @@ public class GoldenPatchSmokeTests
             // CreateAndPatch keeps all 8 selections (no validator drop).
             result.PatchedTargets.Should().HaveCount(8);
 
-            var meshes = Directory.Exists(Path.Combine(outDir, "meshes"))
+            int meshes = Directory.Exists(Path.Combine(outDir, "meshes"))
                 ? Directory.GetFiles(Path.Combine(outDir, "meshes"), "*", SearchOption.AllDirectories).Length : 0;
-            var textures = Directory.Exists(Path.Combine(outDir, "textures"))
+            int textures = Directory.Exists(Path.Combine(outDir, "textures"))
                 ? Directory.GetFiles(Path.Combine(outDir, "textures"), "*", SearchOption.AllDirectories).Length : 0;
             _output.WriteLine($"Assets: {meshes} meshes, {textures} textures.");
             (meshes + textures).Should().BeGreaterThan(0, "appearance assets should have been copied");
@@ -64,7 +67,7 @@ public class GoldenPatchSmokeTests
         }
         finally
         {
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { /* best effort */ }
+            try { if (Directory.Exists(outDir)) { Directory.Delete(outDir, true); } } catch { /* best effort */ }
         }
     }
 
@@ -78,41 +81,41 @@ public class GoldenPatchSmokeTests
     [Fact]
     public async Task BootstrapTokenMarker_IsWritten_EvenWithoutFinalUnifiedWrite()
     {
-        if (!GoldenOutputConfig.TryLoad(out var config, out var skip))
+        if (!GoldenOutputConfig.TryLoad(out GoldenOutputConfig? config, out string? skip))
         {
             _output.WriteLine("SKIPPED: " + skip);
             return;
         }
 
-        var combo = GoldenCombos.All.First(c => c.Index == 2); // CreateAndPatch / Include / non-SkyPatcher
-        var outDir = Path.Combine(Path.GetTempPath(), "NpcGoldenBootstrap_" + Guid.NewGuid().ToString("N"));
+        GoldenCombo combo = GoldenCombos.All.First(c => c.Index == 2); // CreateAndPatch / Include / non-SkyPatcher
+        string outDir = Path.Combine(Path.GetTempPath(), "NpcGoldenBootstrap_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
 
         try
         {
-            if (!GoldenEnvironmentBuilder.TryBuild(config!, outDir, "NPC", out var env, out var envSkip))
+            if (!GoldenEnvironmentBuilder.TryBuild(config!, outDir, "NPC", out GoldenEnvironment? env, out string? envSkip))
             {
                 _output.WriteLine("SKIPPED: " + envSkip);
                 return;
             }
 
-            var settings = GoldenComboSettingsBuilder.Build(config!, combo, outDir);
-            var result = await GoldenPatchRunner.RunAsync(env!.Provider, settings, writeUnifiedToken: false);
+            Settings settings = GoldenComboSettingsBuilder.Build(config!, combo, outDir);
+            GoldenPatchResult result = await GoldenPatchRunner.RunAsync(env!.Provider, settings, writeUnifiedToken: false);
 
-            var tokenPath = Path.Combine(outDir, "NPC_Token.json");
+            string tokenPath = Path.Combine(outDir, "NPC_Token.json");
             File.Exists(tokenPath).Should().BeTrue(
                 "the bootstrap NPC_Token.json marker must exist even when the final unified write never runs, " +
                 "so the app never consumes its own partial output. Log tail:\n" + Tail(result.Log));
         }
         finally
         {
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { /* best effort */ }
+            try { if (Directory.Exists(outDir)) { Directory.Delete(outDir, true); } } catch { /* best effort */ }
         }
     }
 
     private static string Tail(string log)
     {
-        var lines = log.Split('\n');
+        string[] lines = log.Split('\n');
         return string.Join("\n", lines.Skip(Math.Max(0, lines.Length - 25)));
     }
 }

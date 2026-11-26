@@ -1,4 +1,3 @@
-using System.IO;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 
@@ -30,14 +29,18 @@ internal static class EasyNpcTransfer
     {
         var all = mods.ToList();
         var providers = all.Where(mod => ProvidesPlugin(mod, entry.NpcKey, entry.FacePlugin)).ToList();
-        var withoutOverride = entry with { FaceMod = string.Empty };
-        var noProvider = $"No mod provides this NPC from appearance plugin '{entry.FacePlugin.FileName}'.";
+        EasyNpcProfileEntry withoutOverride = entry with { FaceMod = string.Empty };
+        string noProvider = $"No mod provides this NPC from appearance plugin '{entry.FacePlugin.FileName}'.";
         if (string.IsNullOrEmpty(entry.FaceMod))
+        {
             return new(entry, providers, Error: providers.Count == 0 ? noProvider : "");
+        }
 
         string warning;
-        if (!EasyNpcProfile.TryGetFaceModName(entry.FaceMod, out var name))
+        if (!EasyNpcProfile.TryGetFaceModName(entry.FaceMod, out string? name))
+        {
             warning = $"Invalid FaceGen mod locator '{entry.FaceMod}'.";
+        }
         else
         {
             var named = all.Where(mod =>
@@ -45,12 +48,18 @@ internal static class EasyNpcTransfer
                 mod.CorrespondingFolderPaths.Any(path =>
                     string.Equals(FolderName(path), name, StringComparison.OrdinalIgnoreCase))).ToList();
             var namedProviders = named.Where(providers.Contains).ToList();
-            if (namedProviders.Count > 0) return new(withoutOverride, namedProviders);
+            if (namedProviders.Count > 0)
+            {
+                return new(withoutOverride, namedProviders);
+            }
 
             var overrides = named.Where(mod => IsFaceGenOnly(mod, entry.NpcKey) &&
                                                mod.NpcFormKeys.Contains(entry.NpcKey) &&
                                                entry.FacePlugin == entry.NpcKey.ModKey).ToList();
-            if (overrides.Count > 0) return new(entry, overrides);
+            if (overrides.Count > 0)
+            {
+                return new(entry, overrides);
+            }
 
             warning = named.Count == 0
                 ? $"FaceGen mod '{name}' was not found (no mod display name or source folder matches)."
@@ -68,22 +77,32 @@ internal static class EasyNpcTransfer
         (string? ModName, FormKey NpcFormKey) current, ModKey? currentDefault)
     {
         if (!string.Equals(current.ModName, mod.DisplayName, StringComparison.Ordinal) ||
-            current.NpcFormKey != entry.NpcKey || currentDefault != entry.DefaultPlugin) return false;
-        if (!ProvidesPlugin(mod, entry.NpcKey, entry.FacePlugin)) return true;
-        var plugins = mod.AvailablePluginsForNpcs[entry.NpcKey];
+            current.NpcFormKey != entry.NpcKey || currentDefault != entry.DefaultPlugin)
+        {
+            return false;
+        }
+
+        if (!ProvidesPlugin(mod, entry.NpcKey, entry.FacePlugin))
+        {
+            return true;
+        }
+
+        List<ModKey> plugins = mod.AvailablePluginsForNpcs[entry.NpcKey];
         return plugins.Count == 1 ||
-               (mod.NpcPluginDisambiguation.TryGetValue(entry.NpcKey, out var chosen) && chosen == entry.FacePlugin);
+               (mod.NpcPluginDisambiguation.TryGetValue(entry.NpcKey, out ModKey chosen) && chosen == entry.FacePlugin);
     }
 
     private static bool ProvidesPlugin(ModSetting mod, FormKey npc, ModKey plugin) =>
         !IsFaceGenOnly(mod, npc) && mod.CorrespondingModKeys.Contains(plugin) &&
-        mod.AvailablePluginsForNpcs.TryGetValue(npc, out var plugins) &&
+        mod.AvailablePluginsForNpcs.TryGetValue(npc, out List<ModKey>? plugins) &&
         plugins.Contains(plugin);
 
     internal static void ApplyPluginChoice(EasyNpcProfileEntry entry, ModSetting mod)
     {
         if (ProvidesPlugin(mod, entry.NpcKey, entry.FacePlugin))
+        {
             mod.NpcPluginDisambiguation[entry.NpcKey] = entry.FacePlugin;
+        }
     }
 
     internal static bool TryCreateEntry(FormKey npc, (string ModName, FormKey NpcFormKey) selection,
@@ -107,10 +126,13 @@ internal static class EasyNpcTransfer
             }
             entry = new(npc, defaultPlugin, npc.ModKey, folders[0]);
         }
-        else if (mod.AvailablePluginsForNpcs.TryGetValue(npc, out var plugins) && plugins.Count > 0)
+        else if (mod.AvailablePluginsForNpcs.TryGetValue(npc, out List<ModKey>? plugins) && plugins.Count > 0)
         {
             ModKey plugin;
-            if (plugins.Count == 1) plugin = plugins[0];
+            if (plugins.Count == 1)
+            {
+                plugin = plugins[0];
+            }
             else if (!mod.NpcPluginDisambiguation.TryGetValue(npc, out plugin) || !plugins.Contains(plugin))
             {
                 error = "Source plugin is ambiguous or the saved source is no longer available. Select its plugin in the Mods tab.";

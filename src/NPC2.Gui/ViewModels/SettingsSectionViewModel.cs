@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using ReactiveUI;
 
 namespace NPC2.Gui.ViewModels;
@@ -26,7 +25,7 @@ public sealed class SettingsSectionViewModel : ReactiveObject
     {
         Key = key;
         _store = store;
-        _isExpanded = store != null && store.TryGetValue(key, out var saved) ? saved : defaultExpanded;
+        _isExpanded = store != null && store.TryGetValue(key, out bool saved) ? saved : defaultExpanded;
     }
 
     public string Key { get; }
@@ -36,9 +35,16 @@ public sealed class SettingsSectionViewModel : ReactiveObject
         get => _isExpanded;
         set
         {
-            if (value == _isExpanded) return;
+            if (value == _isExpanded)
+            {
+                return;
+            }
+
             this.RaiseAndSetIfChanged(ref _isExpanded, value);
-            if (_store != null) _store[Key] = value;
+            if (_store != null)
+            {
+                _store[Key] = value;
+            }
         }
     }
 }

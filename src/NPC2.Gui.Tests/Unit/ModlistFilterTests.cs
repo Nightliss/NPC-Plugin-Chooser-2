@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using FluentAssertions;
 using NPC2.Core.Models;
 using NPC2.Gui.ViewModels;

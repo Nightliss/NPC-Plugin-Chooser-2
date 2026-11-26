@@ -42,7 +42,9 @@ public class SettingsModelTests
         s.InternalMugshot.IncludeDefaultOutfit = true;
         s.NpcRenderOverrides[Npc] = new NpcRenderOverride
         {
-            OverrideGlobalAttire = false, IncludeDefaultOutfit = false, IncludeHeadgear = false,
+            OverrideGlobalAttire = false,
+            IncludeDefaultOutfit = false,
+            IncludeHeadgear = false,
         };
         s.GetEffectiveAttireFlags(Npc).Should().Be((true, false), "override is inert until enabled");
     }
@@ -54,7 +56,9 @@ public class SettingsModelTests
         s.InternalMugshot.IncludeDefaultOutfit = false;
         s.NpcRenderOverrides[Npc] = new NpcRenderOverride
         {
-            OverrideGlobalAttire = true, IncludeDefaultOutfit = true, IncludeHeadgear = true,
+            OverrideGlobalAttire = true,
+            IncludeDefaultOutfit = true,
+            IncludeHeadgear = true,
         };
         s.GetEffectiveAttireFlags(Npc).Should().Be((true, true));
     }

@@ -1,12 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -55,7 +52,7 @@ public class OverrideRootSelectorViewModel : ReactiveObject, IDisposable
             NpcRootFieldCatalog.All.Select(entry =>
                 new SelectableRootFieldViewModel(entry, _initialSelection.Contains(entry.Field))));
 
-        foreach (var row in Fields)
+        foreach (SelectableRootFieldViewModel row in Fields)
         {
             row.WhenAnyValue(x => x.IsSelected)
                 .Subscribe(_ => UpdateSummary())
@@ -80,7 +77,10 @@ public class OverrideRootSelectorViewModel : ReactiveObject, IDisposable
 
     private void SetAll(Func<NpcRootField, bool> predicate)
     {
-        foreach (var row in Fields) row.IsSelected = predicate(row.Field);
+        foreach (SelectableRootFieldViewModel row in Fields)
+        {
+            row.IsSelected = predicate(row.Field);
+        }
     }
 
     private void UpdateSummary()

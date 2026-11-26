@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using FluentAssertions;
 using NPC2.Core.Services;
 using Xunit;
@@ -26,7 +25,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void LockedFolderAfterPrimaryStaysAfterIt()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary },
             originalOrder: new[] { Primary, SilentA },
             lockedPaths: new[] { SilentA });
@@ -37,7 +36,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void LockedFolderBeforePrimaryStaysBeforeIt()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary },
             originalOrder: new[] { SilentA, Primary },
             lockedPaths: new[] { SilentA });
@@ -49,7 +48,7 @@ public class LockedFolderOrderingTests
     public void LockedFolderIsInterleavedBetweenSurvivingNeighbours()
     {
         // Detector re-found both plugin-bearing folders and put them at the front, as it always does.
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Detected2, Detected, Primary },
             originalOrder: new[] { Detected, SilentA, Detected2, Primary },
             lockedPaths: new[] { SilentA });
@@ -61,7 +60,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void ConsecutiveLockedFoldersKeepTheirRelativeOrder()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary },
             originalOrder: new[] { Primary, SilentA, SilentB },
             lockedPaths: new[] { SilentA, SilentB });
@@ -73,7 +72,7 @@ public class LockedFolderOrderingTests
     public void LockedFoldersWhoseAnchorsAllVanishedLeadTheListInOriginalOrder()
     {
         // Detected was dropped by the rebuild, so neither locked folder has a surviving predecessor.
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary },
             originalOrder: new[] { Detected, SilentA, SilentB, Primary },
             lockedPaths: new[] { SilentA, SilentB });
@@ -84,7 +83,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void LockedFolderFallsBackToAnEarlierAnchorWhenItsImmediatePredecessorVanished()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary },
             originalOrder: new[] { Primary, Detected, SilentA },
             lockedPaths: new[] { SilentA });
@@ -97,7 +96,7 @@ public class LockedFolderOrderingTests
     public void RediscoveredLockedFolderIsRepositionedRatherThanDuplicated()
     {
         // The detector happened to re-find the locked folder and inserted it at the front.
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { SilentA, Primary },
             originalOrder: new[] { Primary, SilentA },
             lockedPaths: new[] { SilentA });
@@ -108,7 +107,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void NewlyDetectedFoldersAreLeftWhereTheRebuildPutThem()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Detected, Primary },
             originalOrder: new[] { Primary, SilentA },
             lockedPaths: new[] { SilentA });
@@ -122,7 +121,7 @@ public class LockedFolderOrderingTests
         // Paths reach the VM from folder enumeration, dialogs and persisted settings, which do not
         // agree on casing. The locked path is matched regardless, and the entry re-inserted is the one
         // from the pre-refresh list, so the casing the user was shown is what survives.
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary.ToUpperInvariant() },
             originalOrder: new[] { Primary.ToUpperInvariant(), SilentA },
             lockedPaths: new[] { SilentA.ToLowerInvariant() });
@@ -133,7 +132,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void LockedFolderMissingFromTheOriginalOrderIsAppendedRatherThanDropped()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Primary },
             originalOrder: new[] { Primary },
             lockedPaths: new[] { SilentA });
@@ -144,7 +143,7 @@ public class LockedFolderOrderingTests
     [Fact]
     public void NoLocksLeavesTheRebuiltListUntouched()
     {
-        var result = LockedFolderOrdering.Reconcile(
+        List<string> result = LockedFolderOrdering.Reconcile(
             rebuilt: new[] { Detected, Primary },
             originalOrder: new[] { Primary, SilentA },
             lockedPaths: new List<string>());

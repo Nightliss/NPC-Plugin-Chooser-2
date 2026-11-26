@@ -43,7 +43,7 @@ public class NpcDiagnosticLoggerTests
     /// <summary>Deletes a file under the NPC Logs dir, best-effort, after the handle is released.</summary>
     private static void TryDelete(string path)
     {
-        try { if (File.Exists(path)) File.Delete(path); } catch { /* best-effort */ }
+        try { if (File.Exists(path)) { File.Delete(path); } } catch { /* best-effort */ }
     }
 
     // ---------------------------------------------------------------------
@@ -75,8 +75,8 @@ public class NpcDiagnosticLoggerTests
     public void Configure_ValidList_EnablesLoggingForEachFormKey()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000A01:Skyrim.esm");
-        var b = Fk("000B02:Dawnguard.esm");
+        FormKey a = Fk("000A01:Skyrim.esm");
+        FormKey b = Fk("000B02:Dawnguard.esm");
 
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia"), (b, "Serana") });
 
@@ -102,7 +102,7 @@ public class NpcDiagnosticLoggerTests
     public void Configure_NullFormKeyAmongValid_SkipsOnlyTheNullEntry()
     {
         using var _ = new StaticStateGuard();
-        var valid = Fk("000123:Skyrim.esm");
+        FormKey valid = Fk("000123:Skyrim.esm");
 
         NpcDiagnosticLogger.Configure(new[] { (FormKey.Null, "Skip"), (valid, "Keep") });
 
@@ -115,7 +115,7 @@ public class NpcDiagnosticLoggerTests
     public void Configure_DuplicateFormKey_CollapsesToOneTarget()
     {
         using var _ = new StaticStateGuard();
-        var dup = Fk("00ABCD:Skyrim.esm");
+        FormKey dup = Fk("00ABCD:Skyrim.esm");
 
         // Second entry for the same FormKey is ignored (first wins, no throw on dup).
         Action act = () => NpcDiagnosticLogger.Configure(new[] { (dup, "First"), (dup, "Second") });
@@ -129,7 +129,7 @@ public class NpcDiagnosticLoggerTests
     public void Configure_ReconfiguringWithNull_DisarmsAPreviouslyEnabledLogger()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000111:Skyrim.esm");
+        FormKey a = Fk("000111:Skyrim.esm");
 
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia") });
         NpcDiagnosticLogger.IsEnabled.Should().BeTrue();
@@ -156,7 +156,7 @@ public class NpcDiagnosticLoggerTests
     public void IsActive_NoContext_IsFalse()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000201:Skyrim.esm");
+        FormKey a = Fk("000201:Skyrim.esm");
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia") });
 
         // Enabled, but no BeginNpc has run on this flow.
@@ -167,7 +167,7 @@ public class NpcDiagnosticLoggerTests
     public void IsActive_ConfiguredNpcContext_IsTrue()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000202:Skyrim.esm");
+        FormKey a = Fk("000202:Skyrim.esm");
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia") });
 
         NpcDiagnosticLogger.BeginNpc(a);
@@ -179,8 +179,8 @@ public class NpcDiagnosticLoggerTests
     public void IsActive_UnconfiguredNpcContext_IsFalse()
     {
         using var _ = new StaticStateGuard();
-        var configured = Fk("000203:Skyrim.esm");
-        var other = Fk("000204:Skyrim.esm");
+        FormKey configured = Fk("000203:Skyrim.esm");
+        FormKey other = Fk("000204:Skyrim.esm");
         NpcDiagnosticLogger.Configure(new[] { (configured, "Lydia") });
 
         NpcDiagnosticLogger.BeginNpc(other);
@@ -193,7 +193,7 @@ public class NpcDiagnosticLoggerTests
     public void IsActive_AfterEndNpc_IsFalse()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000205:Skyrim.esm");
+        FormKey a = Fk("000205:Skyrim.esm");
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia") });
 
         NpcDiagnosticLogger.BeginNpc(a);
@@ -231,8 +231,8 @@ public class NpcDiagnosticLoggerTests
     public void BeginNpc_RetargetsActiveNpc_OnSameFlow()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000207:Skyrim.esm");
-        var b = Fk("000208:Skyrim.esm");
+        FormKey a = Fk("000207:Skyrim.esm");
+        FormKey b = Fk("000208:Skyrim.esm");
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia"), (b, "Serana") });
 
         NpcDiagnosticLogger.BeginNpc(a);
@@ -319,9 +319,9 @@ public class NpcDiagnosticLoggerTests
     public void BuildFileName_AppendsSanitizedFormKeyTag()
     {
         using var _ = new StaticStateGuard();
-        var fk = Fk("00442D:3DNPC.esp");
+        FormKey fk = Fk("00442D:3DNPC.esp");
 
-        var name = BuildFileName("Lydia", fk);
+        string name = BuildFileName("Lydia", fk);
 
         // The FormKey tag is "_" + Sanitize(fk.ToString()); ':' becomes '_'.
         name.Should().StartWith("Lydia_");
@@ -333,16 +333,16 @@ public class NpcDiagnosticLoggerTests
     public void BuildFileName_BlankDisplay_FallsBackToFormKeyDerivedName()
     {
         using var _ = new StaticStateGuard();
-        var fk = Fk("00442D:3DNPC.esp");
+        FormKey fk = Fk("00442D:3DNPC.esp");
 
         // Whitespace/empty display -> cleaned name derives from formKey.ToString(), then the
         // FormKey tag is appended again, so the FormKey portion appears twice.
-        var fromBlank = BuildFileName("   ", fk);
-        var fromEmpty = BuildFileName(string.Empty, fk);
-        var fromNull = BuildFileName(null!, fk);
+        string fromBlank = BuildFileName("   ", fk);
+        string fromEmpty = BuildFileName(string.Empty, fk);
+        string fromNull = BuildFileName(null!, fk);
 
-        var fkSan = Sanitize(fk.ToString());
-        var expected = fkSan + "_" + fkSan;
+        string fkSan = Sanitize(fk.ToString());
+        string expected = fkSan + "_" + fkSan;
         fromBlank.Should().Be(expected);
         fromEmpty.Should().Be(expected);
         fromNull.Should().Be(expected);
@@ -352,9 +352,9 @@ public class NpcDiagnosticLoggerTests
     public void BuildFileName_NeverContainsRawSeparators()
     {
         using var _ = new StaticStateGuard();
-        var fk = Fk("0ABCDE:SomeMod.esp");
+        FormKey fk = Fk("0ABCDE:SomeMod.esp");
 
-        var name = BuildFileName("Disp:lay|Name", fk);
+        string name = BuildFileName("Disp:lay|Name", fk);
 
         name.Should().NotContain(":");
         name.Should().NotContain("|");
@@ -364,14 +364,14 @@ public class NpcDiagnosticLoggerTests
     public void BuildFileName_VeryLongDisplay_IsTruncatedToFit150()
     {
         using var _ = new StaticStateGuard();
-        var fk = Fk("00442D:3DNPC.esp");
-        var longDisplay = new string('X', 500);
+        FormKey fk = Fk("00442D:3DNPC.esp");
+        string longDisplay = new string('X', 500);
 
-        var name = BuildFileName(longDisplay, fk);
+        string name = BuildFileName(longDisplay, fk);
 
         // MaxFileNameLength = 150: the cleaned portion is truncated so cleaned+tag fits.
         name.Length.Should().BeLessThanOrEqualTo(150);
-        var fkTag = "_" + Sanitize(fk.ToString());
+        string fkTag = "_" + Sanitize(fk.ToString());
         name.Should().EndWith(fkTag, "the FormKey tag is preserved; the display is what gets truncated");
         name.Length.Should().Be(150);
     }
@@ -380,13 +380,13 @@ public class NpcDiagnosticLoggerTests
     public void BuildFileName_TruncationTrimsTrailingSpaceBeforeTag()
     {
         using var _ = new StaticStateGuard();
-        var fk = Fk("00442D:3DNPC.esp");
-        var fkTag = "_" + Sanitize(fk.ToString());
+        FormKey fk = Fk("00442D:3DNPC.esp");
+        string fkTag = "_" + Sanitize(fk.ToString());
         // Make a display that, when cut at the truncation boundary, would end on a space.
         int cut = 150 - fkTag.Length;
-        var display = new string('A', cut - 1) + " " + new string('B', 50);
+        string display = new string('A', cut - 1) + " " + new string('B', 50);
 
-        var name = BuildFileName(display, fk);
+        string name = BuildFileName(display, fk);
 
         // Substring(0, cut) ends in a space -> TrimEnd() drops it before the tag is appended.
         name.Should().EndWith(fkTag);
@@ -398,9 +398,9 @@ public class NpcDiagnosticLoggerTests
     public void BuildFileName_ShortDisplay_FitsWithoutTruncation()
     {
         using var _ = new StaticStateGuard();
-        var fk = Fk("00442D:3DNPC.esp");
+        FormKey fk = Fk("00442D:3DNPC.esp");
 
-        var name = BuildFileName("Lydia", fk);
+        string name = BuildFileName("Lydia", fk);
 
         name.Should().Be("Lydia_" + Sanitize(fk.ToString()));
     }
@@ -429,8 +429,8 @@ public class NpcDiagnosticLoggerTests
     public void Log_EnabledButNoActiveContext_DoesNotCreateAnyFile()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000302:Skyrim.esm");
-        var expectedFile = Path.Combine(LogDir, BuildFileName("Lydia", a) + ".html");
+        FormKey a = Fk("000302:Skyrim.esm");
+        string expectedFile = Path.Combine(LogDir, BuildFileName("Lydia", a) + ".html");
         TryDelete(expectedFile);
 
         NpcDiagnosticLogger.Configure(new[] { (a, "Lydia") });
@@ -449,9 +449,9 @@ public class NpcDiagnosticLoggerTests
     public void Log_WithActiveContext_ProducesFileThenShutdownReleasesHandle()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000401:Skyrim.esm");
-        var fileName = BuildFileName("LydiaLog", a) + ".html";
-        var path = Path.Combine(LogDir, fileName);
+        FormKey a = Fk("000401:Skyrim.esm");
+        string fileName = BuildFileName("LydiaLog", a) + ".html";
+        string path = Path.Combine(LogDir, fileName);
         TryDelete(path);
 
         try
@@ -469,7 +469,7 @@ public class NpcDiagnosticLoggerTests
             // After Shutdown the writer is disposed; the file is fully readable (handle released).
             Action read = () =>
             {
-                var text = File.ReadAllText(path);
+                string text = File.ReadAllText(path);
                 text.Should().Contain("first line of the trace");
                 text.Should().Contain("per-NPC diagnostic");
             };
@@ -491,9 +491,9 @@ public class NpcDiagnosticLoggerTests
     public void LogFor_WritesToSpecificNpc_RegardlessOfActiveContext()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000402:Skyrim.esm");
-        var fileName = BuildFileName("DirectTarget", a) + ".html";
-        var path = Path.Combine(LogDir, fileName);
+        FormKey a = Fk("000402:Skyrim.esm");
+        string fileName = BuildFileName("DirectTarget", a) + ".html";
+        string path = Path.Combine(LogDir, fileName);
         TryDelete(path);
 
         try
@@ -518,9 +518,9 @@ public class NpcDiagnosticLoggerTests
     public void LogFor_UnconfiguredNpc_WritesNothing()
     {
         using var _ = new StaticStateGuard();
-        var configured = Fk("000403:Skyrim.esm");
-        var stranger = Fk("000404:Skyrim.esm");
-        var strangerPath = Path.Combine(LogDir, BuildFileName("Stranger", stranger) + ".html");
+        FormKey configured = Fk("000403:Skyrim.esm");
+        FormKey stranger = Fk("000404:Skyrim.esm");
+        string strangerPath = Path.Combine(LogDir, BuildFileName("Stranger", stranger) + ".html");
         TryDelete(strangerPath);
 
         try
@@ -544,9 +544,9 @@ public class NpcDiagnosticLoggerTests
     public void Log_TruncatesFileOnReconfigure_FreshRunStartsClean()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000405:Skyrim.esm");
-        var fileName = BuildFileName("Reused", a) + ".html";
-        var path = Path.Combine(LogDir, fileName);
+        FormKey a = Fk("000405:Skyrim.esm");
+        string fileName = BuildFileName("Reused", a) + ".html";
+        string path = Path.Combine(LogDir, fileName);
         TryDelete(path);
 
         try
@@ -566,7 +566,7 @@ public class NpcDiagnosticLoggerTests
             NpcDiagnosticLogger.EndNpc();
             NpcDiagnosticLogger.Shutdown();
 
-            var text = File.ReadAllText(path);
+            string text = File.ReadAllText(path);
             text.Should().Contain("RUN_TWO_MARKER");
             text.Should().NotContain("RUN_ONE_MARKER", "FileMode.Create truncates the prior run's contents");
         }
@@ -581,8 +581,8 @@ public class NpcDiagnosticLoggerTests
     public void LogSection_WithActiveContext_WritesBannerToFile()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000406:Skyrim.esm");
-        var path = Path.Combine(LogDir, BuildFileName("Banners", a) + ".html");
+        FormKey a = Fk("000406:Skyrim.esm");
+        string path = Path.Combine(LogDir, BuildFileName("Banners", a) + ".html");
         TryDelete(path);
 
         try
@@ -593,7 +593,7 @@ public class NpcDiagnosticLoggerTests
             NpcDiagnosticLogger.EndNpc();
             NpcDiagnosticLogger.Shutdown();
 
-            var text = File.ReadAllText(path);
+            string text = File.ReadAllText(path);
             text.Should().Contain("VALIDATION");
             text.Should().Contain("<summary>", "sections render as collapsible details/summary blocks");
         }
@@ -608,8 +608,8 @@ public class NpcDiagnosticLoggerTests
     public void Log_EmptyMessage_WritesSpacerNotTimestampedRow()
     {
         using var _ = new StaticStateGuard();
-        var a = Fk("000407:Skyrim.esm");
-        var path = Path.Combine(LogDir, BuildFileName("BlankLines", a) + ".html");
+        FormKey a = Fk("000407:Skyrim.esm");
+        string path = Path.Combine(LogDir, BuildFileName("BlankLines", a) + ".html");
         TryDelete(path);
 
         try
@@ -622,7 +622,7 @@ public class NpcDiagnosticLoggerTests
             NpcDiagnosticLogger.EndNpc();
             NpcDiagnosticLogger.Shutdown();
 
-            var text = File.ReadAllText(path);
+            string text = File.ReadAllText(path);
             text.Should().Contain("BEFORE");
             text.Should().Contain("AFTER");
             // The empty message renders as a spacer element between the two rows.

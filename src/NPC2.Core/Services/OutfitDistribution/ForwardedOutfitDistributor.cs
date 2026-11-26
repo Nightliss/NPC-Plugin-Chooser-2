@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
@@ -96,7 +92,7 @@ public class ForwardedOutfitDistributor : OptionalUIModule
     /// <see cref="SkyPatcherInterface.EnumerateDirectiveFormKeys"/>.</summary>
     public IEnumerable<FormKey> EnumerateSpidReferencedFormKeys()
     {
-        foreach (var assignment in _spidAssignments)
+        foreach (SpidOutfitAssignment assignment in _spidAssignments)
         {
             yield return assignment.OutfitFormKey;
             yield return assignment.NpcFormKey;
@@ -119,7 +115,10 @@ public class ForwardedOutfitDistributor : OptionalUIModule
         _spidAssignments.Clear();
         _contestingSpidFiles.Clear();
 
-        if (string.IsNullOrWhiteSpace(outputRootDir) || !Directory.Exists(outputRootDir)) return;
+        if (string.IsNullOrWhiteSpace(outputRootDir) || !Directory.Exists(outputRootDir))
+        {
+            return;
+        }
 
         IEnumerable<string> targets;
         if (clearAllGenerated)
@@ -129,13 +128,21 @@ public class ForwardedOutfitDistributor : OptionalUIModule
         }
         else
         {
-            if (outputPlugin.IsNull) return;
+            if (outputPlugin.IsNull)
+            {
+                return;
+            }
+
             targets = new[] { Path.Combine(outputRootDir, BuildSpidFileName(outputPlugin)) };
         }
 
-        foreach (var path in targets.ToList())
+        foreach (string? path in targets.ToList())
         {
-            if (!File.Exists(path)) continue;
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
             try
             {
                 File.Delete(path);
@@ -157,15 +164,33 @@ public class ForwardedOutfitDistributor : OptionalUIModule
     public void Publish(FormKey targetNpcFormKey, FormKey outfitFormKey, RuntimeOutfitContest contest,
         string npcIdentifier)
     {
-        if (targetNpcFormKey.IsNull || outfitFormKey.IsNull || !contest.Any) return;
+        if (targetNpcFormKey.IsNull || outfitFormKey.IsNull || !contest.Any)
+        {
+            return;
+        }
 
         var channels = new List<string>();
-        if (contest.SkyPatcher) channels.Add("SkyPatcher");
-        if (contest.Spid) channels.Add("SPID");
+        if (contest.SkyPatcher)
+        {
+            channels.Add("SkyPatcher");
+        }
+
+        if (contest.Spid)
+        {
+            channels.Add("SPID");
+        }
 
         var who = new List<string>();
-        if (contest.SkyPatcher) who.Add($"SkyPatcher ({contest.SkyPatcherDetail})");
-        if (contest.Spid) who.Add($"SPID ({contest.SpidDetail})");
+        if (contest.SkyPatcher)
+        {
+            who.Add($"SkyPatcher ({contest.SkyPatcherDetail})");
+        }
+
+        if (contest.Spid)
+        {
+            who.Add($"SPID ({contest.SpidDetail})");
+        }
+
         string whoStr = string.Join(" and ", who);
 
         // SkyPatcher output mode already covers this: the patcher emits an
@@ -175,7 +200,11 @@ public class ForwardedOutfitDistributor : OptionalUIModule
         // add — and nothing the Publish setting should suppress either.
         if (_settings.SkyPatcherDirectivesAvailable)
         {
-            if (contest.SkyPatcherOutranksNpc2Ini) WarnOutranked(npcIdentifier, contest);
+            if (contest.SkyPatcherOutranksNpc2Ini)
+            {
+                WarnOutranked(npcIdentifier, contest);
+            }
+
             return;
         }
 
@@ -190,7 +219,10 @@ public class ForwardedOutfitDistributor : OptionalUIModule
         // A SkyPatcher config read after NPC2's own ini folder cannot be beaten from
         // here — SkyPatcher applies the LAST assignment it reads. The directive is still
         // emitted, so it wins over everything read earlier.
-        if (contest.SkyPatcherOutranksNpc2Ini) WarnOutranked(npcIdentifier, contest);
+        if (contest.SkyPatcherOutranksNpc2Ini)
+        {
+            WarnOutranked(npcIdentifier, contest);
+        }
 
         if (contest.SkyPatcher)
         {
@@ -206,7 +238,10 @@ public class ForwardedOutfitDistributor : OptionalUIModule
         {
             _spidAssignments.Add(new SpidOutfitAssignment(targetNpcFormKey, outfitFormKey, npcIdentifier,
                 contest.WinningSourceDetail));
-            if (!string.IsNullOrEmpty(contest.SpidSourceFile)) _contestingSpidFiles.Add(contest.SpidSourceFile);
+            if (!string.IsNullOrEmpty(contest.SpidSourceFile))
+            {
+                _contestingSpidFiles.Add(contest.SpidSourceFile);
+            }
         }
 
         AppendLog($"      Wig/antler handling: {npcIdentifier}'s outfit is distributed at runtime by {whoStr}; " +
@@ -219,7 +254,7 @@ public class ForwardedOutfitDistributor : OptionalUIModule
     private static string BuildProvenanceComment(FormKey npcFormKey, string npcIdentifier,
         RuntimeOutfitContest contest)
     {
-        var note = $"{npcIdentifier} [{npcFormKey}]";
+        string note = $"{npcIdentifier} [{npcFormKey}]";
         return contest.WinningSourceDetail is { Length: > 0 } from
             ? note + " — patched from " + from
             : note;
@@ -242,7 +277,10 @@ public class ForwardedOutfitDistributor : OptionalUIModule
     public bool WriteSpidConfig(string outputRootFolder, ModKey outputPlugin,
         IReadOnlyDictionary<FormKey, FormKey>? formKeyRemap = null)
     {
-        if (_spidAssignments.Count == 0) return true;
+        if (_spidAssignments.Count == 0)
+        {
+            return true;
+        }
 
         string fileName = BuildSpidFileName(outputPlugin);
         string outputPath = Path.Combine(outputRootFolder, fileName);
@@ -272,10 +310,13 @@ public class ForwardedOutfitDistributor : OptionalUIModule
             sb.AppendLine("; files in ordinal file-name order, so this file is named to sort ahead of them.");
             sb.AppendLine("; Layout: Outfit = <outfit>|<string filters>|<form filters = the target NPC>");
 
-            foreach (var a in _spidAssignments.OrderBy(a => a.NpcFormKey.ToString(), StringComparer.Ordinal))
+            foreach (SpidOutfitAssignment a in _spidAssignments.OrderBy(a => a.NpcFormKey.ToString(), StringComparer.Ordinal))
             {
-                var outfitKey = a.OutfitFormKey;
-                if (formKeyRemap != null && formKeyRemap.TryGetValue(outfitKey, out var mapped)) outfitKey = mapped;
+                FormKey outfitKey = a.OutfitFormKey;
+                if (formKeyRemap != null && formKeyRemap.TryGetValue(outfitKey, out FormKey mapped))
+                {
+                    outfitKey = mapped;
+                }
 
                 // The note goes on its OWN line. SimpleIni (which SPID reads configs with)
                 // only treats ';' as a comment at the START of a line — mid-line it is part
@@ -291,7 +332,7 @@ public class ForwardedOutfitDistributor : OptionalUIModule
 
             static string BuildComment(SpidOutfitAssignment a)
             {
-                var note = $"{a.NpcIdentifier} [{a.NpcFormKey}]";
+                string note = $"{a.NpcIdentifier} [{a.NpcFormKey}]";
                 return a.PatchedFrom is { Length: > 0 } from ? note + " — patched from " + from : note;
             }
 

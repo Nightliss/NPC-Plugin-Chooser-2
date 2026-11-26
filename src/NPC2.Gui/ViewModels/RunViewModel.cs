@@ -1,29 +1,23 @@
-﻿using System.Reactive;
-using System.Reactive.Concurrency;
-using System.Reactive.Linq;
-using System.Text;
-using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
-using NPC2.Core.Models;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
-using System.IO;
-using Mutagen.Bethesda;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Reactive;
+using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using Microsoft.Win32;
-using SkyRender.Offscreen;
-using SkyRender.Character.Offscreen;
-using Mutagen.Bethesda.Archives;
-using Mutagen.Bethesda.Plugins.Records;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Plugins;
 using Noggog;
+using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Views;
-using Serilog; // Needed for LinkCache Interface
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
+using SkyRender.Offscreen;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -92,8 +86,8 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
 
     // --- Internal Data for Patching Run ---
 
-    private Dictionary<string, ModSetting> _modSettingsMap = new(); // Key: DisplayName, Value: ModSetting
-    private string _currentRunOutputAssetPath = string.Empty;
+    private readonly Dictionary<string, ModSetting> _modSettingsMap = new(); // Key: DisplayName, Value: ModSetting
+    private readonly string _currentRunOutputAssetPath = string.Empty;
     public string CurrentRunOutputAssetPath => _currentRunOutputAssetPath;
 
 
@@ -139,7 +133,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
             .DisposeWith(_disposables);
 
         // Command should be executable if the environment is valid (to start) OR if it's already running (to cancel).
-        var canExecute = this.WhenAnyValue(
+        IObservable<bool> canExecute = this.WhenAnyValue(
             x => x.IsRunning,
             x => x._environmentStateProvider.Status,
             (running, status) => running || status == EnvironmentStateProvider.EnvironmentStatus.Valid);
@@ -159,14 +153,14 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
         }).DisposeWith(_disposables);
 
         // --- Timestamp and Progress Text Composition Logic ---
-        var runningTimer = this.WhenAnyValue(x => x.IsRunning)
+        IObservable<Unit> runningTimer = this.WhenAnyValue(x => x.IsRunning)
             .Select(running => running
                 ? Observable.Interval(TimeSpan.FromSeconds(1), RxApp.MainThreadScheduler).Select(_ => Unit.Default)
                 : Observable.Empty<Unit>())
             .Switch();
 
         // React to changes in any property that affects the progress text
-        var progressChanged = this.WhenAnyValue(x => x.CurrentProgressMessage, x => x.ValidationStartTime,
+        IObservable<Unit> progressChanged = this.WhenAnyValue(x => x.CurrentProgressMessage, x => x.ValidationStartTime,
                 x => x.PatchingStartTime, x => x.FinalValidationTime)
             .Select(_ => Unit.Default);
 
@@ -194,18 +188,26 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
                 }
                 else if (ValidationStartTime.HasValue) // Otherwise, calculate running time
                 {
-                    var validationTime = (DateTime.Now - ValidationStartTime.Value);
+                    TimeSpan validationTime = (DateTime.Now - ValidationStartTime.Value);
                     sb.Append($"Validation: {validationTime:hh\\:mm\\:ss}");
                 }
 
                 if (PatchingStartTime.HasValue) // Patching timer logic is separate and simple
                 {
-                    if (sb.Length > 0) sb.Append(" | ");
-                    var patchingTime = (DateTime.Now - PatchingStartTime.Value);
+                    if (sb.Length > 0)
+                    {
+                        sb.Append(" | ");
+                    }
+
+                    TimeSpan patchingTime = (DateTime.Now - PatchingStartTime.Value);
                     sb.Append($"Execution: {patchingTime:hh\\:mm\\:ss}");
                 }
 
-                if (sb.Length > 0) sb.Append(" | ");
+                if (sb.Length > 0)
+                {
+                    sb.Append(" | ");
+                }
+
                 sb.Append(CurrentProgressMessage);
 
                 ProgressText = sb.ToString();
@@ -214,7 +216,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
         // --- End of New Logic ---
 
         // Bat command logic
-        var canGenerateBat = this.WhenAnyValue(
+        IObservable<bool> canGenerateBat = this.WhenAnyValue(
             x => x.IsRunning,
             x => x.SelectedNpcGroup,
             (running, group) => !running && !string.IsNullOrEmpty(group) &&
@@ -242,10 +244,12 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
             .ObserveOn(RxApp.MainThreadScheduler) // Switch to the UI thread to touch LogLines
             .Subscribe(messages =>
             {
-                foreach (var msg in messages)
-                foreach (var line in RunLogClassifier.SplitIntoLines(msg))
+                foreach (RunLogEntry? msg in messages)
                 {
-                    LogLines.Add(line);
+                    foreach (RunLogEntry line in RunLogClassifier.SplitIntoLines(msg))
+                    {
+                        LogLines.Add(line);
+                    }
                 }
             })
             .DisposeWith(_disposables);
@@ -283,9 +287,9 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
                 UpdateAvailableGroups();
             })
             .DisposeWith(_disposables); // Add subscription to disposables
-        
+
         // Analyze Masters command - can execute when not running and environment is valid
-        var canAnalyzeMasters = this.WhenAnyValue(
+        IObservable<bool> canAnalyzeMasters = this.WhenAnyValue(
             x => x.IsRunning,
             x => x._environmentStateProvider.Status,
             (running, status) => !running && status == EnvironmentStateProvider.EnvironmentStatus.Valid);
@@ -319,7 +323,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
     private async Task ExecutePatchingAsync()
     {
         _patchingCts = new CancellationTokenSource();
-        var token = _patchingCts.Token;
+        CancellationToken token = _patchingCts.Token;
 
         try
         {
@@ -331,8 +335,12 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
             // --- *** Save Mod Settings Before Proceeding *** ---
             try
             {
-                var vmMods = _lazyVmMods.Value;
-                if (vmMods == null) throw new InvalidOperationException("ModsViewModel instance could not be resolved.");
+                ModsViewModel vmMods = _lazyVmMods.Value;
+                if (vmMods == null)
+                {
+                    throw new InvalidOperationException("ModsViewModel instance could not be resolved.");
+                }
+
                 vmMods.SaveModSettingsToModel();
             }
             catch (Exception ex)
@@ -343,8 +351,11 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
             }
 
             // --- *** End Save Mod Settings *** ---
-            var outcome = await _patchRun.RunAsync(SelectedNpcGroup, new PatchHost(this), token);
-            if (outcome == PatchRunOutcome.DeclinedByUser) ResetProgress();
+            PatchRunOutcome outcome = await _patchRun.RunAsync(SelectedNpcGroup, new PatchHost(this), token);
+            if (outcome == PatchRunOutcome.DeclinedByUser)
+            {
+                ResetProgress();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -468,9 +479,9 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
             }
 
             string content = _aux.BuildSpawnBatchContent(npcsToProcess, _settings.BatFilePreCommands,
-                _settings.BatFilePostCommands, out int successCount, out var unresolvedFormKeys);
+                _settings.BatFilePostCommands, out int successCount, out List<FormKey>? unresolvedFormKeys);
 
-            foreach (var unresolvedFormKey in unresolvedFormKeys)
+            foreach (FormKey unresolvedFormKey in unresolvedFormKeys)
             {
                 AppendLog($"Warning: Could not resolve FormID for {unresolvedFormKey}. It will be skipped.",
                     isError: true);
@@ -499,14 +510,14 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
 
             if (_settings.NpcGroupAssignments != null)
             {
-                var distinctGroups = _settings.NpcGroupAssignments.Values
+                IOrderedEnumerable<string> distinctGroups = _settings.NpcGroupAssignments.Values
                     .SelectMany(set => set ?? Enumerable.Empty<string>())
                     .Where(g => !string.IsNullOrWhiteSpace(g))
                     .Select(g => g.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .OrderBy(g => g);
 
-                foreach (var group in distinctGroups)
+                foreach (string? group in distinctGroups)
                 {
                     AvailableNpcGroups.Add(group);
                 }
@@ -548,7 +559,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
         AppendLog($"Selected plugin for analysis: {Path.GetFileName(targetPluginPath)}", forceLog: true);
 
         // Step 2: Read masters from the selected plugin
-        var masters = _masterAnalyzer.GetMastersFromPlugin(targetPluginPath);
+        List<ModKey> masters = _masterAnalyzer.GetMastersFromPlugin(targetPluginPath);
 
         if (!masters.Any())
         {
@@ -569,20 +580,20 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
         Application.Current?.Dispatcher.Invoke(() =>
         {
             var selectionWindow = new Views.MasterSelectionWindow();
-    
+
             // Find the main window safely - avoid setting Owner to itself
-            var mainWindow = Application.Current.Windows
+            Window? mainWindow = Application.Current.Windows
                                  .OfType<Window>()
                                  .FirstOrDefault(w => w is not Views.MasterSelectionWindow && w.IsActive)
                              ?? Application.Current.Windows
                                  .OfType<Window>()
                                  .FirstOrDefault(w => w is not Views.MasterSelectionWindow);
-    
+
             if (mainWindow != null && mainWindow != selectionWindow)
             {
                 selectionWindow.Owner = mainWindow;
             }
-    
+
             selectionWindow.Initialize(targetPluginPath, masters);
 
             if (selectionWindow.ShowDialog() == true)
@@ -657,7 +668,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
             var resultsVm = new MasterAnalysisResultsWindowViewModel(result, report);
             var resultsWindow = new Views.MasterAnalysisResultsWindow { DataContext = resultsVm };
             resultsWindow.Closed += (_, _) => resultsVm.Dispose(); // modeless: dispose VM subscriptions on close
-            var mainWindow = Application.Current?.MainWindow;
+            Window? mainWindow = Application.Current?.MainWindow;
             if (mainWindow != null && mainWindow != resultsWindow)
             {
                 resultsWindow.Owner = mainWindow;
@@ -821,7 +832,10 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
     /// </param>
     public void AppendLog(string message, bool isError = false, bool forceLog = false)
     {
-        if (!IsVerboseModeEnabled && !isError && !forceLog) return;
+        if (!IsVerboseModeEnabled && !isError && !forceLog)
+        {
+            return;
+        }
 
         // Instead of scheduling directly on the UI thread,
         // push the message to the subject, which will handle batching and updating.

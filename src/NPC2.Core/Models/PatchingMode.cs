@@ -1,8 +1,7 @@
-﻿namespace NPC2.Core.Models
+namespace NPC2.Core.Models;
+
+public enum PatchingMode
 {
-    public enum PatchingMode
-    {
-        Create,
-        CreateAndPatch // Using underscore for enum member clarity if needed
-    }
+    Create,
+    CreateAndPatch // Using underscore for enum member clarity if needed
 }

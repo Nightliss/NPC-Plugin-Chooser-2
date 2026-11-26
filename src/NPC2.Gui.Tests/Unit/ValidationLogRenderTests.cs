@@ -21,7 +21,11 @@ public class ValidationLogRenderTests
     private static string Render(params string[] lines)
     {
         var sb = new StringBuilder();
-        foreach (var line in lines) sb.AppendLine(line);
+        foreach (string line in lines)
+        {
+            sb.AppendLine(line);
+        }
+
         return Reflect.InvokeStatic<OutputValidator, string>("RenderValidationHtml", sb)!;
     }
 

@@ -1,8 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
+using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
@@ -31,9 +30,9 @@ public class SerializableModelsRoundTripTests
     // Round-trip via the production helpers, asserting both legs succeed.
     private static T RoundTrip<T>(T input)
     {
-        var json = JSONhandler<T>.Serialize(input, out var serOk, out var serErr);
+        string json = JSONhandler<T>.Serialize(input, out bool serOk, out string? serErr);
         serOk.Should().BeTrue("serialization should succeed: {0}", serErr);
-        var clone = JSONhandler<T>.Deserialize(json, out var deOk, out var deErr);
+        T? clone = JSONhandler<T>.Deserialize(json, out bool deOk, out string? deErr);
         deOk.Should().BeTrue("deserialization should succeed: {0}", deErr);
         clone.Should().NotBeNull();
         return clone!;
@@ -117,7 +116,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_ScalarsAndEnum_SurviveRoundTrip()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.DisplayName.Should().Be("Rich Mod");
         clone.IsFaceGenOnlyEntry.Should().BeTrue();
@@ -151,10 +150,10 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_NpcWigSources_SurviveRoundTrip()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.NpcWigSources.Should().ContainKey(Npc1);
-        var entries = clone.NpcWigSources[Npc1];
+        List<NpcWigSource> entries = clone.NpcWigSources[Npc1];
         entries.Should().HaveCount(2);
         entries[0].Kind.Should().Be(NpcWigSourceKind.WornArmor);
         entries[0].RecordFormKey.Should().Be(Npc3);
@@ -167,7 +166,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_ModKeyAndFolderCollections_SurviveRoundTrip()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.CorrespondingModKeys.Should().Equal(ModA, ModB);
         clone.ResourceOnlyModKeys.Should().BeEquivalentTo(new[] { ModC });
@@ -183,7 +182,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_PluginMergeInOverrides_SurviveRoundTripAsModKeyedTriState()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         // ModKey as a dictionary KEY is the risky part — a broken key round-trip would silently
         // drop every per-plugin merge choice and reinstate the pre-2.2.3 all-or-nothing behaviour.
@@ -199,7 +198,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_AvailablePluginsForNpcs_PreservesKeysAndOrderedValues()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.AvailablePluginsForNpcs.Should().ContainKey(Npc1);
         clone.AvailablePluginsForNpcs[Npc1].Should().Equal(ModA, ModB);
@@ -212,7 +211,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_NpcPluginDisambiguationAndDisplayNames_SurviveRoundTrip()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.NpcPluginDisambiguation.Should().ContainKey(Npc1);
         clone.NpcPluginDisambiguation[Npc1].Should().Be(ModB);
@@ -223,10 +222,10 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_NotificationsTuple_PresentNullableFormKey_Survives()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.NpcFormKeysToNotifications.Should().ContainKey(Npc1);
-        var present = clone.NpcFormKeysToNotifications[Npc1];
+        (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey) present = clone.NpcFormKeysToNotifications[Npc1];
         present.IssueType.Should().Be(NpcIssueType.Template);
         present.IssueMessage.Should().Be("templated to other NPC");
         present.ReferencedFormKey.Should().Be(Npc2);
@@ -236,10 +235,10 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_NotificationsTuple_NullNullableFormKey_Survives()
     {
-        var clone = RoundTrip(MakeRichModSetting());
+        ModSetting clone = RoundTrip(MakeRichModSetting());
 
         clone.NpcFormKeysToNotifications.Should().ContainKey(Npc2);
-        var nulled = clone.NpcFormKeysToNotifications[Npc2];
+        (NpcIssueType IssueType, string IssueMessage, FormKey? ReferencedFormKey) nulled = clone.NpcFormKeysToNotifications[Npc2];
         nulled.IssueType.Should().Be(NpcIssueType.Template);
         nulled.IssueMessage.Should().Be("no referenced key");
         nulled.ReferencedFormKey.Should().BeNull();
@@ -248,8 +247,8 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_LastKnownState_SnapshotSurvivesAndCompactsEqual()
     {
-        var original = MakeRichModSetting();
-        var clone = RoundTrip(original);
+        ModSetting original = MakeRichModSetting();
+        ModSetting clone = RoundTrip(original);
 
         clone.LastKnownState.Should().NotBeNull();
         clone.LastKnownState!.PluginSnapshots.Should().ContainSingle();
@@ -265,8 +264,8 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_Clone_IsReferenceDistinctFromOriginal()
     {
-        var original = MakeRichModSetting();
-        var clone = RoundTrip(original);
+        ModSetting original = MakeRichModSetting();
+        ModSetting clone = RoundTrip(original);
 
         clone.Should().NotBeSameAs(original);
         clone.CorrespondingModKeys.Should().NotBeSameAs(original.CorrespondingModKeys);
@@ -284,7 +283,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void ModSetting_DefaultInstance_RoundTripsToEquivalentDefaults()
     {
-        var clone = RoundTrip(new ModSetting());
+        ModSetting clone = RoundTrip(new ModSetting());
 
         clone.DisplayName.Should().BeEmpty();
         clone.CorrespondingModKeys.Should().NotBeNull().And.BeEmpty();
@@ -305,7 +304,7 @@ public class SerializableModelsRoundTripTests
     public void ModSetting_NullOverrideHandlingMode_SurvivesAsNull()
     {
         var original = new ModSetting { ModRecordOverrideHandlingMode = null };
-        var clone = RoundTrip(original);
+        ModSetting clone = RoundTrip(original);
         clone.ModRecordOverrideHandlingMode.Should().BeNull();
     }
 
@@ -313,7 +312,7 @@ public class SerializableModelsRoundTripTests
     public void ModSetting_EnumSerializedAsName_NotInteger()
     {
         var setting = new ModSetting { ModRecordOverrideHandlingMode = RecordOverrideHandlingMode.IncludeAsNew };
-        var json = JSONhandler<ModSetting>.Serialize(setting, out var ok, out _);
+        string json = JSONhandler<ModSetting>.Serialize(setting, out bool ok, out _);
         ok.Should().BeTrue();
         // StringEnumConverter is registered -> the enum is emitted by name.
         json.Should().Contain("IncludeAsNew");
@@ -328,7 +327,7 @@ public class SerializableModelsRoundTripTests
             CorrespondingModKeys = new List<ModKey> { ModA },
             NpcFormKeys = new HashSet<FormKey> { Npc1 },
         };
-        var json = JSONhandler<ModSetting>.Serialize(setting, out var ok, out _);
+        string json = JSONhandler<ModSetting>.Serialize(setting, out bool ok, out _);
         ok.Should().BeTrue();
         // Mutagen converters emit ModKey / FormKey as their canonical string forms.
         json.Should().Contain("ModA.esp");
@@ -346,7 +345,7 @@ public class SerializableModelsRoundTripTests
           "MugShotFolderPath": "C:\\Old\\Mugshots"
         }
         """;
-        var migrated = JSONhandler<ModSetting>.Deserialize(legacyJson, out var ok, out var err);
+        ModSetting? migrated = JSONhandler<ModSetting>.Deserialize(legacyJson, out bool ok, out string? err);
         ok.Should().BeTrue("migration deserialize should succeed: {0}", err);
         migrated!.DisplayName.Should().Be("Legacy");
         migrated.MugShotFolderPaths.Should().ContainSingle().Which.Should().Be(@"C:\Old\Mugshots");
@@ -363,7 +362,7 @@ public class SerializableModelsRoundTripTests
           "MugShotFolderPaths": [ "C:\\New\\Mugshots" ]
         }
         """;
-        var migrated = JSONhandler<ModSetting>.Deserialize(mixedJson, out var ok, out _);
+        ModSetting? migrated = JSONhandler<ModSetting>.Deserialize(mixedJson, out bool ok, out _);
         ok.Should().BeTrue();
         migrated!.MugShotFolderPaths.Should().Equal(@"C:\New\Mugshots");
     }
@@ -378,7 +377,7 @@ public class SerializableModelsRoundTripTests
           "MergeInLabelColor": "#FFAA0000"
         }
         """;
-        var migrated = JSONhandler<ModSetting>.Deserialize(legacyJson, out var ok, out _);
+        ModSetting? migrated = JSONhandler<ModSetting>.Deserialize(legacyJson, out bool ok, out _);
         ok.Should().BeTrue();
         migrated!.HasAlteredMergeLogic.Should().BeTrue();
     }
@@ -395,7 +394,7 @@ public class SerializableModelsRoundTripTests
             AppearancePlugin = ModA,
             OutputPlugin = ModB,
         };
-        var clone = RoundTrip(data);
+        NpcAppearanceData clone = RoundTrip(data);
 
         clone.ModName.Should().Be("Pandorable");
         clone.SourceNpcFormKey.Should().Be(Npc2);
@@ -406,7 +405,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void NpcAppearanceData_DefaultModKeys_RoundTripToNullModKey()
     {
-        var clone = RoundTrip(new NpcAppearanceData { ModName = "" });
+        NpcAppearanceData clone = RoundTrip(new NpcAppearanceData { ModName = "" });
         clone.ModName.Should().BeEmpty();
         clone.AppearancePlugin.Should().Be(default(ModKey));
         clone.OutputPlugin.Should().Be(default(ModKey));
@@ -428,7 +427,7 @@ public class SerializableModelsRoundTripTests
             },
         };
 
-        var clone = RoundTrip(token);
+        NpcToken clone = RoundTrip(token);
 
         clone.CreationDate.Should().Be("2026-06-26T00:00:00Z");
         clone.CreatedPlugins.Should().Equal(ModA, ModB, ModC);
@@ -452,7 +451,7 @@ public class SerializableModelsRoundTripTests
                 [Npc3] = new() { ModName = "C" },
             },
         };
-        var clone = RoundTrip(token);
+        NpcToken clone = RoundTrip(token);
 
         clone.ProcessedNpcs.Keys.Should().BeEquivalentTo(new[] { Npc1, Npc2, Npc3 });
         // FormKey keys parse back into the same value type (deep, not stringly compared).
@@ -471,7 +470,7 @@ public class SerializableModelsRoundTripTests
                 [Npc1] = new() { ModName = "A", AppearancePlugin = ModA },
             },
         };
-        var clone = RoundTrip(token);
+        NpcToken clone = RoundTrip(token);
 
         clone.Should().NotBeSameAs(token);
         clone.CreatedPlugins.Should().NotBeSameAs(token.CreatedPlugins);
@@ -485,7 +484,7 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void NpcToken_Empty_RoundTripsToEmpty()
     {
-        var clone = RoundTrip(new NpcToken());
+        NpcToken clone = RoundTrip(new NpcToken());
         clone.CreationDate.Should().BeEmpty();
         clone.CreatedPlugins.Should().NotBeNull().And.BeEmpty();
         clone.ProcessedNpcs.Should().NotBeNull().And.BeEmpty();
@@ -496,8 +495,8 @@ public class SerializableModelsRoundTripTests
     [Fact]
     public void CloneViaJSON_ModSetting_ProducesEquivalentDistinctClone()
     {
-        var original = MakeRichModSetting();
-        var clone = JSONhandler<ModSetting>.CloneViaJSON(original);
+        ModSetting original = MakeRichModSetting();
+        ModSetting? clone = JSONhandler<ModSetting>.CloneViaJSON(original);
 
         clone.Should().NotBeNull();
         clone.Should().NotBeSameAs(original);
@@ -520,7 +519,7 @@ public class SerializableModelsRoundTripTests
                 [Npc1] = new() { ModName = "A", AppearancePlugin = ModA, OutputPlugin = ModB },
             },
         };
-        var clone = JSONhandler<NpcToken>.CloneViaJSON(token);
+        NpcToken? clone = JSONhandler<NpcToken>.CloneViaJSON(token);
 
         clone.Should().NotBeNull();
         clone.Should().NotBeSameAs(token);
@@ -549,11 +548,11 @@ public class SerializableModelsRoundTripTests
             },
         };
 
-        var clone = RoundTrip(settings);
+        Settings clone = RoundTrip(settings);
 
         clone.ManualAntlerBlockScope.Should().Be(AntlerBlockScope.SpecificNpc);
         clone.ManualAntlerHeadParts.Should().ContainSingle();
-        var entry = clone.ManualAntlerHeadParts[0];
+        ManualAntlerHeadPart entry = clone.ManualAntlerHeadParts[0];
         entry.EditorId.Should().Be("000CotG_FaendalHairlineExtra04");
         entry.Sources.Should().HaveCount(2);
         entry.Sources.Should().Contain(s => s.ModName == "FoxGlove" && s.NpcFormKey == Npc1);
@@ -584,7 +583,7 @@ public class SerializableModelsRoundTripTests
             },
         };
 
-        var clone = RoundTrip(settings);
+        Settings clone = RoundTrip(settings);
 
         clone.ManualWigBlockScope.Should().Be(AntlerBlockScope.SameMod);
         clone.ManualWigArmatures.Should().ContainSingle();
@@ -628,7 +627,7 @@ public class SerializableModelsRoundTripTests
             },
         };
 
-        var clone = RoundTrip(settings);
+        Settings clone = RoundTrip(settings);
 
         // The favorite entries themselves (tuple set) survive.
         clone.FavoriteFaces.Should().Contain((Npc1, "Pandorable"));
@@ -637,10 +636,10 @@ public class SerializableModelsRoundTripTests
         // And each favorite's group memberships (keyed by source NPC + mod) survive.
         clone.FavoriteFacesGroupAssignments.Should().HaveCount(2);
 
-        var first = clone.FavoriteFacesGroupAssignments.Single(a => a.NpcFormKey == Npc1 && a.ModName == "Pandorable");
+        FavoriteFaceGroupAssignment first = clone.FavoriteFacesGroupAssignments.Single(a => a.NpcFormKey == Npc1 && a.ModName == "Pandorable");
         first.Groups.Should().BeEquivalentTo(new[] { "Followers", "Housecarls" });
 
-        var second = clone.FavoriteFacesGroupAssignments.Single(a => a.NpcFormKey == Npc2 && a.ModName == "FoxGlove");
+        FavoriteFaceGroupAssignment second = clone.FavoriteFacesGroupAssignments.Single(a => a.NpcFormKey == Npc2 && a.ModName == "FoxGlove");
         second.Groups.Should().BeEquivalentTo(new[] { "Followers" });
     }
 }

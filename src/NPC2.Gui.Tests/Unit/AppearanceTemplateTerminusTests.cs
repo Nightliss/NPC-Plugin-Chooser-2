@@ -1,10 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
@@ -31,8 +27,12 @@ public class AppearanceTemplateTerminusTests
     private static Func<FormKey, INpcGetter?> Resolver(params INpcGetter[] npcs)
     {
         var map = new Dictionary<FormKey, INpcGetter>();
-        foreach (var npc in npcs) map[npc.FormKey] = npc;
-        return fk => map.TryGetValue(fk, out var rec) ? rec : null;
+        foreach (INpcGetter npc in npcs)
+        {
+            map[npc.FormKey] = npc;
+        }
+
+        return fk => map.TryGetValue(fk, out INpcGetter? rec) ? rec : null;
     }
 
     private static FormKey Walk(FormKey start, Func<FormKey, INpcGetter?> resolve, int maxDepth = 50) =>
@@ -43,9 +43,9 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void SingleHop_ReturnsTheTemplate()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "TreasCorpseCommonerRedguardFemale");
-        var npc = MutagenFixtures.NewNpc(mod, "RedguardWoman", traitsTemplate: true, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "TreasCorpseCommonerRedguardFemale");
+        Npc npc = MutagenFixtures.NewNpc(mod, "RedguardWoman", traitsTemplate: true, template: template);
 
         Walk(npc.FormKey, Resolver(npc, template)).Should().Be(template.FormKey);
     }
@@ -54,10 +54,10 @@ public class AppearanceTemplateTerminusTests
     public void MultiHop_ReturnsTheEndOfTheChain()
     {
         // Only the LAST record in the chain owns an appearance; intermediate hops inherit too.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var root = MutagenFixtures.NewNpc(mod, "Root");
-        var middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: root);
-        var npc = MutagenFixtures.NewNpc(mod, "Leaf", traitsTemplate: true, template: middle);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc root = MutagenFixtures.NewNpc(mod, "Root");
+        Npc middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: root);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Leaf", traitsTemplate: true, template: middle);
 
         Walk(npc.FormKey, Resolver(npc, middle, root)).Should().Be(root.FormKey);
     }
@@ -67,11 +67,11 @@ public class AppearanceTemplateTerminusTests
     {
         // A record can carry a Traits flag AND FaceGen files; the game ignores the files and
         // uses the template, so the walk must not stop early on such a record.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var root = MutagenFixtures.NewNpc(mod, "Root");
-        var middle = MutagenFixtures.NewNpc(mod, "MiddleWithHeadParts", traitsTemplate: true, template: root);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc root = MutagenFixtures.NewNpc(mod, "Root");
+        Npc middle = MutagenFixtures.NewNpc(mod, "MiddleWithHeadParts", traitsTemplate: true, template: root);
         middle.HeadParts.Add(mod.HeadParts.AddNew());
-        var npc = MutagenFixtures.NewNpc(mod, "Leaf", traitsTemplate: true, template: middle);
+        Npc npc = MutagenFixtures.NewNpc(mod, "Leaf", traitsTemplate: true, template: middle);
 
         Walk(npc.FormKey, Resolver(npc, middle, root)).Should().Be(root.FormKey);
     }
@@ -81,8 +81,8 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void NotTemplated_ReturnsTheNpcItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "Plain");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Plain");
 
         Walk(npc.FormKey, Resolver(npc)).Should().Be(npc.FormKey);
     }
@@ -92,9 +92,9 @@ public class AppearanceTemplateTerminusTests
     {
         // TPLT also drives inventory / AI / faction inheritance. Without the Traits bit the
         // NPC's own face is used, so the link must be ignored here.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var npc = MutagenFixtures.NewNpc(mod, "InventoryOnly", traitsTemplate: false, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc npc = MutagenFixtures.NewNpc(mod, "InventoryOnly", traitsTemplate: false, template: template);
 
         Walk(npc.FormKey, Resolver(npc, template)).Should().Be(npc.FormKey);
     }
@@ -102,8 +102,8 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void TraitsFlagWithNoTemplate_ReturnsTheNpcItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "FlagButNoLink", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "FlagButNoLink", traitsTemplate: true);
 
         Walk(npc.FormKey, Resolver(npc)).Should().Be(npc.FormKey);
     }
@@ -113,9 +113,9 @@ public class AppearanceTemplateTerminusTests
     {
         // The template isn't in the resolver's scope (missing master, or a Leveled NPC, which
         // never resolves as an INpcGetter) — there is no fixed appearance to borrow.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var absent = MutagenFixtures.NewNpc(mod, "Absent");
-        var npc = MutagenFixtures.NewNpc(mod, "Orphan", traitsTemplate: true, template: absent);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc absent = MutagenFixtures.NewNpc(mod, "Absent");
+        Npc npc = MutagenFixtures.NewNpc(mod, "Orphan", traitsTemplate: true, template: absent);
 
         Walk(npc.FormKey, Resolver(npc)).Should().Be(npc.FormKey);
     }
@@ -123,7 +123,7 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void UnresolvableStartingNpc_ReturnsTheNpcItself()
     {
-        var missing = MutagenFixtures.Fk("000800:Absent.esp");
+        FormKey missing = MutagenFixtures.Fk("000800:Absent.esp");
 
         Walk(missing, Resolver()).Should().Be(missing);
     }
@@ -131,8 +131,8 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void SelfTemplate_IsACycleAndReturnsTheNpcItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var npc = MutagenFixtures.NewNpc(mod, "SelfReferential", traitsTemplate: true);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc npc = MutagenFixtures.NewNpc(mod, "SelfReferential", traitsTemplate: true);
         npc.Template.SetTo(npc.FormKey);
 
         Walk(npc.FormKey, Resolver(npc)).Should().Be(npc.FormKey);
@@ -143,9 +143,9 @@ public class AppearanceTemplateTerminusTests
     {
         // A → B → A. Without the visited set this loops until maxDepth; either way the answer
         // must be "no usable appearance", not an arbitrary member of the cycle.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
-        var b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true, template: a);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
+        Npc b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true, template: a);
         a.Template.SetTo(b.FormKey);
 
         Walk(a.FormKey, Resolver(a, b)).Should().Be(a.FormKey);
@@ -154,13 +154,13 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void ChainLongerThanMaxDepth_ReturnsTheNpcItself()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         var records = new List<Npc> { MutagenFixtures.NewNpc(mod, "Chain0") };
         for (int i = 1; i <= 6; i++)
         {
             records.Add(MutagenFixtures.NewNpc(mod, "Chain" + i, traitsTemplate: true, template: records[i - 1]));
         }
-        var start = records[^1];
+        Npc start = records[^1];
 
         // 6 hops to the root, plus one more visit to confirm the root owns its traits.
         Walk(start.FormKey, Resolver(records.ToArray()), maxDepth: 7).Should().Be(records[0].FormKey);
@@ -178,14 +178,14 @@ public class AppearanceTemplateTerminusTests
         // Two mods can legitimately disagree about an NPC's template, which is why the walk
         // takes the resolver rather than reading a single global winner: each mugshot tile
         // resolves through its own mod's records.
-        var vanilla = MutagenFixtures.NewMod("Vanilla.esp");
-        var vanillaTemplate = MutagenFixtures.NewNpc(vanilla, "VanillaTemplate");
-        var vanillaNpc = MutagenFixtures.NewNpc(vanilla, "Npc", traitsTemplate: true, template: vanillaTemplate);
+        SkyrimMod vanilla = MutagenFixtures.NewMod("Vanilla.esp");
+        Npc vanillaTemplate = MutagenFixtures.NewNpc(vanilla, "VanillaTemplate");
+        Npc vanillaNpc = MutagenFixtures.NewNpc(vanilla, "Npc", traitsTemplate: true, template: vanillaTemplate);
 
         // Same FormKey, different record content — what an override looks like to a scoped resolver.
-        var appearanceMod = MutagenFixtures.NewMod("Appearance.esp");
-        var modTemplate = MutagenFixtures.NewNpc(appearanceMod, "ModTemplate");
-        var overrideNpc = appearanceMod.Npcs.GetOrAddAsOverride(vanillaNpc);
+        SkyrimMod appearanceMod = MutagenFixtures.NewMod("Appearance.esp");
+        Npc modTemplate = MutagenFixtures.NewNpc(appearanceMod, "ModTemplate");
+        Npc overrideNpc = appearanceMod.Npcs.GetOrAddAsOverride(vanillaNpc);
         overrideNpc.Template.SetTo(modTemplate.FormKey);
 
         Func<FormKey, INpcGetter?> vanillaScope = fk =>
@@ -216,11 +216,11 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void Depth_CountsHopsToTheFaceOwner()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var root = MutagenFixtures.NewNpc(mod, "Root");
-        var middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: root);
-        var leaf = MutagenFixtures.NewNpc(mod, "Leaf", traitsTemplate: true, template: middle);
-        var resolve = Resolver(leaf, middle, root);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc root = MutagenFixtures.NewNpc(mod, "Root");
+        Npc middle = MutagenFixtures.NewNpc(mod, "Middle", traitsTemplate: true, template: root);
+        Npc leaf = MutagenFixtures.NewNpc(mod, "Leaf", traitsTemplate: true, template: middle);
+        Func<FormKey, INpcGetter?> resolve = Resolver(leaf, middle, root);
 
         Depth(root.FormKey, resolve).Should().Be(0, "the root owns its face");
         Depth(middle.FormKey, resolve).Should().Be(1);
@@ -237,9 +237,9 @@ public class AppearanceTemplateTerminusTests
     public void Depth_TemplateLinkWithoutTheTraitsFlag_IsZero()
     {
         // TPLT without the Traits bit inherits inventory/AI, not the face — nothing to wait for.
-        var mod = MutagenFixtures.NewMod("Test.esp");
-        var template = MutagenFixtures.NewNpc(mod, "Template");
-        var npc = MutagenFixtures.NewNpc(mod, "InventoryOnly", traitsTemplate: false, template: template);
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
+        Npc template = MutagenFixtures.NewNpc(mod, "Template");
+        Npc npc = MutagenFixtures.NewNpc(mod, "InventoryOnly", traitsTemplate: false, template: template);
 
         Depth(npc.FormKey, Resolver(npc, template)).Should().Be(0);
     }
@@ -247,20 +247,20 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void Depth_UnfollowableChains_AreZero()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
 
         // Dangling link (missing master, or a Leveled NPC, which never resolves as an INpcGetter).
-        var absent = MutagenFixtures.NewNpc(mod, "Absent");
-        var orphan = MutagenFixtures.NewNpc(mod, "Orphan", traitsTemplate: true, template: absent);
+        Npc absent = MutagenFixtures.NewNpc(mod, "Absent");
+        Npc orphan = MutagenFixtures.NewNpc(mod, "Orphan", traitsTemplate: true, template: absent);
         Depth(orphan.FormKey, Resolver(orphan)).Should().Be(0);
 
         // Traits flag with no link at all.
-        var flagOnly = MutagenFixtures.NewNpc(mod, "FlagButNoLink", traitsTemplate: true);
+        Npc flagOnly = MutagenFixtures.NewNpc(mod, "FlagButNoLink", traitsTemplate: true);
         Depth(flagOnly.FormKey, Resolver(flagOnly)).Should().Be(0);
 
         // Cycle: A → B → A.
-        var a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
-        var b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true, template: a);
+        Npc a = MutagenFixtures.NewNpc(mod, "A", traitsTemplate: true);
+        Npc b = MutagenFixtures.NewNpc(mod, "B", traitsTemplate: true, template: a);
         a.Template.SetTo(b.FormKey);
         Depth(a.FormKey, Resolver(a, b)).Should().Be(0);
 
@@ -271,13 +271,13 @@ public class AppearanceTemplateTerminusTests
     [Fact]
     public void Depth_ChainLongerThanMaxDepth_IsZero()
     {
-        var mod = MutagenFixtures.NewMod("Test.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Test.esp");
         var records = new List<Npc> { MutagenFixtures.NewNpc(mod, "Chain0") };
         for (int i = 1; i <= 6; i++)
         {
             records.Add(MutagenFixtures.NewNpc(mod, "Chain" + i, traitsTemplate: true, template: records[i - 1]));
         }
-        var resolve = Resolver(records.ToArray());
+        Func<FormKey, INpcGetter?> resolve = Resolver(records.ToArray());
 
         // 6 hops, plus one more visit to confirm the root owns its traits.
         Depth(records[^1].FormKey, resolve, maxDepth: 7).Should().Be(6);

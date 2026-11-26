@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Reactive.Concurrency;
 using NPC2.Core.Services;
-using ReactiveUI;
 // ReactiveUI 20+ removed the static RxApp class; its (still read/write) schedulers moved to
 // ReactiveUI.RxSchedulers. Alias keeps this guard's get/set of the schedulers unchanged.
 using RxApp = ReactiveUI.RxSchedulers;

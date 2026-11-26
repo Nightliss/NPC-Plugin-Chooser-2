@@ -44,7 +44,7 @@ public class EnumDescriptionConverterTests
     [Fact]
     public void Convert_NonEnumString_DoesNotThrowAndReturnsString()
     {
-        var act = () => Convert("All Favorites");
+        Func<object> act = () => Convert("All Favorites");
         act.Should().NotThrow("a display converter must not crash the UI on a stray non-enum value");
         Convert("All Favorites").Should().Be("All Favorites");
     }

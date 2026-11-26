@@ -91,7 +91,7 @@ internal static class GoldenComboSettingsBuilder
     {
         var list = new List<ModSetting>();
 
-        foreach (var (displayName, entry) in config.AppearanceMods)
+        foreach ((string? displayName, GoldenOutputConfig.AppearanceModEntry? entry) in config.AppearanceMods)
         {
             list.Add(new ModSetting
             {

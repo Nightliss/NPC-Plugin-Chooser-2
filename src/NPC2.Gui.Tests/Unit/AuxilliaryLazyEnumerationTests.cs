@@ -24,10 +24,10 @@ public class AuxilliaryLazyEnumerationTests
     [Fact]
     public void LazyEnumerateMajorRecords_YieldsIdentityForEveryTopLevelRecord()
     {
-        var mod = MutagenFixtures.NewMod("Enum.esp");
-        var npc = mod.Npcs.AddNew();
-        var weapon = mod.Weapons.AddNew();
-        var footstepSet = mod.FootstepSets.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Enum.esp");
+        Npc npc = mod.Npcs.AddNew();
+        Weapon weapon = mod.Weapons.AddNew();
+        FootstepSet footstepSet = mod.FootstepSets.AddNew();
 
         var links = Auxilliary.LazyEnumerateMajorRecords(mod).ToList();
 
@@ -42,9 +42,9 @@ public class AuxilliaryLazyEnumerationTests
     [Fact]
     public void LazyEnumerateMajorRecords_SkipsRequestedGroups()
     {
-        var mod = MutagenFixtures.NewMod("Enum.esp");
-        var npc = mod.Npcs.AddNew();
-        var weapon = mod.Weapons.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Enum.esp");
+        Npc npc = mod.Npcs.AddNew();
+        Weapon weapon = mod.Weapons.AddNew();
 
         var links = Auxilliary.LazyEnumerateMajorRecords(mod, new HashSet<Type> { typeof(INpcGetter) }).ToList();
 
@@ -55,14 +55,14 @@ public class AuxilliaryLazyEnumerationTests
     [Fact]
     public void MergeInClassifierCountPlugin_SplitsSupportAndHardUsingAppearanceRecordTypes()
     {
-        var mod = MutagenFixtures.NewMod("Counts.esp");
+        SkyrimMod mod = MutagenFixtures.NewMod("Counts.esp");
         mod.Npcs.AddNew();
         mod.TextureSets.AddNew();
         mod.Weapons.AddNew();
         mod.FootstepSets.AddNew();
         mod.Quests.AddNew();
 
-        var counts = MergeInClassifier.CountPlugin(mod, new HashSet<ModKey> { mod.ModKey });
+        MergeInClassifier.Counts counts = MergeInClassifier.CountPlugin(mod, new HashSet<ModKey> { mod.ModKey });
 
         counts.Should().Be(new MergeInClassifier.Counts(
             OverrideNpcs: 0, NewNpcs: 1, SupportRecords: 1, HardRecords: 3));
@@ -74,28 +74,28 @@ public class AuxilliaryLazyEnumerationTests
     public async Task MalformedFootstepSet_BreaksRecordParsing_ButNotIdentityEnumerationOrCounts()
     {
         using var tmp = new TempDir("ftst");
-        var mod = MutagenFixtures.NewMod("Corrupt.esp");
-        var npc = mod.Npcs.AddNew();
-        var weapon = mod.Weapons.AddNew();
-        var footstep = mod.Footsteps.AddNew();
-        var set = mod.FootstepSets.AddNew();
+        SkyrimMod mod = MutagenFixtures.NewMod("Corrupt.esp");
+        Npc npc = mod.Npcs.AddNew();
+        Weapon weapon = mod.Weapons.AddNew();
+        Footstep footstep = mod.Footsteps.AddNew();
+        FootstepSet set = mod.FootstepSets.AddNew();
         set.WalkForwardFootsteps.Add(new FormLink<IFootstepGetter>(footstep.FormKey));
 
-        var path = tmp.Combine("Corrupt.esp");
+        string path = tmp.Combine("Corrupt.esp");
         await mod.BeginWrite.ToPath(path).WithLoadOrderFromHeaderMasters().WithNoDataFolder().WriteAsync();
 
         // Zero out the first XCNT count in place (1 -> 0, little-endian) so the FTST's 4-byte DATA
         // payload no longer matches the declared counts — the exact "DATA record had unexpected
         // length that did not match previous counts 4 != 0" shape seen in the wild. No lengths
         // change, so record/group headers stay valid and the overlay still opens.
-        var bytes = File.ReadAllBytes(path);
+        byte[] bytes = File.ReadAllBytes(path);
         int idx = bytes.AsSpan().IndexOf("XCNT"u8);
         idx.Should().BeGreaterThan(0);
         bytes.AsSpan().LastIndexOf("XCNT"u8).Should().Be(idx, "the test assumes a single FTST XCNT subrecord");
         bytes[idx + 6] = 0; // 4-byte type + 2-byte size, then the first uint32 count
         File.WriteAllBytes(path, bytes);
 
-        using var overlay = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
+        using ISkyrimModDisposableGetter overlay = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
 
         // Premise guard: constructing the FootstepSet record must throw. If a Mutagen upgrade ever
         // makes this parse leniently, the robustness assertions below stop testing anything.
@@ -108,7 +108,7 @@ public class AuxilliaryLazyEnumerationTests
             npc.FormKey, weapon.FormKey, footstep.FormKey, set.FormKey,
         });
 
-        var counts = MergeInClassifier.CountPlugin(overlay, new HashSet<ModKey> { overlay.ModKey });
+        MergeInClassifier.Counts counts = MergeInClassifier.CountPlugin(overlay, new HashSet<ModKey> { overlay.ModKey });
         counts.Should().Be(new MergeInClassifier.Counts(
             OverrideNpcs: 0, NewNpcs: 1, SupportRecords: 0, HardRecords: 3));
     }

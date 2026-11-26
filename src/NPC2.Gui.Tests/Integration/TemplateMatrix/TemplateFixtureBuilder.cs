@@ -93,7 +93,10 @@ internal sealed class TemplateFixture
     public IEnumerable<(ModKey Key, string Path)> PluginsInLoadOrder()
     {
         yield return (BaseKey, BasePluginPath);
-        foreach (var m in Mods) yield return (m.Key, m.PluginPath);
+        foreach (TemplateFixtureMod m in Mods)
+        {
+            yield return (m.Key, m.PluginPath);
+        }
     }
 }
 
@@ -168,24 +171,24 @@ internal static class TemplateFixtureBuilder
         var xKey = ModKey.FromFileName("NPC2TplModX.esp");
         var yKey = ModKey.FromFileName("NPC2TplModY.esp");
         var zKey = ModKey.FromFileName("NPC2TplModZ.esp");
-        var writeOrder = BaseMasters.Concat(new[] { baseKey, xKey, yKey, zKey }).ToArray();
+        ModKey[] writeOrder = BaseMasters.Concat(new[] { baseKey, xKey, yKey, zKey }).ToArray();
 
         // ---------------- base plugin ----------------
         var baseMod = new SkyrimMod(baseKey, SkyrimRelease.SkyrimSE);
 
-        var hpBase = NewHeadPart(baseMod, HeadPartBase);
-        var hpX = NewHeadPart(baseMod, HeadPartModX);
-        var hpY = NewHeadPart(baseMod, HeadPartModY);
-        var hpZ = NewHeadPart(baseMod, HeadPartModZ);
+        HeadPart hpBase = NewHeadPart(baseMod, HeadPartBase);
+        HeadPart hpX = NewHeadPart(baseMod, HeadPartModX);
+        HeadPart hpY = NewHeadPart(baseMod, HeadPartModY);
+        HeadPart hpZ = NewHeadPart(baseMod, HeadPartModZ);
 
-        var leveled = baseMod.LeveledNpcs.AddNew();
+        LeveledNpc leveled = baseMod.LeveledNpcs.AddNew();
         leveled.EditorID = "NPC2Tpl_LVLN_Terminus";
 
         var npcs = new Dictionary<string, Npc>(StringComparer.Ordinal);
 
         Npc Plain(string role)
         {
-            var n = baseMod.Npcs.AddNew();
+            Npc n = baseMod.Npcs.AddNew();
             n.EditorID = "NPC2Tpl_" + role;
             n.Name = role;
             n.Race.SetTo(Mutagen.Bethesda.FormKeys.SkyrimSE.Skyrim.Race.NordRace);
@@ -200,14 +203,14 @@ internal static class TemplateFixtureBuilder
         Plain(SpecimenRole.PlainSelf);
         Plain(SpecimenRole.PlainShared);
         Plain(SpecimenRole.PlainSharedDonor);
-        var terminus = Plain(SpecimenRole.Terminus);
-        var donorTerminus = Plain(SpecimenRole.TemplatedSharedDonorTerminus);
-        var orphanTerminus = Plain(SpecimenRole.OrphanTerminus);
+        Npc terminus = Plain(SpecimenRole.Terminus);
+        Npc donorTerminus = Plain(SpecimenRole.TemplatedSharedDonorTerminus);
+        Npc orphanTerminus = Plain(SpecimenRole.OrphanTerminus);
 
         // Templated specimens. Traits + a template link is what makes a chain (Auxilliary.IsValidTemplatedNpc).
         void Templated(string role, FormKey templateTarget)
         {
-            var n = Plain(role);
+            Npc n = Plain(role);
             n.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
             n.Template.SetTo(templateTarget);
         }
@@ -221,19 +224,19 @@ internal static class TemplateFixtureBuilder
 
         // #8: a real two-NPC cycle rather than a dangling link, so the Unfollowable verdict comes from
         // the cycle branch of TryResolveAppearanceTerminus and cannot be confused with a missing master.
-        var cyclePartner = Plain(SpecimenRole.UnfollowableCyclePartner);
-        var unfollowable = Plain(SpecimenRole.TemplatedUnfollowable);
+        Npc cyclePartner = Plain(SpecimenRole.UnfollowableCyclePartner);
+        Npc unfollowable = Plain(SpecimenRole.TemplatedUnfollowable);
         unfollowable.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
         cyclePartner.Configuration.TemplateFlags |= NpcConfiguration.TemplateFlag.Traits;
         unfollowable.Template.SetTo(cyclePartner.FormKey);
         cyclePartner.Template.SetTo(unfollowable.FormKey);
 
-        var basePluginPath = Path.Combine(root, "Base", baseKey.FileName);
+        string basePluginPath = Path.Combine(root, "Base", baseKey.FileName);
         WriteMod(baseMod, basePluginPath, writeOrder);
 
         // ---------------- appearance mods ----------------
         // Mod X carries every specimen it is selected for, plus the donors those selections read.
-        var modX = BuildMod(root, ModXName, xKey, writeOrder, baseMod, npcs,
+        TemplateFixtureMod modX = BuildMod(root, ModXName, xKey, writeOrder, baseMod, npcs,
             overrideRoles: new[]
             {
                 SpecimenRole.PlainSelf, SpecimenRole.PlainShared, SpecimenRole.PlainSharedDonor,
@@ -245,13 +248,13 @@ internal static class TemplateFixtureBuilder
             },
             height: ModXHeight, weight: ModXWeight, headPart: hpX.FormKey, female: false);
 
-        var modY = BuildMod(root, ModYName, yKey, writeOrder, baseMod, npcs,
+        TemplateFixtureMod modY = BuildMod(root, ModYName, yKey, writeOrder, baseMod, npcs,
             overrideRoles: new[] { SpecimenRole.TemplatedB },
             height: ModYHeight, weight: ModYWeight, headPart: hpY.FormKey, female: false);
 
         // Only Mod Z touches the terminus, so the terminus's load-order winner is Mod Z's copy — the
         // record the flatten path will read for #3 and #4.
-        var modZ = BuildMod(root, ModZName, zKey, writeOrder, baseMod, npcs,
+        TemplateFixtureMod modZ = BuildMod(root, ModZName, zKey, writeOrder, baseMod, npcs,
             overrideRoles: new[] { SpecimenRole.Terminus },
             height: ModZHeight, weight: ModZWeight, headPart: hpZ.FormKey, female: true);
 
@@ -273,7 +276,7 @@ internal static class TemplateFixtureBuilder
 
     private static HeadPart NewHeadPart(SkyrimMod mod, string editorId)
     {
-        var hp = mod.HeadParts.AddNew();
+        HeadPart hp = mod.HeadParts.AddNew();
         hp.EditorID = editorId;
         hp.Type = HeadPart.TypeEnum.Face;
         return hp;
@@ -284,18 +287,21 @@ internal static class TemplateFixtureBuilder
         float height, ushort weight, FormKey headPart, bool female)
     {
         var mod = new SkyrimMod(key, SkyrimRelease.SkyrimSE);
-        foreach (var role in overrideRoles)
+        foreach (string role in overrideRoles)
         {
-            var ovr = mod.Npcs.GetOrAddAsOverride(npcs[role]);
+            Npc ovr = mod.Npcs.GetOrAddAsOverride(npcs[role]);
             ovr.Height = height;
             ovr.Weight = weight;
             ovr.HeadParts.Clear();
             ovr.HeadParts.Add(headPart);
-            if (female) ovr.Configuration.Flags |= NpcConfiguration.Flag.Female;
+            if (female)
+            {
+                ovr.Configuration.Flags |= NpcConfiguration.Flag.Female;
+            }
         }
 
-        var folder = Path.Combine(root, SafeFolderName(displayName));
-        var pluginPath = Path.Combine(folder, key.FileName);
+        string folder = Path.Combine(root, SafeFolderName(displayName));
+        string pluginPath = Path.Combine(folder, key.FileName);
         WriteMod(mod, pluginPath, writeOrder);
 
         return new TemplateFixtureMod
@@ -319,12 +325,12 @@ internal static class TemplateFixtureBuilder
 
     private static void WriteFaceGen(TemplateFixture fixture)
     {
-        foreach (var mod in fixture.Mods)
+        foreach (TemplateFixtureMod mod in fixture.Mods)
         {
-            foreach (var role in FaceGenSubjectsByMod[mod.DisplayName])
+            foreach (string role in FaceGenSubjectsByMod[mod.DisplayName])
             {
-                var subject = fixture.Npc(role);
-                var (meshRel, texRel) = Auxilliary.GetFaceGenSubPathStrings(subject, regularized: true);
+                FormKey subject = fixture.Npc(role);
+                (string? meshRel, string? texRel) = Auxilliary.GetFaceGenSubPathStrings(subject, regularized: true);
                 WriteText(Path.Combine(mod.Folder, meshRel), FaceGenContent(mod.DisplayName, role, "nif"));
                 WriteText(Path.Combine(mod.Folder, texRel), FaceGenContent(mod.DisplayName, role, "dds"));
             }

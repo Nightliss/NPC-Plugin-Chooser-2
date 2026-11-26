@@ -1,8 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Threading;
+using System.Reflection;
 using NPC2.Core.Services.Logging;
 
 namespace NPC2.Core.Services;
@@ -63,11 +60,23 @@ public static class BsaContentsDiag
 
     private static HtmlLogWriter? GetWriter()
     {
-        if (_writer != null) return _writer;
+        if (_writer != null)
+        {
+            return _writer;
+        }
+
         lock (_lock)
         {
-            if (_writer != null) return _writer;
-            if (_openAttempted) return null;
+            if (_writer != null)
+            {
+                return _writer;
+            }
+
+            if (_openAttempted)
+            {
+                return null;
+            }
+
             _openAttempted = true;
             try
             {
@@ -88,9 +97,16 @@ public static class BsaContentsDiag
 
     public static void Log(string message)
     {
-        if (!IsEnabled) return;
-        var w = GetWriter();
-        if (w == null) return;
+        if (!IsEnabled)
+        {
+            return;
+        }
+
+        HtmlLogWriter? w = GetWriter();
+        if (w == null)
+        {
+            return;
+        }
         // Walk up the stack to find the first frame outside this class
         // and BsaHandler — gives us the actual caller (e.g.
         // EnsureAllArchivesOpened, FindNpcNifPath) without us having to
@@ -117,16 +133,28 @@ public static class BsaContentsDiag
             var st = new StackTrace(2, false);
             for (int i = 0; i < st.FrameCount; i++)
             {
-                var frame = st.GetFrame(i);
-                var m = frame?.GetMethod();
-                if (m == null) continue;
-                var declaring = m.DeclaringType?.FullName ?? "";
-                if (declaring.Contains("BsaContentsDiag")) continue;
+                StackFrame? frame = st.GetFrame(i);
+                MethodBase? m = frame?.GetMethod();
+                if (m == null)
+                {
+                    continue;
+                }
+
+                string declaring = m.DeclaringType?.FullName ?? "";
+                if (declaring.Contains("BsaContentsDiag"))
+                {
+                    continue;
+                }
+
                 if (declaring.Contains("BsaHandler") &&
                     m.Name != "PopulateBsaContentPathsAsync" &&
                     m.Name != "AddMissingModToCache" &&
-                    m.Name != "EnsureAllArchivesOpened") continue;
-                var typeShort = m.DeclaringType?.Name ?? "?";
+                    m.Name != "EnsureAllArchivesOpened")
+                {
+                    continue;
+                }
+
+                string typeShort = m.DeclaringType?.Name ?? "?";
                 return $"{typeShort}.{m.Name}";
             }
         }

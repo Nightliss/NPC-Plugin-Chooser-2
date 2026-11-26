@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda.Plugins;
 
@@ -57,14 +53,17 @@ public class SkyPatcherOutfitConfigParser
         Func<string, bool>? excludeRelativePath = null)
     {
         var results = new List<DiscoveredConfig>();
-        if (string.IsNullOrWhiteSpace(npcRootFolder) || !Directory.Exists(npcRootFolder)) return results;
+        if (string.IsNullOrWhiteSpace(npcRootFolder) || !Directory.Exists(npcRootFolder))
+        {
+            return results;
+        }
 
         var pending = new Queue<string>();
         pending.Enqueue(npcRootFolder);
 
         while (pending.Count > 0)
         {
-            var currentFolder = pending.Dequeue();
+            string currentFolder = pending.Dequeue();
             string[] entries;
             try { entries = Directory.GetFileSystemEntries(currentFolder); }
             catch { continue; }
@@ -74,7 +73,7 @@ public class SkyPatcherOutfitConfigParser
             // deterministic on any filesystem.
             Array.Sort(entries, StringComparer.OrdinalIgnoreCase);
 
-            foreach (var entry in entries)
+            foreach (string entry in entries)
             {
                 bool isDir;
                 try { isDir = Directory.Exists(entry); }
@@ -86,23 +85,32 @@ public class SkyPatcherOutfitConfigParser
                     continue;
                 }
 
-                var fileName = Path.GetFileName(entry);
+                string fileName = Path.GetFileName(entry);
                 int iniPos = fileName.IndexOf(".ini", StringComparison.Ordinal);
-                if (iniPos < 0) continue;
+                if (iniPos < 0)
+                {
+                    continue;
+                }
 
                 // Plugin-gated config name: "<Plugin.esp>.ini" only loads when
                 // Plugin.esp is present. The gate substring check is
                 // case-sensitive (strstr), the plugin lookup itself is not.
-                var modName = fileName.Substring(0, iniPos);
+                string modName = fileName.Substring(0, iniPos);
                 if (modName.Contains(".esp", StringComparison.Ordinal) ||
                     modName.Contains(".esl", StringComparison.Ordinal) ||
                     modName.Contains(".esm", StringComparison.Ordinal))
                 {
-                    if (!isPluginInstalled(modName)) continue;
+                    if (!isPluginInstalled(modName))
+                    {
+                        continue;
+                    }
                 }
 
-                var relative = Path.GetRelativePath(npcRootFolder, entry);
-                if (excludeRelativePath != null && excludeRelativePath(relative)) continue;
+                string relative = Path.GetRelativePath(npcRootFolder, entry);
+                if (excludeRelativePath != null && excludeRelativePath(relative))
+                {
+                    continue;
+                }
 
                 results.Add(new DiscoveredConfig(entry, relative));
             }
@@ -166,17 +174,30 @@ public class SkyPatcherOutfitConfigParser
         var result = new List<SkyPatcherOutfitInstruction>();
         for (int i = 0; i < lines.Count; i++)
         {
-            var line = lines[i];
-            if (string.IsNullOrEmpty(line)) continue;
-            if (line[0] == ';') continue;
+            string line = lines[i];
+            if (string.IsNullOrEmpty(line))
+            {
+                continue;
+            }
 
-            var outfit = ExtractSingle(ReOutfitDefault, line);
-            if (string.IsNullOrEmpty(outfit)) continue;
+            if (line[0] == ';')
+            {
+                continue;
+            }
+
+            string? outfit = ExtractSingle(ReOutfitDefault, line);
+            if (string.IsNullOrEmpty(outfit))
+            {
+                continue;
+            }
 
             var unevaluated = new List<string>();
-            foreach (var (name, re) in UnevaluatedKeys)
+            foreach ((string? name, Regex? re) in UnevaluatedKeys)
             {
-                if (re.IsMatch(line)) unevaluated.Add(name);
+                if (re.IsMatch(line))
+                {
+                    unevaluated.Add(name);
+                }
             }
 
             result.Add(new SkyPatcherOutfitInstruction
@@ -213,22 +234,38 @@ public class SkyPatcherOutfitConfigParser
 
     private static string? ExtractSingle(Regex re, string line)
     {
-        var m = re.Match(line);
-        if (!m.Success) return null;
-        var v = m.Groups[1].Value.Trim();
-        if (v.Length == 0 || v.Equals("none", StringComparison.OrdinalIgnoreCase)) return null;
+        Match m = re.Match(line);
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        string v = m.Groups[1].Value.Trim();
+        if (v.Length == 0 || v.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         return v;
     }
 
     private static List<string> ExtractList(Regex re, string line)
     {
         var result = new List<string>();
-        var m = re.Match(line);
-        if (!m.Success) return result;
-        foreach (var raw in m.Groups[1].Value.Split(','))
+        Match m = re.Match(line);
+        if (!m.Success)
         {
-            var v = raw.Trim();
-            if (v.Length == 0 || v.Equals("none", StringComparison.OrdinalIgnoreCase)) continue;
+            return result;
+        }
+
+        foreach (string raw in m.Groups[1].Value.Split(','))
+        {
+            string v = raw.Trim();
+            if (v.Length == 0 || v.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             result.Add(v);
         }
         return result;
@@ -246,8 +283,8 @@ public class SkyPatcherOutfitConfigParser
         int sep = raw.IndexOf('|');
         if (sep >= 0)
         {
-            var modName = raw.Substring(0, sep).Trim();
-            var idPart = raw.Substring(sep + 1).Trim();
+            string modName = raw.Substring(0, sep).Trim();
+            string idPart = raw.Substring(sep + 1).Trim();
             idPart = idPart.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? idPart.Substring(2) : idPart;
             if (uint.TryParse(idPart, System.Globalization.NumberStyles.HexNumber, null, out uint id))
             {
@@ -296,9 +333,9 @@ public class SkyPatcherOutfitConfigParser
         Func<string, FormKey?> resolveIdentifier)
     {
         // Pass 1 — direct filterByNpcs list: unconditional patch, no vetoes.
-        foreach (var npcIdentifier in instruction.FilterByNpcs)
+        foreach (string npcIdentifier in instruction.FilterByNpcs)
         {
-            var fk = resolveIdentifier(npcIdentifier);
+            FormKey? fk = resolveIdentifier(npcIdentifier);
             if (fk != null && fk.Value.Equals(facts.NpcFormKey))
             {
                 return new MatchResult(true, true, instruction.UnevaluatedFilterKeys);
@@ -315,7 +352,10 @@ public class SkyPatcherOutfitConfigParser
             instruction.FilterByFactions.Count > 0 || instruction.FilterByFactionsOr.Count > 0 ||
             instruction.FilterByDefaultOutfits.Count > 0 ||
             instruction.FilterByEditorIdContains.Count > 0 || instruction.FilterByEditorIdContainsOr.Count > 0;
-        if (instruction.FilterByNpcs.Count > 0 && !hasBroadGateFilter) return NoMatch;
+        if (instruction.FilterByNpcs.Count > 0 && !hasBroadGateFilter)
+        {
+            return NoMatch;
+        }
 
         // Sweep-loop mod-name pre-filter: matches the record's origin plugin.
         if (instruction.FilterByModNames.Count > 0 &&
@@ -471,8 +511,16 @@ public class SkyPatcherOutfitConfigParser
 
     private static bool MatchesGender(string genderValue, bool npcIsFemale)
     {
-        if (genderValue.Equals("female", StringComparison.OrdinalIgnoreCase)) return npcIsFemale;
-        if (genderValue.Equals("male", StringComparison.OrdinalIgnoreCase)) return !npcIsFemale;
+        if (genderValue.Equals("female", StringComparison.OrdinalIgnoreCase))
+        {
+            return npcIsFemale;
+        }
+
+        if (genderValue.Equals("male", StringComparison.OrdinalIgnoreCase))
+        {
+            return !npcIsFemale;
+        }
+
         return true; // unknown value — SkyPatcher leaves found untouched
     }
 

@@ -1,7 +1,6 @@
 using Autofac;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
-using NPC2.Gui.ViewModels;
+using NPC2.Core.Services;
 
 namespace NPC2.Gui.Tests.Integration;
 

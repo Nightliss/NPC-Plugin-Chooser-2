@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -44,7 +44,7 @@ public class SelectableMaster : INotifyPropertyChanged
 public partial class MasterSelectionWindow : Window
 {
     public ObservableCollection<SelectableMaster> Masters { get; } = new();
-    
+
     /// <summary>
     /// Gets the list of selected masters after the dialog closes with a positive result.
     /// </summary>
@@ -75,7 +75,7 @@ public partial class MasterSelectionWindow : Window
         TargetPluginTextBlock.Text = Path.GetFileName(targetPluginPath);
 
         Masters.Clear();
-        foreach (var master in masters)
+        foreach (ModKey master in masters)
         {
             Masters.Add(new SelectableMaster
             {
@@ -96,7 +96,7 @@ public partial class MasterSelectionWindow : Window
 
     private void SelectAllButton_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var master in Masters)
+        foreach (SelectableMaster master in Masters)
         {
             master.IsSelected = true;
         }
@@ -105,7 +105,7 @@ public partial class MasterSelectionWindow : Window
 
     private void SelectNoneButton_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var master in Masters)
+        foreach (SelectableMaster master in Masters)
         {
             master.IsSelected = false;
         }
@@ -116,9 +116,9 @@ public partial class MasterSelectionWindow : Window
     {
         if (!SelectedMasters.Any())
         {
-            MessageBox.Show("Please select at least one master to analyze.", 
-                "No Masters Selected", 
-                MessageBoxButton.OK, 
+            MessageBox.Show("Please select at least one master to analyze.",
+                "No Masters Selected",
+                MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             return;
         }
@@ -136,9 +136,9 @@ public partial class MasterSelectionWindow : Window
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
-        
+
         // Subscribe to IsSelected changes for status updates
-        foreach (var master in Masters)
+        foreach (SelectableMaster master in Masters)
         {
             master.PropertyChanged += (s, args) =>
             {

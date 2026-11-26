@@ -1,38 +1,32 @@
-﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics; // For Debug.WriteLine
 using System.IO;
 using System.Reactive;
-using System.Reactive.Linq; // Needed for Select and ObservableAsPropertyHelper
-using System.Windows.Forms; // For FolderBrowserDialog
-using Mutagen.Bethesda.Plugins;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
-using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
+using System.Reactive.Linq; // Needed for Select and ObservableAsPropertyHelper
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
-using System.Windows.Media;
+using System.Windows.Forms; // For FolderBrowserDialog
 using DynamicData;
+using GongSolutions.Wpf.DragDrop;
 using Mutagen.Bethesda;
-using Mutagen.Bethesda.Archives;
+using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
-using Mutagen.Bethesda.Plugins.Records;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
+using Mutagen.Bethesda.Strings;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Gui.Services;
-using NPC2.Core.Models;
 using NPC2.Gui.Views;
-using GongSolutions.Wpf.DragDrop;
-using Microsoft.Extensions.Primitives;
-using Mutagen.Bethesda.Strings;
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 using DragDrop = GongSolutions.Wpf.DragDrop.DragDrop;
 using IDropTarget = GongSolutions.Wpf.DragDrop.IDropTarget;
-using LinkCacheConstructionMixIn = Mutagen.Bethesda.LinkCacheConstructionMixIn; // Assuming Models namespace
 
 namespace NPC2.Gui.ViewModels;
 
@@ -237,7 +231,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     [Reactive] public KeyValuePair<WigHairTintMode?, string> SelectedWigHairTintItem { get; set; }
     [Reactive] public KeyValuePair<AntlerHandlingMode?, string> SelectedAntlerHandlingItem { get; set; }
     [Reactive] public KeyValuePair<TemplateHandlingMode?, string> SelectedTemplateHandlingItem { get; set; }
-    
+
     public HashSet<string> NpcNames { get; set; } = new();
     public HashSet<string> NpcEditorIDs { get; set; } = new();
     public HashSet<FormKey> NpcFormKeys { get; set; } = new();
@@ -314,7 +308,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     public string ModKeyDisplaySuffix => _modKeyDisplaySuffix.Value;
 
     // Calculated property for displaying whether or not the contained plugins have an override
-    private HashSet<ModKey> _pluginsWithOverrideRecords = new();
+    private readonly HashSet<ModKey> _pluginsWithOverrideRecords = new();
     public bool HasPluginWithOverrideRecords => _pluginsWithOverrideRecords.Any();
 
     // HasValidMugshots now indicates if *actual* mugshots are present.
@@ -355,7 +349,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
     // --- Private Fields ---
     private readonly ModsViewModel _parentVm; // Reference to the parent VM (ModsViewModel)
-    private bool _isLoadingFromModel = false;
+    private readonly bool _isLoadingFromModel = false;
 
     // --- Block reactive notifications if performing batch action
     public bool IsPerformingBatchAction { get; set; } = false;
@@ -504,14 +498,17 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             .WhenAnyValue(x => x.DisplayName, x => x.CorrespondingModKeys.Count) // Trigger on count change
             .Select(_ =>
             {
-                var name = DisplayName;
-                var keys = CorrespondingModKeys;
-                if (keys == null || !keys.Any()) return string.Empty;
+                string name = DisplayName;
+                ObservableCollection<ModKey> keys = CorrespondingModKeys;
+                if (keys == null || !keys.Any())
+                {
+                    return string.Empty;
+                }
 
                 var keyStrings = keys.Select(k => k.ToString()).ToList();
 
                 // Try to find a key matching the display name
-                var matchingKey = keys.FirstOrDefault(k =>
+                ModKey matchingKey = keys.FirstOrDefault(k =>
                     !string.IsNullOrEmpty(name) && name.Equals(k.FileName, StringComparison.OrdinalIgnoreCase));
                 if (keys.Count == 1)
                 {
@@ -530,10 +527,12 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             .Select(paths =>
             {
                 if (paths is null)
+                {
                     return Observable.Return(false);
+                }
 
                 // Observe this collection's changes + seed current value
-                var changes = Observable
+                IObservable<EventPattern<NotifyCollectionChangedEventArgs>?> changes = Observable
                     .FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
                         h => paths.CollectionChanged += h,
                         h => paths.CollectionChanged -= h)
@@ -548,7 +547,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         Observable.Merge(
                 this.WhenAnyValue(x => x.CorrespondingFolderPaths.Count).Select(count => count > 0),
-                Observable.Return(this.CorrespondingFolderPaths?.Any() ?? false) // Initial check
+                Observable.Return(CorrespondingFolderPaths?.Any() ?? false) // Initial check
             )
             .DistinctUntilChanged()
             .ToPropertyEx(this, x => x.HasModPathsAssigned)
@@ -582,7 +581,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                     .Select(paths =>
                     {
                         if (paths is null)
+                        {
                             return Observable.Return(Unit.Default); // nothing to watch yet
+                        }
 
                         // Fire once immediately, then on add/remove/reset/etc.
                         return Observable
@@ -605,17 +606,17 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         // --- Setup for CanUnlinkMugshots ---
         // Build a stream that re-evaluates when either collection (or its items) changes
-        var mugshotChanges =
+        IObservable<Unit> mugshotChanges =
             this.WhenAnyValue(x => x.MugShotFolderPaths)
                 .Select(ObserveItems)
                 .Switch();
 
-        var dataFolderChanges =
+        IObservable<Unit> dataFolderChanges =
             this.WhenAnyValue(x => x.CorrespondingFolderPaths)
                 .Select(ObserveItems)
                 .Switch();
 
-        var dataCountChanges =
+        IObservable<Unit> dataCountChanges =
             this.WhenAnyValue(x => x.CorrespondingFolderPaths.Count).Select(_ => Unit.Default);
 
         // Merge all triggers and compute the bool
@@ -624,11 +625,17 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 .StartWith(Unit.Default) // compute an initial value
                 .Select(_ =>
                 {
-                    var mugshotNames = SafeFolderNames(this.MugShotFolderPaths);
-                    if (mugshotNames.Count == 0) return false;
+                    HashSet<string> mugshotNames = SafeFolderNames(MugShotFolderPaths);
+                    if (mugshotNames.Count == 0)
+                    {
+                        return false;
+                    }
 
-                    var dataNames = SafeFolderNames(this.CorrespondingFolderPaths);
-                    if (dataNames.Count == 0) return false;
+                    HashSet<string> dataNames = SafeFolderNames(CorrespondingFolderPaths);
+                    if (dataNames.Count == 0)
+                    {
+                        return false;
+                    }
 
                     // Can unlink iff NO mugshot folder name matches ANY data folder name
                     return !mugshotNames.Overlaps(dataNames);
@@ -661,7 +668,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             )
             .ToPropertyEx(this, x => x.CanDelete)
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.CopyAssets)
             .Skip(1) // Skip initial value
             .Where(isChecked => !isChecked) // Only trigger when unchecked
@@ -683,19 +690,21 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 }
             })
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.Keywords)
             .Select(keywords =>
             {
                 if (keywords is null)
+                {
                     return Observable.Return(DefaultKeywordsToolTip);
+                }
 
                 return Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
                         h => keywords.CollectionChanged += h,
                         h => keywords.CollectionChanged -= h)
                     .StartWith((EventPattern<NotifyCollectionChangedEventArgs>?)null)
-                    .Select(_ => keywords.Count > 0 
-                        ? $"Keywords: {string.Join(", ", keywords)}" 
+                    .Select(_ => keywords.Count > 0
+                        ? $"Keywords: {string.Join(", ", keywords)}"
                         : DefaultKeywordsToolTip);
             })
             .Switch()
@@ -796,8 +805,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             .Buffer(2, 1)
             .Subscribe(pair =>
             {
-                var previous = pair[0];
-                var current = pair[1];
+                WigHandlingMode? previous = pair[0];
+                WigHandlingMode? current = pair[1];
                 if (current != WigHandlingMode.ConvertToHeadParts ||
                     previous == WigHandlingMode.ConvertToHeadParts ||
                     _isLoadingFromModel ||
@@ -865,7 +874,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 }
             })
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.OverrideRecordOverrideHandlingMode)
             .Subscribe(_ => UpdateIsMaxNestedIntervalDepthVisible())
             .DisposeWith(_disposables);
@@ -945,7 +954,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         this.WhenAnyValue(x => x.SelectedAntlerHandlingItem)
             .Subscribe(item => OverrideAntlerHandlingMode = item.Key)
             .DisposeWith(_disposables);
-        
+
         this.WhenAnyValue(x => x.IncludeAllOverrides)
             .Skip(1) // Skip initial value
             .Where(isChecked => isChecked) // Only trigger when checked
@@ -1005,25 +1014,25 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     /// </summary>
     public void ScanForWigs(IReadOnlyCollection<ISkyrimModGetter> plugins)
     {
-        var scan = WigDetector.Scan(plugins,
+        WigDetector.WigScanResult scan = WigDetector.Scan(plugins,
             formKey =>
                 _environmentStateProvider.LinkCache != null &&
-                _environmentStateProvider.LinkCache.TryResolve<IArmorAddonGetter>(formKey, out var arma)
+                _environmentStateProvider.LinkCache.TryResolve<IArmorAddonGetter>(formKey, out IArmorAddonGetter? arma)
                     ? arma
                     : null,
             formKey =>
                 _environmentStateProvider.LinkCache != null &&
-                _environmentStateProvider.LinkCache.TryResolve<IArmorGetter>(formKey, out var armor)
+                _environmentStateProvider.LinkCache.TryResolve<IArmorGetter>(formKey, out IArmorGetter? armor)
                     ? armor
                     : null,
             formKey =>
                 _environmentStateProvider.LinkCache != null &&
-                _environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(formKey, out var race)
+                _environmentStateProvider.LinkCache.TryResolve<IRaceGetter>(formKey, out IRaceGetter? race)
                     ? race
                     : null,
             formKey =>
                 _environmentStateProvider.LinkCache != null &&
-                _environmentStateProvider.LinkCache.TryResolve<IOutfitGetter>(formKey, out var outfit)
+                _environmentStateProvider.LinkCache.TryResolve<IOutfitGetter>(formKey, out IOutfitGetter? outfit)
                     ? outfit
                     : null);
         DetectedWigArmors = scan.Wigs;
@@ -1085,9 +1094,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             MugShotFolderPaths = MugShotFolderPaths.ToList(), // Save the mugshot folder path
             NpcPluginDisambiguation = new Dictionary<FormKey, ModKey>(NpcPluginDisambiguation),
             AvailablePluginsForNpcs = new Dictionary<FormKey, List<ModKey>>(AvailablePluginsForNpcs),
-            NpcFormKeys = this.NpcFormKeys,
-            NpcFormKeysToDisplayName = this.NpcFormKeysToDisplayName,
-            AmbiguousNpcFormKeys = this.AmbiguousNpcFormKeys,
+            NpcFormKeys = NpcFormKeys,
+            NpcFormKeysToDisplayName = NpcFormKeysToDisplayName,
+            AmbiguousNpcFormKeys = AmbiguousNpcFormKeys,
             IsFaceGenOnlyEntry = IsFaceGenOnlyEntry,
             FaceGenOnlyNpcFormKeys = FaceGenOnlyNpcFormKeys,
             MergeInDependencyRecords = MergeInDependencyRecords,
@@ -1169,7 +1178,10 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     {
         // The primary folder is the one whose name matches DisplayName, and a great deal of the app keys
         // a mod to that correspondence. The UI hides Browse... on that row; this is the backstop.
-        if (IsPrimaryFolderPath(existingPath)) return;
+        if (IsPrimaryFolderPath(existingPath))
+        {
+            return;
+        }
 
         using (var dialog = new FolderBrowserDialog())
         {
@@ -1233,7 +1245,10 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         // re-creates this entry around it — so removing it is circular: the Refresh below drops the
         // entry (or strips it back), and the next scan builds it again from the same folder. The UI
         // hides the X on that row; this is the backstop (mirrors BrowseFolderPathAsync).
-        if (IsPrimaryFolderPath(pathToRemove)) return;
+        if (IsPrimaryFolderPath(pathToRemove))
+        {
+            return;
+        }
 
         // Removing a path doesn't trigger the merge check.
         if (CorrespondingFolderPaths.Contains(pathToRemove))
@@ -1262,12 +1277,18 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     /// </summary>
     public void SetFolderLocked(string? path, bool locked)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
 
         // The primary folder is the anchor a Refresh rebuilds around, so it is never at risk and can
         // never be locked. Requests to lock it are dropped rather than honoured; requests to unlock it
         // still fall through, so a lock inherited from a rename or a merge gets cleaned up.
-        if (locked && IsPrimaryFolderPath(path)) return;
+        if (locked && IsPrimaryFolderPath(path))
+        {
+            return;
+        }
 
         var existing = LockedFolderPaths
             .Where(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase))
@@ -1275,14 +1296,29 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         if (locked)
         {
-            if (existing.Count == 1) return; // already locked, nothing to notify
-            foreach (var dupe in existing) LockedFolderPaths.Remove(dupe);
+            if (existing.Count == 1)
+            {
+                return; // already locked, nothing to notify
+            }
+
+            foreach (string? dupe in existing)
+            {
+                LockedFolderPaths.Remove(dupe);
+            }
+
             LockedFolderPaths.Add(path);
         }
         else
         {
-            if (existing.Count == 0) return;
-            foreach (var match in existing) LockedFolderPaths.Remove(match);
+            if (existing.Count == 0)
+            {
+                return;
+            }
+
+            foreach (string? match in existing)
+            {
+                LockedFolderPaths.Remove(match);
+            }
         }
 
         LockedFolderRevision++;
@@ -1302,10 +1338,14 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     /// </summary>
     public bool IsPrimaryFolderPath(string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
         try
         {
-            var name = Path.GetFileName(
+            string name = Path.GetFileName(
                 path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             return string.Equals(name, DisplayName, StringComparison.OrdinalIgnoreCase);
         }
@@ -1326,9 +1366,16 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     public void PrunePrimaryFolderLocks()
     {
         var stale = LockedFolderPaths.Where(IsPrimaryFolderPath).ToList();
-        if (stale.Count == 0) return;
+        if (stale.Count == 0)
+        {
+            return;
+        }
 
-        foreach (var path in stale) LockedFolderPaths.Remove(path);
+        foreach (string? path in stale)
+        {
+            LockedFolderPaths.Remove(path);
+        }
+
         LockedFolderRevision++;
     }
 
@@ -1338,7 +1385,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 p?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
 
     // Helper: turn an OC<string> into a change stream that fires initially and on add/remove/reset
-    IObservable<Unit> ObserveItems(ObservableCollection<string>? oc) =>
+    private IObservable<Unit> ObserveItems(ObservableCollection<string>? oc) =>
         oc is null
             ? Observable.Return(Unit.Default)
             : Observable
@@ -1349,19 +1396,28 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 .Select(_ => Unit.Default);
 
     // Helper: safely get folder names from paths (trim trailing slashes, ignore invalid/blank)
-    HashSet<string> SafeFolderNames(IEnumerable<string>? paths)
+    private HashSet<string> SafeFolderNames(IEnumerable<string>? paths)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (paths is null) return set;
-
-        foreach (var p in paths)
+        if (paths is null)
         {
-            if (string.IsNullOrWhiteSpace(p)) continue;
+            return set;
+        }
+
+        foreach (string p in paths)
+        {
+            if (string.IsNullOrWhiteSpace(p))
+            {
+                continue;
+            }
+
             try
             {
-                var name = Path.GetFileName(p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                string name = Path.GetFileName(p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
                 if (!string.IsNullOrWhiteSpace(name))
+                {
                     set.Add(name);
+                }
             }
             catch (ArgumentException)
             {
@@ -1394,7 +1450,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         else
         {
-            foreach (var path in CorrespondingFolderPaths)
+            foreach (string path in CorrespondingFolderPaths)
             {
                 correspondingModKeys.AddRange(_aux.GetModKeysInDirectory(path, new(), false));
             }
@@ -1408,7 +1464,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
     private async Task AddMugshotFolderPathAsync()
     {
-        var selectedMugshotPath = SelectMugshotFolderPath(null);
+        string? selectedMugshotPath = SelectMugshotFolderPath(null);
         if (selectedMugshotPath != null)
         {
             // Store state *before* modification for merge check
@@ -1425,7 +1481,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
     private async Task BrowseMugshotFolderPathAsync(string currentPath)
     {
-        var selectedMugshotPath = SelectMugshotFolderPath(null);
+        string? selectedMugshotPath = SelectMugshotFolderPath(null);
         if (selectedMugshotPath != null)
         {
             // Store state *before* modification for merge check
@@ -1446,8 +1502,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         {
             MugShotFolderPaths.Remove(pathToRemove);
         }
-        
-        RefreshCommand.Execute().Subscribe(); 
+
+        RefreshCommand.Execute().Subscribe();
     }
 
     private string? SelectMugshotFolderPath(string? existingPath)
@@ -1456,7 +1512,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         using (var dialog = new FolderBrowserDialog())
         {
             dialog.Description = $"Select the Mugshot Folder for {DisplayName}";
-            var initialPath = _parentVm.MugshotsFolderSetting;
+            string initialPath = _parentVm.MugshotsFolderSetting;
             if (existingPath != null)
             {
                 initialPath = existingPath;
@@ -1505,7 +1561,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         HashSet<ISkyrimModGetter> plugins,
         Language? language)
     {
-        var dbgTag = $"[RefreshNpcLists:{DisplayName}]";
+        string dbgTag = $"[RefreshNpcLists:{DisplayName}]";
         Debug.WriteLine($"{dbgTag} Entering. plugins={plugins.Count}, IsFaceGenOnlyEntry={IsFaceGenOnlyEntry}, IsMugshotOnlyEntry={IsMugshotOnlyEntry}, IsAutoGenerated={IsAutoGenerated}, HasModPathsAssigned={HasModPathsAssigned}, ResourceOnly=[{string.Join(", ", ResourceOnlyModKeys.Select(k => k.FileName))}]");
 
         NpcNames.Clear();
@@ -1539,9 +1595,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         var loadOrderPlugins =
                             _environmentStateProvider.LoadOrderModKeys
                                 .ToHashSet(); // source is IEnumerable; makes sure to convert.
-                        foreach (var plugin in plugins)
+                        foreach (ISkyrimModGetter plugin in plugins)
                         {
-                            foreach (var race in plugin.Races)
+                            foreach (IRaceGetter race in plugin.Races)
                             {
                                 if (!loadOrderPlugins.Contains(race.FormKey.ModKey))
                                 {
@@ -1567,12 +1623,20 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                     var templateNpcLookup = new Lazy<Dictionary<FormKey, INpcGetter>>(() =>
                     {
                         var lookup = new Dictionary<FormKey, INpcGetter>();
-                        foreach (var modKey in CorrespondingModKeys)
+                        foreach (ModKey modKey in CorrespondingModKeys)
                         {
-                            if (ResourceOnlyModKeys.Contains(modKey)) continue;
-                            var sourcePlugin = plugins.FirstOrDefault(p => p.ModKey == modKey);
-                            if (sourcePlugin == null) continue;
-                            foreach (var npc in sourcePlugin.Npcs)
+                            if (ResourceOnlyModKeys.Contains(modKey))
+                            {
+                                continue;
+                            }
+
+                            ISkyrimModGetter? sourcePlugin = plugins.FirstOrDefault(p => p.ModKey == modKey);
+                            if (sourcePlugin == null)
+                            {
+                                continue;
+                            }
+
+                            foreach (INpcGetter npc in sourcePlugin.Npcs)
                             {
                                 lookup[npc.FormKey] = npc; // last-wins: higher-priority ModKey overwrites
                             }
@@ -1587,9 +1651,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                     // load order.
                     IRaceGetter? raceResolver(FormKey formKey)
                     {
-                        foreach (var perPlugin in raceGetterCache.Values)
+                        foreach (Dictionary<FormKey, IRaceGetter> perPlugin in raceGetterCache.Values)
                         {
-                            if (perPlugin.TryGetValue(formKey, out var race))
+                            if (perPlugin.TryGetValue(formKey, out IRaceGetter? race))
                             {
                                 return race;
                             }
@@ -1604,17 +1668,17 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
                     INpcGetter? templateResolver(FormKey formKey)
                     {
-                        if (templateNpcLookup.Value.TryGetValue(formKey, out var own))
+                        if (templateNpcLookup.Value.TryGetValue(formKey, out INpcGetter? own))
                         {
                             return own;
                         }
 
-                        return _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(formKey, out var getter)
+                        return _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(formKey, out INpcGetter? getter)
                             ? getter
                             : null;
                     }
 
-                    foreach (var plugin in plugins)
+                    foreach (ISkyrimModGetter plugin in plugins)
                     {
                         // Skip plugins marked as resource-only
                         if (ResourceOnlyModKeys.Contains(plugin.ModKey))
@@ -1624,7 +1688,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                             // the FaceGen-only leftover pass below doesn't misread FaceGen shipped
                             // in dependency/resource folders (e.g. a CotR overhaul listing its
                             // base mods' folders as corresponding paths) as record-less NPCs.
-                            foreach (var npcGetter in plugin.Npcs)
+                            foreach (INpcGetter npcGetter in plugin.Npcs)
                             {
                                 recordBackedNpcKeys.Add(npcGetter.FormKey);
                             }
@@ -1636,7 +1700,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         StartupLogger.Log($"  [{DisplayName}] Processing plugin: {plugin.ModKey.FileName} ({plugin.Npcs.Count} NPCs)");
                         int acceptedFromPlugin = 0;
                         int rejectedFromPlugin = 0;
-                        foreach (var npcGetter in plugin.Npcs)
+                        foreach (INpcGetter npcGetter in plugin.Npcs)
                         {
                             recordBackedNpcKeys.Add(npcGetter.FormKey);
 
@@ -1644,16 +1708,16 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                             {
                                 IRaceGetter? sourcePluginRace = null;
                                 // first check and see if the race has been cached for the current plugin
-                                if (raceGetterCache.TryGetValue(plugin.ModKey, out var samePluginEntry) &&
-                                    samePluginEntry.TryGetValue(npcGetter.Race.FormKey, out var cachedRace))
+                                if (raceGetterCache.TryGetValue(plugin.ModKey, out Dictionary<FormKey, IRaceGetter>? samePluginEntry) &&
+                                    samePluginEntry.TryGetValue(npcGetter.Race.FormKey, out IRaceGetter? cachedRace))
                                 {
                                     sourcePluginRace = cachedRace;
                                 }
                                 else
                                 {
-                                    foreach (var entry in raceGetterCache.Values)
+                                    foreach (Dictionary<FormKey, IRaceGetter> entry in raceGetterCache.Values)
                                     {
-                                        if (entry.TryGetValue(npcGetter.Race.FormKey, out var cachedRace2))
+                                        if (entry.TryGetValue(npcGetter.Race.FormKey, out IRaceGetter? cachedRace2))
                                         {
                                             sourcePluginRace = cachedRace2;
                                         }
@@ -1687,7 +1751,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                             using (ContextualPerformanceTracer.Trace("RefreshNpcLists.FaceGenCheck"))
                             {
                                 // This is the cache of BSA files relevant to the *current mod setting*
-                                allFaceGenBsaFiles.TryGetValue(this.DisplayName, out var currentBsaCache);
+                                allFaceGenBsaFiles.TryGetValue(DisplayName, out HashSet<string>? currentBsaCache);
                                 hasFaceGen = FaceGenExists(currentNpcKey, allFaceGenLooseFiles,
                                     currentBsaCache ?? new HashSet<string>());
 
@@ -1717,7 +1781,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                                 continue;
                             }
 
-                            if (!AvailablePluginsForNpcs.TryGetValue(currentNpcKey, out var sourceList))
+                            if (!AvailablePluginsForNpcs.TryGetValue(currentNpcKey, out List<ModKey>? sourceList))
                             {
                                 sourceList = new List<ModKey>();
                                 AvailablePluginsForNpcs[currentNpcKey] = sourceList;
@@ -1757,13 +1821,13 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                                 if (!NpcFormKeys.Contains(currentNpcKey))
                                 {
                                     NpcFormKeys.Add(currentNpcKey);
-                                    var npc = npcGetter;
+                                    INpcGetter npc = npcGetter;
                                     string displayName = string.Empty;
 
                                     // plugins don't ship with translations. For the name, if localization is needed, resolve from the main load order
                                     if (language != null &&
                                         _environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcGetter,
-                                            out var mainGetter)
+                                            out INpcGetter? mainGetter)
                                         && Auxilliary.TryGetName(npc, language, _lazySettingsVm.Value.FixGarbledText, out string localizedName))
                                     {
                                         NpcNames.Add(localizedName);
@@ -1779,10 +1843,17 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                                     if (!string.IsNullOrEmpty(npc.EditorID))
                                     {
                                         NpcEditorIDs.Add(npc.EditorID);
-                                        if (string.IsNullOrEmpty(displayName)) displayName = npc.EditorID;
+                                        if (string.IsNullOrEmpty(displayName))
+                                        {
+                                            displayName = npc.EditorID;
+                                        }
                                     }
 
-                                    if (string.IsNullOrEmpty(displayName)) displayName = npc.FormKey.ToString();
+                                    if (string.IsNullOrEmpty(displayName))
+                                    {
+                                        displayName = npc.FormKey.ToString();
+                                    }
+
                                     NpcFormKeysToDisplayName.Add(currentNpcKey, displayName);
                                 }
                             }
@@ -1814,14 +1885,14 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 // orphaned vanilla FaceGen must not surface as selectable FaceGen-only NPCs.
                 if (!IsAutoGenerated)
                 {
-                    var faceGenScan =
+                    FaceGenScanResult faceGenScan =
                         FaceGenScanner.CreateFaceGenScanResultFromCache(this, allFaceGenLooseFiles,
                             allFaceGenBsaFiles);
-                    foreach (var (pluginName, npcIds) in faceGenScan.FaceGenFiles)
+                    foreach ((string? pluginName, HashSet<string>? npcIds) in faceGenScan.FaceGenFiles)
                     {
-                        foreach (var id in npcIds.Where(x => x.Length == 8))
+                        foreach (string? id in npcIds.Where(x => x.Length == 8))
                         {
-                            if (FormKey.TryFactory($"{id.Substring(2, 6)}:{pluginName}", out var faceGenKey) &&
+                            if (FormKey.TryFactory($"{id.Substring(2, 6)}:{pluginName}", out FormKey faceGenKey) &&
                                 !recordBackedNpcKeys.Contains(faceGenKey))
                             {
                                 FaceGenOnlyNpcFormKeys.Add(faceGenKey);
@@ -1836,23 +1907,27 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                                 !FaceGenOnlyNpcFormKeys.Contains(x.Key))
                     .Select(x => x.Key)
                     .ToList();
-                foreach (var staleKey in staleFaceGenNotifications)
+                foreach (FormKey staleKey in staleFaceGenNotifications)
                 {
                     NpcFormKeysToNotifications.Remove(staleKey);
                 }
 
-                foreach (var currentNpcKey in FaceGenOnlyNpcFormKeys)
+                foreach (FormKey currentNpcKey in FaceGenOnlyNpcFormKeys)
                 {
-                    if (NpcFormKeys.Contains(currentNpcKey)) continue;
+                    if (NpcFormKeys.Contains(currentNpcKey))
+                    {
+                        continue;
+                    }
+
                     NpcFormKeys.Add(currentNpcKey);
 
                     string displayName = string.Empty;
-                    var contexts =
+                    IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>> contexts =
                         _environmentStateProvider.LinkCache.ResolveAllContexts<INpc, INpcGetter>(currentNpcKey);
-                    var sourceContext = contexts.LastOrDefault();
+                    IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? sourceContext = contexts.LastOrDefault();
                     if (sourceContext is not null)
                     {
-                        var npc = sourceContext.Record;
+                        INpcGetter npc = sourceContext.Record;
                         if (Auxilliary.TryGetName(npc, language, _lazySettingsVm.Value.FixGarbledText,
                                 out string name))
                         {
@@ -1863,11 +1938,18 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         if (!string.IsNullOrEmpty(npc.EditorID))
                         {
                             NpcEditorIDs.Add(npc.EditorID);
-                            if (string.IsNullOrEmpty(displayName)) displayName = npc.EditorID;
+                            if (string.IsNullOrEmpty(displayName))
+                            {
+                                displayName = npc.EditorID;
+                            }
                         }
                     }
 
-                    if (string.IsNullOrEmpty(displayName)) displayName = currentNpcKey.ToString();
+                    if (string.IsNullOrEmpty(displayName))
+                    {
+                        displayName = currentNpcKey.ToString();
+                    }
+
                     NpcFormKeysToDisplayName[currentNpcKey] = displayName;
 
                     NpcFormKeysToNotifications[currentNpcKey] = (
@@ -1893,15 +1975,15 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         {
             using (ContextualPerformanceTracer.Trace("RefreshNpcLists.FaceGenOnly"))
             {
-                foreach (var currentNpcKey in FaceGenOnlyNpcFormKeys)
+                foreach (FormKey currentNpcKey in FaceGenOnlyNpcFormKeys)
                 {
                     NpcFormKeys.Add(currentNpcKey);
-                    var contexts =
+                    IEnumerable<IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>> contexts =
                         _environmentStateProvider.LinkCache.ResolveAllContexts<INpc, INpcGetter>(currentNpcKey);
-                    var sourceContext = contexts.LastOrDefault();
+                    IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? sourceContext = contexts.LastOrDefault();
                     if (sourceContext is not null)
                     {
-                        var npc = sourceContext.Record;
+                        INpcGetter npc = sourceContext.Record;
                         string displayName = string.Empty;
                         if (Auxilliary.TryGetName(npc, language, _lazySettingsVm.Value.FixGarbledText, out string name))
                         {
@@ -1912,10 +1994,17 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         if (!string.IsNullOrEmpty(npc.EditorID))
                         {
                             NpcEditorIDs.Add(npc.EditorID);
-                            if (string.IsNullOrEmpty(displayName)) displayName = npc.EditorID;
+                            if (string.IsNullOrEmpty(displayName))
+                            {
+                                displayName = npc.EditorID;
+                            }
                         }
 
-                        if (string.IsNullOrEmpty(displayName)) displayName = npc.FormKey.ToString();
+                        if (string.IsNullOrEmpty(displayName))
+                        {
+                            displayName = npc.FormKey.ToString();
+                        }
+
                         NpcFormKeysToDisplayName.Add(currentNpcKey, displayName);
                     }
                     else
@@ -1925,34 +2014,40 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 }
             }
         }
-        
+
         else if (IsMugshotOnlyEntry)
         {
             using (ContextualPerformanceTracer.Trace("RefreshNpcLists.MugshotOnly"))
             {
-                foreach (var folder in MugShotFolderPaths)
+                foreach (string folder in MugShotFolderPaths)
                 {
-                    if (!Directory.Exists(folder)) continue;
+                    if (!Directory.Exists(folder))
+                    {
+                        continue;
+                    }
 
                     try
                     {
-                        var imageFiles = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
+                        IEnumerable<string> imageFiles = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
                             .Where(f => ModsViewModel.MugshotNameRegex.IsMatch(Path.GetFileName(f)));
 
-                        foreach (var file in imageFiles)
+                        foreach (string? file in imageFiles)
                         {
-                            var fileName = Path.GetFileName(file);
-                            var match = ModsViewModel.MugshotNameRegex.Match(fileName);
-                            if (!match.Success) continue;
+                            string fileName = Path.GetFileName(file);
+                            Match match = ModsViewModel.MugshotNameRegex.Match(fileName);
+                            if (!match.Success)
+                            {
+                                continue;
+                            }
 
                             var directoryInfo = new DirectoryInfo(Path.GetDirectoryName(file)!);
-                            var pluginName = directoryInfo.Name;
-                            var hexPart = match.Groups["hex"].Value;
+                            string pluginName = directoryInfo.Name;
+                            string hexPart = match.Groups["hex"].Value;
 
-                            var tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
-                            var formKeyString = $"{tail6}:{pluginName}";
+                            string tail6 = hexPart.Length >= 6 ? hexPart[^6..] : hexPart;
+                            string formKeyString = $"{tail6}:{pluginName}";
 
-                            if (FormKey.TryFactory(formKeyString, out var npcFormKey))
+                            if (FormKey.TryFactory(formKeyString, out FormKey npcFormKey))
                             {
                                 if (!NpcFormKeys.Contains(npcFormKey))
                                 {
@@ -1961,7 +2056,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
                                     // Attempt to resolve the NPC from the active Load Order to get real names
                                     if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey,
-                                            out var existingNpc))
+                                            out INpcGetter? existingNpc))
                                     {
                                         if (Auxilliary.TryGetName(existingNpc, language, _lazySettingsVm.Value.FixGarbledText, out string name))
                                         {
@@ -1972,7 +2067,10 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                                         if (!string.IsNullOrEmpty(existingNpc.EditorID))
                                         {
                                             NpcEditorIDs.Add(existingNpc.EditorID);
-                                            if (string.IsNullOrEmpty(displayName)) displayName = existingNpc.EditorID;
+                                            if (string.IsNullOrEmpty(displayName))
+                                            {
+                                                displayName = existingNpc.EditorID;
+                                            }
                                         }
                                     }
 
@@ -2005,7 +2103,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         {
             AmbiguousNpcFormKeys.Clear(); // Clear before repopulating
 
-            foreach (var kvp in AvailablePluginsForNpcs)
+            foreach (KeyValuePair<FormKey, List<ModKey>> kvp in AvailablePluginsForNpcs)
             {
                 FormKey npcKey = kvp.Key;
                 List<ModKey> sources = kvp.Value;
@@ -2019,7 +2117,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                     AmbiguousNpcFormKeys.Add(npcKey); // Mark as having multiple origins within this ModSetting
 
                     ModKey resolvedSource;
-                    if (NpcPluginDisambiguation.TryGetValue(npcKey, out var preferredKey) &&
+                    if (NpcPluginDisambiguation.TryGetValue(npcKey, out ModKey preferredKey) &&
                         sources.Contains(preferredKey))
                     {
                         resolvedSource = preferredKey;
@@ -2027,7 +2125,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                     else
                     {
                         // No valid disambiguation or preferred key is no longer a source. Determine default.
-                        var loadOrder = _environmentStateProvider?.LoadOrder;
+                        ILoadOrderGetter<IModListingGetter<ISkyrimModGetter>>? loadOrder = _environmentStateProvider?.LoadOrder;
                         if (loadOrder == null || loadOrder.ListedOrder == null)
                         {
                             Debug.WriteLine(
@@ -2061,11 +2159,14 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         var candidates = new List<(ModKey plugin, int masterCount)>();
                         if (winner == null || winner.Value.IsNull)
                         {
-                            foreach (var source in sources)
+                            foreach (ModKey source in sources)
                             {
-                                if (source.IsNull) continue;
+                                if (source.IsNull)
+                                {
+                                    continue;
+                                }
 
-                                var masters = _pluginProvider.GetMasterPlugins(source, CorrespondingFolderPaths);
+                                HashSet<ModKey> masters = _pluginProvider.GetMasterPlugins(source, CorrespondingFolderPaths);
                                 bool allMastersValid = masters.All(m =>
                                     loadOrderList.Contains(m) || CorrespondingModKeys.Contains(m));
 
@@ -2077,7 +2178,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
                             if (candidates.Any())
                             {
-                                var maxDepth = candidates.Max(c => c.masterCount);
+                                int maxDepth = candidates.Max(c => c.masterCount);
                                 var topCandidates = candidates.Where(c => c.masterCount == maxDepth).ToList();
                                 if (topCandidates.Count == 1)
                                 {
@@ -2117,7 +2218,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         }
                         else
                         {
-                            var message =
+                            string message =
                                 $"ERROR for ModSetting '{DisplayName}': NPC {npcKey} found in multiple associated plugins: {string.Join(", ", sources.Select(k => k.FileName))}, but no valid default source could be determined. This NPC will be skipped for this Mod Setting.";
                             Debug.WriteLine(message);
                             rejectionMessages.Add(message);
@@ -2131,9 +2232,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         // Cleanup NpcPluginDisambiguation: remove entries for NPCs no longer found or no longer ambiguous (i.e. now only in 1 plugin)
         var keysInDisambiguation =
             NpcPluginDisambiguation.Keys.ToList(); // ToList() for safe removal while iterating
-        foreach (var npcKeyInDisambiguation in keysInDisambiguation)
+        foreach (FormKey npcKeyInDisambiguation in keysInDisambiguation)
         {
-            if (!AvailablePluginsForNpcs.TryGetValue(npcKeyInDisambiguation, out var currentSources) ||
+            if (!AvailablePluginsForNpcs.TryGetValue(npcKeyInDisambiguation, out List<ModKey>? currentSources) ||
                 currentSources.Count <= 1)
             {
                 NpcPluginDisambiguation.Remove(npcKeyInDisambiguation);
@@ -2145,7 +2246,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         // Delete-then-write, not write-if-any: an empty list has to REMOVE this mod's log, or a mod
         // that stopped rejecting anything keeps its stale file and the Settings > Rejected NPCs
         // tree reports rejections that no longer happen. See WriteOrClearRejectionLog.
-        AnalysisLogCleaner.WriteOrClearRejectionLog(this.DisplayName, rejectionMessages);
+        AnalysisLogCleaner.WriteOrClearRejectionLog(DisplayName, rejectionMessages);
 
         RecomputeHasTemplatedNpcs();
         RefreshNpcCount();
@@ -2159,7 +2260,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     public bool FaceGenExists(FormKey formKey, Dictionary<string, HashSet<string>> looseFileCache,
         HashSet<string> bsaFileCache)
     {
-        var faceGenRelPaths = Auxilliary.GetFaceGenSubPathStrings(formKey);
+        (string MeshPath, string TexturePath) faceGenRelPaths = Auxilliary.GetFaceGenSubPathStrings(formKey);
 
         // Normalize paths for consistent lookups.
         string faceGenMeshRelPath =
@@ -2168,11 +2269,11 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             Path.Combine("Textures", faceGenRelPaths.TexturePath).Replace('\\', '/').ToLowerInvariant();
 
         // NEW: Check loose files within the scope of THIS mod setting's folders
-        foreach (var modFolderPath in this.CorrespondingFolderPaths)
+        foreach (string modFolderPath in CorrespondingFolderPaths)
         {
-            if (looseFileCache.TryGetValue(modFolderPath, out var looseFilesInThisMod))
+            if (looseFileCache.TryGetValue(modFolderPath, out HashSet<string>? looseFilesInThisMod))
             {
-                if (looseFilesInThisMod.Any(f => f.Equals(faceGenMeshRelPath, StringComparison.OrdinalIgnoreCase)) || 
+                if (looseFilesInThisMod.Any(f => f.Equals(faceGenMeshRelPath, StringComparison.OrdinalIgnoreCase)) ||
                     looseFilesInThisMod.Any(f => f.Equals(faceGenTexRelPath, StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
@@ -2211,9 +2312,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         var totals = new MergeInClassifier.Counts();
         bool isBaseGame = false;
-        var internalKeys = this.CorrespondingModKeys.ToHashSet();
+        var internalKeys = CorrespondingModKeys.ToHashSet();
 
-        foreach (var modKey in this.CorrespondingModKeys)
+        foreach (ModKey modKey in CorrespondingModKeys)
         {
             if (_environmentStateProvider.BaseGamePlugins.Contains(modKey) ||
                 _environmentStateProvider.CreationClubPlugins.Contains(modKey))
@@ -2222,8 +2323,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 break;
             }
 
-            if (!_pluginProvider.TryGetPlugin(modKey, this.CorrespondingFolderPaths.ToHashSet(),
-                    out var plugin) || plugin == null)
+            if (!_pluginProvider.TryGetPlugin(modKey, CorrespondingFolderPaths.ToHashSet(),
+                    out ISkyrimModGetter? plugin) || plugin == null)
             {
                 continue;
             }
@@ -2245,11 +2346,11 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 // write error log file here
                 string logDirectory = Path.Combine(AppContext.BaseDirectory, AnalysisLogCleaner.LoadingErrorsFolderName);
                 Directory.CreateDirectory(logDirectory);
-                string safeDisplayName = Auxilliary.MakeStringPathSafe(this.DisplayName);
+                string safeDisplayName = Auxilliary.MakeStringPathSafe(DisplayName);
                 string logFilePath = Path.Combine(logDirectory, $"{safeDisplayName}.txt");
 
                 showMessageAction?.Invoke(
-                    $"An error occurred during mod scanning for {plugin.ModKey.FileName} in {this.DisplayName}. See {logDirectory} for details.");
+                    $"An error occurred during mod scanning for {plugin.ModKey.FileName} in {DisplayName}. See {logDirectory} for details.");
 
                 string errorMessage =
                     $"An error occurred during mod scanning for {plugin.ModKey.FileName}: {Environment.NewLine}{ExceptionLogger.GetExceptionStack(e)}";
@@ -2268,9 +2369,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         // Lexical INI scan: works at initial-scan time, before ReplacerTargetModKeys exists.
-        int skyPatcherTargets = MergeInClassifier.CountSkyPatcherVisualTargets(this.CorrespondingFolderPaths);
+        int skyPatcherTargets = MergeInClassifier.CountSkyPatcherVisualTargets(CorrespondingFolderPaths);
 
-        var verdict = isBaseGame
+        MergeInClassifier.Verdict verdict = isBaseGame
             ? MergeInClassifier.Verdict.BaseMod
             : MergeInClassifier.Classify(totals, skyPatcherTargets);
 
@@ -2280,10 +2381,10 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         if (verdict == MergeInClassifier.Verdict.BaseMod)
         {
-            this.HasAlteredMergeLogic = true;
-            this.MergeInDependencyRecords = false;
-            this.MergeInToolTip =
-                $"N.P.C. has determined that {this.DisplayName} doesn't look like an NPC appearance replacer " +
+            HasAlteredMergeLogic = true;
+            MergeInDependencyRecords = false;
+            MergeInToolTip =
+                $"N.P.C. has determined that {DisplayName} doesn't look like an NPC appearance replacer " +
                 Environment.NewLine +
                 $"(NPC overrides: {totals.OverrideNpcs}, own/new NPCs: {totals.NewNpcs}, SkyPatcher visual targets: {skyPatcherTargets}, " +
                 Environment.NewLine +
@@ -2306,7 +2407,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     public async Task<bool> CheckForInjectedRecords(Action<InitializationWarning>? reportWarning, Language? language)
     {
         StartupLogger.Log($"  [{DisplayName}] Checking for injected records");
-        foreach (var modKey in CorrespondingModKeys)
+        foreach (ModKey modKey in CorrespondingModKeys)
         {
             if (_environmentStateProvider.BaseGamePlugins.Contains(modKey) ||
                 _environmentStateProvider.CreationClubPlugins.Contains(modKey))
@@ -2314,8 +2415,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 continue;
             }
 
-            if (!_pluginProvider.TryGetPlugin(modKey, this.CorrespondingFolderPaths.ToHashSet(),
-                    out var plugin) || plugin == null)
+            if (!_pluginProvider.TryGetPlugin(modKey, CorrespondingFolderPaths.ToHashSet(),
+                    out ISkyrimModGetter? plugin) || plugin == null)
             {
                 continue;
             }
@@ -2328,25 +2429,25 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                     .Where(record => !record.FormKey.ModKey.Equals(plugin.ModKey))
                     .ToHashSet();
 
-                var injectionsByModKey = potentialInjections.GroupBy(record => record.FormKey.ModKey);
+                IEnumerable<IGrouping<ModKey, IFormLinkGetter>> injectionsByModKey = potentialInjections.GroupBy(record => record.FormKey.ModKey);
                 List<ModKey> missingMasters = new();
-                foreach (var pluginRecords in injectionsByModKey)
+                foreach (IGrouping<ModKey, IFormLinkGetter> pluginRecords in injectionsByModKey)
                 {
-                    var masterModKey = pluginRecords.Key;
+                    ModKey masterModKey = pluginRecords.Key;
 
                     if (CorrespondingModKeys.Contains(masterModKey))
                     {
                         continue; // don't worry about checking for injection here because if the plugin is in CorrespondingModKeys, the patcher code will try to merge in its records anyway
                     }
 
-                    var masterPlugin = _environmentStateProvider.LoadOrder?.TryGetValue(masterModKey);
+                    IModListingGetter<ISkyrimModGetter>? masterPlugin = _environmentStateProvider.LoadOrder?.TryGetValue(masterModKey);
                     if (masterPlugin == null)
                     {
                         missingMasters.Add(masterModKey);
                         continue;
                     }
 
-                    foreach (var record in pluginRecords)
+                    foreach (IFormLinkGetter? record in pluginRecords)
                     {
                         // if the record actually exists in the master, then this is an override. Otherwise, it's an injection
                         if (!_recordHandler.TryGetRecordGetterFromMod(record, masterModKey, new(),
@@ -2367,7 +2468,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 {
                     reportWarning?.Invoke(new UnscannedInjectedRecordsWarning(
                         PluginFileName: plugin.ModKey.FileName.String,
-                        RequestingMod: this.DisplayName,
+                        RequestingMod: DisplayName,
                         MissingMasters: missingMasters.Select(m => m.FileName.String).ToList()));
                 }
             }
@@ -2376,11 +2477,11 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                 // write error log file here
                 string logDirectory = Path.Combine(AppContext.BaseDirectory, AnalysisLogCleaner.LoadingErrorsFolderName);
                 Directory.CreateDirectory(logDirectory);
-                string safeDisplayName = Auxilliary.MakeStringPathSafe(this.DisplayName);
+                string safeDisplayName = Auxilliary.MakeStringPathSafe(DisplayName);
                 string logFilePath = Path.Combine(logDirectory, $"{safeDisplayName}_InjectionCheck.txt");
 
                 reportWarning?.Invoke(new GenericWarning(
-                    $"An error occurred during mod record injection scanning for {plugin.ModKey.FileName} in {this.DisplayName}. See {logDirectory} for details."));
+                    $"An error occurred during mod record injection scanning for {plugin.ModKey.FileName} in {DisplayName}. See {logDirectory} for details."));
 
                 string errorMessage =
                     $"An error occurred during mod scanning for {plugin.ModKey.FileName}: {Environment.NewLine}{ExceptionLogger.GetExceptionStack(e)}";
@@ -2406,46 +2507,46 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         try
         {
             var snapshot = new ModStateSnapshot();
-            var allPaths = new HashSet<string>(this.CorrespondingFolderPaths, StringComparer.OrdinalIgnoreCase);
-            if (this.IsAutoGenerated)
+            var allPaths = new HashSet<string>(CorrespondingFolderPaths, StringComparer.OrdinalIgnoreCase);
+            if (IsAutoGenerated)
             {
                 allPaths.Add(_environmentStateProvider.DataFolderPath);
             }
 
             // 1. Snapshot Plugins
-            foreach (var modKey in this.CorrespondingModKeys)
+            foreach (ModKey modKey in CorrespondingModKeys)
             {
-                if (_pluginProvider.TryGetPlugin(modKey, allPaths, out _, out var path) && path != null)
+                if (_pluginProvider.TryGetPlugin(modKey, allPaths, out _, out string? path) && path != null)
                 {
                     var info = new FileInfo(path);
                     snapshot.PluginSnapshots.Add(new FileSnapshot
-                        { FileName = info.Name, FileSize = info.Length, LastWriteTimeUtc = info.LastWriteTimeUtc });
+                    { FileName = info.Name, FileSize = info.Length, LastWriteTimeUtc = info.LastWriteTimeUtc });
                 }
             }
 
             // 2. Snapshot BSAs
-            var bsaPaths = _bsaHandler
-                .GetBsaPathsForPluginsInDirs(this.CorrespondingModKeys, allPaths,
+            IEnumerable<string> bsaPaths = _bsaHandler
+                .GetBsaPathsForPluginsInDirs(CorrespondingModKeys, allPaths,
                     _skyrimRelease.ToGameRelease()).Values.SelectMany(p => p).Distinct();
-            foreach (var bsaPath in bsaPaths)
+            foreach (string? bsaPath in bsaPaths)
             {
                 var info = new FileInfo(bsaPath);
                 if (info.Exists)
                 {
                     snapshot.BsaSnapshots.Add(new FileSnapshot
-                        { FileName = info.Name, FileSize = info.Length, LastWriteTimeUtc = info.LastWriteTimeUtc });
+                    { FileName = info.Name, FileSize = info.Length, LastWriteTimeUtc = info.LastWriteTimeUtc });
                 }
             }
 
             // 3. Snapshot Directories (for loose FaceGen)
-            foreach (var modPath in this.CorrespondingFolderPaths)
+            foreach (string modPath in CorrespondingFolderPaths)
             {
                 string faceGeomPath = Path.Combine(modPath, "meshes", "actors", "character", "facegendata",
                     "facegeom");
                 string faceTintPath = Path.Combine(modPath, "textures", "actors", "character", "facegendata",
                     "facetint");
 
-                foreach (var dirPath in new[] { faceGeomPath, faceTintPath })
+                foreach (string? dirPath in new[] { faceGeomPath, faceTintPath })
                 {
                     var dirInfo = new DirectoryInfo(dirPath);
                     if (dirInfo.Exists)
@@ -2465,7 +2566,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Failed to generate snapshot for {this.DisplayName}: {ExceptionLogger.GetExceptionStack(ex)}");
+            Debug.WriteLine($"Failed to generate snapshot for {DisplayName}: {ExceptionLogger.GetExceptionStack(ex)}");
             return null; // Return null on failure to ensure re-analysis
         }
     }
@@ -2505,7 +2606,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         // until the next full RefreshNpcLists(). This is a trade-off.
 
         bool disambiguationChanged = false;
-        if (!NpcPluginDisambiguation.TryGetValue(npcKey, out var currentDisambiguation) ||
+        if (!NpcPluginDisambiguation.TryGetValue(npcKey, out ModKey currentDisambiguation) ||
             currentDisambiguation != newSourcePlugin)
         {
             NpcPluginDisambiguation[npcKey] = newSourcePlugin;
@@ -2558,7 +2659,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         string? pluginFilePath = null;
-        foreach (var dirPath in CorrespondingFolderPaths)
+        foreach (string dirPath in CorrespondingFolderPaths)
         {
             string potentialPath = Path.Combine(dirPath, newGlobalSourcePlugin.FileName);
             if (File.Exists(potentialPath))
@@ -2582,11 +2683,11 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             return changedNpcKeys;
         }
 
-        HashSet<FormKey> npcsActuallyInSelectedPlugin = new HashSet<FormKey>();
+        var npcsActuallyInSelectedPlugin = new HashSet<FormKey>();
         try
         {
-            using var mod = SkyrimMod.CreateFromBinaryOverlay(pluginFilePath, _skyrimRelease);
-            foreach (var npcGetter in mod.Npcs)
+            using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(pluginFilePath, _skyrimRelease);
+            foreach (INpcGetter npcGetter in mod.Npcs)
             {
                 npcsActuallyInSelectedPlugin.Add(npcGetter.FormKey);
             }
@@ -2613,7 +2714,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             if (npcsActuallyInSelectedPlugin.Contains(ambiguousNpcKey))
             {
                 bool disambiguationChanged = false;
-                if (!NpcPluginDisambiguation.TryGetValue(ambiguousNpcKey, out var currentDisambiguation) ||
+                if (!NpcPluginDisambiguation.TryGetValue(ambiguousNpcKey, out ModKey currentDisambiguation) ||
                     currentDisambiguation != newGlobalSourcePlugin)
                 {
                     NpcPluginDisambiguation[ambiguousNpcKey] = newGlobalSourcePlugin;
@@ -2655,7 +2756,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     public void SetAndNotifySourcePluginForAll(ModKey newGlobalSourcePlugin)
     {
         // Call the existing logic to update the data model, but suppress the pop-up messages.
-        var changedKeys = SetSourcePluginForAllApplicableNpcs(newGlobalSourcePlugin, showMessages: false);
+        List<FormKey> changedKeys = SetSourcePluginForAllApplicableNpcs(newGlobalSourcePlugin, showMessages: false);
 
         if (changedKeys.Any())
         {
@@ -2671,7 +2772,10 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
     private async Task UnlinkMugshotDataAsync()
     {
-        if (!CanUnlinkMugshots) return; // Should be caught by CanExecute, but defensive check
+        if (!CanUnlinkMugshots)
+        {
+            return; // Should be caught by CanExecute, but defensive check
+        }
 
         var mugshotDirs = MugShotFolderPaths
             .GroupBy(x => Path.GetFileName(
@@ -2685,18 +2789,18 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         if (mugshotDirNames.Count() == 1)
         {
             sb.AppendLine(
-                $"Are you sure you want to unlink the mugshot folder '{mugshotDirNames.First()}' from '{this.DisplayName}'?");
+                $"Are you sure you want to unlink the mugshot folder '{mugshotDirNames.First()}' from '{DisplayName}'?");
             sb.AppendLine($"This will create a new, separate entry for '{mugshotDirNames.First()}' (mugshots only), ");
         }
         else
         {
             sb.AppendLine(
-                $"Are you sure you want to unlink the mugshot folders '{string.Join(", ", mugshotDirNames)}' from '{this.DisplayName}'?");
+                $"Are you sure you want to unlink the mugshot folders '{string.Join(", ", mugshotDirNames)}' from '{DisplayName}'?");
             sb.AppendLine(
                 $"This will create new, separate entries for '{string.Join(", ", mugshotDirNames)}' (mugshots only), ");
         }
 
-        sb.AppendLine($"and '{this.DisplayName}' will no longer have these mugshots associated.");
+        sb.AppendLine($"and '{DisplayName}' will no longer have these mugshots associated.");
 
         // Confirm with user
         if (!ScrollableMessageBox.Confirm(sb.ToString(), "Confirm Unlink Mugshot Data"))
@@ -2704,7 +2808,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             return;
         }
 
-        foreach (var mugshotEntry in mugshotDirs)
+        foreach (KeyValuePair<string, string> mugshotEntry in mugshotDirs)
         {
             // 1. Create the new "Mugshot-Only" VM
             // It will be mugshot-only by definition because it has no CorrespondingFolderPaths/CorrespondingModKeys initially
@@ -2721,11 +2825,11 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         // 3. Modify the current VM (this instance) to be "Data-Only" regarding this mugshot path
-        this.MugShotFolderPaths.Clear(); // Clear the mugshot path
+        MugShotFolderPaths.Clear(); // Clear the mugshot path
         // HasValidMugshots will update reactively via RecalculateMugshotValidity call below.
         // IsMugshotOnlyEntry status of 'this' vm might also change if it now has no paths at all.
         // This will be re-evaluated by ModsViewModel.PopulateModSettings next time or by logic within ModsViewModel
-        this.IsMugshotOnlyEntry = !this.CorrespondingFolderPaths.Any() && !this.CorrespondingModKeys.Any();
+        IsMugshotOnlyEntry = !CorrespondingFolderPaths.Any() && !CorrespondingModKeys.Any();
 
         // 4. Trigger a recalculation of valid mugshots for the current (now data-only) VM
         _parentVm.RecalculateMugshotValidity(this);
@@ -2746,7 +2850,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         // Confirm with user, spelling out the NPC state that goes with the entry.
-        var (selectionCount, shareCount) = _parentVm.CountNpcStateForMod(DisplayName);
+        (int selectionCount, int shareCount) = _parentVm.CountNpcStateForMod(DisplayName);
         var message = new StringBuilder();
         message.AppendLine($"Are you sure you want to permanently delete the entry for '{DisplayName}'?");
         if (selectionCount > 0 || shareCount > 0)
@@ -2785,12 +2889,12 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         };
 
         StartupLogger.Log($"  [{DisplayName}] Finding plugins with overrides");
-        using (ContextualPerformanceTracer.Trace("FindPluginsWithOverrides", this.DisplayName))
+        using (ContextualPerformanceTracer.Trace("FindPluginsWithOverrides", DisplayName))
         {
             _pluginsWithOverrideRecords.Clear();
-            var overridesCache = _parentVm.GetOverrideCache();
+            ConcurrentDictionary<(string pluginSourcePath, ModKey modKey), bool> overridesCache = _parentVm.GetOverrideCache();
 
-            foreach (var modKey in CorrespondingModKeys)
+            foreach (ModKey modKey in CorrespondingModKeys)
             {
                 using (ContextualPerformanceTracer.Trace("FPO.ModKeyLoop", modKey.FileName))
                 {
@@ -2814,7 +2918,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                         continue;
                     }
 
-                    var cacheKey = (pluginSourcePath: pluginSourcePath!, modKey);
+                    (string pluginSourcePath, ModKey modKey) cacheKey = (pluginSourcePath: pluginSourcePath!, modKey);
 
                     // Use GetOrAdd to atomically get the result or create it if it doesn't exist.
                     bool hasOverrides = overridesCache.GetOrAdd(cacheKey, key =>
@@ -2828,7 +2932,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
                             // Iterates lazily. Stops pulling records from the plugin file as soon as the break is hit.
                             try
                             {
-                                foreach (var record in Auxilliary.LazyEnumerateMajorRecords(plugin,
+                                foreach (IFormLinkGetter record in Auxilliary.LazyEnumerateMajorRecords(plugin,
                                              appearanceTypesToSkip))
                                 {
                                     if (!CorrespondingModKeys.Contains(record.FormKey.ModKey))
@@ -2889,10 +2993,10 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             // Measured up front so the message below can report what the refresh cost: a refresh
             // that drops the entry (or drops NPCs from it) deselects the NPCs that relied on it,
             // and that shouldn't happen silently when the user just edited a folder path.
-            var stateBefore = _parentVm.CountNpcStateForMod(DisplayName);
+            (int Selections, int Shares) stateBefore = _parentVm.CountNpcStateForMod(DisplayName);
 
             // Ask the parent VM to perform the refresh and get result + reason
-            var (isValid, failureReason) = await _parentVm.RefreshSingleModSettingAsync(this);
+            (bool isValid, string? failureReason) = await _parentVm.RefreshSingleModSettingAsync(this);
 
             // This mod's analysis logs were just cleared and rewritten, so anything the Settings
             // tab already parsed still describes the previous run.
@@ -2915,8 +3019,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             {
                 // The entry survived, but it may have stopped providing NPCs that were selected
                 // from it (a removed folder, a removed plugin); those selections are gone now.
-                var stateAfter = _parentVm.CountNpcStateForMod(DisplayName);
-                var cost = DescribeClearedNpcState(
+                (int Selections, int Shares) stateAfter = _parentVm.CountNpcStateForMod(DisplayName);
+                string cost = DescribeClearedNpcState(
                     (stateBefore.Selections - stateAfter.Selections, stateBefore.Shares - stateAfter.Shares));
                 if (cost.Length > 0)
                 {
@@ -2940,8 +3044,16 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     private static string DescribeClearedNpcState((int Selections, int Shares) cleared)
     {
         var parts = new List<string>();
-        if (cleared.Selections > 0) parts.Add($"deselected {cleared.Selections} NPC(s)");
-        if (cleared.Shares > 0) parts.Add($"unshared {cleared.Shares} appearance(s) it had supplied to other NPCs");
+        if (cleared.Selections > 0)
+        {
+            parts.Add($"deselected {cleared.Selections} NPC(s)");
+        }
+
+        if (cleared.Shares > 0)
+        {
+            parts.Add($"unshared {cleared.Shares} appearance(s) it had supplied to other NPCs");
+        }
+
         return string.Join(" and ", parts);
     }
 
@@ -2954,9 +3066,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             new List<(FormKey TargetNpc, FormKey SourceNpc, string ModDisplayName, string SourceNpcDisplayName)>();
         var iniFiles = new List<string>();
 
-        foreach (var modPath in CorrespondingFolderPaths)
+        foreach (string modPath in CorrespondingFolderPaths)
         {
-            var skyPatcherNpcDir = Path.Combine(modPath, "SKSE", "Plugins", "SkyPatcher", "npc");
+            string skyPatcherNpcDir = Path.Combine(modPath, "SKSE", "Plugins", "SkyPatcher", "npc");
             if (Directory.Exists(skyPatcherNpcDir))
             {
                 iniFiles.AddRange(Directory.EnumerateFiles(skyPatcherNpcDir, "*.ini", SearchOption.AllDirectories));
@@ -2968,33 +3080,48 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             StartupLogger.Log($"  [{DisplayName}] Parsing {iniFiles.Count} SkyPatcher INI files");
         }
 
-        foreach (var iniFile in iniFiles)
+        foreach (string iniFile in iniFiles)
         {
-            var lines = await File.ReadAllLinesAsync(iniFile);
-            foreach (var line in lines)
+            string[] lines = await File.ReadAllLinesAsync(iniFile);
+            foreach (string line in lines)
             {
-                var trimmedLine = line.Trim();
-                if (!trimmedLine.StartsWith("filterByNpcs=", StringComparison.OrdinalIgnoreCase)) continue;
+                string trimmedLine = line.Trim();
+                if (!trimmedLine.StartsWith("filterByNpcs=", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
 
-                var parts = trimmedLine.Split(':');
-                if (parts.Length < 2) continue;
+                string[] parts = trimmedLine.Split(':');
+                if (parts.Length < 2)
+                {
+                    continue;
+                }
 
-                var targetNpcStr = parts[0].Substring("filterByNpcs=".Length);
-                if (!TryParseSkyPatcherNpc(targetNpcStr, environmentEditorIdMap, out var targetNpcKeys)) continue;
+                string targetNpcStr = parts[0].Substring("filterByNpcs=".Length);
+                if (!TryParseSkyPatcherNpc(targetNpcStr, environmentEditorIdMap, out HashSet<FormKey>? targetNpcKeys))
+                {
+                    continue;
+                }
 
-                var visualStyleAction = parts.FirstOrDefault(p =>
+                string? visualStyleAction = parts.FirstOrDefault(p =>
                     p.StartsWith("copyVisualStyle=", StringComparison.OrdinalIgnoreCase));
-                if (visualStyleAction == null) continue;
+                if (visualStyleAction == null)
+                {
+                    continue;
+                }
 
-                var sourceNpcStr = visualStyleAction.Substring("copyVisualStyle=".Length);
-                if (!TryParseSkyPatcherNpc(sourceNpcStr, modEditorIdMap, out var sourceNpcKeys)) continue;
+                string sourceNpcStr = visualStyleAction.Substring("copyVisualStyle=".Length);
+                if (!TryParseSkyPatcherNpc(sourceNpcStr, modEditorIdMap, out HashSet<FormKey>? sourceNpcKeys))
+                {
+                    continue;
+                }
 
                 // Nested loop to create all combinations
-                foreach (var targetNpcKey in targetNpcKeys)
+                foreach (FormKey targetNpcKey in targetNpcKeys)
                 {
-                    foreach (var sourceNpcKey in sourceNpcKeys)
+                    foreach (FormKey sourceNpcKey in sourceNpcKeys)
                     {
-                        if (!NpcFormKeysToDisplayName.TryGetValue(sourceNpcKey, out var npcDisplayName))
+                        if (!NpcFormKeysToDisplayName.TryGetValue(sourceNpcKey, out string? npcDisplayName))
                         {
                             npcDisplayName = "No Name";
                         }
@@ -3006,13 +3133,13 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         // Recast replacer packs: the same (target, source) pairs, from the pack's patch TOMLs.
-        foreach (var (target, source) in ReadRecastFaces())
+        foreach ((RecastSelector target, RecastSelector source) in ReadRecastFaces())
         {
-            foreach (var targetNpcKey in RecastPatchReader.Resolve(target, environmentEditorIdMap))
+            foreach (FormKey targetNpcKey in RecastPatchReader.Resolve(target, environmentEditorIdMap))
             {
-                foreach (var sourceNpcKey in RecastPatchReader.Resolve(source, modEditorIdMap))
+                foreach (FormKey sourceNpcKey in RecastPatchReader.Resolve(source, modEditorIdMap))
                 {
-                    if (!NpcFormKeysToDisplayName.TryGetValue(sourceNpcKey, out var npcDisplayName))
+                    if (!NpcFormKeysToDisplayName.TryGetValue(sourceNpcKey, out string? npcDisplayName))
                     {
                         npcDisplayName = "No Name";
                     }
@@ -3033,12 +3160,12 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     private List<(RecastSelector Target, RecastSelector Source)> ReadRecastFaces()
     {
         var faces = new List<(RecastSelector, RecastSelector)>();
-        foreach (var modPath in CorrespondingFolderPaths)
+        foreach (string modPath in CorrespondingFolderPaths)
         {
-            foreach (var file in RecastPatchReader.EnumeratePatchFiles(modPath))
+            foreach (string file in RecastPatchReader.EnumeratePatchFiles(modPath))
             {
-                var patch = RecastPatchReader.ReadFile(file);
-                foreach (var error in patch.Errors)
+                RecastPatchFile patch = RecastPatchReader.ReadFile(file);
+                foreach (string error in patch.Errors)
                 {
                     StartupLogger.Log($"  [{DisplayName}] Recast: {error}");
                 }
@@ -3071,35 +3198,44 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         var targetModKeys = new HashSet<ModKey>();
         var iniFiles = new List<string>();
 
-        foreach (var modPath in CorrespondingFolderPaths)
+        foreach (string modPath in CorrespondingFolderPaths)
         {
-            var skyPatcherNpcDir = Path.Combine(modPath, "SKSE", "Plugins", "SkyPatcher", "npc");
+            string skyPatcherNpcDir = Path.Combine(modPath, "SKSE", "Plugins", "SkyPatcher", "npc");
             if (Directory.Exists(skyPatcherNpcDir))
             {
                 iniFiles.AddRange(Directory.EnumerateFiles(skyPatcherNpcDir, "*.ini", SearchOption.AllDirectories));
             }
         }
 
-        foreach (var iniFile in iniFiles)
+        foreach (string iniFile in iniFiles)
         {
-            var lines = await File.ReadAllLinesAsync(iniFile);
-            foreach (var line in lines)
+            string[] lines = await File.ReadAllLinesAsync(iniFile);
+            foreach (string line in lines)
             {
-                var trimmedLine = line.Trim();
-                if (!trimmedLine.StartsWith("filterByNpcs=", StringComparison.OrdinalIgnoreCase)) continue;
-
-                var parts = trimmedLine.Split(':');
-                if (parts.Length == 0) continue;
-
-                var targetNpcStr = parts[0].Substring("filterByNpcs=".Length);
-
-                // env first (foundation in LO), mod fallback (foundation only on disk).
-                if (!TryParseSkyPatcherNpc(targetNpcStr, environmentEditorIdMap, out var targetNpcKeys))
+                string trimmedLine = line.Trim();
+                if (!trimmedLine.StartsWith("filterByNpcs=", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!TryParseSkyPatcherNpc(targetNpcStr, modEditorIdMap, out targetNpcKeys)) continue;
+                    continue;
                 }
 
-                foreach (var fk in targetNpcKeys)
+                string[] parts = trimmedLine.Split(':');
+                if (parts.Length == 0)
+                {
+                    continue;
+                }
+
+                string targetNpcStr = parts[0].Substring("filterByNpcs=".Length);
+
+                // env first (foundation in LO), mod fallback (foundation only on disk).
+                if (!TryParseSkyPatcherNpc(targetNpcStr, environmentEditorIdMap, out HashSet<FormKey>? targetNpcKeys))
+                {
+                    if (!TryParseSkyPatcherNpc(targetNpcStr, modEditorIdMap, out targetNpcKeys))
+                    {
+                        continue;
+                    }
+                }
+
+                foreach (FormKey fk in targetNpcKeys)
                 {
                     targetModKeys.Add(fk.ModKey);
                 }
@@ -3107,11 +3243,15 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         // Recast replacer packs, with the same env-then-mod fallback for EditorID targets.
-        foreach (var (target, _) in ReadRecastFaces())
+        foreach ((RecastSelector target, RecastSelector _) in ReadRecastFaces())
         {
             var resolved = RecastPatchReader.Resolve(target, environmentEditorIdMap).ToList();
-            if (resolved.Count == 0) resolved = RecastPatchReader.Resolve(target, modEditorIdMap).ToList();
-            foreach (var fk in resolved)
+            if (resolved.Count == 0)
+            {
+                resolved = RecastPatchReader.Resolve(target, modEditorIdMap).ToList();
+            }
+
+            foreach (FormKey fk in resolved)
             {
                 targetModKeys.Add(fk.ModKey);
             }
@@ -3124,16 +3264,19 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         out HashSet<FormKey> formKeys)
     {
         formKeys = new HashSet<FormKey>(); // Initialize to an empty set
-        if (string.IsNullOrWhiteSpace(npcStr)) return false;
+        if (string.IsNullOrWhiteSpace(npcStr))
+        {
+            return false;
+        }
 
-        var parts = npcStr.Split('|');
+        string[] parts = npcStr.Split('|');
         if (parts.Length == 2)
         {
             // Format: Skyrim.esm|132AB
-            var modName = parts[0];
-            var idHex = parts[1];
-            if (ModKey.TryFromFileName(modName, out var modKey) && uint.TryParse(idHex,
-                    System.Globalization.NumberStyles.HexNumber, null, out var id))
+            string modName = parts[0];
+            string idHex = parts[1];
+            if (ModKey.TryFromFileName(modName, out ModKey modKey) && uint.TryParse(idHex,
+                    System.Globalization.NumberStyles.HexNumber, null, out uint id))
             {
                 formKeys.Add(new FormKey(modKey, id)); // Add the single result to the set
                 return true;
@@ -3194,8 +3337,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         // mod entry of its own, and that entry's Merge Dependencies setting is the default.
         // Snapshots are taken from the live VMs (not the persisted models) so unsaved toggles
         // are reflected.
-        var ownerSnapshot = ToMergeEligibilitySnapshot();
-        var ownerIndex = MergeEligibility.BuildNpcProvidingOwnerIndex(
+        ModSetting ownerSnapshot = ToMergeEligibilitySnapshot();
+        Dictionary<ModKey, ModSetting> ownerIndex = MergeEligibility.BuildNpcProvidingOwnerIndex(
             _parentVm?.AllModSettings?.Select(vm => vm.ToMergeEligibilitySnapshot())
             ?? Enumerable.Empty<ModSetting>());
 
@@ -3244,7 +3387,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     private void AutoSetResourcePlugins(string folderPath)
     {
         // Find all plugins within the new folder path.
-        var pluginsInNewFolder = _aux.GetModKeysInDirectory(folderPath, new List<string>(), false);
+        List<ModKey> pluginsInNewFolder = _aux.GetModKeysInDirectory(folderPath, new List<string>(), false);
 
         if (!pluginsInNewFolder.Any())
         {
@@ -3252,22 +3395,22 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         // Condition B: Check if the folder's plugins are masters of existing plugins.
-        var existingPluginPaths = this.CorrespondingFolderPaths.ToHashSet();
+        var existingPluginPaths = CorrespondingFolderPaths.ToHashSet();
         var allExistingMasters = new HashSet<ModKey>();
 
         // Compile a set of all masters required by plugins already in this mod setting.
-        foreach (var modKey in this.CorrespondingModKeys)
+        foreach (ModKey modKey in CorrespondingModKeys)
         {
-            if (_pluginProvider.TryGetPlugin(modKey, existingPluginPaths, out var plugin) && plugin != null)
+            if (_pluginProvider.TryGetPlugin(modKey, existingPluginPaths, out ISkyrimModGetter? plugin) && plugin != null)
             {
-                foreach (var masterRef in plugin.ModHeader.MasterReferences)
+                foreach (Mutagen.Bethesda.Plugins.Records.IMasterReferenceGetter masterRef in plugin.ModHeader.MasterReferences)
                 {
                     allExistingMasters.Add(masterRef.Master);
                 }
             }
         }
 
-        foreach (var modKey in pluginsInNewFolder)
+        foreach (ModKey modKey in pluginsInNewFolder)
         {
             if (allExistingMasters.Contains(modKey))
             {
@@ -3301,7 +3444,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     /// </summary>
     public void RecomputeResourceOnlyPlugins()
     {
-        var dbgTag = $"[ResourceOnly:{DisplayName}]";
+        string dbgTag = $"[ResourceOnly:{DisplayName}]";
         if (CorrespondingModKeys == null || CorrespondingModKeys.Count == 0)
         {
             if (ResourceOnlyModKeys.Count > 0)
@@ -3312,7 +3455,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             return;
         }
 
-        var rootFolder = CorrespondingFolderPaths.FirstOrDefault(p =>
+        string? rootFolder = CorrespondingFolderPaths.FirstOrDefault(p =>
             !string.IsNullOrWhiteSpace(p) &&
             string.Equals(
                 Path.GetFileName(p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
@@ -3326,7 +3469,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             if (staleKeys.Count > 0)
             {
                 Debug.WriteLine($"{dbgTag} No root folder matched DisplayName; pruning {staleKeys.Count} stale entries: {string.Join(", ", staleKeys.Select(k => k.FileName))}");
-                foreach (var stale in staleKeys)
+                foreach (ModKey stale in staleKeys)
                 {
                     ResourceOnlyModKeys.Remove(stale);
                 }
@@ -3361,7 +3504,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         var existingPluginPaths = CorrespondingFolderPaths.ToHashSet();
         var newResourceOnly = new HashSet<ModKey>();
 
-        foreach (var modKey in CorrespondingModKeys)
+        foreach (ModKey modKey in CorrespondingModKeys)
         {
             if (!rootPlugins.Contains(modKey))
             {
@@ -3371,7 +3514,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
             }
 
             bool hasNpcRecords = false;
-            if (_pluginProvider.TryGetPlugin(modKey, existingPluginPaths, out var plugin) && plugin != null)
+            if (_pluginProvider.TryGetPlugin(modKey, existingPluginPaths, out ISkyrimModGetter? plugin) && plugin != null)
             {
                 hasNpcRecords = plugin.Npcs.Count > 0;
             }
@@ -3388,22 +3531,22 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         }
 
         ResourceOnlyModKeys.Clear();
-        foreach (var key in newResourceOnly)
+        foreach (ModKey key in newResourceOnly)
         {
             ResourceOnlyModKeys.Add(key);
         }
         Debug.WriteLine($"{dbgTag} Final ResourceOnlyModKeys ({ResourceOnlyModKeys.Count}): {string.Join(", ", ResourceOnlyModKeys.Select(k => k.FileName))}");
     }
-    
+
     private void UpdateIsMaxNestedIntervalDepthVisible()
     {
-        var effectiveMode = OverrideRecordOverrideHandlingMode ?? _lazySettingsVm.Value.SelectedRecordOverrideHandlingMode;
+        RecordOverrideHandlingMode effectiveMode = OverrideRecordOverrideHandlingMode ?? _lazySettingsVm.Value.SelectedRecordOverrideHandlingMode;
         // The entire row is visible when mode is not Ignore
         IsOverrideHandlingControlsVisible = effectiveMode != RecordOverrideHandlingMode.Ignore;
         // Max Nested is visible only if mode is not Ignore AND "Include All" is not checked
         IsMaxNestedIntervalDepthVisible = effectiveMode != RecordOverrideHandlingMode.Ignore && !IncludeAllOverrides;
     }
-    
+
     /// <summary>
     /// Opens a dialog for the user to manage keywords for this mod setting.
     /// </summary>
@@ -3418,7 +3561,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
 
         var window = new KeywordSelectionWindow();
         window.Initialize(DisplayName, Keywords, otherKeywords);
-        
+
         // Find the currently active window to set as the owner
         window.Owner = System.Windows.Application.Current.Windows.OfType<Window>().SingleOrDefault(x => x.IsActive);
 
@@ -3427,7 +3570,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
         if (window.HasChanged)
         {
             Keywords.Clear();
-            foreach (var keyword in window.GetKeywords().OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+            foreach (string? keyword in window.GetKeywords().OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
             {
                 Keywords.Add(keyword);
             }
@@ -3481,4 +3624,4 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IDropTarget
     }
 
     #endregion
-}
+}

@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using FluentAssertions;
 using NPC2.Core.Services;
@@ -118,7 +117,7 @@ public class ModsFolderAssetLocatorTests
     [Fact]
     public void FormatProviderList_CapsLongLists()
     {
-        var many = new[] { "A", "B", "C", "D", "E", "F" };
+        string[] many = new[] { "A", "B", "C", "D", "E", "F" };
         ModsFolderAssetLocator.FormatProviderList(many)
             .Should().Be("'A', 'B', 'C' or 'D' (+2 more)");
     }
@@ -133,7 +132,7 @@ public class ModsFolderAssetLocatorTests
         var locator = new ModsFolderAssetLocator(mods.Path);
 
         bool archiveAsked = false;
-        var providers = DataFolderAssetAttributor.ResolveProvidersCore(
+        IReadOnlyList<string> providers = DataFolderAssetAttributor.ResolveProvidersCore(
             @"textures\ks.dds", locator, _ => { archiveAsked = true; return null; });
 
         providers.Should().Equal("Hair Mod");
@@ -148,7 +147,7 @@ public class ModsFolderAssetLocatorTests
         File.WriteAllText(mods.Combine("KS Hairdos SSE", "KS Hairdo's.bsa"), "x");
         var locator = new ModsFolderAssetLocator(mods.Path);
 
-        var providers = DataFolderAssetAttributor.ResolveProvidersCore(
+        IReadOnlyList<string> providers = DataFolderAssetAttributor.ResolveProvidersCore(
             @"textures\ks hairdo's\hair01.dds", locator, _ => "KS Hairdo's.bsa");
         providers.Should().Equal("KS Hairdos SSE");
 
@@ -163,9 +162,9 @@ public class ModsFolderAssetLocatorTests
     [Fact]
     public void ComposeNoticeText_AppendsProviderBrackets_OnlyForAttributedPaths()
     {
-        var paths = new[] { @"textures\a.dds", @"textures\b.dds" };
+        string[] paths = new[] { @"textures\a.dds", @"textures\b.dds" };
 
-        var plain = DataFolderAssetAttributor.ComposeNoticeText("My Mod", paths, providersByPath: null);
+        string plain = DataFolderAssetAttributor.ComposeNoticeText("My Mod", paths, providersByPath: null);
         plain.Should().Contain("My Mod's Corresponding Mod Folders:");
         plain.Should().Contain(@"textures\a.dds").And.NotContain("[from");
 
@@ -174,7 +173,7 @@ public class ModsFolderAssetLocatorTests
             [@"textures\a.dds"] = new[] { "KS Hairdos SSE", "Modpocalypse Resources" },
             [@"textures\b.dds"] = System.Array.Empty<string>(),
         };
-        var enriched = DataFolderAssetAttributor.ComposeNoticeText("My Mod", paths, providers);
+        string enriched = DataFolderAssetAttributor.ComposeNoticeText("My Mod", paths, providers);
         enriched.Should().Contain(@"textures\a.dds  [from KS Hairdos SSE, Modpocalypse Resources]");
         enriched.Should().Contain(@"textures\b.dds");
         enriched.Should().NotContain(@"textures\b.dds  [from");

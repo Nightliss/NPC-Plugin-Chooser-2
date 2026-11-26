@@ -1,10 +1,9 @@
 using System.IO;
 using FluentAssertions;
-using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.Integration;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
@@ -28,7 +27,7 @@ public class RecastInterfaceTests
 
     private static RecastInterface NewInterface(int priority = 1000)
     {
-        var env = NpcChooserTestEnvironment.Invalid();
+        EnvironmentStateProvider env = NpcChooserTestEnvironment.Invalid();
         env.OutputMod = new SkyrimMod(ModKey.FromName("NPCTest", ModType.Plugin), SkyrimRelease.SkyrimSE);
         return new RecastInterface(env, new Settings { RecastPatchPriority = priority });
     }
@@ -60,7 +59,7 @@ public class RecastInterfaceTests
     public void Write_ProducesManifestAndSortedBlocks()
     {
         using var tmp = new TempDir("recast");
-        var recast = NewInterface(priority: 1234);
+        RecastInterface recast = NewInterface(priority: 1234);
         recast.AddFace(Lydia, SurrogateA, "Lydia");
         recast.AddFace(DawnguardNpc, SurrogateC);
         recast.AddFace(Faendal, SurrogateB, "Faendal");
@@ -93,12 +92,12 @@ public class RecastInterfaceTests
     public void Write_IsUtf8WithoutBomAndLfOnly()
     {
         using var tmp = new TempDir("recast");
-        var recast = NewInterface();
+        RecastInterface recast = NewInterface();
         recast.AddFace(Lydia, SurrogateA, "Lýdia");
 
         recast.WriteToml(tmp.Path).Should().BeTrue();
 
-        var bytes = File.ReadAllBytes(TomlPath(tmp.Path));
+        byte[] bytes = File.ReadAllBytes(TomlPath(tmp.Path));
         bytes.Take(3).Should().NotEqual(new byte[] { 0xEF, 0xBB, 0xBF });
         bytes.Should().NotContain((byte)'\r');
         System.Text.Encoding.UTF8.GetString(bytes).Should().Contain("# Lýdia\n");
@@ -108,7 +107,7 @@ public class RecastInterfaceTests
     public void Write_AppliesSplitRemapToBothSelectors()
     {
         using var tmp = new TempDir("recast");
-        var recast = NewInterface();
+        RecastInterface recast = NewInterface();
         recast.AddFace(Lydia, SurrogateA);
 
         var moved = FormKey.Factory("000801:NPCTest_2.esp");
@@ -122,12 +121,12 @@ public class RecastInterfaceTests
     public void Write_CommentWithLineBreaksStaysOneLine()
     {
         using var tmp = new TempDir("recast");
-        var recast = NewInterface();
+        RecastInterface recast = NewInterface();
         recast.AddFace(Lydia, SurrogateA, "Lydia\r\n[[npcs]]");
 
         recast.WriteToml(tmp.Path).Should().BeTrue();
 
-        var text = File.ReadAllText(TomlPath(tmp.Path));
+        string text = File.ReadAllText(TomlPath(tmp.Path));
         text.Should().Contain("# Lydia  [[npcs]]\n");
         text.Split("\n[[npcs]]\n").Should().HaveCount(2, "the comment must not open a second block");
     }
@@ -136,7 +135,7 @@ public class RecastInterfaceTests
     public void AddFace_SecondCallForTheSameTargetReplacesTheFirst()
     {
         using var tmp = new TempDir("recast");
-        var recast = NewInterface();
+        RecastInterface recast = NewInterface();
         recast.AddFace(Lydia, SurrogateA);
         recast.AddFace(Lydia, SurrogateB);
 
@@ -148,7 +147,7 @@ public class RecastInterfaceTests
     [Fact]
     public void AddFace_IgnoresNullFormKeys()
     {
-        var recast = NewInterface();
+        RecastInterface recast = NewInterface();
         recast.AddFace(FormKey.Null, SurrogateA);
         recast.AddFace(Lydia, FormKey.Null);
         recast.HasEntries.Should().BeFalse();
@@ -158,7 +157,7 @@ public class RecastInterfaceTests
     public void Write_WithNoEntriesDeletesTheOldFileAndWritesNothing()
     {
         using var tmp = new TempDir("recast");
-        var path = TomlPath(tmp.Path);
+        string path = TomlPath(tmp.Path);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "stale");
 
@@ -173,13 +172,13 @@ public class RecastInterfaceTests
     public void Reinitialize_ClearsQueueAndOwnFileOnly()
     {
         using var tmp = new TempDir("recast");
-        var own = TomlPath(tmp.Path);
-        var sibling = TomlPath(tmp.Path, "NPCTest_2");
+        string own = TomlPath(tmp.Path);
+        string sibling = TomlPath(tmp.Path, "NPCTest_2");
         Directory.CreateDirectory(Path.GetDirectoryName(own)!);
         File.WriteAllText(own, "stale");
         File.WriteAllText(sibling, "stale");
 
-        var recast = NewInterface();
+        RecastInterface recast = NewInterface();
         recast.AddFace(Lydia, SurrogateA);
         recast.Reinitialize(tmp.Path);
 
@@ -192,15 +191,15 @@ public class RecastInterfaceTests
     public void Reinitialize_ClearAll_SweepsEveryGeneratedTomlButNothingElse()
     {
         using var tmp = new TempDir("recast");
-        var own = TomlPath(tmp.Path);
-        var sibling = TomlPath(tmp.Path, "NPCTest_2");
-        var dir = Path.GetDirectoryName(own)!;
+        string own = TomlPath(tmp.Path);
+        string sibling = TomlPath(tmp.Path, "NPCTest_2");
+        string dir = Path.GetDirectoryName(own)!;
         Directory.CreateDirectory(dir);
         File.WriteAllText(own, "stale");
         File.WriteAllText(sibling, "stale");
-        var notes = Path.Combine(dir, "readme.txt");
+        string notes = Path.Combine(dir, "readme.txt");
         File.WriteAllText(notes, "keep");
-        var thirdParty = Path.Combine(tmp.Path, "SKSE", "Plugins", "Recast", "Patches", "OtherPack.toml");
+        string thirdParty = Path.Combine(tmp.Path, "SKSE", "Plugins", "Recast", "Patches", "OtherPack.toml");
         File.WriteAllText(thirdParty, "keep");
 
         NewInterface().Reinitialize(tmp.Path, clearAllGeneratedTomls: true);

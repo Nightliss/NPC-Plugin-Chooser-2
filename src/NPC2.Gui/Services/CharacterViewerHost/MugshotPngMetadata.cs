@@ -1,4 +1,3 @@
-using System;
 using System.Diagnostics;
 using System.IO;
 using Hjg.Pngcs;
@@ -22,19 +21,23 @@ public static class MugshotPngMetadata
     /// if absent / the file is unreadable.</summary>
     public static string? TryRead(string pngPath)
     {
-        if (string.IsNullOrWhiteSpace(pngPath) || !File.Exists(pngPath)) return null;
+        if (string.IsNullOrWhiteSpace(pngPath) || !File.Exists(pngPath))
+        {
+            return null;
+        }
+
         var sw = Stopwatch.StartNew();
         int tid = Environment.CurrentManagedThreadId;
         string label = Path.GetFileName(pngPath);
         try
         {
-            using var fs = File.OpenRead(pngPath);
+            using FileStream fs = File.OpenRead(pngPath);
             var pngr = new PngReader(fs);
             pngr.ChunkLoadBehaviour = ChunkLoadBehaviour.LOAD_CHUNK_ALWAYS;
             pngr.ReadSkippingAllRows();
             string? value = pngr.GetMetadata()?.GetTxtForKey(ParametersKey);
             pngr.End();
-            var elapsed = sw.ElapsedMilliseconds;
+            long elapsed = sw.ElapsedMilliseconds;
             // Only log slow reads to avoid drowning the trace stream — anything
             // over ~10ms on the UI thread is enough to start adding visible jitter.
             if (elapsed > 10)
@@ -72,15 +75,15 @@ public static class MugshotPngMetadata
 
         ImageInfo imgInfo;
         int[][] scanlines;
-        using (var fsRead = File.OpenRead(pngPath))
+        using (FileStream fsRead = File.OpenRead(pngPath))
         {
             var pngr = new PngReader(fsRead);
             imgInfo = pngr.ImgInfo;
             scanlines = new int[imgInfo.Rows][];
             for (int row = 0; row < imgInfo.Rows; row++)
             {
-                var src = pngr.ReadRowInt(row);
-                var copy = new int[src.Scanline.Length];
+                ImageLine src = pngr.ReadRowInt(row);
+                int[] copy = new int[src.Scanline.Length];
                 Array.Copy(src.Scanline, copy, src.Scanline.Length);
                 scanlines[row] = copy;
             }
@@ -90,7 +93,7 @@ public static class MugshotPngMetadata
         string tempPath = pngPath + ".tmp";
         try
         {
-            using (var fsWrite = File.Create(tempPath))
+            using (FileStream fsWrite = File.Create(tempPath))
             {
                 var pngw = new PngWriter(fsWrite, imgInfo);
                 pngw.GetMetadata().SetText(ParametersKey, parametersJson);
@@ -107,7 +110,7 @@ public static class MugshotPngMetadata
         }
         catch
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { /* best-effort */ }
+            try { if (File.Exists(tempPath)) { File.Delete(tempPath); } } catch { /* best-effort */ }
             throw;
         }
     }

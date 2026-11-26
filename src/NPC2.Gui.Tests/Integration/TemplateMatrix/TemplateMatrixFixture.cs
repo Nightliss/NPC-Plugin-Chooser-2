@@ -56,7 +56,10 @@ public sealed class TemplateMatrixFixture : IDisposable
         // Only now that this run will actually produce artifacts, clear the previous run's.
         try
         {
-            if (Directory.Exists(ReportDirectory)) Directory.Delete(ReportDirectory, recursive: true);
+            if (Directory.Exists(ReportDirectory))
+            {
+                Directory.Delete(ReportDirectory, recursive: true);
+            }
         }
         catch { /* best effort — a stale file just gets overwritten */ }
         Directory.CreateDirectory(CellsDirectory);
@@ -76,8 +79,12 @@ public sealed class TemplateMatrixFixture : IDisposable
         await _cellGate.WaitAsync();
         try
         {
-            if (_cellCache.TryGetValue(cell.Index, out var cached)) return cached;
-            var result = await TemplateMatrixRunner.RunAsync(
+            if (_cellCache.TryGetValue(cell.Index, out CellResult? cached))
+            {
+                return cached;
+            }
+
+            CellResult result = await TemplateMatrixRunner.RunAsync(
                 Fixture!, Provider!, cell, CellOutputDirectory(cell));
             _cellCache[cell.Index] = result;
             return result;
@@ -91,7 +98,11 @@ public sealed class TemplateMatrixFixture : IDisposable
     internal async Task<IReadOnlyList<CellResult>> AllCellsAsync()
     {
         var results = new List<CellResult>();
-        foreach (var cell in TemplateMatrixCells.All) results.Add(await CellAsync(cell));
+        foreach (TemplateMatrixCell cell in TemplateMatrixCells.All)
+        {
+            results.Add(await CellAsync(cell));
+        }
+
         return results;
     }
 
@@ -100,6 +111,6 @@ public sealed class TemplateMatrixFixture : IDisposable
         // The injected plugins are memory-mapped by the environment for its lifetime, so the fixture
         // plugin files may still be locked here. Everything lives under the system temp dir, so a
         // failed delete leaks a few KB rather than anything that matters.
-        try { if (Directory.Exists(FixtureRoot)) Directory.Delete(FixtureRoot, recursive: true); } catch { /* mapped */ }
+        try { if (Directory.Exists(FixtureRoot)) { Directory.Delete(FixtureRoot, recursive: true); } } catch { /* mapped */ }
     }
 }

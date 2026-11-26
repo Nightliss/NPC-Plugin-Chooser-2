@@ -2,8 +2,8 @@ using System.Globalization;
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
@@ -58,7 +58,7 @@ public class FaceFinderV2EquivalenceTests
     [Fact]
     public async Task V2Search_ReturnsSameFaceSetAsAmalgamationHack()
     {
-        if (!IsLiveRunRequested(out var liveSkip))
+        if (!IsLiveRunRequested(out string? liveSkip))
         {
             _output.WriteLine("SKIPPED: " + liveSkip);
             return;
@@ -70,10 +70,10 @@ public class FaceFinderV2EquivalenceTests
         // leaks into the source tree (same trick the offline FaceFinder tests use).
         using var tmp = new TempDir();
         var settings = new Settings();
-        var client = MakeClient(settings, tmp.Path);
+        FaceFinderClient client = MakeClient(settings, tmp.Path);
 
         // ── 1. Harvest a sample of real NPC FormKeys the server has faces for. ──────────────
-        var sample = await HarvestNpcSampleAsync(client, targetSample);
+        List<FormKey> sample = await HarvestNpcSampleAsync(client, targetSample);
         if (sample.Count == 0)
         {
             _output.WriteLine(
@@ -91,18 +91,21 @@ public class FaceFinderV2EquivalenceTests
         int v2DuplicateNpcs = 0;
         long totalV1Faces = 0, totalV2Faces = 0;
 
-        foreach (var npc in sample)
+        foreach (FormKey npc in sample)
         {
-            var v1 = await client.GetAllFaceDataForNpcAsync(npc);
-            var v2 = await client.GetAllFaceDataForNpcV2Async(npc);
+            List<FaceFinderNpcResult> v1 = await client.GetAllFaceDataForNpcAsync(npc);
+            List<FaceFinderNpcResult> v2 = await client.GetAllFaceDataForNpcV2Async(npc);
 
             totalV1Faces += v1.Count;
             totalV2Faces += v2.Count;
 
-            var v1Set = ToFaceSet(v1);
-            var v2Set = ToFaceSet(v2);
+            HashSet<string> v1Set = ToFaceSet(v1);
+            HashSet<string> v2Set = ToFaceSet(v2);
 
-            if (v2.Count != v2Set.Count) v2DuplicateNpcs++; // v2 returned a face twice
+            if (v2.Count != v2Set.Count)
+            {
+                v2DuplicateNpcs++; // v2 returned a face twice
+            }
 
             if (v1Set.SetEquals(v2Set))
             {
@@ -115,8 +118,16 @@ public class FaceFinderV2EquivalenceTests
 
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"  NPC {npc}: v1={v1Set.Count} face(s), v2={v2Set.Count} face(s)");
-            foreach (var f in onlyInV1) sb.AppendLine($"      only in v1 (amalgamation): {f}");
-            foreach (var f in onlyInV2) sb.AppendLine($"      only in v2 (clean walk):  {f}");
+            foreach (string? f in onlyInV1)
+            {
+                sb.AppendLine($"      only in v1 (amalgamation): {f}");
+            }
+
+            foreach (string? f in onlyInV2)
+            {
+                sb.AppendLine($"      only in v2 (clean walk):  {f}");
+            }
+
             mismatches.Add(sb.ToString().TrimEnd());
         }
 
@@ -137,7 +148,10 @@ public class FaceFinderV2EquivalenceTests
             _output.WriteLine(
                 "RESULT: v2 still diverges from the amalgamation hack — the hack is still load-bearing. " +
                 "Divergences:");
-            foreach (var m in mismatches) _output.WriteLine(m);
+            foreach (string m in mismatches)
+            {
+                _output.WriteLine(m);
+            }
         }
 
         mismatches.Should().BeEmpty(
@@ -149,7 +163,7 @@ public class FaceFinderV2EquivalenceTests
 
     private static bool IsLiveRunRequested(out string skipReason)
     {
-        var raw = Environment.GetEnvironmentVariable(LiveEnvVar);
+        string? raw = Environment.GetEnvironmentVariable(LiveEnvVar);
         if (string.IsNullOrWhiteSpace(raw)
             || raw.Equals("0", StringComparison.Ordinal)
             || raw.Equals("false", StringComparison.OrdinalIgnoreCase))
@@ -165,9 +179,12 @@ public class FaceFinderV2EquivalenceTests
 
     private static int GetSampleSize()
     {
-        var raw = Environment.GetEnvironmentVariable(SampleSizeEnvVar);
-        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0)
+        string? raw = Environment.GetEnvironmentVariable(SampleSizeEnvVar);
+        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0)
+        {
             return n;
+        }
+
         return DefaultSampleSize;
     }
 
@@ -178,7 +195,7 @@ public class FaceFinderV2EquivalenceTests
     /// </summary>
     private static FaceFinderClient MakeClient(Settings settings, string cwd)
     {
-        var previous = Directory.GetCurrentDirectory();
+        string previous = Directory.GetCurrentDirectory();
         Directory.SetCurrentDirectory(cwd);
         try
         {
@@ -201,13 +218,19 @@ public class FaceFinderV2EquivalenceTests
         var collected = new List<FormKey>();
         var seen = new HashSet<FormKey>();
 
-        var mods = await client.GetAllModsAsync();
-        if (mods.Count == 0) return collected;
+        Dictionary<string, int> mods = await client.GetAllModsAsync();
+        if (mods.Count == 0)
+        {
+            return collected;
+        }
 
         // Deterministic order so a partial sample is stable run-to-run for a given server state.
-        foreach (var modId in mods.Values.OrderBy(id => id))
+        foreach (int modId in mods.Values.OrderBy(id => id))
         {
-            if (collected.Count >= target) break;
+            if (collected.Count >= target)
+            {
+                break;
+            }
 
             List<FaceFinderModFaceResult> faces;
             try
@@ -219,11 +242,17 @@ public class FaceFinderV2EquivalenceTests
                 continue; // a single bad mod must not abort the harvest
             }
 
-            foreach (var face in faces)
+            foreach (FaceFinderModFaceResult face in faces)
             {
-                if (collected.Count >= target) break;
-                if (TryParseServerFormKey(face.FormKey, out var fk) && seen.Add(fk))
+                if (collected.Count >= target)
+                {
+                    break;
+                }
+
+                if (TryParseServerFormKey(face.FormKey, out FormKey fk) && seen.Add(fk))
+                {
                     collected.Add(fk);
+                }
             }
         }
 
@@ -239,17 +268,32 @@ public class FaceFinderV2EquivalenceTests
     internal static bool TryParseServerFormKey(string? serverFormKey, out FormKey formKey)
     {
         formKey = default;
-        if (string.IsNullOrWhiteSpace(serverFormKey)) return false;
-
-        var parts = serverFormKey.Split(':');
-        if (parts.Length != 2) return false;
-
-        if (!uint.TryParse(parts[0].Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id))
+        if (string.IsNullOrWhiteSpace(serverFormKey))
+        {
             return false;
-        if (id > 0xFFFFFF) return false; // a form ID is 24-bit; the X8 prefix is just zero padding
+        }
 
-        var filename = parts[1].Trim();
-        if (string.IsNullOrWhiteSpace(filename)) return false;
+        string[] parts = serverFormKey.Split(':');
+        if (parts.Length != 2)
+        {
+            return false;
+        }
+
+        if (!uint.TryParse(parts[0].Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint id))
+        {
+            return false;
+        }
+
+        if (id > 0xFFFFFF)
+        {
+            return false; // a form ID is 24-bit; the X8 prefix is just zero padding
+        }
+
+        string filename = parts[1].Trim();
+        if (string.IsNullOrWhiteSpace(filename))
+        {
+            return false;
+        }
 
         try
         {

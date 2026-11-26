@@ -1,14 +1,16 @@
 using System.IO;
-using SkyRender;
-using SkyRender.Character;
 using Autofac;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Core.Models;
 using NPC2.Gui.Tests.TestSupport;
+using NPC2.Gui.ViewModels;
+using SkyRender;
+using SkyRender.Character;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -69,7 +71,7 @@ public class CacheRatioMeasurementDiagnostic
                            "Set NPC2_CACHE_RATIO_DIAG=1 or drop RunCacheRatioDiag.txt next to the test assembly.");
             return;
         }
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _out.WriteLine("SKIP: " + skip);
             return;
@@ -79,11 +81,11 @@ public class CacheRatioMeasurementDiagnostic
         // measurement condition the task calls for (budgets should not be the binding constraint).
         var settings = new Settings { SkyrimRelease = SkyrimRelease.SkyrimSE };
 
-        var reportDir = Path.Combine(AppContext.BaseDirectory, "MemoryReports");
+        string reportDir = Path.Combine(AppContext.BaseDirectory, "MemoryReports");
         Directory.CreateDirectory(reportDir);
-        var reportPath = Path.Combine(reportDir, "cache-ratio-prewarm.log");
+        string reportPath = Path.Combine(reportDir, "cache-ratio-prewarm.log");
         var report = new StreamWriter(reportPath, append: false) { AutoFlush = true };
-        await using var _report = report;
+        await using StreamWriter _report = report;
         report.WriteLine("# Cache-ratio measurement: prewarm working set over diverse NPCs");
         report.WriteLine($"# mode=PercentFreeRam freeRamPercent=85 (baseline) target={TargetNpcCount} NPCs");
 
@@ -94,25 +96,37 @@ public class CacheRatioMeasurementDiagnostic
             using var harness = new FrontendVmHarness(env!.Provider, settings);
             await harness.DriveStartupPopulationAsync();
 
-            var resolver = harness.Container.Resolve<NpcMeshResolver>();
-            var assetResolver = harness.Container.Resolve<GameAssetResolver>();
-            var cache = harness.Container.Resolve<CharacterPreviewCache>();
-            var bsa = harness.Container.Resolve<IBsaArchiveProvider>();
-            var linkCache = harness.Environment.LinkCache;
+            NpcMeshResolver resolver = harness.Container.Resolve<NpcMeshResolver>();
+            GameAssetResolver assetResolver = harness.Container.Resolve<GameAssetResolver>();
+            CharacterPreviewCache cache = harness.Container.Resolve<CharacterPreviewCache>();
+            IBsaArchiveProvider bsa = harness.Container.Resolve<IBsaArchiveProvider>();
+            ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = harness.Environment.LinkCache;
             linkCache.Should().NotBeNull();
 
             // Work list: every NPC of every populated mod entry, sorted by the same grouping key the
             // "Generate All Mugshots" batch uses. Sorting groups similar NPCs; stride-sampling across
             // the sorted order then maximizes diversity of (sex, race, armor, head parts).
             var work = new List<(ModSetting Mod, FormKey Npc, string Display, Auxilliary.NpcGroupingKey Key)>();
-            foreach (var modVm in harness.ModsVm.AllModSettings)
+            foreach (ModSettingViewModel modVm in harness.ModsVm.AllModSettings)
             {
-                if (modVm.NpcFormKeysToDisplayName == null || modVm.NpcFormKeysToDisplayName.Count == 0) continue;
-                var model = settings.ModSettings.FirstOrDefault(m => m.DisplayName == modVm.DisplayName);
-                if (model == null) continue;
-                foreach (var (fk, displayName) in modVm.NpcFormKeysToDisplayName)
+                if (modVm.NpcFormKeysToDisplayName == null || modVm.NpcFormKeysToDisplayName.Count == 0)
                 {
-                    if (!linkCache!.TryResolve<INpcGetter>(fk, out var npcGetter) || npcGetter == null) continue;
+                    continue;
+                }
+
+                ModSetting? model = settings.ModSettings.FirstOrDefault(m => m.DisplayName == modVm.DisplayName);
+                if (model == null)
+                {
+                    continue;
+                }
+
+                foreach ((FormKey fk, string? displayName) in modVm.NpcFormKeysToDisplayName)
+                {
+                    if (!linkCache!.TryResolve<INpcGetter>(fk, out INpcGetter? npcGetter) || npcGetter == null)
+                    {
+                        continue;
+                    }
+
                     work.Add((model, fk, displayName, Auxilliary.BuildNpcGroupingKey(npcGetter)));
                 }
             }
@@ -132,7 +146,7 @@ public class CacheRatioMeasurementDiagnostic
             CacheBudgetDiag.Enabled = true;
             CacheBudgetDiag.Reset();
 
-            var cfg = settings.InternalMugshot;
+            InternalMugshotSettings cfg = settings.InternalMugshot;
             int done = 0, attempted = 0, noFaceGen = 0, noResolve = 0;
             // Candidate order matters for diversity: the primary pass is TargetNpcCount indices evenly
             // spaced across the FULL sorted range (so the first 50 successes already span both sexes and
@@ -141,30 +155,39 @@ public class CacheRatioMeasurementDiagnostic
             double stride = Math.Max(1.0, work.Count / (double)TargetNpcCount);
             var candidateIndices = new List<int>();
             for (double i = 0; i < work.Count && candidateIndices.Count < TargetNpcCount; i += stride)
+            {
                 candidateIndices.Add((int)i);
+            }
+
             for (double i = stride / 2; i < work.Count && candidateIndices.Count < TargetNpcCount * 2; i += stride)
+            {
                 candidateIndices.Add((int)i);
+            }
 
             foreach (int idx in candidateIndices)
             {
-                if (done >= TargetNpcCount) break;
-                var (mod, npc, display, key) = work[idx];
+                if (done >= TargetNpcCount)
+                {
+                    break;
+                }
+
+                (ModSetting? mod, FormKey npc, string? display, Auxilliary.NpcGroupingKey key) = work[idx];
                 attempted++;
 
                 // Mirror InternalMugshotGenerator.GenerateAsync minus the GL render: resolve mesh paths,
                 // skip templated NPCs (no exported FaceGen), resolve attire/headgear overrides (both ON to
                 // exercise outfit meshes/textures — the mesh-cache stressor), then prewarm under the same
                 // per-mod resolution scopes the renderer pushes.
-                var paths = resolver.Resolve(npc, mod);
+                ResolvedNpcMeshPaths? paths = resolver.Resolve(npc, mod);
                 if (paths == null) { noResolve++; continue; }
                 if (!resolver.FaceGenExists(npc, mod)) { noFaceGen++; continue; }
 
-                var overrides = resolver.ResolveAttireMeshOverrides(
+                IReadOnlyList<MeshOverride> overrides = resolver.ResolveAttireMeshOverrides(
                     npc, mod, includeDefaultOutfit: true, includeHeadgear: true);
 
                 await Task.Run(() =>
                 {
-                    using var scopes = assetResolver.PushScopes(
+                    using IDisposable scopes = assetResolver.PushScopes(
                         resolver.BuildResolutionScopes(mod), null,
                         cfg.VanillaLooseOverridesBsa, cfg.VanillaLooseOverridesModLoose);
                     cache.PrewarmNpc(paths, overrides.Count > 0 ? overrides : null);
@@ -179,9 +202,9 @@ public class CacheRatioMeasurementDiagnostic
                 report.WriteLine("     " + CacheBudgetDiag.SummaryLine());
             }
 
-            var pixel = CacheBudgetDiag.Pixel;
-            var mesh = CacheBudgetDiag.Mesh;
-            var cubemap = CacheBudgetDiag.Cubemap;
+            CacheBudgetDiag.CacheStats pixel = CacheBudgetDiag.Pixel;
+            CacheBudgetDiag.CacheStats mesh = CacheBudgetDiag.Mesh;
+            CacheBudgetDiag.CacheStats cubemap = CacheBudgetDiag.Cubemap;
 
             static double Mb(long b) => b / (1024.0 * 1024.0);
             long peakSum = pixel.PeakBytes + mesh.PeakBytes + cubemap.PeakBytes;

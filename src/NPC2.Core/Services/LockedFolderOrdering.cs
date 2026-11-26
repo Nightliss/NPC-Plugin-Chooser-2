@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-
 namespace NPC2.Core.Services;
 
 /// <summary>
@@ -38,8 +34,8 @@ public static class LockedFolderOrdering
         IEnumerable<string> originalOrder,
         IEnumerable<string> lockedPaths)
     {
-        var comparer = StringComparer.OrdinalIgnoreCase;
-        var original = originalOrder?.ToList() ?? new List<string>();
+        StringComparer comparer = StringComparer.OrdinalIgnoreCase;
+        List<string> original = originalOrder?.ToList() ?? new List<string>();
         var locked = (lockedPaths ?? Enumerable.Empty<string>()).ToList();
         var lockedSet = new HashSet<string>(locked, comparer);
 
@@ -57,9 +53,16 @@ public static class LockedFolderOrdering
         // which is what makes consecutive locked folders chain off one another correctly.
         for (int i = 0; i < original.Count; i++)
         {
-            var lockedPath = original[i];
-            if (!lockedSet.Contains(lockedPath)) continue;
-            if (result.Contains(lockedPath, comparer)) continue; // duplicate entry in originalOrder
+            string lockedPath = original[i];
+            if (!lockedSet.Contains(lockedPath))
+            {
+                continue;
+            }
+
+            if (result.Contains(lockedPath, comparer))
+            {
+                continue; // duplicate entry in originalOrder
+            }
 
             int insertAt = 0; // no surviving predecessor -> lead the list
             for (int back = i - 1; back >= 0; back--)
@@ -77,9 +80,12 @@ public static class LockedFolderOrdering
 
         // Locked but never seen in the pre-refresh list: no anchor exists, so append rather than drop.
         // Iterated in caller order (not HashSet order) so the outcome is deterministic.
-        foreach (var orphan in locked)
+        foreach (string? orphan in locked)
         {
-            if (!result.Contains(orphan, comparer)) result.Add(orphan);
+            if (!result.Contains(orphan, comparer))
+            {
+                result.Add(orphan);
+            }
         }
 
         return result;

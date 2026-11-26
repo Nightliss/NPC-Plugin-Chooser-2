@@ -1,4 +1,3 @@
-﻿using System.IO;
 using System.Text;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -24,12 +23,12 @@ public class Validator : OptionalUIModule
     /// "Validate Output" can say why an NPC went unpatched without the run log.</summary>
     private Dictionary<FormKey, string> _rejectedSelections = new();
 
-    private Dictionary<ModKey, HashSet<ModKey>> _masterPluginCache = new();
+    private readonly Dictionary<ModKey, HashSet<ModKey>> _masterPluginCache = new();
 
     /// <summary>Per mod entry (by DisplayName), the plugins the user is not running — see
     /// <see cref="GetAbsentPlugins"/>. Same lifetime as <see cref="_masterPluginCache"/>: valid for
     /// one screening pass, cleared after it.</summary>
-    private Dictionary<string, HashSet<ModKey>> _absentPluginCache =
+    private readonly Dictionary<string, HashSet<ModKey>> _absentPluginCache =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -89,14 +88,14 @@ public class Validator : OptionalUIModule
 
         // GroupBy preserves first-appearance order of keys and the original order within each
         // group, so the report reads in the same order as the run log.
-        foreach (var reasonGroup in entries.GroupBy(e => e.Reason, StringComparer.Ordinal))
+        foreach (IGrouping<string, InvalidSelection> reasonGroup in entries.GroupBy(e => e.Reason, StringComparer.Ordinal))
         {
-            var count = reasonGroup.Count();
+            int count = reasonGroup.Count();
             sb.AppendLine($"{reasonGroup.Key} ({count} selection{(count == 1 ? string.Empty : "s")}):");
-            foreach (var modGroup in reasonGroup.GroupBy(e => e.ModName, StringComparer.OrdinalIgnoreCase))
+            foreach (IGrouping<string, InvalidSelection> modGroup in reasonGroup.GroupBy(e => e.ModName, StringComparer.OrdinalIgnoreCase))
             {
                 sb.AppendLine($"- {modGroup.Key}");
-                foreach (var entry in modGroup)
+                foreach (InvalidSelection? entry in modGroup)
                 {
                     sb.AppendLine($"-- {entry.NpcLabelWithDetail}");
                 }
@@ -147,7 +146,7 @@ public class Validator : OptionalUIModule
             _rejectedSelections[npcFormKey] = reason;
         }
 
-        var selections = _settings.SelectedAppearanceMods;
+        Dictionary<FormKey, (string ModName, FormKey NpcFormKey)> selections = _settings.SelectedAppearanceMods;
 
         if (selections == null || !selections.Any())
         {
@@ -168,7 +167,7 @@ public class Validator : OptionalUIModule
             selectionsToScreen = selections
                 .Where(kvp => npcsInGroup.Contains(kvp.Key))
                 .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
-        
+
             if (!selectionsToScreen.Any())
             {
                 AppendLog($"No selections found for the group '{selectedNpcGroup}'.");
@@ -193,9 +192,9 @@ public class Validator : OptionalUIModule
         bool explainedUnreferenceablePluginLimit = false;
         INpcGetter? winningNpcOverride = null;
         ModSetting? appearanceModSetting = null;
-        
+
         // Get the load order once to avoid repeated lookups in the loop
-        var loadOrderList = _environmentStateProvider.LoadOrder?.ListedOrder.Select(x => x.ModKey).ToList() ?? new List<ModKey>();
+        List<ModKey> loadOrderList = _environmentStateProvider.LoadOrder?.ListedOrder.Select(x => x.ModKey).ToList() ?? new List<ModKey>();
 
         // Implicitly-active masters (vanilla base masters + Creation Club plugins from
         // Skyrim.ccc). Skyrim loads these regardless of plugins.txt, so a plugin
@@ -208,16 +207,16 @@ public class Validator : OptionalUIModule
 
         // Same cross-mod index the patcher builds, so screening judges a missing master by the
         // rule that will actually be applied to it (see the master check below).
-        var npcProvidingOwnersByPlugin = MergeEligibility.BuildNpcProvidingOwnerIndex(_settings.ModSettings);
+        Dictionary<ModKey, ModSetting> npcProvidingOwnersByPlugin = MergeEligibility.BuildNpcProvidingOwnerIndex(_settings.ModSettings);
 
         for (int i = 0; i < totalToScreen; i++)
         {
             ct.ThrowIfCancellationRequested();
 
             KeyValuePair<FormKey, (string ModName, FormKey AppearanceNpcFormKey)> kvp = selectionsList[i];
-            var npcFormKey = kvp.Key;
-            var selectedModDisplayName = kvp.Value.ModName;
-            var appearanceNpcFormKey = kvp.Value.AppearanceNpcFormKey;
+            FormKey npcFormKey = kvp.Key;
+            string selectedModDisplayName = kvp.Value.ModName;
+            FormKey appearanceNpcFormKey = kvp.Value.AppearanceNpcFormKey;
             string npcIdentifier = npcFormKey.ToString();
 
             // Route this NPC's screening trace to its per-NPC diagnostic file
@@ -231,7 +230,7 @@ public class Validator : OptionalUIModule
             {
                 if (!_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(npcFormKey, out winningNpcOverride))
                 {
-                    var errorMsg =
+                    string errorMsg =
                         $"Could not resolve winning NPC override for {npcFormKey}. The NPC may not exist in your current load order. This selection will be skipped.";
                     // forceLog: a screening warning means the selection is being dropped, which
                     // the user has to see whether or not verbose logging is on.
@@ -248,7 +247,7 @@ public class Validator : OptionalUIModule
             }
 
             npcIdentifier = Auxilliary.GetLogString(winningNpcOverride, _settings.LocalizationLanguage);
-            
+
             using (ContextualPerformanceTracer.Trace("Validator.CheckFaceSwap"))
             {
                 // A cross-NPC appearance swap (donor FormKey != target FormKey) is only impossible in
@@ -259,14 +258,14 @@ public class Validator : OptionalUIModule
                 if (_settings.PatchingMode != PatchingMode.CreateAndPatch && !_settings.UsesSurrogates &&
                     !npcFormKey.Equals(appearanceNpcFormKey))
                 {
-                    var appearanceNpcIdenentifier = appearanceNpcFormKey.ToString();
+                    string appearanceNpcIdenentifier = appearanceNpcFormKey.ToString();
                     if (_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey,
-                            out var appearanceNpcGetter) && appearanceNpcGetter != null)
+                            out INpcGetter? appearanceNpcGetter) && appearanceNpcGetter != null)
                     {
                         appearanceNpcIdenentifier = Auxilliary.GetLogString(appearanceNpcGetter, _settings.LocalizationLanguage);
                     }
-                    
-                    var errorMsg =
+
+                    string errorMsg =
                         $"Can't swap {npcIdentifier} to use {appearanceNpcIdenentifier}'s appearance in {_settings.PatchingMode} mode. Skipping.";
                     // forceLog: a screening warning means the selection is being dropped, which
                     // the user has to see whether or not verbose logging is on.
@@ -287,7 +286,7 @@ public class Validator : OptionalUIModule
             {
                 UpdateProgress(i + 1, totalToScreen, $"Screening: {npcIdentifier}");
             }
-            
+
             using (ContextualPerformanceTracer.Trace("Validator.GetModSetting"))
             {
                 if (!modSettingsMap.TryGetValue(selectedModDisplayName, out appearanceModSetting))
@@ -352,7 +351,7 @@ public class Validator : OptionalUIModule
                     if (!_environmentStateProvider.LinkCache.TryResolve<INpcGetter>(appearanceNpcFormKey, out _,
                             ResolveTarget.Origin))
                     {
-                        var errorMsg =
+                        string errorMsg =
                             $"For NPC {npcIdentifier}, the selected mod '{selectedModDisplayName}' provides only FaceGen files for this NPC, and the record it would inherit ({appearanceNpcFormKey}) cannot be resolved from the load order (its defining plugin '{appearanceNpcFormKey.ModKey.FileName}' is missing). This selection is invalid.";
                         AppendLog($"  SCREENING ERROR: {errorMsg}", true);
                         Reject(npcFormKey, npcIdentifier, selectedModDisplayName,
@@ -362,11 +361,11 @@ public class Validator : OptionalUIModule
 
                     sourcePlugin = appearanceNpcFormKey.ModKey;
                 }
-                else if (appearanceModSetting.NpcPluginDisambiguation.TryGetValue(appearanceNpcFormKey, out var disambiguatedPlugin))
+                else if (appearanceModSetting.NpcPluginDisambiguation.TryGetValue(appearanceNpcFormKey, out ModKey disambiguatedPlugin))
                 {
                     sourcePlugin = disambiguatedPlugin;
                 }
-                else if (appearanceModSetting.AvailablePluginsForNpcs.TryGetValue(appearanceNpcFormKey, out var availablePlugins) && availablePlugins.Any())
+                else if (appearanceModSetting.AvailablePluginsForNpcs.TryGetValue(appearanceNpcFormKey, out List<ModKey>? availablePlugins) && availablePlugins.Any())
                 {
                     // Must match the plugin the PATCHER will use, or screening vets the wrong
                     // plugin's masters and clears a selection that then fails the save. See
@@ -399,7 +398,7 @@ public class Validator : OptionalUIModule
                     {
                         NpcDiagnosticLogger.Log(
                             $"  Master check: source plugin '{sourcePlugin.Value.FileName}' declares {masters.Count} master(s).");
-                        foreach (var master in masters)
+                        foreach (ModKey master in masters)
                         {
                             NpcDiagnosticLogger.Log(
                                 $"    - {master.FileName}: {DescribeMasterVerdict(master, appearanceModSetting, loadOrderList, implicitMasters, npcProvidingOwnersByPlugin)}");
@@ -407,15 +406,15 @@ public class Validator : OptionalUIModule
                     }
 
                     bool mastersAreValid = true;
-                    foreach (var master in masters)
+                    foreach (ModKey master in masters)
                     {
                         if (IsMasterSatisfied(master, appearanceModSetting, loadOrderList, implicitMasters,
-                                npcProvidingOwnersByPlugin, out var rejectionDetail))
+                                npcProvidingOwnersByPlugin, out string? rejectionDetail))
                         {
                             continue;
                         }
 
-                        var errorMsg = $"For NPC {npcIdentifier}, the selected plugin '{sourcePlugin.Value.FileName}' is missing a required master: '{master.FileName}'{rejectionDetail}. This selection is invalid.";
+                        string errorMsg = $"For NPC {npcIdentifier}, the selected plugin '{sourcePlugin.Value.FileName}' is missing a required master: '{master.FileName}'{rejectionDetail}. This selection is invalid.";
                         AppendLog($"  SCREENING ERROR: {errorMsg}", true);
                         Reject(npcFormKey, npcIdentifier, selectedModDisplayName, $"Missing required master: {master.FileName}");
                         mastersAreValid = false;
@@ -430,7 +429,7 @@ public class Validator : OptionalUIModule
 
             using (ContextualPerformanceTracer.Trace("Validator.CheckRuntimeBackendTemplateChain"))
             {
-                if (!CanRuntimeBackendApplyAppearance(appearanceNpcFormKey, appearanceModSetting, out var terminusDetail))
+                if (!CanRuntimeBackendApplyAppearance(appearanceNpcFormKey, appearanceModSetting, out string? terminusDetail))
                 {
                     if (!explainedSkyPatcherTemplateLimit)
                     {
@@ -461,7 +460,7 @@ public class Validator : OptionalUIModule
 
             using (ContextualPerformanceTracer.Trace("Validator.CheckRecastOnlyRace"))
             {
-                var raceFailure = FindRecastOnlyRaceFailure(winningNpcOverride, appearanceNpcFormKey, appearanceModSetting);
+                string? raceFailure = FindRecastOnlyRaceFailure(winningNpcOverride, appearanceNpcFormKey, appearanceModSetting);
                 if (raceFailure != null)
                 {
                     if (!explainedRecastRaceLimit)
@@ -487,7 +486,7 @@ public class Validator : OptionalUIModule
 
             using (ContextualPerformanceTracer.Trace("Validator.CheckWrittenLinks"))
             {
-                var linkFailure = FindUnwritableLink(npcFormKey, appearanceNpcFormKey, appearanceModSetting,
+                UnwritableLink? linkFailure = FindUnwritableLink(npcFormKey, appearanceNpcFormKey, appearanceModSetting,
                     loadOrderList, implicitMasters, npcProvidingOwnersByPlugin);
                 if (linkFailure != null)
                 {
@@ -544,7 +543,7 @@ public class Validator : OptionalUIModule
         AppendLog($"Screening finished. Found {invalidSelections.Count} invalid selections.");
 
         ct.ThrowIfCancellationRequested();
-        
+
         // Keep the performance report calls commented out here in case this ever needs to be revisited
         //var perfReport = ContextualPerformanceTracer.GenerateValidationReport();
         //AppendLog(perfReport, true, true);
@@ -587,7 +586,11 @@ public class Validator : OptionalUIModule
     {
         terminusDetail = string.Empty;
 
-        if (!_settings.UsesSurrogates) return true;
+        if (!_settings.UsesSurrogates)
+        {
+            return true;
+        }
+
         if (_settings.GetEffectiveTemplateHandlingMode(appearanceModSetting) !=
             TemplateHandlingMode.InheritFromTemplate)
         {
@@ -602,20 +605,26 @@ public class Validator : OptionalUIModule
                              appearanceModSetting.FaceGenOnlyNpcFormKeys.Contains(appearanceNpcFormKey);
         var folderPaths = appearanceModSetting.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var donor = _recordHandler.ResolveNpcPreferringMod(appearanceNpcFormKey, appearanceModSetting,
+        INpcGetter? donor = _recordHandler.ResolveNpcPreferringMod(appearanceNpcFormKey, appearanceModSetting,
             folderPaths, isFaceGenOnly);
-        if (donor == null) return true; // unresolvable donor is another check's business
+        if (donor == null)
+        {
+            return true; // unresolvable donor is another check's business
+        }
 
-        var linkCache = _environmentStateProvider.LinkCache;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
         var hops = new List<string>();
-        var status = Auxilliary.TryResolveAppearanceTerminus(
+        FaceGenChainStatus status = Auxilliary.TryResolveAppearanceTerminus(
             donor,
             fk => _recordHandler.ResolveNpcPreferringMod(fk, appearanceModSetting, folderPaths, isFaceGenOnly),
-            out var terminus,
+            out FormKey terminus,
             fk => linkCache != null && linkCache.TryResolve<ILeveledNpcGetter>(fk, out _),
             hops.Add);
 
-        if (status != FaceGenChainStatus.Resolved) return true;
+        if (status != FaceGenChainStatus.Resolved)
+        {
+            return true;
+        }
 
         // The hop strings already carry their own arrows, so they are joined with a space rather than
         // an arrow — otherwise the trail reads "-> A -> -> B".
@@ -633,28 +642,37 @@ public class Validator : OptionalUIModule
     private string? FindRecastOnlyRaceFailure(INpcGetter target, FormKey appearanceNpcFormKey,
         ModSetting appearanceModSetting)
     {
-        if (!_settings.UsesRecast || _settings.RecastMode != RecastMode.RecastOnly) return null;
+        if (!_settings.UsesRecast || _settings.RecastMode != RecastMode.RecastOnly)
+        {
+            return null;
+        }
 
         bool isFaceGenOnly = appearanceModSetting.IsFaceGenOnlyEntry ||
                              appearanceModSetting.FaceGenOnlyNpcFormKeys.Contains(appearanceNpcFormKey);
         var folderPaths = appearanceModSetting.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var donor = _recordHandler.ResolveNpcPreferringMod(appearanceNpcFormKey, appearanceModSetting,
+        INpcGetter? donor = _recordHandler.ResolveNpcPreferringMod(appearanceNpcFormKey, appearanceModSetting,
             folderPaths, isFaceGenOnly);
-        if (donor == null) return null; // unresolvable donor is another check's business
+        if (donor == null)
+        {
+            return null; // unresolvable donor is another check's business
+        }
 
         if (_settings.GetEffectiveTemplateHandlingMode(appearanceModSetting) == TemplateHandlingMode.GiveEachNpcOwnCopy &&
             Auxilliary.TryResolveAppearanceTerminus(donor,
                 fk => _recordHandler.ResolveNpcPreferringMod(fk, appearanceModSetting, folderPaths, isFaceGenOnly),
-                out var terminusFk) == FaceGenChainStatus.Resolved &&
+                out FormKey terminusFk) == FaceGenChainStatus.Resolved &&
             _recordHandler.ResolveNpcPreferringMod(terminusFk, appearanceModSetting, folderPaths, isFaceGenOnly) is { } terminus)
         {
             donor = terminus;
         }
 
-        if (donor.Race.IsNull || target.Race.IsNull || donor.Race.FormKey.Equals(target.Race.FormKey)) return null;
+        if (donor.Race.IsNull || target.Race.IsNull || donor.Race.FormKey.Equals(target.Race.FormKey))
+        {
+            return null;
+        }
 
-        var linkCache = _environmentStateProvider.LinkCache;
-        var donorRace = _recordHandler.ResolveRacePreferringMod(donor.Race.FormKey, appearanceModSetting, folderPaths);
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        IRaceGetter? donorRace = _recordHandler.ResolveRacePreferringMod(donor.Race.FormKey, appearanceModSetting, folderPaths);
         IRaceGetter? targetRace = null;
         if (donorRace == null || linkCache == null || !linkCache.TryResolve<IRaceGetter>(target.Race.FormKey, out targetRace))
         {
@@ -669,15 +687,15 @@ public class Validator : OptionalUIModule
             for (int i = appearanceModSetting.CorrespondingModKeys.Count - 1; i >= 0; i--)
             {
                 if (_recordHandler.TryGetRecordGetterFromMod(link, appearanceModSetting.CorrespondingModKeys[i],
-                        folderPaths, RecordHandler.RecordLookupFallBack.None, out var rec) && rec is T typed)
+                        folderPaths, RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? rec) && rec is T typed)
                 {
                     return typed;
                 }
             }
-            return linkCache.TryResolve<T>(fk, out var winner) ? winner : null;
+            return linkCache.TryResolve<T>(fk, out T? winner) ? winner : null;
         }
 
-        var verdict = RecastRaceCompatibility.Check(donor, donorRace, targetRace!,
+        RecastRaceCompatibility.Verdict verdict = RecastRaceCompatibility.Check(donor, donorRace, targetRace!,
             Resolve<IArmorGetter>, Resolve<IArmorAddonGetter>);
         if (verdict.Note != null)
         {
@@ -714,11 +732,11 @@ public class Validator : OptionalUIModule
     private static string DescribeUnwritableLink(string field, FormKey key, Type? type,
         IMajorRecordGetter? record)
     {
-        var fieldPath = field == WholeRecordSweepField
+        string fieldPath = field == WholeRecordSweepField
             ? RecordFieldPathMapper.FindFieldPath(record, key) ?? "(field unknown)"
             : field;
 
-        var typeName = RecordTypeLabel(type);
+        string? typeName = RecordTypeLabel(type);
         return typeName == null ? $"{fieldPath} = {key}" : $"{fieldPath} = {key} ({typeName})";
     }
 
@@ -746,11 +764,22 @@ public class Validator : OptionalUIModule
     /// </summary>
     private static string? RecordTypeLabel(Type? type)
     {
-        if (type == null) return null;
+        if (type == null)
+        {
+            return null;
+        }
 
-        var name = type.Name;
-        if (name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1])) name = name.Substring(1);
-        if (name.EndsWith("Getter", StringComparison.Ordinal)) name = name[..^"Getter".Length];
+        string name = type.Name;
+        if (name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]))
+        {
+            name = name.Substring(1);
+        }
+
+        if (name.EndsWith("Getter", StringComparison.Ordinal))
+        {
+            name = name[..^"Getter".Length];
+        }
+
         return name.Length == 0 || UninformativeTypeLabels.Contains(name) ? null : name;
     }
 
@@ -780,30 +809,39 @@ public class Validator : OptionalUIModule
         ModSetting appearanceModSetting, List<ModKey> loadOrderList, HashSet<ModKey> implicitMasters,
         IReadOnlyDictionary<ModKey, ModSetting> npcProvidingOwnersByPlugin)
     {
-        if (GetAbsentPlugins(appearanceModSetting, loadOrderList, implicitMasters).Count == 0) return null;
+        if (GetAbsentPlugins(appearanceModSetting, loadOrderList, implicitMasters).Count == 0)
+        {
+            return null;
+        }
 
         // The wig/antler pipeline re-points WornArmor, HeadParts and DefaultOutfit at records it
         // mints in the OUTPUT, so the donor's own links are not the ones that get written and
         // screening them would reject selections that patch cleanly.
-        if (_settings.WigOrAntlerHandlingActive(appearanceModSetting)) return null;
+        if (_settings.WigOrAntlerHandlingActive(appearanceModSetting))
+        {
+            return null;
+        }
 
         bool isFaceGenOnly = appearanceModSetting.IsFaceGenOnlyEntry ||
                              appearanceModSetting.FaceGenOnlyNpcFormKeys.Contains(appearanceNpcFormKey);
         var folderPaths = appearanceModSetting.CorrespondingFolderPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var donor = _recordHandler.ResolveNpcPreferringMod(appearanceNpcFormKey, appearanceModSetting,
+        INpcGetter? donor = _recordHandler.ResolveNpcPreferringMod(appearanceNpcFormKey, appearanceModSetting,
             folderPaths, isFaceGenOnly);
-        if (donor == null) return null; // unresolvable donor is another check's business
+        if (donor == null)
+        {
+            return null; // unresolvable donor is another check's business
+        }
 
         // Which record's appearance actually lands on the output: under "give each NPC its own
         // copy" the patcher overlays the TERMINUS's fields (Auxilliary.CopyInheritedAppearance),
         // so the donor's own head parts/skin/race are overwritten and must not be screened.
-        var appearanceRecord = donor;
+        INpcGetter appearanceRecord = donor;
         bool flattening = _settings.GetEffectiveTemplateHandlingMode(appearanceModSetting) ==
                           TemplateHandlingMode.GiveEachNpcOwnCopy;
         if (flattening && Auxilliary.TryResolveAppearanceTerminus(donor,
                 fk => _recordHandler.ResolveNpcPreferringMod(fk, appearanceModSetting, folderPaths, isFaceGenOnly),
-                out var terminusKey) == FaceGenChainStatus.Resolved &&
+                out FormKey terminusKey) == FaceGenChainStatus.Resolved &&
             !terminusKey.Equals(donor.FormKey))
         {
             appearanceRecord = _recordHandler.ResolveNpcPreferringMod(terminusKey, appearanceModSetting,
@@ -811,7 +849,7 @@ public class Validator : OptionalUIModule
         }
 
         bool includeOutfit = ResolveIncludeOutfit(appearanceModSetting, npcFormKey, _settings.NpcOutfitOverrides);
-        var candidates = EnumerateWrittenLinks(appearanceRecord, donor, includeOutfit,
+        IEnumerable<(string Field, FormKey Key, Type? Type)> candidates = EnumerateWrittenLinks(appearanceRecord, donor, includeOutfit,
             _settings.UsesSurrogates);
 
         // The named set above is the complete write set only for Create-and-Patch, which overrides
@@ -828,9 +866,9 @@ public class Validator : OptionalUIModule
                 .Select(l => (WholeRecordSweepField, l.FormKey, l.Type)));
         }
 
-        var implicitRecords = GetImplicitRecordFormKeys();
+        IReadOnlySet<FormKey> implicitRecords = GetImplicitRecordFormKeys();
 
-        foreach (var (field, key, type) in candidates)
+        foreach ((string? field, FormKey key, Type? type) in candidates)
         {
             // Engine-hardcoded records (PlayerRef 000014, the implicit globals/actor values, ...) live
             // in the game executable, not in Skyrim.esm, so the link cache can never resolve them —
@@ -840,12 +878,15 @@ public class Validator : OptionalUIModule
             // AreResolvable); this check was the one place that did not, which rejected any scripted
             // NPC whose VMAD points at PlayerRef — Miraak and DLC2MiraakSoulSteal in High Poly NPC
             // Overhaul — for version drift that never happened.
-            if (implicitRecords.Contains(key)) continue;
+            if (implicitRecords.Contains(key))
+            {
+                continue;
+            }
 
             if (!IsMasterSatisfied(key.ModKey, appearanceModSetting, loadOrderList, implicitMasters,
-                    npcProvidingOwnersByPlugin, out var detail))
+                    npcProvidingOwnersByPlugin, out string? detail))
             {
-                var plugin = key.ModKey.FileName.ToString();
+                string plugin = key.ModKey.FileName.ToString();
                 NpcDiagnosticLogger.Log(
                     $"  Written-link check: {field} points at {key}, whose plugin is neither in the load " +
                     $"order nor merged in{detail}.");
@@ -859,9 +900,12 @@ public class Validator : OptionalUIModule
             // Only meaningful for plugins the link cache actually holds. A link into a merge-eligible
             // plugin outside the load order is resolved from the mod's own files at patch time, and
             // the master check above has already vetted it.
-            if (!loadOrderList.Contains(key.ModKey) || LinkResolves(key, type)) continue;
+            if (!loadOrderList.Contains(key.ModKey) || LinkResolves(key, type))
+            {
+                continue;
+            }
 
-            var missingFrom = key.ModKey.FileName.ToString();
+            string missingFrom = key.ModKey.FileName.ToString();
 
             // The plugin is present and does not contain the record — the version-drift signature.
             // But an INJECTED record looks identical from here: one the appearance mod DEFINES
@@ -873,7 +917,7 @@ public class Validator : OptionalUIModule
             // outside the mod's own FormID space when Injected Record Handling is on for the mod
             // (see PatcherExtensions.DuplicateFromOnlyReferencedGetters). So ask which case it is
             // instead of blaming the user's install.
-            var injectedIn = type == null
+            ModKey? injectedIn = type == null
                 ? null
                 : FindInjectedRecordSource(key, type, appearanceModSetting, folderPaths,
                     appearanceNpcFormKey.ModKey, npcProvidingOwnersByPlugin);
@@ -931,17 +975,23 @@ public class Validator : OptionalUIModule
         HashSet<string> folderPaths, ModKey donorPlugin,
         IReadOnlyDictionary<ModKey, ModSetting> npcProvidingOwnersByPlugin)
     {
-        var searchable = MergeEligibility.GetMergeEligiblePlugins(appearanceModSetting, npcProvidingOwnersByPlugin);
-        if (searchable.Count == 0) return null;
+        HashSet<ModKey> searchable = MergeEligibility.GetMergeEligiblePlugins(appearanceModSetting, npcProvidingOwnersByPlugin);
+        if (searchable.Count == 0)
+        {
+            return null;
+        }
 
         var link = new FormLinkInformation(key, type);
         for (int i = appearanceModSetting.CorrespondingModKeys.Count - 1; i >= 0; i--)
         {
-            var candidate = appearanceModSetting.CorrespondingModKeys[i];
-            if (!searchable.Contains(candidate) || candidate == donorPlugin) continue;
+            ModKey candidate = appearanceModSetting.CorrespondingModKeys[i];
+            if (!searchable.Contains(candidate) || candidate == donorPlugin)
+            {
+                continue;
+            }
 
             if (_recordHandler.TryGetRecordGetterFromMod(link, candidate, folderPaths,
-                    RecordHandler.RecordLookupFallBack.None, out var record) && record != null)
+                    RecordHandler.RecordLookupFallBack.None, out IMajorRecordGetter? record) && record != null)
             {
                 return candidate;
             }
@@ -982,9 +1032,17 @@ public class Validator : OptionalUIModule
     /// </summary>
     private bool LinkResolves(FormKey key, Type? type)
     {
-        var linkCache = _environmentStateProvider.LinkCache;
-        if (linkCache == null) return true; // nothing to judge against; not this check's business
-        if (type != null && linkCache.TryResolve(key, type, out _)) return true;
+        ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _environmentStateProvider.LinkCache;
+        if (linkCache == null)
+        {
+            return true; // nothing to judge against; not this check's business
+        }
+
+        if (type != null && linkCache.TryResolve(key, type, out _))
+        {
+            return true;
+        }
+
         return linkCache.TryResolve(key, out _);
     }
 
@@ -1009,18 +1067,33 @@ public class Validator : OptionalUIModule
         INpcGetter appearanceRecord, INpcGetter donor, bool includeOutfit, bool usesSurrogate)
     {
         if (!appearanceRecord.Race.IsNull)
+        {
             yield return ("Race", appearanceRecord.Race.FormKey, typeof(IRaceGetter));
+        }
+
         if (!appearanceRecord.WornArmor.IsNull)
+        {
             yield return ("WornArmor(skin)", appearanceRecord.WornArmor.FormKey, typeof(IArmorGetter));
+        }
+
         if (!appearanceRecord.HeadTexture.IsNull)
+        {
             yield return ("HeadTexture", appearanceRecord.HeadTexture.FormKey, typeof(ITextureSetGetter));
+        }
+
         if (!appearanceRecord.HairColor.IsNull)
+        {
             yield return ("HairColor", appearanceRecord.HairColor.FormKey, typeof(IColorRecordGetter));
+        }
 
         int hpIndex = 0;
-        foreach (var hp in appearanceRecord.HeadParts)
+        foreach (IFormLinkGetter<IHeadPartGetter> hp in appearanceRecord.HeadParts)
         {
-            if (!hp.IsNull) yield return ($"HeadParts[{hpIndex}]", hp.FormKey, typeof(IHeadPartGetter));
+            if (!hp.IsNull)
+            {
+                yield return ($"HeadParts[{hpIndex}]", hp.FormKey, typeof(IHeadPartGetter));
+            }
+
             hpIndex++;
         }
 
@@ -1045,7 +1118,7 @@ public class Validator : OptionalUIModule
     private static bool ResolveIncludeOutfit(ModSetting appearanceModSetting, FormKey npcFormKey,
         IReadOnlyDictionary<FormKey, OutfitOverride> npcOutfitOverrides)
     {
-        if (!npcOutfitOverrides.TryGetValue(npcFormKey, out var choice))
+        if (!npcOutfitOverrides.TryGetValue(npcFormKey, out OutfitOverride choice))
         {
             return appearanceModSetting.IncludeOutfits;
         }
@@ -1067,12 +1140,12 @@ public class Validator : OptionalUIModule
     private HashSet<ModKey> GetAbsentPlugins(ModSetting appearanceModSetting, List<ModKey> loadOrderList,
         HashSet<ModKey> implicitMasters)
     {
-        if (_absentPluginCache.TryGetValue(appearanceModSetting.DisplayName, out var cached))
+        if (_absentPluginCache.TryGetValue(appearanceModSetting.DisplayName, out HashSet<ModKey>? cached))
         {
             return cached;
         }
 
-        var absent = ComputeAbsentPlugins(appearanceModSetting, loadOrderList, implicitMasters);
+        HashSet<ModKey> absent = ComputeAbsentPlugins(appearanceModSetting, loadOrderList, implicitMasters);
         _absentPluginCache[appearanceModSetting.DisplayName] = absent;
         return absent;
     }
@@ -1083,10 +1156,18 @@ public class Validator : OptionalUIModule
         List<ModKey> loadOrderList, HashSet<ModKey> implicitMasters)
     {
         var absent = new HashSet<ModKey>();
-        foreach (var plugin in appearanceModSetting.CorrespondingModKeys.Distinct())
+        foreach (ModKey plugin in appearanceModSetting.CorrespondingModKeys.Distinct())
         {
-            if (loadOrderList.Contains(plugin)) continue;
-            if (implicitMasters.Contains(plugin)) continue;
+            if (loadOrderList.Contains(plugin))
+            {
+                continue;
+            }
+
+            if (implicitMasters.Contains(plugin))
+            {
+                continue;
+            }
+
             absent.Add(plugin);
         }
 
@@ -1106,9 +1187,16 @@ public class Validator : OptionalUIModule
     {
         for (int i = appearanceModSetting.CorrespondingModKeys.Count - 1; i >= 0; i--)
         {
-            var candidate = appearanceModSetting.CorrespondingModKeys[i];
-            if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidate)) continue;
-            if (availablePlugins.Contains(candidate)) return candidate;
+            ModKey candidate = appearanceModSetting.CorrespondingModKeys[i];
+            if (appearanceModSetting.ResourceOnlyModKeys.Contains(candidate))
+            {
+                continue;
+            }
+
+            if (availablePlugins.Contains(candidate))
+            {
+                return candidate;
+            }
         }
 
         // No candidate is listed in CorrespondingModKeys (stale analysis data). Fall back to the
@@ -1139,8 +1227,15 @@ public class Validator : OptionalUIModule
     {
         rejectionDetail = string.Empty;
 
-        if (loadOrderList.Contains(master)) return true;
-        if (implicitMasters.Contains(master)) return true;
+        if (loadOrderList.Contains(master))
+        {
+            return true;
+        }
+
+        if (implicitMasters.Contains(master))
+        {
+            return true;
+        }
 
         if (appearanceModSetting.CorrespondingModKeys.Contains(master))
         {
@@ -1163,8 +1258,15 @@ public class Validator : OptionalUIModule
         List<ModKey> loadOrderList, HashSet<ModKey> implicitMasters,
         IReadOnlyDictionary<ModKey, ModSetting> npcProvidingOwnersByPlugin)
     {
-        if (loadOrderList.Contains(master)) return "in load order";
-        if (implicitMasters.Contains(master)) return "implicitly active (vanilla/CC)";
+        if (loadOrderList.Contains(master))
+        {
+            return "in load order";
+        }
+
+        if (implicitMasters.Contains(master))
+        {
+            return "implicitly active (vanilla/CC)";
+        }
 
         if (appearanceModSetting.CorrespondingModKeys.Contains(master))
         {

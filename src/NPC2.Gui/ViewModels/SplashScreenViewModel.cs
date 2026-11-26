@@ -1,20 +1,15 @@
-﻿
 using System.Collections.Concurrent;
-using System.Reactive;
-using System.Reactive.Threading.Tasks;
-using ReactiveUI;
-using ReactiveUI.Fody.Helpers;
-using System.Windows.Threading;
-using NPC2.Gui.Views; // Required for Dispatcher
-using System.Windows; // Required for Application
 using System.Diagnostics; // Required for Stopwatch
-using System;
-using System.Reactive.Disposables;
+using System.Reactive;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Text;
-using System.Threading; // Required for TimeSpan
+using System.Reactive.Threading.Tasks;
+using System.Windows; // Required for Application
+using System.Windows.Threading;
+using NPC2.Gui.Views; // Required for Dispatcher
+using ReactiveUI;
+using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
@@ -197,7 +192,7 @@ public class SplashScreenViewModel : ReactiveObject, IDisposable
     /// </summary>
     public async Task CloseSplashScreenAsync()
     {
-        var rendered = RenderPendingWarnings();
+        string rendered = RenderPendingWarnings();
         if (!string.IsNullOrEmpty(rendered))
         {
             ScrollableMessageBox.Show(rendered, "Initialization Warning");
@@ -241,7 +236,11 @@ public class SplashScreenViewModel : ReactiveObject, IDisposable
     /// </summary>
     public void ReportWarning(InitializationWarning warning)
     {
-        if (warning == null) return;
+        if (warning == null)
+        {
+            return;
+        }
+
         int seq = Interlocked.Increment(ref _warningSeq);
         _pendingWarnings.Add((seq, warning));
     }
@@ -252,9 +251,13 @@ public class SplashScreenViewModel : ReactiveObject, IDisposable
     /// </summary>
     public void ShowMessagesOnClose(IEnumerable<string> messages)
     {
-        foreach (var message in messages)
+        foreach (string message in messages)
         {
-            if (string.IsNullOrEmpty(message)) continue;
+            if (string.IsNullOrEmpty(message))
+            {
+                continue;
+            }
+
             ReportWarning(new GenericWarning(message));
         }
     }
@@ -264,7 +267,11 @@ public class SplashScreenViewModel : ReactiveObject, IDisposable
     /// </summary>
     public void ShowMessagesOnClose(string message)
     {
-        if (string.IsNullOrEmpty(message)) return;
+        if (string.IsNullOrEmpty(message))
+        {
+            return;
+        }
+
         ReportWarning(new GenericWarning(message));
     }
 
@@ -274,16 +281,19 @@ public class SplashScreenViewModel : ReactiveObject, IDisposable
     /// </summary>
     private string RenderPendingWarnings()
     {
-        if (_pendingWarnings.IsEmpty) return string.Empty;
+        if (_pendingWarnings.IsEmpty)
+        {
+            return string.Empty;
+        }
 
         var snapshot = _pendingWarnings.ToList();
-        var groups = snapshot
+        IEnumerable<string> groups = snapshot
             .GroupBy(x => (x.Warning.GetType(), x.Warning.GroupKey))
             .Select(g =>
             {
                 var ordered = g.OrderBy(x => x.Seq).ToList();
                 var warnings = ordered.Select(x => x.Warning).ToList();
-                var rendered = warnings[0].Render(warnings);
+                string rendered = warnings[0].Render(warnings);
                 return (MinSeq: ordered[0].Seq, Rendered: rendered);
             })
             .Where(x => !string.IsNullOrWhiteSpace(x.Rendered))

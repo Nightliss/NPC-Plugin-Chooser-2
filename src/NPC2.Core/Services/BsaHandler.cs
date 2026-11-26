@@ -1,4 +1,3 @@
-﻿using System.IO;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins;
@@ -10,7 +9,7 @@ namespace NPC2.Core.Services;
 
 public class BsaHandler : OptionalUIModule
 {
-    private Dictionary<ModKey, Dictionary<string, HashSet<string>>> _bsaContents = new();
+    private readonly Dictionary<ModKey, Dictionary<string, HashSet<string>>> _bsaContents = new();
     private readonly object _bsaContentsLock = new();
 
     /// <summary>
@@ -28,7 +27,7 @@ public class BsaHandler : OptionalUIModule
         public int RefCount;
     }
 
-    private Dictionary<string, ReaderEntry> _openBsaArchiveReaders =
+    private readonly Dictionary<string, ReaderEntry> _openBsaArchiveReaders =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly object _readersLock = new();
 
@@ -64,7 +63,7 @@ public class BsaHandler : OptionalUIModule
     {
         lock (_readersLock)
         {
-            foreach (var entry in _openBsaArchiveReaders.Values)
+            foreach (ReaderEntry entry in _openBsaArchiveReaders.Values)
             {
                 (entry.Reader as IDisposable)?.Dispose();
             }
@@ -82,13 +81,13 @@ public class BsaHandler : OptionalUIModule
     /// </summary>
     public void UnloadReadersInFolders(IEnumerable<string> folderPaths)
     {
-        var folderList = folderPaths as IList<string> ?? folderPaths.ToList();
+        IList<string> folderList = folderPaths as IList<string> ?? folderPaths.ToList();
         lock (_readersLock)
         {
             var toRelease = new List<string>();
-            foreach (var bsaPath in _openBsaArchiveReaders.Keys)
+            foreach (string bsaPath in _openBsaArchiveReaders.Keys)
             {
-                foreach (var folderPath in folderList)
+                foreach (string folderPath in folderList)
                 {
                     if (bsaPath.StartsWith(folderPath, StringComparison.InvariantCultureIgnoreCase))
                     {
@@ -98,7 +97,7 @@ public class BsaHandler : OptionalUIModule
                 }
             }
 
-            foreach (var bsaPath in toRelease)
+            foreach (string bsaPath in toRelease)
             {
                 ReleaseReader_NoLock(bsaPath);
             }
@@ -117,7 +116,7 @@ public class BsaHandler : OptionalUIModule
     {
         lock (_readersLock)
         {
-            foreach (var bsaPath in bsaPaths)
+            foreach (string bsaPath in bsaPaths)
             {
                 ReleaseReader_NoLock(bsaPath);
             }
@@ -127,7 +126,7 @@ public class BsaHandler : OptionalUIModule
     /// <summary>Caller MUST hold <see cref="_readersLock"/>.</summary>
     private void ReleaseReader_NoLock(string bsaPath)
     {
-        if (!_openBsaArchiveReaders.TryGetValue(bsaPath, out var entry))
+        if (!_openBsaArchiveReaders.TryGetValue(bsaPath, out ReaderEntry? entry))
         {
             return;
         }
@@ -138,7 +137,7 @@ public class BsaHandler : OptionalUIModule
             _openBsaArchiveReaders.Remove(bsaPath);
         }
     }
-    
+
     public HashSet<string> GetBsaPathsForPluginInDir(ModKey modKey, string directory, GameRelease gameRelease)
     {
         if (directory.Equals(_environmentStateProvider.DataFolderPath, StringComparison.OrdinalIgnoreCase))
@@ -146,7 +145,7 @@ public class BsaHandler : OptionalUIModule
             // doesn't require re-enumerating directory
             return PluginArchiveIndex.GetOwnedBsaFiles(modKey, directory);
         }
-        
+
         try
         {
             // Important: This should be the only call to Archive.GetApplicableArchivePaths in the entire application
@@ -164,7 +163,7 @@ public class BsaHandler : OptionalUIModule
         GameRelease gameRelease)
     {
         HashSet<string> bsaPaths = new();
-        foreach (var directoryPath in directories)
+        foreach (string directoryPath in directories)
         {
             bsaPaths.UnionWith(GetBsaPathsForPluginInDir(modKey, directoryPath, gameRelease));
         }
@@ -175,13 +174,13 @@ public class BsaHandler : OptionalUIModule
         IEnumerable<string> directories, GameRelease gameRelease)
     {
         Dictionary<ModKey, HashSet<string>> bsaPaths = new();
-        foreach (var modKey in modKeys.Distinct())
+        foreach (ModKey modKey in modKeys.Distinct())
         {
             bsaPaths.Add(modKey, GetBsaPathsForPluginInDirs(modKey, directories, gameRelease));
         }
         return bsaPaths;
     }
-    
+
     /// <summary>
     /// Extracts a single file from a specified BSA archive using a cached reader.
     /// On failure the returned tuple's <c>error</c> carries a diagnostic string
@@ -193,14 +192,14 @@ public class BsaHandler : OptionalUIModule
     {
         return Task.Run<(bool ok, string? error)>(() =>
         {
-            if (!TryGetReaderForRead(bsaPath, relativePath, out var bsaReader, out var readerError))
+            if (!TryGetReaderForRead(bsaPath, relativePath, out IArchiveReader? bsaReader, out string? readerError))
             {
                 return (false, readerError);
             }
 
             try
             {
-                if (TryGetFileFromSingleReader(relativePath, bsaReader, out var archiveFile) && archiveFile != null)
+                if (TryGetFileFromSingleReader(relativePath, bsaReader, out IArchiveFile? archiveFile) && archiveFile != null)
                 {
                     return ExtractFileFromBsa(archiveFile, destinationPath);
                 }
@@ -230,14 +229,14 @@ public class BsaHandler : OptionalUIModule
     public bool TryReadFileBytes(string bsaPath, string relativePath, out byte[]? bytes, out string? error)
     {
         bytes = null;
-        if (!TryGetReaderForRead(bsaPath, relativePath, out var bsaReader, out error))
+        if (!TryGetReaderForRead(bsaPath, relativePath, out IArchiveReader? bsaReader, out error))
         {
             return false;
         }
 
         try
         {
-            if (!TryGetFileFromSingleReader(relativePath, bsaReader, out var archiveFile) || archiveFile == null)
+            if (!TryGetFileFromSingleReader(relativePath, bsaReader, out IArchiveFile? archiveFile) || archiveFile == null)
             {
                 error = $"Could not find {relativePath} within {bsaPath} for reading.";
                 AppendLog(error, true, true);
@@ -272,10 +271,13 @@ public class BsaHandler : OptionalUIModule
         error = null;
         lock (_readersLock)
         {
-            _openBsaArchiveReaders.TryGetValue(bsaPath, out var entry);
+            _openBsaArchiveReaders.TryGetValue(bsaPath, out ReaderEntry? entry);
             bsaReader = entry?.Reader;
         }
-        if (bsaReader != null) return true;
+        if (bsaReader != null)
+        {
+            return true;
+        }
 
         // Recovery path: the reader wasn't pre-cached (e.g. a hard unload
         // dropped it mid-session while a longer-lived consumer — the
@@ -311,7 +313,7 @@ public class BsaHandler : OptionalUIModule
         }
         lock (_readersLock)
         {
-            if (_openBsaArchiveReaders.TryGetValue(bsaPath, out var raced))
+            if (_openBsaArchiveReaders.TryGetValue(bsaPath, out ReaderEntry? raced))
             {
                 // Another thread re-cached it while we were opening ours.
                 (fresh as IDisposable)?.Dispose();
@@ -338,24 +340,24 @@ public class BsaHandler : OptionalUIModule
     /// </summary>
     public List<string> OpenBsaReadersFor(ModSetting modSetting, GameRelease gameRelease)
     {
-        var bsaDict = GetBsaPathsForPluginsInDirs(modSetting.CorrespondingModKeys, modSetting.CorrespondingFolderPaths, gameRelease);
+        Dictionary<ModKey, HashSet<string>> bsaDict = GetBsaPathsForPluginsInDirs(modSetting.CorrespondingModKeys, modSetting.CorrespondingFolderPaths, gameRelease);
 
         if (modSetting.DisplayName == ReservedModNames.BaseGame ||
             modSetting.DisplayName == ReservedModNames.CreationClub)
         {
-            foreach (var mk in modSetting.CorrespondingModKeys)
+            foreach (ModKey mk in modSetting.CorrespondingModKeys)
             {
-               var entry = GetBsaPathsForPluginInDir(mk, _environmentStateProvider.DataFolderPath, gameRelease);
-               bsaDict.TryAdd(mk, entry);
-               if (!bsaDict[mk].Any())
-               {
-                   bsaDict[mk] = entry;
-               }
+                HashSet<string> entry = GetBsaPathsForPluginInDir(mk, _environmentStateProvider.DataFolderPath, gameRelease);
+                bsaDict.TryAdd(mk, entry);
+                if (!bsaDict[mk].Any())
+                {
+                    bsaDict[mk] = entry;
+                }
             }
         }
 
         var opened = new List<string>();
-        foreach (var bsaPaths in bsaDict.Values)
+        foreach (HashSet<string> bsaPaths in bsaDict.Values)
         {
             // OpenBsaArchiveReaders only returns paths it actually cached
             // (+1 refcount each); open failures are excluded, so releasing
@@ -364,7 +366,7 @@ public class BsaHandler : OptionalUIModule
         }
         return opened;
     }
-    
+
     public bool FileExists(string path, ModKey modKey, string bsaPath, bool convertSlashes = true)
     {
         if (convertSlashes)
@@ -393,9 +395,9 @@ public class BsaHandler : OptionalUIModule
 
         lock (_bsaContentsLock)
         {
-            if (_bsaContents.TryGetValue(modKey, out var bsaFiles))
+            if (_bsaContents.TryGetValue(modKey, out Dictionary<string, HashSet<string>>? bsaFiles))
             {
-                foreach (var entry in bsaFiles)
+                foreach (KeyValuePair<string, HashSet<string>> entry in bsaFiles)
                 {
                     if (entry.Value.Contains(path)) // This is now O(1)
                     {
@@ -420,11 +422,11 @@ public class BsaHandler : OptionalUIModule
 
         lock (_bsaContentsLock)
         {
-            foreach (var candidateModKey in modKeys)
+            foreach (ModKey candidateModKey in modKeys)
             {
                 if (_bsaContents.ContainsKey(candidateModKey))
                 {
-                    foreach (var entry in _bsaContents[candidateModKey])
+                    foreach (KeyValuePair<string, HashSet<string>> entry in _bsaContents[candidateModKey])
                     {
                         if (entry.Value.Contains(path, StringComparer.OrdinalIgnoreCase))
                         {
@@ -459,9 +461,9 @@ public class BsaHandler : OptionalUIModule
         var matches = new List<(ModKey, string)>();
         lock (_bsaContentsLock)
         {
-            foreach (var modEntry in _bsaContents)
+            foreach (KeyValuePair<ModKey, Dictionary<string, HashSet<string>>> modEntry in _bsaContents)
             {
-                foreach (var archive in modEntry.Value)
+                foreach (KeyValuePair<string, HashSet<string>> archive in modEntry.Value)
                 {
                     // The inner sets are built with OrdinalIgnoreCase, so this
                     // is an O(1) case-insensitive probe (unlike the LINQ
@@ -499,8 +501,11 @@ public class BsaHandler : OptionalUIModule
             return null;
         }
 
-        var candidates = LocateAllInBsas(relativePath);
-        if (candidates.Count == 0) return null;
+        IReadOnlyList<(ModKey ModKey, string BsaPath)> candidates = LocateAllInBsas(relativePath);
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
 
         var rank = new Dictionary<ModKey, int>();
         for (int i = 0; i < enabledLoadOrderAscending.Count; i++)
@@ -511,9 +516,12 @@ public class BsaHandler : OptionalUIModule
 
         (ModKey ModKey, string BsaPath)? best = null;
         int bestRank = -1;
-        foreach (var candidate in candidates)
+        foreach ((ModKey ModKey, string BsaPath) candidate in candidates)
         {
-            if (!rank.TryGetValue(candidate.ModKey, out int idx)) continue;
+            if (!rank.TryGetValue(candidate.ModKey, out int idx))
+            {
+                continue;
+            }
             // Strictly greater: among archives owned by the SAME plugin the first
             // enumerated stays the winner — load order cannot separate them.
             if (best == null || idx > bestRank)
@@ -536,7 +544,7 @@ public class BsaHandler : OptionalUIModule
         // Normalize path separators for BSA consistency if needed, depends on how paths are stored/compared
         string normalizedSubpath = subpath.Replace('/', '\\');
 
-        foreach (var reader in bsaReaders)
+        foreach (IArchiveReader reader in bsaReaders)
         {
             // Use the existing TryGetFileFromSingleReader which presumably checks a single reader efficiently
             if (TryGetFileFromSingleReader(normalizedSubpath, reader, out file)) // Assuming TryGetFileFromSingleReader exists from V1
@@ -547,12 +555,12 @@ public class BsaHandler : OptionalUIModule
 
         return false; // Not found in any reader in this set
     }
-    
+
     public bool TryGetFileFromSingleReader(string subpath, IArchiveReader bsaReader, out IArchiveFile? file)
     {
         file = null;
         // Use OrdinalIgnoreCase for path comparison in BSA lookups
-        var foundFile = bsaReader.Files.FirstOrDefault(candidate =>
+        IArchiveFile? foundFile = bsaReader.Files.FirstOrDefault(candidate =>
             candidate.Path.Equals(subpath, StringComparison.OrdinalIgnoreCase));
         if (foundFile != null)
         {
@@ -562,10 +570,10 @@ public class BsaHandler : OptionalUIModule
 
         return false;
     }
-    
+
     public bool HaveFile(string subpath, HashSet<IArchiveReader> bsaReaders, out IArchiveFile? archiveFile)
     {
-        foreach (var reader in bsaReaders)
+        foreach (IArchiveReader reader in bsaReaders)
         {
             if (TryGetFileFromSingleReader(subpath, reader, out archiveFile))
             {
@@ -576,7 +584,7 @@ public class BsaHandler : OptionalUIModule
         archiveFile = null;
         return false;
     }
-    
+
     /// <summary>Marker prefix on <see cref="ExtractFileFromBsa"/> error strings whose cause was
     /// the destination file being locked by another process, so callers can apply the same
     /// deferred file-in-use handling the loose-copy path uses (verify at end of run instead of
@@ -612,7 +620,7 @@ public class BsaHandler : OptionalUIModule
             using (Stream sourceStream = file.AsStream())
             {
                 // Create the destination file stream
-                using (var destStream = File.Create(destPath))
+                using (FileStream destStream = File.Create(destPath))
                 {
                     // Copy the contents from the source stream to the destination stream
                     sourceStream.CopyTo(destStream);
@@ -669,13 +677,13 @@ public class BsaHandler : OptionalUIModule
         bool cacheReaders = false)
     {
         var readers = new Dictionary<string, IArchiveReader>();
-        foreach (var bsaPath in bsaPaths.Distinct())
+        foreach (string? bsaPath in bsaPaths.Distinct())
         {
             if (cacheReaders)
             {
                 lock (_readersLock)
                 {
-                    if (_openBsaArchiveReaders.TryGetValue(bsaPath, out var existing))
+                    if (_openBsaArchiveReaders.TryGetValue(bsaPath, out ReaderEntry? existing))
                     {
                         existing.RefCount++;
                         readers.Add(bsaPath, existing.Reader);
@@ -687,7 +695,7 @@ public class BsaHandler : OptionalUIModule
                         continue;
                     }
                     AppendLog($"Loading BSA archive for {bsaPath}");
-                    var bsaReader = Archive.CreateReader(gameRelease, bsaPath);
+                    IArchiveReader bsaReader = Archive.CreateReader(gameRelease, bsaPath);
                     if (bsaReader == null)
                     {
                         AppendLog($"ERROR opening archive '{bsaPath}': Reader is null", true);
@@ -704,7 +712,7 @@ public class BsaHandler : OptionalUIModule
                 // open a one-shot reader the caller is responsible for.
                 lock (_readersLock)
                 {
-                    if (_openBsaArchiveReaders.TryGetValue(bsaPath, out var existing))
+                    if (_openBsaArchiveReaders.TryGetValue(bsaPath, out ReaderEntry? existing))
                     {
                         readers.Add(bsaPath, existing.Reader);
                         continue;
@@ -716,7 +724,7 @@ public class BsaHandler : OptionalUIModule
                     continue;
                 }
                 AppendLog($"Loading BSA archive for {bsaPath}");
-                var bsaReader = Archive.CreateReader(gameRelease, bsaPath);
+                IArchiveReader bsaReader = Archive.CreateReader(gameRelease, bsaPath);
                 if (bsaReader == null)
                 {
                     AppendLog($"ERROR opening archive '{bsaPath}': Reader is null", true);
@@ -728,7 +736,7 @@ public class BsaHandler : OptionalUIModule
 
         return readers;
     }
-    
+
     public bool CacheContainsModKey(ModKey modKey)
     {
         lock (_bsaContentsLock)
@@ -763,14 +771,30 @@ public class BsaHandler : OptionalUIModule
     public bool FileExistsInArchiveAtFolder(string path, ModKey modKey, string folderPath, out string? bsaPath, bool convertSlashes = true)
     {
         bsaPath = null;
-        if (string.IsNullOrEmpty(folderPath)) return false;
-        if (convertSlashes) path = path.Replace('/', '\\');
+        if (string.IsNullOrEmpty(folderPath))
+        {
+            return false;
+        }
+
+        if (convertSlashes)
+        {
+            path = path.Replace('/', '\\');
+        }
+
         lock (_bsaContentsLock)
         {
-            if (!_bsaContents.TryGetValue(modKey, out var bsaFiles)) return false;
-            foreach (var entry in bsaFiles)
+            if (!_bsaContents.TryGetValue(modKey, out Dictionary<string, HashSet<string>>? bsaFiles))
             {
-                if (!entry.Key.StartsWith(folderPath, StringComparison.OrdinalIgnoreCase)) continue;
+                return false;
+            }
+
+            foreach (KeyValuePair<string, HashSet<string>> entry in bsaFiles)
+            {
+                if (!entry.Key.StartsWith(folderPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 if (entry.Value.Contains(path))
                 {
                     bsaPath = entry.Key;
@@ -794,9 +818,9 @@ public class BsaHandler : OptionalUIModule
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         lock (_bsaContentsLock)
         {
-            foreach (var modEntry in _bsaContents.Values)
+            foreach (Dictionary<string, HashSet<string>> modEntry in _bsaContents.Values)
             {
-                foreach (var bsaPath in modEntry.Keys)
+                foreach (string bsaPath in modEntry.Keys)
                 {
                     paths.Add(bsaPath);
                 }
@@ -804,7 +828,7 @@ public class BsaHandler : OptionalUIModule
         }
         return paths;
     }
-    
+
     public async Task AddMissingModToCache(ModSetting mod, GameRelease gameRelease)
     {
         BsaContentsDiag.Log($"AddMissingModToCache ENTER mod='{mod.DisplayName}' modKeys=[{string.Join(",", mod.CorrespondingModKeys.Select(k => k.FileName.String))}] folders=[{string.Join("|", mod.CorrespondingFolderPaths)}]");
@@ -834,10 +858,10 @@ public class BsaHandler : OptionalUIModule
         // does not latch on the empty-model bail. Nothing runs after this await
         // (it is the last statement, and the method returns plain Task), so
         // dropping the context is free.
-        await PopulateBsaContentPathsAsync(new List<ModSetting>() {mod}, gameRelease, reinitializeCache: false)
+        await PopulateBsaContentPathsAsync(new List<ModSetting>() { mod }, gameRelease, reinitializeCache: false)
             .ConfigureAwait(false);
     }
-    
+
     public async Task PopulateBsaContentPathsAsync(IEnumerable<ModSetting> mods, GameRelease gameRelease, bool cacheReaders = false, bool reinitializeCache = true)
     {
         if (reinitializeCache)
@@ -886,7 +910,7 @@ public class BsaHandler : OptionalUIModule
         // their own await, which nothing done in here can change.
         await Task.Run(() =>
         {
-            foreach (var mod in modSnapshot)
+            foreach ((string DisplayName, List<string> Folders, List<ModKey> ModKeys) mod in modSnapshot)
             {
                 var pathsToSearch = new HashSet<string>(mod.Folders);
                 if (mod.DisplayName == ReservedModNames.BaseGame ||
@@ -896,8 +920,8 @@ public class BsaHandler : OptionalUIModule
                 }
                 BsaContentsDiag.Log($"  processing mod='{mod.DisplayName}' pathsToSearch=[{string.Join("|", pathsToSearch)}]");
 
-                var bsaDict = GetBsaPathsForPluginsInDirs(mod.ModKeys, pathsToSearch, gameRelease);
-                foreach (var modkey in mod.ModKeys)
+                Dictionary<ModKey, HashSet<string>> bsaDict = GetBsaPathsForPluginsInDirs(mod.ModKeys, pathsToSearch, gameRelease);
+                foreach (ModKey modkey in mod.ModKeys)
                 {
                     IndexArchivesForModKey(modkey, bsaDict[modkey], gameRelease, cacheReaders);
                 }
@@ -934,7 +958,7 @@ public class BsaHandler : OptionalUIModule
         List<string> newBsaPaths;
         lock (_bsaContentsLock)
         {
-            _bsaContents.TryGetValue(modkey, out var existingEntry);
+            _bsaContents.TryGetValue(modkey, out Dictionary<string, HashSet<string>>? existingEntry);
             newBsaPaths = bsaPaths
                 .Where(p => existingEntry == null || !existingEntry.ContainsKey(p))
                 .ToList();
@@ -947,10 +971,10 @@ public class BsaHandler : OptionalUIModule
         }
 
         var filesInArchives = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        var readers = OpenBsaArchiveReaders(newBsaPaths, gameRelease, cacheReaders);
-        foreach (var entry in readers)
+        Dictionary<string, IArchiveReader> readers = OpenBsaArchiveReaders(newBsaPaths, gameRelease, cacheReaders);
+        foreach (KeyValuePair<string, IArchiveReader> entry in readers)
         {
-            var (bsaPath, reader) = entry;
+            (string? bsaPath, IArchiveReader? reader) = entry;
             var containedFiles = new HashSet<string>(reader.Files.Select(x => x.Path),
                 StringComparer.OrdinalIgnoreCase);
             filesInArchives.Add(bsaPath, containedFiles);
@@ -977,13 +1001,13 @@ public class BsaHandler : OptionalUIModule
         // folders do hold an archive for this plugin name.
         lock (_bsaContentsLock)
         {
-            if (!_bsaContents.TryGetValue(modkey, out var existing))
+            if (!_bsaContents.TryGetValue(modkey, out Dictionary<string, HashSet<string>>? existing))
             {
                 _bsaContents[modkey] = filesInArchives;
             }
             else
             {
-                foreach (var kv in filesInArchives)
+                foreach (KeyValuePair<string, HashSet<string>> kv in filesInArchives)
                 {
                     if (!existing.ContainsKey(kv.Key))
                     {
@@ -1032,21 +1056,30 @@ public class BsaHandler : OptionalUIModule
     /// </summary>
     public void EnsureDataFolderArchivesIndexed(IEnumerable<ModKey> modKeys, GameRelease gameRelease)
     {
-        if (modKeys == null) return;
+        if (modKeys == null)
+        {
+            return;
+        }
 
         string dataFolder = _environmentStateProvider.DataFolderPath;
-        if (string.IsNullOrWhiteSpace(dataFolder)) return;
+        if (string.IsNullOrWhiteSpace(dataFolder))
+        {
+            return;
+        }
 
         List<ModKey> toIndex;
         lock (_dataFolderIndexedKeysLock)
         {
             toIndex = modKeys.Where(mk => !mk.IsNull && _dataFolderIndexedKeys.Add(mk)).ToList();
         }
-        if (toIndex.Count == 0) return;
+        if (toIndex.Count == 0)
+        {
+            return;
+        }
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         int archivesFound = 0;
-        foreach (var modkey in toIndex)
+        foreach (ModKey modkey in toIndex)
         {
             // Per-key try/catch, same stance as
             // NpcChooserBsaProviderAdapter.RefreshArchivesForMod: never let an index
@@ -1059,8 +1092,12 @@ public class BsaHandler : OptionalUIModule
             {
                 // Data-folder queries route to the already-cached PluginArchiveIndex
                 // directory index, so this costs a dictionary lookup, not a scan.
-                var bsaPaths = GetBsaPathsForPluginInDir(modkey, dataFolder, gameRelease);
-                if (bsaPaths.Count == 0) continue;
+                HashSet<string> bsaPaths = GetBsaPathsForPluginInDir(modkey, dataFolder, gameRelease);
+                if (bsaPaths.Count == 0)
+                {
+                    continue;
+                }
+
                 archivesFound += bsaPaths.Count;
                 // cacheReaders: true so the later extraction is a reader-cache hit rather
                 // than the loud BSA-CACHE-MISS on-demand recovery path in ExtractFileAsync.
@@ -1081,15 +1118,15 @@ public class BsaHandler : OptionalUIModule
     public Dictionary<ModKey, HashSet<string>> GetAllFilePathsForMod(IEnumerable<ModKey> modKeys, IEnumerable<string> modDirs, GameRelease gameRelease)
     {
         Dictionary<ModKey, HashSet<string>> result = new();
-        var bsaFilePaths = GetBsaPathsForPluginsInDirs(modKeys.Distinct(), modDirs, gameRelease);
-        foreach (var bsaFilePath in bsaFilePaths)
+        Dictionary<ModKey, HashSet<string>> bsaFilePaths = GetBsaPathsForPluginsInDirs(modKeys.Distinct(), modDirs, gameRelease);
+        foreach (KeyValuePair<ModKey, HashSet<string>> bsaFilePath in bsaFilePaths)
         {
-            var modKey = bsaFilePath.Key;
-            var readers = OpenBsaArchiveReaders(bsaFilePath.Value, gameRelease, false);
+            ModKey modKey = bsaFilePath.Key;
+            Dictionary<string, IArchiveReader> readers = OpenBsaArchiveReaders(bsaFilePath.Value, gameRelease, false);
             HashSet<string> currentContents = new();
-            foreach (var entry in readers)
+            foreach (KeyValuePair<string, IArchiveReader> entry in readers)
             {
-                var (bsaPath, reader) = entry;
+                (string? bsaPath, IArchiveReader? reader) = entry;
                 var containedFiles = new HashSet<string>(reader.Files.Select(x => x.Path),
                     StringComparer.OrdinalIgnoreCase);
                 currentContents.UnionWith(containedFiles);
@@ -1147,8 +1184,8 @@ public class BsaHandler : OptionalUIModule
                     var vanillaKeys = _environmentStateProvider.BaseGamePlugins
                         .Concat(_environmentStateProvider.CreationClubPlugins)
                         .ToHashSet();
-                    var contents = GetAllFilePathsForMod(vanillaKeys, new[] { dataFolder }, gameRelease);
-                    foreach (var containedPaths in contents.Values)
+                    Dictionary<ModKey, HashSet<string>> contents = GetAllFilePathsForMod(vanillaKeys, new[] { dataFolder }, gameRelease);
+                    foreach (HashSet<string> containedPaths in contents.Values)
                     {
                         result.UnionWith(containedPaths);
                     }

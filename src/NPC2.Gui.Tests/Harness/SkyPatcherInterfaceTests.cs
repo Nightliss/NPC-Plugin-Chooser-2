@@ -1,3 +1,4 @@
+using System.Collections;
 using System.IO;
 using System.Text;
 using FluentAssertions;
@@ -37,7 +38,7 @@ public class SkyPatcherInterfaceTests
     /// </summary>
     private static EnvironmentStateProvider InvalidEnvWithOutput()
     {
-        var env = NpcChooserTestEnvironment.Invalid();
+        EnvironmentStateProvider env = NpcChooserTestEnvironment.Invalid();
         env.OutputMod = new SkyrimMod(ModKey.FromName("NPCTest", ModType.Plugin), SkyrimRelease.SkyrimSE);
         return env;
     }
@@ -100,7 +101,7 @@ public class SkyPatcherInterfaceTests
     public void Format_NullFormKey_UsesNullModKeyName()
     {
         // FormKey.Null -> ModKey "Null.esp" (Mutagen's null sentinel) and id 0 -> trailing pipe.
-        var result = SkyPatcherInterface.FormatFormKeyForSkyPatcher(FormKey.Null);
+        string result = SkyPatcherInterface.FormatFormKeyForSkyPatcher(FormKey.Null);
         result.Should().EndWith("|");
         result.Should().Be(FormKey.Null.ModKey.ToString() + "|");
     }
@@ -122,7 +123,7 @@ public class SkyPatcherInterfaceTests
     public void Directives_OnUnseededTarget_AreNoOps()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var unseeded = FormKey.Factory("00ABCD:Nope.esp");
 
         // No AddNpc for this key -> every directive must early-return harmlessly.
@@ -144,7 +145,7 @@ public class SkyPatcherInterfaceTests
     public void SetOutfitStandalone_OnUnseededTarget_CreatesTheLine()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("013295:Skyrim.esm");
 
         // Record mode: nothing ever calls AddNpc, so SetOutfit would
@@ -164,7 +165,7 @@ public class SkyPatcherInterfaceTests
     public void SetOutfitStandalone_Comment_IsWrittenAsItsOwnLineAboveTheDirective()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
 
         // SkyPatcher has no trailing-comment syntax: its key regex captures everything
         // after '=' up to the next ':', so a note on the directive line would be parsed
@@ -182,8 +183,8 @@ public class SkyPatcherInterfaceTests
     public void Reinitialize_ClearAllGeneratedInis_SweepsOtherOutputPluginsFiles()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
-        var dir = Path.Combine(tmp.Path, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser");
+        SkyPatcherInterface spi = NewInterface(out _);
+        string dir = Path.Combine(tmp.Path, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser");
         Directory.CreateDirectory(dir);
 
         // A previous run split into more plugins than this one will produce. The run's
@@ -201,8 +202,8 @@ public class SkyPatcherInterfaceTests
     public void Reinitialize_Default_OnlyClearsTheCurrentOutputPluginsIni()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
-        var dir = Path.Combine(tmp.Path, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser");
+        SkyPatcherInterface spi = NewInterface(out _);
+        string dir = Path.Combine(tmp.Path, "SKSE", "Plugins", "SkyPatcher", "npc", "NPC Plugin Chooser");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "NPCTest.ini"), "x");
         File.WriteAllText(Path.Combine(dir, "NPCTest_2.ini"), "x");
@@ -217,7 +218,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void SetOutfitStandalone_NullArguments_AreNoOps()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
 
         spi.SetOutfitStandalone(FormKey.Null, FormKey.Factory("000801:NPCTest.esp"));
         spi.SetOutfitStandalone(FormKey.Factory("013295:Skyrim.esm"), FormKey.Null);
@@ -229,7 +230,7 @@ public class SkyPatcherInterfaceTests
     public void SetOutfitStandalone_OnASeededSurrogate_AppendsToTheSameLine()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -246,7 +247,7 @@ public class SkyPatcherInterfaceTests
     public void SetOutfitStandalone_Reinitialize_ClearsTheEntry()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         spi.SetOutfitStandalone(FormKey.Factory("013295:Skyrim.esm"), FormKey.Factory("000801:NPCTest.esp"));
 
         spi.Reinitialize(tmp.Path);
@@ -257,7 +258,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplyFace_NullFaceTemplate_IsNoOp()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -269,7 +270,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplySkin_NullSkin_IsNoOp()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -281,7 +282,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplyRace_NullRace_IsNoOp()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -296,7 +297,7 @@ public class SkyPatcherInterfaceTests
     public void ApplyFace_EmitsCopyVisualStyleDirective()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -311,7 +312,7 @@ public class SkyPatcherInterfaceTests
     public void ApplySkin_EmitsSkinDirective()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -323,7 +324,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplyRace_EmitsRaceDirective()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -335,7 +336,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ToggleGender_Female_SetsFemaleFlag()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -346,7 +347,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ToggleGender_Male_RemovesFemaleFlag()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -361,8 +362,8 @@ public class SkyPatcherInterfaceTests
     {
         // de-DE uses ',' as the decimal separator. The directive must still use '.' because
         // SkyPatcher parses the .ini culture-invariantly.
-        using var g = new StaticStateGuard().WithCulture("de-DE");
-        var spi = NewInterface(out _);
+        using StaticStateGuard g = new StaticStateGuard().WithCulture("de-DE");
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -374,8 +375,8 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplyWeight_UsesInvariantDot_UnderGermanCulture()
     {
-        using var g = new StaticStateGuard().WithCulture("de-DE");
-        var spi = NewInterface(out _);
+        using StaticStateGuard g = new StaticStateGuard().WithCulture("de-DE");
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -387,7 +388,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplyHeight_IntegralValue_FormatsWithoutDecimal()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -401,7 +402,7 @@ public class SkyPatcherInterfaceTests
     public void WriteIni_SortsActionStringsOrdinally_HeightThenSkinThenWeight()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -412,7 +413,7 @@ public class SkyPatcherInterfaceTests
 
         spi.WriteIni(tmp.Path).Should().BeTrue();
 
-        var line = File.ReadAllText(IniPath(tmp.Path)).TrimEnd('\r', '\n');
+        string line = File.ReadAllText(IniPath(tmp.Path)).TrimEnd('\r', '\n');
         line.Should().Be("filterByNPCs=T.esp|801:height=1,skin=Skins.esp|222,weight=50");
     }
 
@@ -425,7 +426,7 @@ public class SkyPatcherInterfaceTests
         // moves to "NPCTest_2.esp" (same local id). The remap must rewrite the copyVisualStyle
         // target (an output-plugin ref) while leaving the donor skin ref alone.
         using var tmp = new TempDir();
-        var spi = NewInterface(out var env);
+        SkyPatcherInterface spi = NewInterface(out EnvironmentStateProvider? env);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -440,7 +441,7 @@ public class SkyPatcherInterfaceTests
 
         spi.WriteIni(tmp.Path, remap).Should().BeTrue();
 
-        var line = File.ReadAllText(IniPath(tmp.Path)).TrimEnd('\r', '\n');
+        string line = File.ReadAllText(IniPath(tmp.Path)).TrimEnd('\r', '\n');
         line.Should().Contain("copyVisualStyle=NPCTest_2.esp|800");
         line.Should().NotContain("NPCTest.esp|800");
         line.Should().Contain("skin=Skins.esp|AB12");
@@ -451,7 +452,7 @@ public class SkyPatcherInterfaceTests
     {
         // The common (non-split) path passes a null remap; every FormKey is emitted verbatim.
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
         spi.ApplyFace(target, FormKey.Factory("000800:NPCTest.esp"));
@@ -468,7 +469,7 @@ public class SkyPatcherInterfaceTests
         // A remap that doesn't contain the referenced FormKey leaves it untouched (defensive: an
         // unrelated split entry must never alter a directive it doesn't apply to).
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
         spi.ApplyFace(target, FormKey.Factory("000800:NPCTest.esp"));
@@ -488,12 +489,12 @@ public class SkyPatcherInterfaceTests
     public void WriteIni_NoEntries_WritesEmptyFile()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
 
         spi.HasSkinEntries().Should().BeFalse();
         spi.WriteIni(tmp.Path).Should().BeTrue();
 
-        var path = IniPath(tmp.Path);
+        string path = IniPath(tmp.Path);
         File.Exists(path).Should().BeTrue();
         new FileInfo(path).Length.Should().Be(0);
     }
@@ -502,14 +503,14 @@ public class SkyPatcherInterfaceTests
     public void WriteIni_WritesUtf8WithoutBom()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
         spi.ApplyHeight(target, 1f);
 
         spi.WriteIni(tmp.Path).Should().BeTrue();
 
-        var bytes = File.ReadAllBytes(IniPath(tmp.Path));
+        byte[] bytes = File.ReadAllBytes(IniPath(tmp.Path));
         // No UTF-8 BOM (EF BB BF) prefix.
         bytes.Take(3).Should().NotEqual(new byte[] { 0xEF, 0xBB, 0xBF });
         Encoding.UTF8.GetString(bytes).Should().StartWith("filterByNPCs=");
@@ -519,7 +520,7 @@ public class SkyPatcherInterfaceTests
     public void WriteIni_OneLinePerEntry_TerminatedWithEnvironmentNewLine()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
 
         var t1 = FormKey.Factory("000801:T.esp");
         var t2 = FormKey.Factory("000802:T.esp");
@@ -530,9 +531,9 @@ public class SkyPatcherInterfaceTests
 
         spi.WriteIni(tmp.Path).Should().BeTrue();
 
-        var text = File.ReadAllText(IniPath(tmp.Path));
+        string text = File.ReadAllText(IniPath(tmp.Path));
         // Two entries -> two NewLine terminators (one per entry, trailing included).
-        var lines = text.Split(System.Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        string[] lines = text.Split(System.Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         lines.Should().HaveCount(2);
         lines.Should().Contain("filterByNPCs=T.esp|801:height=1");
         lines.Should().Contain("filterByNPCs=T.esp|802:height=2");
@@ -543,9 +544,9 @@ public class SkyPatcherInterfaceTests
     public void WriteIni_CreatesNestedOutputDirectory()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         // Output directory does not exist yet; WriteIni must create the full SKSE/.../ path.
-        var expectedDir = Path.GetDirectoryName(IniPath(tmp.Path))!;
+        string expectedDir = Path.GetDirectoryName(IniPath(tmp.Path))!;
         Directory.Exists(expectedDir).Should().BeFalse();
 
         spi.WriteIni(tmp.Path).Should().BeTrue();
@@ -558,7 +559,7 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void HasSkinEntries_FalseBeforeSeed_TrueAfter()
     {
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         spi.HasSkinEntries().Should().BeFalse();
         spi.AddNpc(FormKey.Factory("000801:T.esp"));
         spi.HasSkinEntries().Should().BeTrue();
@@ -570,13 +571,13 @@ public class SkyPatcherInterfaceTests
     public void Reinitialize_ClearsAllMapsAndDeletesExistingIni()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
         spi.ApplyHeight(target, 1f);
         spi.WriteIni(tmp.Path).Should().BeTrue();
 
-        var iniPath = IniPath(tmp.Path);
+        string iniPath = IniPath(tmp.Path);
         File.Exists(iniPath).Should().BeTrue();
 
         spi.Reinitialize(tmp.Path);
@@ -591,7 +592,7 @@ public class SkyPatcherInterfaceTests
     public void Reinitialize_NoExistingIni_DoesNotThrow()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
 
         Action act = () => spi.Reinitialize(tmp.Path);
         act.Should().NotThrow();
@@ -602,7 +603,7 @@ public class SkyPatcherInterfaceTests
     public void Reinitialize_AllowsReseedingSameTargetAfterClear()
     {
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var target = FormKey.Factory("000801:T.esp");
         spi.AddNpc(target);
 
@@ -622,7 +623,7 @@ public class SkyPatcherInterfaceTests
         // race=, an outfit or keywords end up with a directive. An empty "filterByNPCs=X:" line
         // must not be written, and HasEntries must not count it.
         using var tmp = new TempDir();
-        var spi = NewInterface(out _);
+        SkyPatcherInterface spi = NewInterface(out _);
         var bare = FormKey.Factory("000801:T.esp");
         var raced = FormKey.Factory("000802:T.esp");
         spi.AddNpc(bare);
@@ -640,9 +641,9 @@ public class SkyPatcherInterfaceTests
     [Fact]
     public void ApplyKeywords_MapsTheSurrogateBackToItsTargetThroughTheRegistry()
     {
-        var spi = NewInterface(out _, out var surrogates);
+        SkyPatcherInterface spi = NewInterface(out _, out SurrogateNpcRegistry? surrogates);
         var target = FormKey.Factory("000801:T.esp");
-        var surrogate = surrogates.CreateSurrogate(target,
+        Npc surrogate = surrogates.CreateSurrogate(target,
             MutagenFixtures.NewNpc(MutagenFixtures.NewMod("Donor.esp"), editorId: "Donor"));
         spi.AddNpc(target);
 
@@ -662,16 +663,16 @@ public class SkyPatcherInterfaceTests
     /// </summary>
     private static List<string> GetActionStrings(SkyPatcherInterface spi, FormKey target)
     {
-        var outputs = Reflect.GetField<System.Collections.IDictionary>(spi, "_outputs");
-        var container = outputs[target];
+        IDictionary outputs = Reflect.GetField<System.Collections.IDictionary>(spi, "_outputs");
+        object? container = outputs[target];
         container.Should().NotBeNull("the target must have been opened via AddNpc");
         var actions = (System.Collections.IEnumerable)container!.GetType().GetProperty("Actions")!.GetValue(container)!;
 
         var rendered = new List<string>();
-        foreach (var action in actions)
+        foreach (object? action in actions)
         {
-            var text = (string)action.GetType().GetProperty("Text")!.GetValue(action)!;
-            var formKeyRef = action.GetType().GetProperty("FormKeyRef")!.GetValue(action);
+            string text = (string)action.GetType().GetProperty("Text")!.GetValue(action)!;
+            object? formKeyRef = action.GetType().GetProperty("FormKeyRef")!.GetValue(action);
             rendered.Add(formKeyRef is FormKey fk
                 ? text + "=" + SkyPatcherInterface.FormatFormKeyForSkyPatcher(fk)
                 : text);

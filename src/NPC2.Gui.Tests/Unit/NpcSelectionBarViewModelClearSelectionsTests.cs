@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
@@ -31,7 +31,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
     /// <see cref="Settings.SelectedAppearanceMods"/> into its cache at construction.</summary>
     private static NpcSelectionBarViewModel MakeBar(Settings settings)
     {
-        var bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
+        NpcSelectionBarViewModel bar = Reflect.Uninitialized<NpcSelectionBarViewModel>();
         Reflect.SetField(bar, "_settings", settings);
         Reflect.SetField(bar, "_consistencyProvider",
             new NpcConsistencyProvider(settings, new Lazy<ISettingsSaveRequester>(() => null!)));
@@ -40,7 +40,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
 
     private static void AddGuest(Settings s, FormKey target, string modName, FormKey donor, string display)
     {
-        if (!s.GuestAppearances.TryGetValue(target, out var set))
+        if (!s.GuestAppearances.TryGetValue(target, out HashSet<(string ModName, FormKey NpcFormKey, string NpcDisplayName)>? set))
         {
             set = new HashSet<(string, FormKey, string)>();
             s.GuestAppearances[target] = set;
@@ -58,9 +58,9 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
         s.SelectedAppearanceMods[TargetB] = (Mod, TargetB);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var cleared = bar.ClearSelectionsFromMod(Mod);
+        int cleared = bar.ClearSelectionsFromMod(Mod);
 
         cleared.Should().Be(2);
         s.SelectedAppearanceMods.Should().BeEmpty();
@@ -73,7 +73,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         // as an own-face pick, and is swept by the same mod-name match.
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, Donor);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod).Should().Be(1);
         s.SelectedAppearanceMods.Should().NotContainKey(TargetA);
@@ -85,7 +85,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
         s.SelectedAppearanceMods[TargetB] = (OtherMod, TargetB);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod).Should().Be(1);
         s.SelectedAppearanceMods.Should().ContainKey(TargetB)
@@ -97,7 +97,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
     {
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = ("CHOOEY'S REPLACER", TargetA);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod).Should().Be(1);
         s.SelectedAppearanceMods.Should().BeEmpty();
@@ -110,8 +110,8 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         // Settings would still read back as chosen for the rest of the session.
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
-        var bar = MakeBar(s);
-        var provider = Reflect.GetField<NpcConsistencyProvider>(bar, "_consistencyProvider");
+        NpcSelectionBarViewModel bar = MakeBar(s);
+        NpcConsistencyProvider provider = Reflect.GetField<NpcConsistencyProvider>(bar, "_consistencyProvider");
 
         bar.ClearSelectionsFromMod(Mod);
 
@@ -127,7 +127,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
         s.RandomizedSelections[TargetA] = (Mod, TargetA);
         s.RandomizedSelections[TargetB] = (OtherMod, TargetB);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod);
 
@@ -140,7 +140,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
     {
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (OtherMod, TargetA);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod).Should().Be(0);
         s.SelectedAppearanceMods.Should().ContainKey(TargetA);
@@ -154,7 +154,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
     {
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(modName!).Should().Be(0);
         s.SelectedAppearanceMods.Should().ContainKey(TargetA);
@@ -170,9 +170,9 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA); // face the mod no longer provides
         s.SelectedAppearanceMods[TargetB] = (Mod, TargetB); // face the mod still provides
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
-        var cleared = bar.ClearSelectionsFromMod(Mod, new HashSet<FormKey> { TargetA });
+        int cleared = bar.ClearSelectionsFromMod(Mod, new HashSet<FormKey> { TargetA });
 
         cleared.Should().Be(1);
         s.SelectedAppearanceMods.Should().NotContainKey(TargetA);
@@ -186,7 +186,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         // has — a share never required the mod to provide the target, so it stays.
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, Donor);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod, new HashSet<FormKey> { TargetA }).Should().Be(0);
         s.SelectedAppearanceMods.Should().ContainKey(TargetA);
@@ -197,7 +197,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
     {
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, Donor);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod, new HashSet<FormKey> { Donor }).Should().Be(1);
         s.SelectedAppearanceMods.Should().NotContainKey(TargetA);
@@ -210,7 +210,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
         s.RandomizedSelections[TargetA] = (Mod, TargetA);
         s.RandomizedSelections[TargetB] = (Mod, TargetB); // face still provided
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod, new HashSet<FormKey> { TargetA });
 
@@ -224,7 +224,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         // Nothing went away — must not be read as "no face survives".
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.ClearSelectionsFromMod(Mod, new HashSet<FormKey>()).Should().Be(0);
         s.SelectedAppearanceMods.Should().ContainKey(TargetA);
@@ -243,7 +243,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         AddGuest(s, TargetB, Mod, Donor, "Chooey");
         AddGuest(s, TargetC, Mod, Donor, "Chooey");
         AddGuest(s, TargetC, OtherMod, Donor, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.CountNpcStateFromMod(Mod).Should().Be((1, 2));
     }
@@ -254,7 +254,7 @@ public class NpcSelectionBarViewModelClearSelectionsTests
         var s = new Settings();
         s.SelectedAppearanceMods[TargetA] = (Mod, TargetA);
         AddGuest(s, TargetB, Mod, Donor, "Chooey");
-        var bar = MakeBar(s);
+        NpcSelectionBarViewModel bar = MakeBar(s);
 
         bar.CountNpcStateFromMod(Mod);
 

@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -71,6 +68,9 @@ public sealed class PluginSwitchSuggestionsViewModel
 
     public void SetAll(bool isChecked)
     {
-        foreach (var item in Groups.SelectMany(g => g.Items)) item.IsChecked = isChecked;
+        foreach (PluginSwitchProposalItemViewModel? item in Groups.SelectMany(g => g.Items))
+        {
+            item.IsChecked = isChecked;
+        }
     }
 }

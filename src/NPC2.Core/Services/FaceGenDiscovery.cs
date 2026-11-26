@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using System.IO;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins;
 
@@ -94,13 +94,20 @@ internal static class FaceGenDiscovery
         var byPhysicalFolder = new Dictionary<string, HashSet<string>?>(StringComparer.OrdinalIgnoreCase);
         var seenSpellings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var folder in folderPaths)
+        foreach (string folder in folderPaths)
         {
-            if (string.IsNullOrEmpty(folder) || !seenSpellings.Add(folder)) continue;
-            if (!Directory.Exists(folder)) continue;
+            if (string.IsNullOrEmpty(folder) || !seenSpellings.Add(folder))
+            {
+                continue;
+            }
 
-            var physical = NormalizeFolder(folder);
-            if (byPhysicalFolder.TryGetValue(physical, out var alreadyScanned))
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            string physical = NormalizeFolder(folder);
+            if (byPhysicalFolder.TryGetValue(physical, out HashSet<string>? alreadyScanned))
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseDuplicateFolderReferences);
                 if (alreadyScanned != null)
@@ -110,7 +117,7 @@ internal static class FaceGenDiscovery
                 continue;
             }
 
-            var files = EnumerateLooseFaceGen(folder);
+            HashSet<string> files = EnumerateLooseFaceGen(folder);
             byPhysicalFolder[physical] = files.Count > 0 ? files : null;
             if (files.Count > 0)
             {
@@ -133,21 +140,24 @@ internal static class FaceGenDiscovery
         // spelling of a plugin folder FaceGenScanner sees first when a mod's facetint and facegeom folders
         // differ only in case (e.g. "Glenmoril.esm" vs "glenmoril.esm"), and that spelling ends up in the
         // FaceGen-only FormKeys that are persisted and shown.
-        foreach (var (topFolder, segments, pattern) in new[]
+        foreach ((string? topFolder, string[]? segments, string? pattern) in new[]
                  {
                      ("Textures", TextureSegments, "*.dds"),
                      ("Meshes", MeshSegments, "*.nif"),
                  })
         {
-            var top = Path.Combine(folder, topFolder);
-            if (!Directory.Exists(top)) continue;
+            string top = Path.Combine(folder, topFolder);
+            if (!Directory.Exists(top))
+            {
+                continue;
+            }
 
-            foreach (var root in ResolveSubdirectories(top, segments))
+            foreach (string root in ResolveSubdirectories(top, segments))
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
                 // Recursive below the FaceGen root, like the original: nested layouts (backup folders inside a
                 // plugin folder, files directly in facegeom) are kept here and judged by the consumers.
-                foreach (var file in Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories))
                 {
                     candidates++;
                     files.Add(Path.GetRelativePath(folder, file).Replace('\\', '/'));
@@ -168,15 +178,26 @@ internal static class FaceGenDiscovery
     /// </summary>
     internal static bool AnyLooseMeshOrTexture(IEnumerable<string> folderPaths)
     {
-        foreach (var folder in folderPaths.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (string? folder in folderPaths.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) continue;
-            var textures = Path.Combine(folder, "Textures");
+            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            string textures = Path.Combine(folder, "Textures");
             if (Directory.Exists(textures) &&
-                Directory.EnumerateFiles(textures, "*.dds", SearchOption.AllDirectories).Any()) return true;
-            var meshes = Path.Combine(folder, "Meshes");
+                Directory.EnumerateFiles(textures, "*.dds", SearchOption.AllDirectories).Any())
+            {
+                return true;
+            }
+
+            string meshes = Path.Combine(folder, "Meshes");
             if (Directory.Exists(meshes) &&
-                Directory.EnumerateFiles(meshes, "*.nif", SearchOption.AllDirectories).Any()) return true;
+                Directory.EnumerateFiles(meshes, "*.nif", SearchOption.AllDirectories).Any())
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -190,14 +211,18 @@ internal static class FaceGenDiscovery
     private static IEnumerable<string> ResolveSubdirectories(string root, IReadOnlyList<string> segments)
     {
         IEnumerable<string> current = new[] { root };
-        foreach (var segment in segments)
+        foreach (string segment in segments)
         {
             var next = new List<string>();
-            foreach (var dir in current)
+            foreach (string dir in current)
             {
                 next.AddRange(Directory.EnumerateDirectories(dir, segment, SearchOption.TopDirectoryOnly));
             }
-            if (next.Count == 0) return Array.Empty<string>();
+            if (next.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+
             current = next;
         }
         return current;
@@ -244,14 +269,14 @@ internal static class FaceGenDiscovery
         }
 
         if (info.Exists &&
-            ArchiveListings.TryGetValue(bsaPath, out var cached) &&
+            ArchiveListings.TryGetValue(bsaPath, out CachedArchiveListing? cached) &&
             cached.Length == info.Length && cached.LastWriteTimeUtc == info.LastWriteTimeUtc)
         {
             DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchiveListingCacheHits);
             return cached.Paths;
         }
 
-        var paths = ReadFaceGenPaths(bsaPath, openReader);
+        HashSet<string> paths = ReadFaceGenPaths(bsaPath, openReader);
         if (info.Exists)
         {
             ArchiveListings[bsaPath] = new CachedArchiveListing(info.Length, info.LastWriteTimeUtc, paths);
@@ -261,7 +286,7 @@ internal static class FaceGenDiscovery
 
     private static HashSet<string> ReadFaceGenPaths(string bsaPath, Func<string, IArchiveReader?> openReader)
     {
-        var probe = ProbeArchiveFolders(bsaPath);
+        ArchiveFolderProbe probe = ProbeArchiveFolders(bsaPath);
         DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchivesProbed);
         switch (probe.Outcome)
         {
@@ -271,10 +296,17 @@ internal static class FaceGenDiscovery
 
             case ArchiveProbeOutcome.Present:
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchivesProbePresent);
-                var reader = openReader(bsaPath);
-                if (reader == null) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var fromFolders = TryReadFaceGenFolders(reader, probe.FaceGenFolders);
-                if (fromFolders != null) return fromFolders;
+                IArchiveReader? reader = openReader(bsaPath);
+                if (reader == null)
+                {
+                    return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                }
+
+                HashSet<string>? fromFolders = TryReadFaceGenFolders(reader, probe.FaceGenFolders);
+                if (fromFolders != null)
+                {
+                    return fromFolders;
+                }
                 // Mutagen could not address a folder the probe listed: trust the full reader instead.
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchivesProbeInconclusive);
                 return ReadAllFaceGenEntries(reader);
@@ -291,11 +323,15 @@ internal static class FaceGenDiscovery
         long entries = 0;
         try
         {
-            foreach (var folderName in folders)
+            foreach (string folderName in folders)
             {
-                if (!reader.TryGetFolder(folderName, out var folder)) return null;
+                if (!reader.TryGetFolder(folderName, out IArchiveFolder? folder))
+                {
+                    return null;
+                }
+
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchiveFoldersRead);
-                foreach (var file in folder.Files)
+                foreach (IArchiveFile file in folder.Files)
                 {
                     entries++;
                     AddIfFaceGen(paths, file.Path);
@@ -317,7 +353,7 @@ internal static class FaceGenDiscovery
 
     private static HashSet<string> ReadAllFaceGenEntries(string bsaPath, Func<string, IArchiveReader?> openReader)
     {
-        var reader = openReader(bsaPath);
+        IArchiveReader? reader = openReader(bsaPath);
         return reader == null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : ReadAllFaceGenEntries(reader);
     }
 
@@ -327,7 +363,7 @@ internal static class FaceGenDiscovery
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long entries = 0;
         DiscoveryMetrics.Add(DiscoveryMetrics.Counter.ArchivesFullyIndexed);
-        foreach (var file in reader.Files)
+        foreach (IArchiveFile file in reader.Files)
         {
             entries++;
             AddIfFaceGen(paths, file.Path);
@@ -378,13 +414,18 @@ internal static class FaceGenDiscovery
         byte[]? rented = null;
         try
         {
-            using var handle = File.OpenHandle(bsaPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using SafeFileHandle handle = File.OpenHandle(bsaPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             long fileLength = RandomAccess.GetLength(handle);
             Span<byte> header = stackalloc byte[BsaHeaderLength];
             if (fileLength < BsaHeaderLength || RandomAccess.Read(handle, header, 0) != BsaHeaderLength)
+            {
                 return ArchiveFolderProbe.Inconclusive("truncated header");
+            }
+
             if (header[0] != (byte)'B' || header[1] != (byte)'S' || header[2] != (byte)'A' || header[3] != 0)
+            {
                 return ArchiveFolderProbe.Inconclusive("not a BSA");
+            }
 
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(header[0x4..]);
             uint folderRecordOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[0x8..]);
@@ -394,24 +435,43 @@ internal static class FaceGenDiscovery
             uint totalFolderNameLength = BinaryPrimitives.ReadUInt32LittleEndian(header[0x18..]);
 
             int folderRecordLength = version switch { 105 => 0x18, 104 => 0x10, _ => 0 };
-            if (folderRecordLength == 0) return ArchiveFolderProbe.Inconclusive($"unsupported version {version}");
-            if ((archiveFlags & ArchiveFlagHasFolderNames) == 0) return ArchiveFolderProbe.Inconclusive("no folder names");
-            if ((archiveFlags & ArchiveFlagHasFileNames) == 0) return ArchiveFolderProbe.Inconclusive("no file names");
-            if (folderRecordOffset < BsaHeaderLength) return ArchiveFolderProbe.Inconclusive("bad folder offset");
+            if (folderRecordLength == 0)
+            {
+                return ArchiveFolderProbe.Inconclusive($"unsupported version {version}");
+            }
+
+            if ((archiveFlags & ArchiveFlagHasFolderNames) == 0)
+            {
+                return ArchiveFolderProbe.Inconclusive("no folder names");
+            }
+
+            if ((archiveFlags & ArchiveFlagHasFileNames) == 0)
+            {
+                return ArchiveFolderProbe.Inconclusive("no file names");
+            }
+
+            if (folderRecordOffset < BsaHeaderLength)
+            {
+                return ArchiveFolderProbe.Inconclusive("bad folder offset");
+            }
 
             // Folder records, then for each folder: length byte + NUL-terminated name + its file records.
             long directoryLength = (long)folderRecordLength * folderCount
                                    + folderCount + totalFolderNameLength
                                    + (long)FileRecordLength * fileCount;
             if (directoryLength > int.MaxValue || folderRecordOffset + directoryLength > fileLength)
+            {
                 return ArchiveFolderProbe.Inconclusive("folder table exceeds file");
+            }
 
             rented = ArrayPool<byte>.Shared.Rent((int)directoryLength);
-            var directory = rented.AsSpan(0, (int)directoryLength);
+            Span<byte> directory = rented.AsSpan(0, (int)directoryLength);
             if (RandomAccess.Read(handle, directory, folderRecordOffset) != directory.Length)
+            {
                 return ArchiveFolderProbe.Inconclusive("short read");
+            }
 
-            var encoding = version == 105 ? Windows1252.Value : Utf7;
+            Encoding encoding = version == 105 ? Windows1252.Value : Utf7;
             var faceGenFolders = new List<string>();
             var allNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long fileTally = 0;
@@ -421,26 +481,59 @@ internal static class FaceGenDiscovery
             {
                 long folderFiles = BinaryPrimitives.ReadUInt32LittleEndian(directory[(i * folderRecordLength + 8)..]);
                 fileTally += folderFiles;
-                if (cursor >= directory.Length) return ArchiveFolderProbe.Inconclusive("truncated folder block");
+                if (cursor >= directory.Length)
+                {
+                    return ArchiveFolderProbe.Inconclusive("truncated folder block");
+                }
+
                 int nameLength = directory[cursor];
                 if (nameLength == 0 || cursor + 1 + nameLength > directory.Length)
+                {
                     return ArchiveFolderProbe.Inconclusive("bad folder name length");
-                var nameBytes = directory.Slice(cursor + 1, nameLength);
-                if (nameBytes[^1] != 0) return ArchiveFolderProbe.Inconclusive("unterminated folder name");
+                }
+
+                Span<byte> nameBytes = directory.Slice(cursor + 1, nameLength);
+                if (nameBytes[^1] != 0)
+                {
+                    return ArchiveFolderProbe.Inconclusive("unterminated folder name");
+                }
+
                 nameTally += nameLength;
 
-                var name = encoding.GetString(nameBytes[..^1]).Replace('/', '\\');
-                if (!allNames.Add(name)) return ArchiveFolderProbe.Inconclusive("duplicate folder name");
-                if (IsFaceGenFolder(name)) faceGenFolders.Add(name);
+                string name = encoding.GetString(nameBytes[..^1]).Replace('/', '\\');
+                if (!allNames.Add(name))
+                {
+                    return ArchiveFolderProbe.Inconclusive("duplicate folder name");
+                }
+
+                if (IsFaceGenFolder(name))
+                {
+                    faceGenFolders.Add(name);
+                }
 
                 long next = cursor + 1L + nameLength + folderFiles * FileRecordLength;
-                if (next > directory.Length) return ArchiveFolderProbe.Inconclusive("file records exceed folder table");
+                if (next > directory.Length)
+                {
+                    return ArchiveFolderProbe.Inconclusive("file records exceed folder table");
+                }
+
                 cursor = (int)next;
             }
 
-            if (fileTally != fileCount) return ArchiveFolderProbe.Inconclusive("file count mismatch");
-            if (nameTally != totalFolderNameLength) return ArchiveFolderProbe.Inconclusive("folder name length mismatch");
-            if (cursor != directory.Length) return ArchiveFolderProbe.Inconclusive("folder table length mismatch");
+            if (fileTally != fileCount)
+            {
+                return ArchiveFolderProbe.Inconclusive("file count mismatch");
+            }
+
+            if (nameTally != totalFolderNameLength)
+            {
+                return ArchiveFolderProbe.Inconclusive("folder name length mismatch");
+            }
+
+            if (cursor != directory.Length)
+            {
+                return ArchiveFolderProbe.Inconclusive("folder table length mismatch");
+            }
 
             return faceGenFolders.Count == 0
                 ? new ArchiveFolderProbe(ArchiveProbeOutcome.Absent, Array.Empty<string>(), null)
@@ -453,7 +546,10 @@ internal static class FaceGenDiscovery
         }
         finally
         {
-            if (rented != null) ArrayPool<byte>.Shared.Return(rented);
+            if (rented != null)
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
         }
     }
 

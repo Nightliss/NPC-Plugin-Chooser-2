@@ -2,9 +2,9 @@ using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.OutfitDistribution;
-using NPC2.Core.Models;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -48,33 +48,36 @@ public class OutfitDisplayInventoryTemplateTests
 
     private Built? Build(WigRouteFixture fx, NpcConfiguration.TemplateFlag flag, Settings settings)
     {
-        var templateOutfit = fx.AddResOutfit("NPC2Inv_TemplateOutfit",
+        Outfit templateOutfit = fx.AddResOutfit("NPC2Inv_TemplateOutfit",
             fx.AddResArmor("NPC2Inv_TemplateDress", fx.AddResArmorAddon("NPC2Inv_TemplateAA", BipedObjectFlag.Body)));
 
         // The heir's OWN outfit carries a detected wig; the template's does not. Which outfit the
         // resolver reads is therefore visible in the wig identity stamp as well as in the display.
-        var ownWig = fx.AddResArmor("NPC2Inv_OwnWig", fx.AddResArmorAddon("NPC2Inv_OwnWigAA"));
-        var ownOutfit = fx.AddResOutfit("NPC2Inv_OwnOutfit",
+        Armor ownWig = fx.AddResArmor("NPC2Inv_OwnWig", fx.AddResArmorAddon("NPC2Inv_OwnWigAA"));
+        Outfit ownOutfit = fx.AddResOutfit("NPC2Inv_OwnOutfit",
             fx.AddResArmor("NPC2Inv_OwnDress", fx.AddResArmorAddon("NPC2Inv_OwnAA", BipedObjectFlag.Body)),
             ownWig);
 
-        var template = fx.AddBaseNpc("NPC2Inv_Template");
-        var heir = fx.AddTemplatedNpc("NPC2Inv_Heir", template, flag);
+        Npc template = fx.AddBaseNpc("NPC2Inv_Template");
+        Npc heir = fx.AddTemplatedNpc("NPC2Inv_Heir", template, flag);
 
-        var modTemplate = fx.AppearanceMod.Npcs.GetOrAddAsOverride(template);
+        Npc modTemplate = fx.AppearanceMod.Npcs.GetOrAddAsOverride(template);
         modTemplate.DefaultOutfit.SetTo(templateOutfit);
-        var modHeir = fx.AppearanceMod.Npcs.GetOrAddAsOverride(heir);
+        Npc modHeir = fx.AppearanceMod.Npcs.GetOrAddAsOverride(heir);
         modHeir.DefaultOutfit.SetTo(ownOutfit);
 
         fx.WriteFaceGen(heir.FormKey);
         fx.WriteFaceGen(template.FormKey);
         fx.WritePlugins();
 
-        var provider = fx.TryBuildProvider(_output);
-        if (provider == null) return null;
+        EnvironmentStateProvider? provider = fx.TryBuildProvider(_output);
+        if (provider == null)
+        {
+            return null;
+        }
 
         var recordHandler = new RecordHandler(provider, new PluginProvider(provider, settings), settings);
-        var modSetting = fx.NewModSetting();
+        ModSetting modSetting = fx.NewModSetting();
         modSetting.DetectedWigArmors.Add(ownWig.FormKey);
         return new Built(
             new OutfitDisplayResolver(settings, provider, recordHandler),
@@ -91,11 +94,14 @@ public class OutfitDisplayInventoryTemplateTests
     public void InventoryTemplatedNpc_DepictsTheTemplatesOutfit_AndReportsTheRecordFieldInert()
     {
         using var fx = new WigRouteFixture("inv1");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv1");
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
-        if (built == null) return;
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv1");
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
+        OutfitDisplayResult result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
             includeDefaultOutfitRenderFlag: true);
 
         result.OutfitFormKey.Should().Be(built.TemplateOutfit,
@@ -115,13 +121,16 @@ public class OutfitDisplayInventoryTemplateTests
     public void InventoryTemplatedNpc_IncludeOutfitOn_WarnsThatTheOutfitIsNeverWorn()
     {
         using var fx = new WigRouteFixture("inv2");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv2");
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
-        if (built == null) return;
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv2");
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
+        if (built == null)
+        {
+            return;
+        }
 
         built.ModSetting.IncludeOutfits = true;
 
-        var result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
+        OutfitDisplayResult result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
             includeDefaultOutfitRenderFlag: true);
 
         result.OutfitFormKey.Should().Be(built.TemplateOutfit,
@@ -140,13 +149,16 @@ public class OutfitDisplayInventoryTemplateTests
     public void InventoryTemplatedNpc_SkyPatcherMode_IsNotInert()
     {
         using var fx = new WigRouteFixture("inv3");
-        var settings = fx.NewSettings(skyPatcherMode: true, "inv3");
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
-        if (built == null) return;
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "inv3");
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
+        if (built == null)
+        {
+            return;
+        }
 
         built.ModSetting.IncludeOutfits = true;
 
-        var result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
+        OutfitDisplayResult result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
             includeDefaultOutfitRenderFlag: true);
 
         result.RecordOutfitInert.Should().BeFalse(
@@ -168,13 +180,16 @@ public class OutfitDisplayInventoryTemplateTests
     public void WigIdentityStamp_RecordMode_FollowsTheInventoryTemplate()
     {
         using var fx = new WigRouteFixture("inv5");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv5");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv5");
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToOutfit;
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
-        if (built == null) return;
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var display = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting, true);
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
+        OutfitDisplayResult display = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting, true);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
 
         display.OutfitFormKey.Should().Be(built.TemplateOutfit);
         suffix.Should().NotContain("+wig",
@@ -190,13 +205,16 @@ public class OutfitDisplayInventoryTemplateTests
     public void WigIdentityStamp_SkyPatcherMode_UsesTheNpcsOwnOutfit()
     {
         using var fx = new WigRouteFixture("inv6");
-        var settings = fx.NewSettings(skyPatcherMode: true, "inv6");
+        Settings settings = fx.NewSettings(skyPatcherMode: true, "inv6");
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToOutfit;
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
-        if (built == null) return;
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var display = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting, true);
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
+        OutfitDisplayResult display = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting, true);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
 
         display.RecordOutfitInert.Should().BeFalse("SkyPatcher mode is exempt");
         suffix.Should().Contain("+wig",
@@ -213,13 +231,16 @@ public class OutfitDisplayInventoryTemplateTests
     public void TraitsTemplatedNpc_KeepsItsOwnOutfit()
     {
         using var fx = new WigRouteFixture("inv4");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv4");
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Traits, settings);
-        if (built == null) return;
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv4");
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Traits, settings);
+        if (built == null)
+        {
+            return;
+        }
 
         built.ModSetting.IncludeOutfits = true;
 
-        var result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
+        OutfitDisplayResult result = built.Resolver.ResolveForDisplay(built.Heir, built.Heir, built.ModSetting,
             includeDefaultOutfitRenderFlag: true);
 
         result.OutfitFormKey.Should().Be(built.OwnOutfit,
@@ -242,12 +263,15 @@ public class OutfitDisplayInventoryTemplateTests
     public void WigIdentityStamp_LeaveAsIs_StampsTheWigTheMugshotDrawsAnyway()
     {
         using var fx = new WigRouteFixture("inv7");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv7");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv7");
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Traits, settings);
-        if (built == null) return;
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Traits, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
 
         suffix.Should().Contain("+wigdepict[",
             "the mugshot renders this wig despite the inert mode, so a cached PNG taken before the " +
@@ -267,10 +291,13 @@ public class OutfitDisplayInventoryTemplateTests
     public void WigIdentityStamp_LeaveAsIs_FollowsTheInventoryTemplateToo()
     {
         using var fx = new WigRouteFixture("inv8");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv8");
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv8");
         settings.DefaultWigHandlingMode = WigHandlingMode.None;
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
-        if (built == null) return;
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Inventory, settings);
+        if (built == null)
+        {
+            return;
+        }
 
         built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true)
             .Should().NotContain("+wigdepict",
@@ -286,12 +313,15 @@ public class OutfitDisplayInventoryTemplateTests
     public void WigIdentityStamp_PlainCreateMode_StampsADepictionNotAForward()
     {
         using var fx = new WigRouteFixture("inv9");
-        var settings = fx.NewSettings(skyPatcherMode: false, "inv9", patchingMode: PatchingMode.Create);
+        Settings settings = fx.NewSettings(skyPatcherMode: false, "inv9", patchingMode: PatchingMode.Create);
         settings.DefaultWigHandlingMode = WigHandlingMode.ForwardToSkin;
-        var built = Build(fx, NpcConfiguration.TemplateFlag.Traits, settings);
-        if (built == null) return;
+        Built? built = Build(fx, NpcConfiguration.TemplateFlag.Traits, settings);
+        if (built == null)
+        {
+            return;
+        }
 
-        var suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
+        string suffix = built.Resolver.ComputeWigIdentitySuffix(built.Heir, built.ModSetting, true);
 
         suffix.Should().Contain("+wigdepict[",
             "Create mode cannot forward the wig, so the mugshot depicts it unforwarded");

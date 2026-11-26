@@ -38,19 +38,36 @@ public static class MergeEligibility
     public static Dictionary<ModKey, ModSetting> BuildNpcProvidingOwnerIndex(IEnumerable<ModSetting> allModSettings)
     {
         var index = new Dictionary<ModKey, ModSetting>();
-        if (allModSettings == null) return index;
-
-        foreach (var mod in allModSettings)
+        if (allModSettings == null)
         {
-            if (mod?.CorrespondingModKeys == null) continue;
-            if (mod.NpcFormKeys == null || mod.NpcFormKeys.Count == 0) continue;
+            return index;
+        }
 
-            foreach (var key in mod.CorrespondingModKeys)
+        foreach (ModSetting mod in allModSettings)
+        {
+            if (mod?.CorrespondingModKeys == null)
+            {
+                continue;
+            }
+
+            if (mod.NpcFormKeys == null || mod.NpcFormKeys.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (ModKey key in mod.CorrespondingModKeys)
             {
                 // A plugin the owner itself treats as resource-only doesn't make that owner
                 // the NPC-providing authority for it.
-                if (mod.ResourceOnlyModKeys != null && mod.ResourceOnlyModKeys.Contains(key)) continue;
-                if (!index.ContainsKey(key)) index[key] = mod;
+                if (mod.ResourceOnlyModKeys != null && mod.ResourceOnlyModKeys.Contains(key))
+                {
+                    continue;
+                }
+
+                if (!index.ContainsKey(key))
+                {
+                    index[key] = mod;
+                }
             }
         }
 
@@ -70,18 +87,24 @@ public static class MergeEligibility
     public static bool IsPluginMergeEligible(ModSetting owner, ModKey plugin,
         IReadOnlyDictionary<ModKey, ModSetting>? npcProvidingOwnersByPlugin)
     {
-        if (owner == null) return false;
+        if (owner == null)
+        {
+            return false;
+        }
 
         // 1. Explicit user choice.
         if (owner.PluginMergeInOverrides != null &&
-            owner.PluginMergeInOverrides.TryGetValue(plugin, out var explicitChoice))
+            owner.PluginMergeInOverrides.TryGetValue(plugin, out bool explicitChoice))
         {
             return explicitChoice;
         }
 
         // 2. Not resource-only: mirror the mod entry's own toggle.
         bool isResourceOnly = owner.ResourceOnlyModKeys != null && owner.ResourceOnlyModKeys.Contains(plugin);
-        if (!isResourceOnly) return owner.MergeInDependencyRecords;
+        if (!isResourceOnly)
+        {
+            return owner.MergeInDependencyRecords;
+        }
 
         // 3. Resource-only, but another NPC-providing mod entry owns it — defer to that entry.
         //    Never defer to the owner itself; that would just re-apply rule 2 to a plugin the
@@ -89,7 +112,7 @@ public static class MergeEligibility
         //    the whole app indexes mod entries by) rather than by reference, so this also holds
         //    when callers pass lightweight snapshots rather than the persisted instances.
         if (npcProvidingOwnersByPlugin != null &&
-            npcProvidingOwnersByPlugin.TryGetValue(plugin, out var npcProvidingOwner) &&
+            npcProvidingOwnersByPlugin.TryGetValue(plugin, out ModSetting? npcProvidingOwner) &&
             npcProvidingOwner != null &&
             !IsSameModEntry(npcProvidingOwner, owner))
         {
@@ -115,11 +138,17 @@ public static class MergeEligibility
         IReadOnlyDictionary<ModKey, ModSetting>? npcProvidingOwnersByPlugin)
     {
         var eligible = new HashSet<ModKey>();
-        if (owner?.CorrespondingModKeys == null) return eligible;
-
-        foreach (var key in owner.CorrespondingModKeys.Distinct())
+        if (owner?.CorrespondingModKeys == null)
         {
-            if (IsPluginMergeEligible(owner, key, npcProvidingOwnersByPlugin)) eligible.Add(key);
+            return eligible;
+        }
+
+        foreach (ModKey key in owner.CorrespondingModKeys.Distinct())
+        {
+            if (IsPluginMergeEligible(owner, key, npcProvidingOwnersByPlugin))
+            {
+                eligible.Add(key);
+            }
         }
 
         return eligible;

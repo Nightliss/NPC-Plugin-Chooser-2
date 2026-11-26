@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
@@ -55,14 +56,20 @@ public class MugshotAcquisitionMemoryDiagnostic
     public Task CuratedBrowse_MemoryOverManyNpcs() =>
         RunConditionAsync("curated-browse", s =>
         {
-            if (Directory.Exists(CuratedMugshotsFolder)) s.MugshotsFolder = CuratedMugshotsFolder;
+            if (Directory.Exists(CuratedMugshotsFolder))
+            {
+                s.MugshotsFolder = CuratedMugshotsFolder;
+            }
         }, useRealRenderer: false);
 
     [Fact]
     public Task RenderAutogen_MemoryOverManyNpcs() =>
         RunConditionAsync("render-autogen", s =>
         {
-            if (Directory.Exists(CuratedMugshotsFolder)) s.MugshotsFolder = CuratedMugshotsFolder;
+            if (Directory.Exists(CuratedMugshotsFolder))
+            {
+                s.MugshotsFolder = CuratedMugshotsFolder;
+            }
         }, useRealRenderer: true);
 
     [Fact]
@@ -81,7 +88,7 @@ public class MugshotAcquisitionMemoryDiagnostic
                            "Set NPC2_MEMORY_DIAG=1 or drop RunMemoryDiag.txt next to the test assembly.");
             return;
         }
-        if (!NpcChooserTestEnvironment.TryBuild(out var env, out var skip))
+        if (!NpcChooserTestEnvironment.TryBuild(out NpcChooserTestEnvironment? env, out string? skip))
         {
             _out.WriteLine($"SKIP ({label}): " + skip);
             return;
@@ -122,19 +129,23 @@ public class MugshotAcquisitionMemoryDiagnostic
             }
 
             await harness.DriveStartupPopulationAsync();
-            var bar = harness.NpcSelectionBar;
+            NpcSelectionBarViewModel bar = harness.NpcSelectionBar;
 
             var report = new MemoryProbe.MemoryReport($"mugshot-memory-{label}");
             report.Record(0); // baseline after population, before browsing
 
             int iterations = 0, scanned = 0, tiled = 0;
             const int maxScan = 3000;
-            foreach (var npc in bar.AllNpcs)
+            foreach (NpcsMenuSelectionViewModel npc in bar.AllNpcs)
             {
-                if (iterations >= BrowseIterations || scanned >= maxScan) break;
+                if (iterations >= BrowseIterations || scanned >= maxScan)
+                {
+                    break;
+                }
+
                 scanned++;
 
-                var current = await harness.SelectAndWaitAsync(npc);
+                ObservableCollection<NpcsMenuMugshotViewModel>? current = await harness.SelectAndWaitAsync(npc);
                 if ((current?.Count ?? 0) == 0) { current = null; continue; }
                 current = null; // don't pin the browsed collection
 

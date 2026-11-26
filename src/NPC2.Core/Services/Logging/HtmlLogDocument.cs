@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Text;
 
 namespace NPC2.Core.Services.Logging;
@@ -42,7 +41,11 @@ public sealed class HtmlLogDocument
 
     public void EndSection()
     {
-        if (!_sectionOpen) return;
+        if (!_sectionOpen)
+        {
+            return;
+        }
+
         _sb.Append(HtmlLog.SectionClose);
         _sectionOpen = false;
     }
