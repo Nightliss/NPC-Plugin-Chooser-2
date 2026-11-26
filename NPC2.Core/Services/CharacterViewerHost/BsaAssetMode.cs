@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// How the renderer's <see cref="SkyRender.GameAssetResolver"/> serves BSA assets, chosen at

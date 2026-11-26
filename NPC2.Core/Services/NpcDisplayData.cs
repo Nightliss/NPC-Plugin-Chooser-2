@@ -2,7 +2,7 @@
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// A lightweight record to hold only the necessary NPC data for UI display,

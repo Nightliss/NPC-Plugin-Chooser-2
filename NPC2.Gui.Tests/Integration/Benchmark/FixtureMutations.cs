@@ -1,7 +1,7 @@
 using System.IO;
 using Newtonsoft.Json.Linq;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Benchmark;
+namespace NPC2.Gui.Tests.Integration.Benchmark;
 
 /// <summary>
 /// Applies the controlled input change of the benchmark's "refresh after a fixture change" scenario.

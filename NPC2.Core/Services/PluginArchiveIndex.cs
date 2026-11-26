@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using Noggog;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 using System.Collections.Concurrent;
 

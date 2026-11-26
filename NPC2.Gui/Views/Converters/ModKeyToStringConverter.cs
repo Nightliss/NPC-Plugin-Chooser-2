@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows.Data;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Views // Or NPC_Plugin_Chooser_2.Views.Converters
+namespace NPC2.Views // Or NPC2.Views.Converters
 {
     [ValueConversion(typeof(ModKey), typeof(string))]
     public class ModKeyToStringConverter : IValueConverter

@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// A FormLink-bearing field of an NPC record, as the user sees it in xEdit. Identifies one

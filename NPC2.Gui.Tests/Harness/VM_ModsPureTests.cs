@@ -1,12 +1,12 @@
 using System.Collections.ObjectModel;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// Pure / list / regex / file helpers on <see cref="VM_Mods"/> reachable without a live

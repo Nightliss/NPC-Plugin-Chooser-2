@@ -6,11 +6,11 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost;
 using SkyRender.Character;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// The rules NpcMeshResolver uses to turn an outfit into worn pieces, pinned against the

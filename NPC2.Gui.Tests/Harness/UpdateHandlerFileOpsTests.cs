@@ -1,10 +1,10 @@
 using System.IO;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// Deterministic file-tree helpers on <see cref="UpdateHandler"/> exercised against real

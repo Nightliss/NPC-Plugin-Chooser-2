@@ -1,7 +1,7 @@
 using System.IO;
 using System.Linq;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Parses and semantically compares two SkyPatcher NPC .ini files. Each line is

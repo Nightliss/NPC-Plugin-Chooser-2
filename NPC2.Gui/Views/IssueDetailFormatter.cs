@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// Renders the Mod Issues Details cell as inlines so the repin remedy can sit,

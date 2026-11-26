@@ -1,7 +1,7 @@
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Decides, per plugin, whether records from that plugin may be deep-copied ("merged in")

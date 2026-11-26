@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime;
 
-namespace NPC_Plugin_Chooser_2.Tests.TestSupport;
+namespace NPC2.Gui.Tests.TestSupport;
 
 /// <summary>
 /// Small, dependency-free helpers for the memory tier: deterministic GC settling, byte snapshots, and an

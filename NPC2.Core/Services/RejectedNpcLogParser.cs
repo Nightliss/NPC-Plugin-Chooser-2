@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// One parsed line from a "Rejected NPCs" log. The logs are free text written by

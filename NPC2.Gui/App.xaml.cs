@@ -3,12 +3,12 @@ using SkyRender;
 using SkyRender.Character;
 using SkyRender.Offscreen;
 using SkyRender.Character.Offscreen;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost.Adapters;
+using NPC2.Models;
+using NPC2.Views;
+using NPC2.ViewModels;
 using ReactiveUI;
 using ReactiveUI.Builder;
 using System.Reactive.Concurrency;
@@ -27,10 +27,10 @@ using System.Net.Http;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using System.Threading.Tasks;
-using NPC_Plugin_Chooser_2.Themes;
-using IContainer = Autofac.IContainer; // Added for Task
+using NPC2.Themes;
+using IContainer = Autofac.IContainer;
 
-namespace NPC_Plugin_Chooser_2
+namespace NPC2
 {
     public partial class App : Application
     {
@@ -389,8 +389,8 @@ namespace NPC_Plugin_Chooser_2
             // SPID runtime layers) for the character previews and mugshot
             // staleness. Caches parsed distributor configs; self-invalidates on
             // LinkCache identity changes and config-file mtime drift.
-            builder.RegisterType<BackEnd.OutfitDistribution.OutfitDisplayResolver>().AsSelf().SingleInstance();
-            builder.RegisterType<BackEnd.OutfitDistribution.ForwardedOutfitDistributor>().AsSelf().SingleInstance();
+            builder.RegisterType<Services.OutfitDistribution.OutfitDisplayResolver>().AsSelf().SingleInstance();
+            builder.RegisterType<Services.OutfitDistribution.ForwardedOutfitDistributor>().AsSelf().SingleInstance();
             builder.RegisterType<GeneratedMugshotTracker>().AsSelf().SingleInstance();
             builder.RegisterType<FaceFinderCacheTracker>().AsSelf().SingleInstance();
             builder.RegisterType<MeshSurveyRunner>().AsSelf().SingleInstance();
@@ -621,7 +621,7 @@ namespace NPC_Plugin_Chooser_2
                     // entries the widen's already-indexed filter keys on.
                     try
                     {
-                        (bsaProvider as BackEnd.CharacterViewerHost.Adapters.NpcChooserBsaProviderAdapter)
+                        (bsaProvider as Services.CharacterViewerHost.Adapters.NpcChooserBsaProviderAdapter)
                             ?.PrewarmEnabledLoadOrderArchives();
                     }
                     catch (Exception ex)

@@ -23,9 +23,9 @@ using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Views;
 using GongSolutions.Wpf.DragDrop;
 using Microsoft.Extensions.Primitives;
 using Mutagen.Bethesda.Strings;
@@ -33,7 +33,7 @@ using DragDrop = GongSolutions.Wpf.DragDrop.DragDrop;
 using IDropTarget = GongSolutions.Wpf.DragDrop.IDropTarget;
 using LinkCacheConstructionMixIn = Mutagen.Bethesda.LinkCacheConstructionMixIn; // Assuming Models namespace
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Enum to specify the type of path being modified for merge checks.
@@ -77,7 +77,7 @@ public class VM_ModSetting : ReactiveObject, IDisposable, IDropTarget
     /// <summary>
     /// Paths within <see cref="CorrespondingFolderPaths"/> that a Refresh must not drop. See
     /// <see cref="Models.ModSetting.LockedFolderPaths"/> for the rationale and
-    /// <see cref="BackEnd.LockedFolderOrdering"/> for how position is preserved across a rebuild.
+    /// <see cref="Services.LockedFolderOrdering"/> for how position is preserved across a rebuild.
     /// </summary>
     [Reactive] public ObservableCollection<string> LockedFolderPaths { get; private set; } = new();
 
@@ -2775,9 +2775,6 @@ public class VM_ModSetting : ReactiveObject, IDisposable, IDropTarget
         // Note: The removal from the underlying Settings model list
         // will happen when VM_Mods.SaveModSettingsToModel is called.
     }
-
-    // [VM_ModSetting.cs] - Full Code After Modifications
-    // located in NPC_Plugin_Chooser_2.View_Models/VM_ModSetting.cs
 
     public async Task FindPluginsWithOverrides(PluginProvider pluginProvider)
     {

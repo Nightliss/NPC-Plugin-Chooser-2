@@ -1,6 +1,6 @@
 """Turns DiscoveryBenchmark result files into comparison tables (Markdown) and a flat CSV of raw values.
 
-  python Tests/Benchmark/report_discovery_benchmark.py <results-dir> [<results-dir> ...] --out <prefix>
+  python NPC2.Gui.Tests/Benchmark/report_discovery_benchmark.py <results-dir> [<results-dir> ...] --out <prefix>
 
 For every scenario and metric: legacy median, optimized median, absolute and percentage change, min-max range,
 and a two-sided exact permutation test of the difference in medians (all C(n+m, n) relabelings, so it is exact

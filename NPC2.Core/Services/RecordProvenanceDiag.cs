@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Opt-in, per-run provenance report answering "why did record X end up in the output plugin,

@@ -4,9 +4,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// The randomize run's completion dialog when issues were encountered: summary and notes on

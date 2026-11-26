@@ -1,11 +1,11 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.ViewModels;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="NpcConsistencyProvider"/> — per-NPC selection state + change observable.

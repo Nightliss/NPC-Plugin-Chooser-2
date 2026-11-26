@@ -8,14 +8,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Themes;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
+using NPC2.ViewModels;
+using NPC2.Themes;
 using ReactiveUI;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public partial class MainWindow : ReactiveWindow<VM_MainWindow>
     {

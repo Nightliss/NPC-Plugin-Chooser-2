@@ -1,9 +1,9 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Wires up the global "clear the active search menu" hotkey, Ctrl+Shift+C.

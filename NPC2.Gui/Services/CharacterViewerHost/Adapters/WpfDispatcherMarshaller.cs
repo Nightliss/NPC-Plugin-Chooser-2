@@ -3,7 +3,7 @@ using System.Windows;
 using SkyRender;
 using SkyRender.Character;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
+namespace NPC2.Services.CharacterViewerHost.Adapters;
 
 /// <summary>
 /// Marshals to <see cref="Application.Current"/>'s dispatcher — the WPF UI

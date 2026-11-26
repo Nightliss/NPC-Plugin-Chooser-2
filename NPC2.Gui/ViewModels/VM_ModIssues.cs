@@ -14,14 +14,14 @@ using System.Threading.Tasks;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
+using NPC2.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// View model behind the Mod Issues tab: a Mods-tab-like display filtered to

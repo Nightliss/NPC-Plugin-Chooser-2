@@ -5,7 +5,7 @@ using System.Reactive.Disposables.Fluent;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_ProgressWindow : ReactiveObject, IDisposable
 {

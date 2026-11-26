@@ -1,7 +1,7 @@
 ﻿using Mutagen.Bethesda;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 using System;
 using System.Collections.Generic;

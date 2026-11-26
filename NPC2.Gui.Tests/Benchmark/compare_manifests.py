@@ -1,6 +1,6 @@
 """Compare two discovery manifests written by DiscoveryBenchmark (NPC2_BENCH_MANIFEST=1).
 
-  python Tests/Benchmark/compare_manifests.py <legacy-manifest.json> <optimized-manifest.json> [--json out.json]
+  python NPC2.Gui.Tests/Benchmark/compare_manifests.py <legacy-manifest.json> <optimized-manifest.json> [--json out.json]
 
 Sections compared:
   faceGenCache.loose  - loose paths per source folder. The legacy cache also held every non-FaceGen mesh and

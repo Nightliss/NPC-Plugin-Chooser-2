@@ -3,15 +3,15 @@ using Autofac;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.Memory;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.Memory;
+using NPC2.Gui.Tests.TestSupport;
 using SkyRender.Character;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// The outfit walk against vanilla Skyrim.esm, for the NPCs of the in-game outfit tests of

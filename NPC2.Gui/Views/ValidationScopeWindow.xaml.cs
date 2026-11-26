@@ -1,7 +1,7 @@
 using System.Windows;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public partial class ValidationScopeWindow : Window
     {

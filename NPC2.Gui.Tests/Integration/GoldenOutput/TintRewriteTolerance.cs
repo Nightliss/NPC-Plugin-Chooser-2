@@ -1,9 +1,9 @@
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Tolerance for reference sets that predate the 2026-08 shared/surrogate FaceGen tint rewrite

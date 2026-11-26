@@ -1,9 +1,9 @@
 using System;
 using System.Globalization;
 using System.Windows.Data;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Reports whether one folder path in a mod's "Corresponding Mod Folder Paths" list is locked

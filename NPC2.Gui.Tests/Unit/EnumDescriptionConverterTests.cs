@@ -1,10 +1,10 @@
 using System.Globalization;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.ViewModels;
+using NPC2.Views;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="EnumDescriptionConverter"/> is a display-only WPF value converter. It must

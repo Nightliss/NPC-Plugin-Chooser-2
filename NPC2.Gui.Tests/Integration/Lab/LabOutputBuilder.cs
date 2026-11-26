@@ -7,16 +7,16 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.Benchmark;
-using NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.Benchmark;
+using NPC2.Gui.Tests.Integration.GoldenOutput;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Lab;
+namespace NPC2.Gui.Tests.Integration.Lab;
 
 /// <summary>
 /// Builds NPC2's Recast output for the in-game check (Recast plan Phase 8) into the houseCARL Conflict

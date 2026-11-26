@@ -13,9 +13,9 @@ using System.Threading.Tasks;
 // using System.Web; // Use System.Net if available
 using HtmlAgilityPack;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd
+namespace NPC2.Services
 {
     public class NpcDescriptionProvider
     {

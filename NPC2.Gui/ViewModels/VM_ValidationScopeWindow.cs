@@ -10,7 +10,7 @@ using Mutagen.Bethesda.Plugins;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>One NPC (with an appearance selection) shown in the validation scope picker.</summary>
 public sealed class VM_ValidationScopeItem : ReactiveObject

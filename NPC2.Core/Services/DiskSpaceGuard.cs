@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Stops mugshot renders from silently producing partial images when a drive

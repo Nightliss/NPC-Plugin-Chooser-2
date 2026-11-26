@@ -1,7 +1,7 @@
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>
 /// Every invariant the matrix asserts, evaluated in one place so the tests and the HTML report cannot

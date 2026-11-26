@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Data;
 
-namespace NPC_Plugin_Chooser_2.Views // Adjust namespace if needed
+namespace NPC2.Views
 {
     public class EnumDescriptionConverter : IValueConverter
     {

@@ -3,9 +3,9 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Reproduces the exact patch-time environment that generated the reference outputs: vanilla + DLC +

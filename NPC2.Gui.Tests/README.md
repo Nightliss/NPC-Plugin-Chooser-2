@@ -10,9 +10,7 @@ integration layer that **skips gracefully** when no game is installed.
 dotnet test NPC2.Gui.Tests -c Debug
 ```
 
-The test project lives inside the app's repo (`Tests/`), references the app
-project, and is excluded from the app's own compilation via a `<Compile Remove="Tests\**" />`
-group in the app csproj. The app exposes its `internal` members to the tests via
+The test project references the app project. The app exposes its `internal` members to the tests via
 `[assembly: InternalsVisibleTo("NPC2.Gui.Tests")]` (in `AssemblyInfo.cs`);
 genuinely private seams are reached through the `TestSupport/Reflect` helper, so the
 production code needed no behavioural changes to become testable.
@@ -73,9 +71,9 @@ Pieces:
   the test output names it. This is what keeps a game update from failing the suite: the Base Game
   tint in the June reference stopped matching when the game's texture archive was re-issued on
   2026-08-28. Whether a tint is delivered at all is still the reference comparison's job.
-- **Machine-specific config** lives in `Tests/TestData/EnvironmentMap.local.json` (gitignored; copy from the
+- **Machine-specific config** lives in `NPC2.Gui.Tests/TestData/EnvironmentMap.local.json` (gitignored; copy from the
   committed `EnvironmentMap.example.json`). The small reference plugins/tokens/`sel.txt`/`.ini` are committed
-  under `Tests/TestData/GoldenReference`; the reference **assets** (meshes/textures) are read from the
+  under `NPC2.Gui.Tests/TestData/GoldenReference`; the reference **assets** (meshes/textures) are read from the
   external root named in the local map and are never committed (licensing). The whole suite **skips gracefully**
   when the local map, the referenced paths, or a Skyrim SE install is absent.
 
@@ -182,7 +180,7 @@ by their subscription to a singleton. It has two layers:
 ## FaceGen discovery tests and benchmark
 
 **Focused tests (`Harness/FaceGenDiscovery*Tests.cs`, run in the normal suite).** Contract tests for the targeted
-FaceGen discovery in `BackEnd/FaceGenDiscovery.cs`:
+FaceGen discovery in `NPC2.Core/Services/FaceGenDiscovery.cs`:
 
 - *Loose* — stated against the consumers: for each layout (FaceGen among many unrelated meshes/textures,
   mesh-only, tint-only, none, mixed casing, nested backup folders, several plugin folders), `FaceGenScanner` and
@@ -209,13 +207,13 @@ the targeted discovery (`FaceGenDiscovery.UseLegacyImplementation`, an internal 
 rather than skipping when enabled but unable to resolve it. It is inert unless `NPC2_DISCOVERY_BENCH=1`.
 
 ```sh
-python Tests/Benchmark/run_discovery_benchmark.py --scenarios cold,warm,refresh-all --runs 6
-python Tests/Benchmark/make_refresh_fixture.py        # disposable subset for the refresh-mod scenario
-python Tests/Benchmark/report_discovery_benchmark.py <results-dir> --out <prefix>
-python Tests/Benchmark/manifest_stability.py <results-dir> --scenario cold
+python NPC2.Gui.Tests/Benchmark/run_discovery_benchmark.py --scenarios cold,warm,refresh-all --runs 6
+python NPC2.Gui.Tests/Benchmark/make_refresh_fixture.py        # disposable subset for the refresh-mod scenario
+python NPC2.Gui.Tests/Benchmark/report_discovery_benchmark.py <results-dir> --out <prefix>
+python NPC2.Gui.Tests/Benchmark/manifest_stability.py <results-dir> --scenario cold
 ```
 
-The driver builds Release once (not timed), copies the test output to `Tests/bin/DiscoveryBench/bin` so every
+The driver builds Release once (not timed), copies the test output to `NPC2.Gui.Tests/bin/DiscoveryBench/bin` so every
 file the app writes (Settings.json, RaceEvalCache.json, ModIssuesCache.json, analysis logs) stays there, copies
 the Debug app's `Settings.json` as input without modifying it, and alternates the variants in ABBA order.
 Scenarios: `cold` (empty discovery caches), `warm` (persisted caches from a seeding cold run), `refresh-all`

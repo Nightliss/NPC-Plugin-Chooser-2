@@ -3,10 +3,10 @@ using System.Reflection;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Exceptions;
-using NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
+using NPC2.Services.SetupValidation;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="EnvironmentProbe.DescribeBuildFailure"/>: users who hit one unreadable plugin got a raw

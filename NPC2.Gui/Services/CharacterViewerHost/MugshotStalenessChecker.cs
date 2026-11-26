@@ -7,9 +7,9 @@ using SkyRender;
 using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Unified renderer-aware staleness check for mugshots. Implements the

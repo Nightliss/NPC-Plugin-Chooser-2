@@ -8,11 +8,11 @@ using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public enum ShareReturn
 {

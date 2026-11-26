@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 public static class IconExtensions
 {

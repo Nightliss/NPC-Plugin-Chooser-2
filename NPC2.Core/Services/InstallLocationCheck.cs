@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Detects an N.P.C.2 install that lives inside the game's Data folder or the mod manager's Mods

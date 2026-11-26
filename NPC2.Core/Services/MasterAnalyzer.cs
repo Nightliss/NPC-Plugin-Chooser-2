@@ -8,9 +8,9 @@ using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Analyzes why specific master plugins are required by a target ESP/ESM file.

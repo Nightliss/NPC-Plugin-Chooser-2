@@ -11,13 +11,13 @@ using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Windows.Forms;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
     public class VM_Summary : ReactiveObject, IDisposable, IActivatableViewModel
     {

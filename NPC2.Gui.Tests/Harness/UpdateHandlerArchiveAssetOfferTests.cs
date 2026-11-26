@@ -1,11 +1,11 @@
 using System.IO;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Models;
 using Xunit;
-using Outcome = NPC_Plugin_Chooser_2.BackEnd.UpdateHandler.ArchiveAssetOfferOutcome;
+using Outcome = NPC2.Services.UpdateHandler.ArchiveAssetOfferOutcome;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// The 2.2.6 prompt that moves internal-renderer users off BSA extraction

@@ -1,9 +1,9 @@
 using Autofac;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// Builds the backend half of NPC2's Autofac graph (the closure rooted at <see cref="Patcher"/>
@@ -38,8 +38,8 @@ public sealed class NpcChooserHarness : IDisposable
         builder.RegisterType<SkyPatcherInterface>().AsSelf().SingleInstance();
         builder.RegisterType<RecastInterface>().AsSelf().SingleInstance();
         builder.RegisterType<AssetHandler>().AsSelf().SingleInstance();
-        builder.RegisterType<BackEnd.OutfitDistribution.OutfitDisplayResolver>().AsSelf().SingleInstance();
-        builder.RegisterType<BackEnd.OutfitDistribution.ForwardedOutfitDistributor>().AsSelf().SingleInstance();
+        builder.RegisterType<Services.OutfitDistribution.OutfitDisplayResolver>().AsSelf().SingleInstance();
+        builder.RegisterType<Services.OutfitDistribution.ForwardedOutfitDistributor>().AsSelf().SingleInstance();
         builder.RegisterType<WigForwarder>().AsSelf().SingleInstance();
         builder.RegisterType<HeadPartWigConverter>().AsSelf().SingleInstance();
         builder.RegisterType<Validator>().AsSelf().SingleInstance();

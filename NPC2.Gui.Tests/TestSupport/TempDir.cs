@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace NPC_Plugin_Chooser_2.Tests.TestSupport;
+namespace NPC2.Gui.Tests.TestSupport;
 
 /// <summary>
 /// Disposable scratch directory under the OS temp folder. Created on construction,

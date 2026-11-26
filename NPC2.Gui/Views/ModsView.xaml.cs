@@ -1,5 +1,5 @@
 ﻿// Views/ModsView.xaml.cs (Revised RefreshMugshotImageSizes)
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 using ReactiveUI;
 using Splat; 
 using System;
@@ -21,7 +21,7 @@ using System.Windows.Threading;
 using GongSolutions.Wpf.DragDrop;
 using DragDrop = System.Windows.DragDrop;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public partial class ModsView : ReactiveUserControl<VM_Mods>
     {

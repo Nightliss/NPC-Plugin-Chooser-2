@@ -1,7 +1,7 @@
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public static class SettingsLoader
 {
@@ -69,7 +69,7 @@ public static class SettingsLoader
                     loadedSettings = new Settings(); // Use defaults on error
                 }
             }
-            NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log($"LoadSettings: file exists at {settingsPath}, deserialized ModSettings.Count={loadedSettings?.ModSettings?.Count ?? -1}, SkyrimGamePath=[{loadedSettings?.SkyrimGamePath}]");
+            BsaContentsDiag.Log($"LoadSettings: file exists at {settingsPath}, deserialized ModSettings.Count={loadedSettings?.ModSettings?.Count ?? -1}, SkyrimGamePath=[{loadedSettings?.SkyrimGamePath}]");
         }
         else
         {
@@ -78,7 +78,7 @@ public static class SettingsLoader
             // Fresh install: stamp the current schema version so we don't run
             // upgrade migrations on first launch.
             loadedSettings.SchemaVersion = Settings.CurrentSchemaVersion;
-            NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log($"LoadSettings: file did NOT exist at {settingsPath}, using defaults (ModSettings empty)");
+            BsaContentsDiag.Log($"LoadSettings: file did NOT exist at {settingsPath}, using defaults (ModSettings empty)");
         }
 
         // Ensure defaults for new/potentially missing fields after loading old file

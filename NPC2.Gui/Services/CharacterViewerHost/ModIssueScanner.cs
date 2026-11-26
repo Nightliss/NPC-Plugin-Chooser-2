@@ -10,9 +10,9 @@ using SkyRender.Character;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Render-free scanner behind the Mod Issues tab: walks every eligible

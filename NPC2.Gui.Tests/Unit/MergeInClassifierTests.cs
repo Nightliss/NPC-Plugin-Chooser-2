@@ -2,13 +2,13 @@ using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
-using Counts = NPC_Plugin_Chooser_2.BackEnd.MergeInClassifier.Counts;
-using Verdict = NPC_Plugin_Chooser_2.BackEnd.MergeInClassifier.Verdict;
+using Counts = NPC2.Services.MergeInClassifier.Counts;
+using Verdict = NPC2.Services.MergeInClassifier.Verdict;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="MergeInClassifier"/>: the NPC-provenance rule behind the "Merge Dependencies"

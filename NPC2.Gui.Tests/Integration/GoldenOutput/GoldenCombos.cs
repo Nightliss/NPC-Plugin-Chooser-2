@@ -1,6 +1,6 @@
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// One of the 12 reference setting combinations = {CreateAndPatch, Create} x {Ignore, Include, IncludeAsNew}
@@ -55,7 +55,7 @@ internal static class GoldenCombos
 
     /// <summary>
     /// Whether a combo's reference set predates the 2026-08 shared/surrogate FaceGen tint rewrite
-    /// (<see cref="NPC_Plugin_Chooser_2.BackEnd.AssetHandler.RewriteCopiedFaceTintPath"/>): a
+    /// (<see cref="NPC2.Services.AssetHandler.RewriteCopiedFaceTintPath"/>): a
     /// FaceGen NIF delivered under a different NPC's FormKey (guest appearance in the
     /// CreateAndPatch combos, every surrogate delivery in the SkyPatcher combos) now has its baked
     /// tint slot re-pointed at the tint delivered beside it, so it no longer hash-matches a

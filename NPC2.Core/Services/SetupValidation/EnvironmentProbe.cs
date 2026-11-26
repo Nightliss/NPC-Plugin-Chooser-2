@@ -12,7 +12,7 @@ using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
+namespace NPC2.Services.SetupValidation;
 
 /// <summary>
 /// A trial build of the game environment for values the user has not applied yet. Built the way

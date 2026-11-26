@@ -10,9 +10,9 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+namespace NPC2.Services.OutfitDistribution;
 
 /// <summary>Where the displayed outfit comes from, in priority order of the
 /// runtime stack the game actually applies.</summary>

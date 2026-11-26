@@ -1,9 +1,9 @@
 ﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
     /// A value converter that converts a PatchingMode enum to a Visibility value.

@@ -1,10 +1,10 @@
 ﻿using System.Globalization;
 using System.Windows.Data;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 public class OutfitOverrideStateConverter : IMultiValueConverter
 {

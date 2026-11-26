@@ -1,8 +1,8 @@
 using System.IO;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>How a profile entry maps onto NPC2 mods. <see cref="Candidates"/> is in mod-list order;
 /// with several, the first is the one applied. <see cref="Entry"/> is what is actually imported:

@@ -10,10 +10,10 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using NPC_Plugin_Chooser_2.Views; // For ImagePacker
-using NPC_Plugin_Chooser_2.Models; // For Settings, if we decide to persist zoom for this view
+using NPC2.Views; // For ImagePacker
+using NPC2.Models; // For Settings, if we decide to persist zoom for this view
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_MultiImageDisplay : ReactiveObject, IDisposable
 {

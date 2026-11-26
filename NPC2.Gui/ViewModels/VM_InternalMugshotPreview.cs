@@ -11,15 +11,15 @@ using System.Threading.Tasks;
 using SkyRender;
 using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Wraps a transient <see cref="VM_CharacterViewer"/> for the Settings panel's
@@ -777,7 +777,7 @@ public class VM_InternalMugshotPreview : ReactiveObject, IDisposable
     /// NPC2's SkyPatcher ini losing) drive the banner; a conflict-free
     /// runtime-distributed outfit only annotates <see cref="StatusText"/> so
     /// the user can still see why the preview wears what it wears.</summary>
-    private void ApplyOutfitNotice(BackEnd.OutfitDistribution.OutfitDisplayResult outfitDisplay)
+    private void ApplyOutfitNotice(Services.OutfitDistribution.OutfitDisplayResult outfitDisplay)
     {
         if (!string.IsNullOrEmpty(outfitDisplay.WarningText))
         {
@@ -820,7 +820,7 @@ public class VM_InternalMugshotPreview : ReactiveObject, IDisposable
 
     /// <summary>Offers the "Show This Mod's Outfit" toggle when the mod's outfit differs
     /// from the in-game one, and shows the explanatory badge while it is displayed.</summary>
-    private void SetModOutfitState(BackEnd.OutfitDistribution.ModOutfitComparison? comparison)
+    private void SetModOutfitState(Services.OutfitDistribution.ModOutfitComparison? comparison)
     {
         IsModOutfitToggleAvailable = comparison != null && IncludeDefaultOutfit;
         HasModOutfitNotice = IsModOutfitToggleAvailable && ShowModOutfit;

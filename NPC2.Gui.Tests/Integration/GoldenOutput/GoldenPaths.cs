@@ -1,10 +1,10 @@
 using System.IO;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Locates the test project's <c>TestData</c> directory at runtime by walking up from the test
-/// assembly's output folder (<c>Tests/bin/Debug/net8.0-windows</c>) until an ancestor that contains a
+/// assembly's output folder (<c>NPC2.Gui.Tests/bin/Debug/net10.0-windows10.0.19041.0</c>) until an ancestor that contains a
 /// <c>TestData</c> sub-directory is found. Reading committed fixtures (and the gitignored
 /// <c>EnvironmentMap.local.json</c>) from the source tree avoids copying multi-megabyte reference
 /// plugins into every build's output directory.
@@ -13,7 +13,7 @@ internal static class GoldenPaths
 {
     private static string? _testDataDir;
 
-    /// <summary>The absolute path to <c>Tests/TestData</c>, or null if it could not be located.</summary>
+    /// <summary>The absolute path to <c>NPC2.Gui.Tests/TestData</c>, or null if it could not be located.</summary>
     public static string? TestDataDir => _testDataDir ??= LocateTestDataDir();
 
     public static string? LocalMapPath =>

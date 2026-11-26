@@ -1,6 +1,6 @@
 """Equivalence across many runs: separates variant differences from run-to-run nondeterminism.
 
-  python Tests/Benchmark/manifest_stability.py <results-dir> [--scenario cold] [--json out.json]
+  python NPC2.Gui.Tests/Benchmark/manifest_stability.py <results-dir> [--scenario cold] [--json out.json]
 
 Every manifest is flattened into atomic facts, e.g. ("modSettings", "Base Game", "NpcFormKeys", "0B28A5:Skyrim.esm")
 or ("npcCatalogue", "000D67:...", "DisplayName", "Vilja"). For each variant:

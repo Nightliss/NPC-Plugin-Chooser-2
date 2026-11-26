@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using SkyRender;
 using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Diagnostic batch runner that walks every enabled appearance mod with a

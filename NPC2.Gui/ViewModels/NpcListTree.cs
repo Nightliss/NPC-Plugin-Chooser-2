@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Orders the NPCs tab's list as a template tree (Settings.GroupTemplatedNpcsInList): each templated

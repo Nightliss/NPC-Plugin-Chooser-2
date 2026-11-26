@@ -12,10 +12,10 @@ using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Plugins.Utility;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public class Patcher : OptionalUIModule
 {
@@ -4108,7 +4108,7 @@ public class Patcher : OptionalUIModule
     /// the skips are forced into a non-verbose log; the per-NPC line at the abort site is
     /// verbose-only so the same sentence does not print twice.
     ///
-    /// <para>The header carries the "WARNING: " marker <see cref="View_Models.RunLogClassifier"/>
+    /// <para>The header carries the "WARNING: " marker <see cref="ViewModels.RunLogClassifier"/>
     /// colours on, matching the <see cref="NpcWarningReporter"/> groups it prints beside: unlike
     /// the sibling reports below, whose NPCs ARE patched, these ones did not get the mod the user
     /// chose. The per-NPC lines stay unmarked there and here — the heading is what signals the

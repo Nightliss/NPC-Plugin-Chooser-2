@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Views // Ensure this namespace is correct
+namespace NPC2.Views // Ensure this namespace is correct
 {
     public static class DynamicRadiusBehavior
     {

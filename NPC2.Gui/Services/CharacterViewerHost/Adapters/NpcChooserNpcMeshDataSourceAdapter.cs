@@ -2,7 +2,7 @@ using SkyRender;
 using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
+namespace NPC2.Services.CharacterViewerHost.Adapters;
 
 /// <summary>
 /// Adapts NPC2's <see cref="NpcMeshResolver"/> to the rendering tier's

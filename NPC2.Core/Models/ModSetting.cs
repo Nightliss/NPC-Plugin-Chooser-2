@@ -2,7 +2,7 @@
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>Which record source supplies a wig carried by a specific NPC:
 /// a hair-slot ArmorAddon in the NPC's WornArmor (WNAM / skin-carried), or a

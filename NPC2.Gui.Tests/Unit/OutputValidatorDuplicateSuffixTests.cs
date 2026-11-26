@@ -2,10 +2,10 @@ using System;
 using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <c>OutputValidator.StripDuplicateSuffix</c> — normalises the source-plugin suffix this app

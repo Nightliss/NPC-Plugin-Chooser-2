@@ -2,9 +2,9 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Emits the Recast patch TOML for <see cref="OutputBackend.Recast"/>: one <c>[[npcs]]</c> block per

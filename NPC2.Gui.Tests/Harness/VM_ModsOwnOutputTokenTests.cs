@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// Covers the self-output eviction guard on <see cref="VM_Mods"/>: a folder that contains this app's own

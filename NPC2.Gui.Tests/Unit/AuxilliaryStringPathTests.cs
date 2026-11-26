@@ -1,10 +1,10 @@
 using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Pure static string/path helpers on <see cref="Auxilliary"/>: mojibake repair,

@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
-        <RootNamespace>NPC_Plugin_Chooser_2</RootNamespace>
+        <RootNamespace>NPC2</RootNamespace>
         <AssemblyName>NPC2.Core</AssemblyName>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>

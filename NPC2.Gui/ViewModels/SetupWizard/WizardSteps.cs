@@ -3,12 +3,12 @@ using System.IO;
 using System.Reactive;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.SetupValidation;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models.SetupWizard;
+namespace NPC2.ViewModels.SetupWizard;
 
 /// <summary>
 /// One wizard page. Findings gate Next: any Error blocks it, any Warning needs the "I understand"

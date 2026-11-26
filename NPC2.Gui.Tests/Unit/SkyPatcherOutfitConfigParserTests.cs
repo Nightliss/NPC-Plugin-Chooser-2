@@ -4,10 +4,10 @@ using System.IO;
 using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+using NPC2.Services.OutfitDistribution;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// SkyPatcher npc-ini parsing + matching, mirroring behaviors verified against

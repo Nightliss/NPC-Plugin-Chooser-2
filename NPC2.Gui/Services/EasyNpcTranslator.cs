@@ -3,11 +3,11 @@ using System.Text;
 using Microsoft.Win32;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Models;
+using NPC2.ViewModels;
+using NPC2.Views;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public class EasyNpcTranslator
 {

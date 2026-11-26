@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text.Json;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Reads a reference combo's <c>NPC_Token.json</c> to learn which target NPCs that run actually processed.

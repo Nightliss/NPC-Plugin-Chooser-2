@@ -6,13 +6,13 @@ using SkyRender;
 using SkyRender.Character;
 using SkyRender.Offscreen;
 using SkyRender.Character.Offscreen;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services.CharacterViewerHost.Adapters;
+using NPC2.Models;
+using NPC2.ViewModels;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Wpf;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// Miniature view-only 3D viewport embedded inside a mugshot tile ("Live

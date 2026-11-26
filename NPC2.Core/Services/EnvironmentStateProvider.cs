@@ -5,7 +5,7 @@ using Mutagen.Bethesda.Plugins.Order.DI;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Environments;
 using Noggog;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 using System.IO;
 using System.Reactive;
 using System.Reactive.Subjects;
@@ -17,7 +17,7 @@ using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using YamlDotNet.RepresentationModel;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public class EnvironmentStateProvider : ReactiveObject
 {

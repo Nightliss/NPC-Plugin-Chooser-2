@@ -6,7 +6,7 @@ using System.Text;
 using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// One entry the FaceGen path cache is built for — a mod folder, a synthetic Base Game / Creation Club

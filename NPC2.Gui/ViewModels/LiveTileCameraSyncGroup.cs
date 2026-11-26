@@ -7,7 +7,7 @@ using OpenTK.Mathematics;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>How a locked group maps the moved tile's camera onto the others.</summary>
 public enum LiveTilePivotMode

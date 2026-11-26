@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// How <see cref="OutputBackend.Recast"/> delivers what Recast itself cannot. Recast swaps the

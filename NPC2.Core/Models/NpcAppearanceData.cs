@@ -1,6 +1,6 @@
 ﻿using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// A data class to store the appearance details for a processed NPC.

@@ -5,11 +5,11 @@ using SkyRender;
 using SkyRender.Character;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// The full-load-order fallback behind

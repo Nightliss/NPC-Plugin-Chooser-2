@@ -5,11 +5,11 @@ using System.Reflection;
 using SkyRender;
 using SkyRender.Character;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Guards the rule that anything changing a mugshot's PIXELS must drift

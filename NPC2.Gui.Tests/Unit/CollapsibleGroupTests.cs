@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Models;
+using NPC2.ViewModels;
+using NPC2.Views;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// The NPCs view's settings-bar group boxes collapse to just their caption so users on

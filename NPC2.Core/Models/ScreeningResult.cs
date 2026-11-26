@@ -3,7 +3,7 @@
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 
-namespace NPC_Plugin_Chooser_2.Models // Or appropriate namespace
+namespace NPC2.Models // Or appropriate namespace
 {
     // Located in a file like /Models/ScreeningResult.cs
     public class ScreeningResult

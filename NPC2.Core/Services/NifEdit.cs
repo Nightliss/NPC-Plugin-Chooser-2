@@ -7,7 +7,7 @@ using NiflySharp.Blocks;
 using NiflySharp.Enums;
 using NiflySharp.Structs;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// The C++ nifly <c>NifFile</c> helpers NifHandler relied on through the old SWIG binding

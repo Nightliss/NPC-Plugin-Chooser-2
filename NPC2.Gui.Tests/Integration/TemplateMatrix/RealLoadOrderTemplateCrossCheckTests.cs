@@ -2,14 +2,14 @@ using System.IO;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.GoldenOutput;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>
 /// The cross-check a purely synthetic suite cannot perform on itself: the same specimen shape,
@@ -126,7 +126,7 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
     /// appearance mods that actually ship FaceGen for the TERMINUS (that is where the ladder looks for
     /// a templated NPC's face), and a third to give the terminus a selection of its own. Add such mods
     /// — e.g. High Poly NPC Overhaul and Lawless - A Bandit Overhaul — to
-    /// <c>Tests/TestData/EnvironmentMap.local.json</c> and this activates with no code change.
+    /// <c>NPC2.Gui.Tests/TestData/EnvironmentMap.local.json</c> and this activates with no code change.
     /// </summary>
     [Theory]
     [InlineData(TemplateHandlingMode.InheritFromTemplate)]
@@ -149,7 +149,7 @@ public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixtu
             var (meshRel, _) = Auxilliary.GetFaceGenSubPathStrings(terminus, regularized: true);
             _output.WriteLine("SKIPPED: this check needs at least two configured appearance mods shipping " +
                               $"'{meshRel}'. Add e.g. High Poly NPC Overhaul and Lawless - A Bandit Overhaul " +
-                              "to Tests/TestData/EnvironmentMap.local.json to enable it.");
+                              "to NPC2.Gui.Tests/TestData/EnvironmentMap.local.json to enable it.");
             return;
         }
 

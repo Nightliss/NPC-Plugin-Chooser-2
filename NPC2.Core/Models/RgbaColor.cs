@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 public readonly record struct RgbaColor(byte A, byte R, byte G, byte B)
 {

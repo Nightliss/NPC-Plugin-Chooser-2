@@ -1,11 +1,11 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Pins the depicted-outfit identity-stamp contract: the mugshot cache keys on

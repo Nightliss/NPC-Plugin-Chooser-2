@@ -11,7 +11,7 @@ using System.Windows;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>One NPC (or unreadable file line) in an EasyNPC import, export or profile update.
 /// <paramref name="Current"/> / <paramref name="New"/> are the before/after appearance source; the

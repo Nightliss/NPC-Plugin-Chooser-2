@@ -4,12 +4,12 @@ using SkyRender;
 using SkyRender.Character;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Memory;
+namespace NPC2.Gui.Tests.Integration.Memory;
 
 /// <summary>
 /// Proves the renderer cache-mode setting actually reaches the renderer's byte budget — i.e. the dropdown

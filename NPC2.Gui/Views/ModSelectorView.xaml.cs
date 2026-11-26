@@ -1,8 +1,8 @@
-﻿using NPC_Plugin_Chooser_2.View_Models; // Adjust namespace if needed
+﻿using NPC2.ViewModels;
 using ReactiveUI;
 using System.Reactive.Disposables; // For WhenActivated
 
-namespace NPC_Plugin_Chooser_2.Views // Adjust namespace if needed
+namespace NPC2.Views
 {
     /// <summary>
     /// Interaction logic for ModSelectorView.xaml

@@ -15,12 +15,12 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data; // For PlacementMode
 using System.Windows.Input;
 using System.Windows.Threading;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 using ReactiveUI;
 using Splat;
 
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public partial class NpcsView : ReactiveUserControl<VM_NpcSelectionBar>
     {

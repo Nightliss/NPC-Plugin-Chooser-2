@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.Serialization;
 
-namespace NPC_Plugin_Chooser_2.Tests.TestSupport;
+namespace NPC2.Gui.Tests.TestSupport;
 
 /// <summary>
 /// Minimal reflection helpers for exercising private members and for building

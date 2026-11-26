@@ -5,9 +5,9 @@ using System.Linq;
 using SkyRender;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
+namespace NPC2.Services.CharacterViewerHost.Adapters;
 
 /// <summary>
 /// Adapts NPC2's <see cref="BsaHandler"/> to <see cref="IBsaArchiveProvider"/>.

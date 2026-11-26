@@ -2,7 +2,7 @@
 using System.Globalization;
 using System.Windows.Data;
 
-namespace NPC_Plugin_Chooser_2.Views // Or your Converters namespace
+namespace NPC2.Views // Or your Converters namespace
 {
     public class LineOffsetConverter : IValueConverter
     {

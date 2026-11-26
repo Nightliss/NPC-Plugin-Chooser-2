@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Developer render harness: when a <c>RenderHarness.json</c> file exists next

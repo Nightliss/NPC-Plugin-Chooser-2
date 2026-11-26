@@ -1,7 +1,7 @@
 using System.Windows;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// Post-scan dialog offering to re-pin NPCs whose current source plugin dark-faces

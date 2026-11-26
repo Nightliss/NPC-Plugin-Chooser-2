@@ -1,7 +1,7 @@
 using SkyRender;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>The decode-cache settings SkyRender's mesh builder reads, taken from the persisted settings.</summary>
 public sealed class ModelRenderSettings : IRenderSettings

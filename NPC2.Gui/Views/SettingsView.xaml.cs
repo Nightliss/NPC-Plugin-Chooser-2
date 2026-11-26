@@ -1,4 +1,4 @@
-﻿using NPC_Plugin_Chooser_2.View_Models;
+﻿using NPC2.ViewModels;
 using ReactiveUI;
 using Splat;
 using System.Reactive.Disposables;
@@ -7,7 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Interaction logic for SettingsView.xaml

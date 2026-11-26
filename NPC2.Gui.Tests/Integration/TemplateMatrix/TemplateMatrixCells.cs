@@ -1,6 +1,6 @@
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>
 /// One cell of the matrix: an output mode paired with a template-handling setting.

@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text;
 
-namespace NPC_Plugin_Chooser_2.BackEnd
+namespace NPC2.Services
 {
     /// <summary>
     /// A static helper class for performance profiling.

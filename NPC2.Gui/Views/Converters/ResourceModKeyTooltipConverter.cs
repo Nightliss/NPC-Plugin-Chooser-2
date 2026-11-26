@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Data;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models; // Assuming ModKey is here or similar
+using NPC2.Models; // Assuming ModKey is here or similar
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public class ResourceModKeyTooltipConverter : IMultiValueConverter
     {

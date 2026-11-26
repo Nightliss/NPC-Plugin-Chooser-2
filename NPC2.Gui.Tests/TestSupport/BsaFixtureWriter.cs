@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace NPC_Plugin_Chooser_2.Tests.TestSupport;
+namespace NPC2.Gui.Tests.TestSupport;
 
 /// <summary>
 /// Writes small, uncompressed Skyrim BSA archives (version 105 = SE, 104 = LE) for tests — the format the

@@ -3,10 +3,10 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Patch-time wig/antler forwarding (see <see cref="WigHandlingMode"/> and

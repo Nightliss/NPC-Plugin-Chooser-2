@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Media; // For Brushes if needed later
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public class ModStatusToolTipMultiConverter : IMultiValueConverter
     {

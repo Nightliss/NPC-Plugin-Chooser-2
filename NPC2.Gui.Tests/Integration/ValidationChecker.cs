@@ -5,11 +5,11 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// Reads the artifacts one of the validation runs produced — the output plugin, and in SkyPatcher

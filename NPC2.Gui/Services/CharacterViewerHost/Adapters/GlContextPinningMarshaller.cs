@@ -4,7 +4,7 @@ using SkyRender;
 using SkyRender.Character;
 using OpenTK.Wpf;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
+namespace NPC2.Services.CharacterViewerHost.Adapters;
 
 /// <summary>
 /// Per-viewer marshaller: dispatches to the WPF UI thread <em>and</em> makes the

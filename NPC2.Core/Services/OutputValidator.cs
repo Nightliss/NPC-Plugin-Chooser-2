@@ -9,10 +9,10 @@ using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.Logging;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Validates that this app's generated output actually takes effect in the user's

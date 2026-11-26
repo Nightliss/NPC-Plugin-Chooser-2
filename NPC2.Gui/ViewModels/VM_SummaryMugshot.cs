@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reactive;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
@@ -19,11 +19,11 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
     [DebuggerDisplay("{NpcDisplayName} -> {ModDisplayName}")]
     public class VM_SummaryMugshot : ReactiveObject, IHasMugshotImage, IDisposable

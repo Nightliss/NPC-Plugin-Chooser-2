@@ -4,11 +4,11 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>A row in the "Set Antler Head Parts" selector that can be hovered to
 /// glow-highlight the matching baked FaceGen shape(s) in the viewport.</summary>

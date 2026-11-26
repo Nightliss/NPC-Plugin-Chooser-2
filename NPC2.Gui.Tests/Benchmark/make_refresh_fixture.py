@@ -1,6 +1,6 @@
 """Builds the disposable fixture subset for the benchmark's 'refresh-mod' scenario.
 
-  python Tests/Benchmark/make_refresh_fixture.py [--bench-root DIR] [--instance "S:\\Skyrim NPC Selection"]
+  python NPC2.Gui.Tests/Benchmark/make_refresh_fixture.py [--bench-root DIR] [--instance "S:\\Skyrim NPC Selection"]
 
 Copies a few real mods from the MO2 instance (read-only source) into <bench-root>/fixture-template, and writes
 <bench-root>/fixture-mutation.tsv: the controlled change applied, inside the disposable copy only, between the
@@ -34,7 +34,7 @@ SUBSET = [TARGET, DONOR_ARCHIVE_MOD, "Geralt Prologue Gear TW"]
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bench-root", default=str(REPO / "Tests" / "bin" / "DiscoveryBench"))
+    ap.add_argument("--bench-root", default=str(REPO / "NPC2.Gui.Tests" / "bin" / "DiscoveryBench"))
     ap.add_argument("--instance", default=r"S:\Skyrim NPC Selection")
     args = ap.parse_args()
     mods = Path(args.instance) / "mods"

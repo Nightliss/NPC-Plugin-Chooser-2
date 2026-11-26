@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Models
+namespace NPC2.Models
 {
     /// <summary>
     /// Classification of a problem the Mod Issues scanner can detect for one

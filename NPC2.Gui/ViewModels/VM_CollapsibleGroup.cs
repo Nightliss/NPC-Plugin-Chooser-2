@@ -3,7 +3,7 @@ using System.Reactive;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Header state for one collapsible GroupBox in the NPCs view's settings bar.

@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Themes
+namespace NPC2.Themes
 {
     public static class ThemeManager
     {

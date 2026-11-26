@@ -2,7 +2,7 @@ using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 // Shared with Export so its existing JSON shape stays the import contract.
 internal record NpcChoiceDto(string? ModName, string? SourceNpcFormKey)

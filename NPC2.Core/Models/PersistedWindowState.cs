@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>Numeric values match System.Windows.WindowState so existing Settings.json files read back unchanged.</summary>
 public enum PersistedWindowState

@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Threading;
 using SkyRender;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// The DDS upload policy this process's <c>CharacterPreviewCache</c> renders with, resolved once at

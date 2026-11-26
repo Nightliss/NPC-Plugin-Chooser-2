@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.Logging;
+namespace NPC2.Services.Logging;
 
 /// <summary>Structured content inside a log card (see <see cref="HtmlLog.Card(string, IReadOnlyList{HtmlDetailBlock})"/>).
 /// Producers that know their detail's shape emit these instead of preformatted text, and the

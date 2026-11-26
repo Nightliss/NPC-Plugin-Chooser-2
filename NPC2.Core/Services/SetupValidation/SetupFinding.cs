@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
+namespace NPC2.Services.SetupValidation;
 
 /// <summary>
 /// How a setup-wizard finding gates the page it appears on: an <see cref="Error"/> blocks Next,

@@ -1,7 +1,7 @@
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Recast-only output can't change race: Recast copies the donor's face, head parts, skin (WNAM) and

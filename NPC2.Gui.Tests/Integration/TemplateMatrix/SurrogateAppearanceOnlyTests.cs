@@ -2,11 +2,11 @@ using FluentAssertions;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>
 /// The SkyPatcher surrogate must carry the donor's APPEARANCE and nothing else.

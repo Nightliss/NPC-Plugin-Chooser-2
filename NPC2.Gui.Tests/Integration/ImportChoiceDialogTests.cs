@@ -2,10 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Views;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 // Exercises the actual modal dialog without a game environment or user input.
 [Collection(NpcChooserIntegrationCollection.Name)]

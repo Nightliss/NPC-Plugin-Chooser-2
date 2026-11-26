@@ -3,11 +3,11 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// The Patcher's FaceGen compatibility-probe routing, exercised on the three private statics that

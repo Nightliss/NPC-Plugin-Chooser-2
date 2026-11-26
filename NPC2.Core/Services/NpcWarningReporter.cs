@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.IO;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
+using NPC2.Services.Logging;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>Per-NPC warning classes collected during a patch run and reported together after
 /// patching. Declaration order is report order.</summary>

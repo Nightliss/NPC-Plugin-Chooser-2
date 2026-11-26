@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.Logging;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// General activity trace (opt-in via Settings.LogActivity), written to EventLog.html next to

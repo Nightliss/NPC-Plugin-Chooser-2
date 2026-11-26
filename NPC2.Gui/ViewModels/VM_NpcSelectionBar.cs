@@ -14,29 +14,28 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks; // Added for Task
+using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Forms; // Added for MessageBox
+using System.Windows.Forms;
 using System.Windows.Media;
-using System.Runtime.InteropServices;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Themes;
-using NPC_Plugin_Chooser_2.Views; 
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
+using NPC2.Themes;
+using NPC2.Views; 
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
 using Application = System.Windows.Application;
 
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_NpcSelectionBar : ReactiveObject, IDisposable, ISearchFilterHost
 {

@@ -1,11 +1,11 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Pins the missing-outfit-assets metadata contract: attire (outfit/headgear)

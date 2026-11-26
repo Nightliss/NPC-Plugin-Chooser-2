@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// An ArmorAddon the user manually designated as a skin-carried (WNAM) wig —

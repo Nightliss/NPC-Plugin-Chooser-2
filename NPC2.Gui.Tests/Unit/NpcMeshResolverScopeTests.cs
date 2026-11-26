@@ -5,13 +5,13 @@ using SkyRender.Character;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Asset-resolution scope chain construction (NpcMeshResolver.BuildResolutionScopes).

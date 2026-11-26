@@ -3,7 +3,7 @@ using System.IO;
 using System.Reactive;
 using System.Windows; 
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Views; 
+using NPC2.Views; 
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat; 
@@ -17,11 +17,11 @@ using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 [DebuggerDisplay("{NpcDisplayName}")]
 public class VM_ModsMenuMugshot : ReactiveObject, IHasMugshotImage, IDisposable
@@ -51,7 +51,7 @@ public class VM_ModsMenuMugshot : ReactiveObject, IHasMugshotImage, IDisposable
     private readonly MugshotStalenessChecker _stalenessChecker;
     private readonly ImagePacker _imagePacker;
     private readonly Func<VM_InternalMugshotPreview> _internalPreviewFactory;
-    private readonly BackEnd.OutfitDistribution.OutfitDisplayResolver _outfitDisplayResolver;
+    private readonly Services.OutfitDistribution.OutfitDisplayResolver _outfitDisplayResolver;
     private readonly DataFolderAssetAttributor _dataFolderAttributor;
     private readonly CancellationToken _cancellationToken;
     private readonly CompositeDisposable _disposables = new();
@@ -207,7 +207,7 @@ public class VM_ModsMenuMugshot : ReactiveObject, IHasMugshotImage, IDisposable
         Func<VM_InternalMugshotPreview> internalPreviewFactory,
         GeneratedMugshotTracker tracker,
         FaceFinderCacheTracker faceFinderTracker,
-        BackEnd.OutfitDistribution.OutfitDisplayResolver outfitDisplayResolver,
+        Services.OutfitDistribution.OutfitDisplayResolver outfitDisplayResolver,
         DataFolderAssetAttributor dataFolderAttributor
     )
     {

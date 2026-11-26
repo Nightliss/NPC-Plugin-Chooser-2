@@ -4,16 +4,16 @@ using System.Windows.Threading;
 using Autofac;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.Memory;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.Memory;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
+using NPC2.Views;
 using Splat;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// Reproduces the app's real startup sequence against the REAL <see cref="MainWindow"/> XAML

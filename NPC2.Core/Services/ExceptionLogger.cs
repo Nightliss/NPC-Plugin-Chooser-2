@@ -1,4 +1,4 @@
-﻿namespace NPC_Plugin_Chooser_2.BackEnd;
+﻿namespace NPC2.Services;
 
 using System.Text;
 using Mutagen.Bethesda.Plugins.Exceptions;

@@ -1,9 +1,9 @@
 using System.IO;
 using System.Net;
 using System.Text;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>One assertion the suite made, and how it came out. Rendered at the top of the report.</summary>
 internal sealed record MatrixCheck(string Name, bool Passed, string Detail);

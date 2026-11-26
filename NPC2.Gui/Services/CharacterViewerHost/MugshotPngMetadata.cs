@@ -4,7 +4,7 @@ using System.IO;
 using Hjg.Pngcs;
 using Hjg.Pngcs.Chunks;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Reads and writes the "Parameters" tEXt chunk used by both the legacy NPC

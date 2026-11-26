@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// xUnit collection binding every integration / WPF-VM test to a single

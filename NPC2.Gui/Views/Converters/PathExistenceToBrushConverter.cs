@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Converts a string path to a Brush based on whether the directory exists.

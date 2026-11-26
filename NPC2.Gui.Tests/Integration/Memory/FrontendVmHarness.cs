@@ -5,13 +5,13 @@ using SkyRender.Character;
 using SkyRender.Offscreen;
 using SkyRender.Character.Offscreen;
 using Microsoft.Extensions.DependencyInjection;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost.Adapters;
+using NPC2.Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Memory;
+namespace NPC2.Gui.Tests.Integration.Memory;
 
 /// <summary>
 /// Stands up the <em>frontend</em> half of NPC2's Autofac graph — the view-model closure rooted at
@@ -101,9 +101,9 @@ public sealed class FrontendVmHarness : IDisposable
         builder.RegisterType<BatchMugshotGenerator>().AsSelf().SingleInstance();
         builder.RegisterType<NpcMugshotPrewarmer>().AsSelf().SingleInstance();
         builder.RegisterType<MugshotStalenessChecker>().AsSelf().SingleInstance();
-        builder.RegisterType<NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution.OutfitDisplayResolver>()
+        builder.RegisterType<NPC2.Services.OutfitDistribution.OutfitDisplayResolver>()
             .AsSelf().SingleInstance();
-        builder.RegisterType<NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution.ForwardedOutfitDistributor>()
+        builder.RegisterType<NPC2.Services.OutfitDistribution.ForwardedOutfitDistributor>()
             .AsSelf().SingleInstance();
         builder.RegisterType<GeneratedMugshotTracker>().AsSelf().SingleInstance();
         builder.RegisterType<FaceFinderCacheTracker>().AsSelf().SingleInstance();
@@ -130,7 +130,7 @@ public sealed class FrontendVmHarness : IDisposable
             builder.RegisterInstance(new StubOffscreenRenderer()).As<IOffscreenRenderer>().SingleInstance();
         }
 
-        // --- View Models (mirror of App.xaml.cs; Views intentionally omitted) ---
+        // --- ViewModels (mirror of App.xaml.cs; Views intentionally omitted) ---
         builder.RegisterType<VM_MainWindow>().AsSelf().SingleInstance();
         builder.RegisterType<VM_NpcSelectionBar>().AsSelf().SingleInstance();
         builder.RegisterType<VM_Settings>().AsSelf().SingleInstance();

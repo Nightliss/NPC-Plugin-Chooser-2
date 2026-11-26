@@ -1,4 +1,4 @@
-﻿namespace NPC_Plugin_Chooser_2.Views;
+﻿namespace NPC2.Views;
 
 using System;
 using System.Globalization;

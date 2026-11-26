@@ -3,11 +3,11 @@ using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Builds the golden-test environment (vanilla + USSEP + AI Overhaul from mod folders) once and reuses it
@@ -69,7 +69,7 @@ public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
 
     /// <summary>
     /// The reference plugin/token/ini/sel for a combo: prefer the committed, version-controlled copy under
-    /// Tests/TestData/GoldenReference; fall back to the (gitignored) external reference root. Assets are
+    /// NPC2.Gui.Tests/TestData/GoldenReference; fall back to the (gitignored) external reference root. Assets are
     /// never committed (licensing) and always come from the external root.
     /// </summary>
     private static string ReferenceArtifactDir(GoldenOutputConfig config, string folder)

@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+namespace NPC2.Services.OutfitDistribution;
 
 /// <summary>
 /// Parses SkyPatcher npc configs (<c>Data\SKSE\Plugins\SkyPatcher\npc\**</c>)

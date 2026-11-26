@@ -4,7 +4,7 @@ using System.Linq;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Best-effort reverse map from a record's FormKeys to the field path(s) that hold them

@@ -1,10 +1,10 @@
 using System.Linq;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.ViewModels;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="NpcWarningReporter.FormatReport"/> and <see cref="NpcWarningReporter.Header"/> —
@@ -231,7 +231,7 @@ public class NpcWarningReporterTests
         });
 
         var table = blocks.Should().ContainSingle().Subject
-            .Should().BeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailTable>().Subject;
+            .Should().BeOfType<NPC2.Services.Logging.HtmlDetailTable>().Subject;
         table.Columns.Should().Equal("record", "nif", "dds", "meshCompat");
         table.Rows.Should().HaveCount(3);
         table.Rows[0].Label.Should().Be("selected mod 'RedBag's Rorikstead FOMOD'");
@@ -256,24 +256,24 @@ public class NpcWarningReporterTests
         blocks.Should().HaveCount(4);
 
         var decision = blocks[0].Should()
-            .BeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailFieldRow>().Subject;
+            .BeOfType<NPC2.Services.Logging.HtmlDetailFieldRow>().Subject;
         decision.Label.Should().Be("decision");
         decision.Fields.Should().Contain(f => f.Key == "row" && f.Value == "4 (DdsOnlyNoRecord)");
 
         var identifiers = blocks[1].Should()
-            .BeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailFieldRow>().Subject;
+            .BeOfType<NPC2.Services.Logging.HtmlDetailFieldRow>().Subject;
         identifiers.Label.Should().BeNull();
         identifiers.Fields.Should().Contain(f => f.Key == "chain" && f.Value == "NotTemplated (flattened)",
             "a bare token continues the previous field's value");
 
-        blocks[2].Should().BeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailFact>()
+        blocks[2].Should().BeOfType<NPC2.Services.Logging.HtmlDetailFact>()
             .Which.Key.Should().Be("graded record");
 
         var group = blocks[3].Should()
-            .BeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailGroup>().Subject;
+            .BeOfType<NPC2.Services.Logging.HtmlDetailGroup>().Subject;
         group.Title.Should().Be("origin mesh failed the probe");
         group.Children.Should().HaveCount(2)
-            .And.AllBeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailFact>();
+            .And.AllBeOfType<NPC2.Services.Logging.HtmlDetailFact>();
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public class NpcWarningReporterTests
         });
 
         blocks.Should().ContainSingle().Which
-            .Should().BeOfType<NPC_Plugin_Chooser_2.BackEnd.Logging.HtmlDetailText>()
+            .Should().BeOfType<NPC2.Services.Logging.HtmlDetailText>()
             .Which.Text.Should().Be("something a future producer wrote in plain prose");
     }
 

@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 using SkyRender;
 using SkyRender.Character;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// SHA-keyed lazy cache for FaceGen-NIF stats (vertex / triangle / shape /

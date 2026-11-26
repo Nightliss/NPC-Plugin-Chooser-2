@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using SkyRender;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
+namespace NPC2.Services.CharacterViewerHost.Adapters;
 
 /// <summary>
 /// Routes the CharacterViewer subsystem's diagnostic messages into NPC2's

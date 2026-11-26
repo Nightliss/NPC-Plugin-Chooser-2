@@ -5,9 +5,9 @@ using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using static NPC_Plugin_Chooser_2.BackEnd.RecordHandler;
+using static NPC2.Services.RecordHandler;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public static class PatcherExtensions
 {

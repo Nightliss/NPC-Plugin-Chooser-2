@@ -1,7 +1,7 @@
 using System.Windows;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Views;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public sealed class WpfUserNotifier : IUserNotifier
 {

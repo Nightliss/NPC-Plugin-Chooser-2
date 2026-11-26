@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Threading;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Opt-in counters and phase timers for the mod-discovery pipeline (FaceGen path caching, the
-/// mod-folder scan and analysis), used by the discovery benchmark under <c>Tests/Integration/Benchmark</c>.
+/// mod-folder scan and analysis), used by the discovery benchmark under <c>NPC2.Gui.Tests/Integration/Benchmark</c>.
 ///
 /// <para><b>Disabled by default and never enabled by the app itself.</b> When <see cref="Enabled"/> is
 /// false every call is a single static-field read, so the instrumentation can stay in the production

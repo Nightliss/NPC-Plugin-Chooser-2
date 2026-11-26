@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// Scope of an output-validation run: which NPCs (among those with appearance

@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// One row of the "Set Wig Meshes" selector: a hair-slot ArmorAddon carried in

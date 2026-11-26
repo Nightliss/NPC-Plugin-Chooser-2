@@ -14,14 +14,14 @@ using System.Windows;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_FavoriteFaces : ReactiveObject, IActivatableViewModel, IDisposable, ISearchFilterHost
 {

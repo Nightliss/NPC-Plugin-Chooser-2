@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Opt-in, per-NPC diagnostic logger. The user picks a set of NPCs (from the

@@ -7,10 +7,10 @@ using System.Globalization;
 using System.Net;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services.Logging;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 using System.Net.Http;
 using System.Threading.Tasks;

@@ -2,7 +2,7 @@
 using ReactiveUI.Fody.Helpers;
 using System.Windows.Media; // Add this using directive
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_FullScreenImage : ReactiveObject
 {

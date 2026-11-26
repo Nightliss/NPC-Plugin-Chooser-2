@@ -6,7 +6,7 @@ using SkyRender.Character;
 using FluentAssertions;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Pins the resolver-side contract behind the data-folder-asset badge

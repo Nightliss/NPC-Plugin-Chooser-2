@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
+using NPC2.Services.Logging;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// A static logger that writes startup diagnostics with immediate flush to survive hangs.

@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Wraps a transient <see cref="VM_InternalMugshotPreview"/> for the per-tile

@@ -14,7 +14,7 @@
              at native init (0xc0000005 in an "unknown" module, before any managed code). Harmless for
              standalone launches; only relaxes a security hardening this dev tool doesn't rely on. -->
         <CETCompat>false</CETCompat>
-        <RootNamespace>NPC_Plugin_Chooser_2</RootNamespace>
+        <RootNamespace>NPC2</RootNamespace>
         <AssemblyName>npc2</AssemblyName>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>

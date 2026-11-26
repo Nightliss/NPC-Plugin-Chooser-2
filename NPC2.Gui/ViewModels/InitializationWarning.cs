@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Structured warning emitted during initialization. Pooled by (concrete type, GroupKey)

@@ -1,6 +1,6 @@
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Which of the five FaceGen-availability cases an NPC falls into, measured against the

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Themes;
+namespace NPC2.Themes;
 
 public class TitleBarThemingBehavior : Behavior<Window>
 {

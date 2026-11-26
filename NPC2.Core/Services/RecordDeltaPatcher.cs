@@ -11,10 +11,10 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
 using Noggog;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 using Activator = System.Activator; // For Noggog.ExtendedList<>
 
-namespace NPC_Plugin_Chooser_2.BackEnd
+namespace NPC2.Services
 {
     /// <summary>
     /// Provides functionality to calculate differences (deltas) between records

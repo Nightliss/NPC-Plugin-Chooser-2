@@ -4,11 +4,11 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.ViewModels;
+using NPC2.Views;
 using OpenTK.Wpf;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Keeps a failing on-screen 3D viewport from taking the whole app down.

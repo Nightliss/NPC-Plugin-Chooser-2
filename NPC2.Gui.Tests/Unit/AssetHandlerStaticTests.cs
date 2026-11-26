@@ -1,10 +1,10 @@
 using System.IO;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Pure / deterministic static helpers on <see cref="AssetHandler"/>.
@@ -428,17 +428,17 @@ public class AssetHandlerStaticTests
     [Fact]
     public void IsolationTagFor_SanitizesAndTruncates()
     {
-        AssetHandler.IsolationTagFor(new NPC_Plugin_Chooser_2.Models.ModSetting
+        AssetHandler.IsolationTagFor(new NPC2.Models.ModSetting
                 { DisplayName = @"Bad:Name|With""Chars?" })
             .Should().NotContainAny(":", "|", "\"", "?");
 
         var longName = new string('x', 100);
-        AssetHandler.IsolationTagFor(new NPC_Plugin_Chooser_2.Models.ModSetting { DisplayName = longName })
+        AssetHandler.IsolationTagFor(new NPC2.Models.ModSetting { DisplayName = longName })
             .Length.Should().BeLessThanOrEqualTo(40);
 
         // Deterministic: the same mod always lands in the same folder.
-        AssetHandler.IsolationTagFor(new NPC_Plugin_Chooser_2.Models.ModSetting { DisplayName = "RS Children" })
+        AssetHandler.IsolationTagFor(new NPC2.Models.ModSetting { DisplayName = "RS Children" })
             .Should().Be(AssetHandler.IsolationTagFor(
-                new NPC_Plugin_Chooser_2.Models.ModSetting { DisplayName = "RS Children" }));
+                new NPC2.Models.ModSetting { DisplayName = "RS Children" }));
     }
 }

@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>Severity used to colour a line in the Run tab's log view.</summary>
 public enum RunLogSeverity

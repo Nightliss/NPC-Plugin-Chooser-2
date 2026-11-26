@@ -8,11 +8,11 @@ using System.Linq;
 using System.Reactive;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
-using System.Reactive.Linq; // Added for Throttle, ObserveOn
-using System.Reactive.Subjects; // Added for Subject
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks; // Added for Task
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using DynamicData;
@@ -22,16 +22,16 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Models;
+using NPC2.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat; // For Locator
 
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_Mods : ReactiveObject, ISearchFilterHost
 {
@@ -3993,7 +3993,7 @@ private VM_ModsMenuMugshot CreateMugshotVmFromData(VM_ModSetting modSetting, str
     {
         int before = _settings.ModSettings.Count;
         int internalCount = _allModSettingsInternal.Count;
-        NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log($"SaveModSettingsToModel ENTER — _settings.ModSettings.Count={before} _allModSettingsInternal.Count={internalCount}");
+        BsaContentsDiag.Log($"SaveModSettingsToModel ENTER — _settings.ModSettings.Count={before} _allModSettingsInternal.Count={internalCount}");
 
         // Guardrail: never let an invalid environment overwrite good on-disk settings.
         // A population pass that runs while the environment is Invalid (e.g. the saved
@@ -4005,7 +4005,7 @@ private VM_ModsMenuMugshot CreateMugshotVmFromData(VM_ModSetting modSetting, str
         if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid && before > 0)
         {
             var msg = $"SaveModSettingsToModel SKIPPED — environment status is {_environmentStateProvider.Status}; preserving {before} existing persisted ModSettings rather than overwriting from {internalCount} in-memory entries.";
-            NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log(msg);
+            BsaContentsDiag.Log(msg);
             StartupLogger.Log(msg, "WARN");
             return;
         }
@@ -4033,7 +4033,7 @@ private VM_ModsMenuMugshot CreateMugshotVmFromData(VM_ModSetting modSetting, str
         if (_modlistFilteredOutSettings?.Count > 0)
             StartupLogger.Log($"MO2 modlist filter: kept {_modlistFilteredOutSettings.Count} hidden mod entries in settings");
 
-        NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log($"SaveModSettingsToModel EXIT — _settings.ModSettings.Count={_settings.ModSettings.Count} (was {before}, internal source {internalCount})");
+        BsaContentsDiag.Log($"SaveModSettingsToModel EXIT — _settings.ModSettings.Count={_settings.ModSettings.Count} (was {before}, internal source {internalCount})");
 
         System.Diagnostics.Debug.WriteLine(
             $"DEBUG: SaveModSettingsToModel preparing to save {_settings.ModSettings.Count} items.");

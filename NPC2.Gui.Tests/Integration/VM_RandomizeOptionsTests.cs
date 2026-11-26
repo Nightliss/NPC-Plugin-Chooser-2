@@ -1,10 +1,10 @@
 using System.Reactive.Linq;
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// Drives the Randomize dialog VM by invoking its command bodies and helpers directly — the

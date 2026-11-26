@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Implemented by view models that own a search/filter menu, so the global

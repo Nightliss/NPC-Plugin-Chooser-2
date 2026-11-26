@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows.Data;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Substitutes a non-breaking space for an empty/whitespace-only string so a blank line

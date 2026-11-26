@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 using Image = System.Windows.Controls.Image;
 using Size = System.Windows.Size;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// Interaction logic for ScrollableMessageBox.xaml

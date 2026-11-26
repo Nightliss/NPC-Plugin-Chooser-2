@@ -8,11 +8,11 @@ using System.Windows;
 using System.Windows.Media;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Models;
+using NPC2.ViewModels;
+using NPC2.Views;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Handles migrating user settings from older versions of the application to the current version.
@@ -231,7 +231,7 @@ public class UpdateHandler
     {
         splashReporter?.UpdateStep("Updating to 2.1.6: cleaning up resource-only plugins and stale folders...");
 
-        var warnings = new System.Collections.Concurrent.ConcurrentBag<NPC_Plugin_Chooser_2.View_Models.InitializationWarning>();
+        var warnings = new System.Collections.Concurrent.ConcurrentBag<InitializationWarning>();
 
         // Built once and reused across all mods. Captures the user's actual load order so
         // EditorID-based filterByNpcs entries (e.g. "Amalee3DNPC") that don't include a

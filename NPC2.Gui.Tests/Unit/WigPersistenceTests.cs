@@ -1,12 +1,12 @@
 using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// Locks <see cref="OutfitDisplayResolver.ComputeWigPersistence"/> — the shared

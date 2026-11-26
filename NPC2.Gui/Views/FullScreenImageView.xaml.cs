@@ -1,11 +1,11 @@
-﻿using NPC_Plugin_Chooser_2.View_Models;
+﻿using NPC2.ViewModels;
 using ReactiveUI;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Windows;
 using System.Windows.Input; // For MouseButtonEventArgs
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Interaction logic for FullScreenImageView.xaml

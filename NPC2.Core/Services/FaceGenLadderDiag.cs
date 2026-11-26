@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Per-run capture of every <see cref="FaceGenLadder"/> verdict, written to

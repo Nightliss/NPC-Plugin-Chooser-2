@@ -6,13 +6,13 @@ using System.Reactive.Linq;
 using Microsoft.WindowsAPICodePack.Dialogs;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Services.SetupValidation;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models.SetupWizard;
+namespace NPC2.ViewModels.SetupWizard;
 
 /// <summary>
 /// Every value the wizard can set. The wizard edits a draft and nothing reaches the running app

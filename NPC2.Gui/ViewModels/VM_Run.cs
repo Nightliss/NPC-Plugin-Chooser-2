@@ -4,8 +4,8 @@ using System.Reactive.Linq;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using System.IO;
@@ -22,10 +22,10 @@ using SkyRender.Character.Offscreen;
 using Mutagen.Bethesda.Archives;
 using Mutagen.Bethesda.Plugins.Records;
 using Noggog;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Views;
 using Serilog; // Needed for LinkCache Interface
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_Run : ReactiveObject, IDisposable, IRunLog
 {

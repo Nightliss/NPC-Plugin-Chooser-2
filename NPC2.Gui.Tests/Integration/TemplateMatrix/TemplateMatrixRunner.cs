@@ -3,11 +3,11 @@ using System.Security.Cryptography;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.GoldenOutput;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>
 /// What one matrix cell observed about one specimen. Every field here is a MEASUREMENT read back off

@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel; // Required for Description attribute
 
-namespace NPC_Plugin_Chooser_2.View_Models
+namespace NPC2.ViewModels
 {
     public enum NpcSearchType
     {

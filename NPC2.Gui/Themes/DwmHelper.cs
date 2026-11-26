@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Runtime.InteropServices;
 
-namespace NPC_Plugin_Chooser_2.Themes
+namespace NPC2.Themes
 {
     internal static class DwmHelper
     {

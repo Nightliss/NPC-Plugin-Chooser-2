@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd
+namespace NPC2.Services
 {
     /// <summary>
     /// Disk-persisted cache of Mod Issues scan results, one entry per mod keyed

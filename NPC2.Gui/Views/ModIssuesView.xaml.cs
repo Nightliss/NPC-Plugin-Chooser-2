@@ -1,4 +1,4 @@
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 using ReactiveUI;
 using Splat;
 using System;
@@ -17,7 +17,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     /// <summary>
     /// Code-behind for the Mod Issues tab. The zoom / packing / splitter wiring

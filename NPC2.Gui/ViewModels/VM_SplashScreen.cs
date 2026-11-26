@@ -5,7 +5,7 @@ using System.Reactive.Threading.Tasks;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using System.Windows.Threading;
-using NPC_Plugin_Chooser_2.Views; // Required for Dispatcher
+using NPC2.Views; // Required for Dispatcher
 using System.Windows; // Required for Application
 using System.Diagnostics; // Required for Stopwatch
 using System;
@@ -16,7 +16,7 @@ using System.Reactive.Subjects;
 using System.Text;
 using System.Threading; // Required for TimeSpan
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_SplashScreen : ReactiveObject, IDisposable
 {

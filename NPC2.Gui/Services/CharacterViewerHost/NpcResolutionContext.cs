@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Per-NPC resolution scope. When non-null, <see cref="NpcMeshResolver"/>

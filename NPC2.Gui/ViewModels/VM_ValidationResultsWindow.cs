@@ -9,11 +9,11 @@ using System.Reactive.Linq;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Backs the validation results window: a flat, Excel-friendly table of findings with

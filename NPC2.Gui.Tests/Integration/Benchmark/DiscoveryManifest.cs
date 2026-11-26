@@ -1,13 +1,13 @@
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.Memory;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.Memory;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Benchmark;
+namespace NPC2.Gui.Tests.Integration.Benchmark;
 
 /// <summary>
 /// Deterministic, normalized description of everything discovery produced, used to compare the legacy

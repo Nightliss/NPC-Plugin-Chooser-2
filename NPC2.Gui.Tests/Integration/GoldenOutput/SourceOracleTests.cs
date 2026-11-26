@@ -9,7 +9,7 @@ using Mutagen.Bethesda.Skyrim;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Strongly-typed SOURCE-ORACLE comparison for the RS Children dependency records the patcher writes for

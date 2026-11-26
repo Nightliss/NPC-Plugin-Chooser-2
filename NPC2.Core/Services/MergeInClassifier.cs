@@ -2,7 +2,7 @@ using System.IO;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Shared classifier deciding whether a plugin set looks like an NPC appearance replacer

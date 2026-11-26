@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+namespace NPC2.Services.OutfitDistribution;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Shared models for the runtime-outfit-distribution simulators (SkyPatcher /

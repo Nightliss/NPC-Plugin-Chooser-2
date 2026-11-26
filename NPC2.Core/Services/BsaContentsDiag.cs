@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
+using NPC2.Services.Logging;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Opt-in diagnostic for tracing writes to / skips on

@@ -1,6 +1,6 @@
 """Discovery benchmark driver: legacy vs targeted FaceGen discovery against a real MO2 instance.
 
-Runs Tests/Integration/Benchmark/DiscoveryBenchmark.cs once per *fresh test-host process*, alternating the
+Runs NPC2.Gui.Tests/Integration/Benchmark/DiscoveryBenchmark.cs once per *fresh test-host process*, alternating the
 two variants in a counterbalanced (ABBA) order, and aggregates the per-run JSON results.
 
 Isolation: the Release test output is copied into <bench-root>/bin, which becomes AppContext.BaseDirectory of
@@ -9,9 +9,9 @@ there - never in the app's own bin/ folder or the MO2 instance. The MO2 instance
 read-only inputs; the 'refresh-mod' scenario mutates only a disposable fixture subset under <bench-root>.
 
 Usage (from the repo root):
-  python Tests/Benchmark/run_discovery_benchmark.py --scenarios cold,warm,refresh-all --runs 5
-  python Tests/Benchmark/run_discovery_benchmark.py --pilot            # 1 run per variant, with manifests
-  python Tests/Benchmark/run_discovery_benchmark.py --no-build ...     # reuse the existing Release build
+  python NPC2.Gui.Tests/Benchmark/run_discovery_benchmark.py --scenarios cold,warm,refresh-all --runs 5
+  python NPC2.Gui.Tests/Benchmark/run_discovery_benchmark.py --pilot            # 1 run per variant, with manifests
+  python NPC2.Gui.Tests/Benchmark/run_discovery_benchmark.py --no-build ...     # reuse the existing Release build
 
 Build/restore time is never measured: the build happens once, before any run, and each run's timing is taken
 inside the test around the population call only.
@@ -140,7 +140,7 @@ def summarize(results):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bench-root", default=str(REPO / "Tests" / "bin" / "DiscoveryBench"))
+    ap.add_argument("--bench-root", default=str(REPO / "NPC2.Gui.Tests" / "bin" / "DiscoveryBench"))
     ap.add_argument("--settings", default=str(DEFAULT_SETTINGS),
                     help="Source Settings.json (copied, never modified). Default: the Debug app's settings.")
     ap.add_argument("--scenarios", default="cold,warm")

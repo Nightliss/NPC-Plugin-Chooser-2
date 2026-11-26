@@ -9,7 +9,7 @@ using System.Reactive.Disposables.Fluent;
 using ReactiveUI.Fody.Helpers;
 using System.Reactive.Linq;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_ModSelector : ReactiveObject, IDisposable
 {

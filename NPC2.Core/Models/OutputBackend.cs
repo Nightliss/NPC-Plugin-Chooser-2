@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// What the patcher writes to deliver each NPC's selected appearance. Orthogonal to

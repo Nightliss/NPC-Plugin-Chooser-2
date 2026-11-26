@@ -4,7 +4,7 @@ using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 internal sealed record EasyNpcProfileEntry(FormKey NpcKey, ModKey DefaultPlugin, ModKey FacePlugin,
     string FaceMod = "")

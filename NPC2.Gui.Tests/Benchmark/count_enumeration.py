@@ -1,6 +1,6 @@
 """Logical directory/path counts of the loose FaceGen enumeration each implementation performs.
 
-  python Tests/Benchmark/count_enumeration.py [--mods "S:\\Skyrim NPC Selection\\mods"]
+  python NPC2.Gui.Tests/Benchmark/count_enumeration.py [--mods "S:\\Skyrim NPC Selection\\mods"]
 
 Recursive Directory.EnumerateFiles hides how many directories it lists, so this derives it from the on-disk
 tree (it is not a timing and not physical I/O):

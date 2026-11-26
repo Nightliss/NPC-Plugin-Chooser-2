@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// A selectable item representing a master plugin.

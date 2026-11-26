@@ -5,22 +5,22 @@ using System.Windows;
 using System.Windows.Controls;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.Integration.Memory;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Gui.Tests.Integration.Memory;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
+using NPC2.Views;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Benchmark;
+namespace NPC2.Gui.Tests.Integration.Benchmark;
 
 /// <summary>
 /// Opt-in, local-only benchmark of NPC2's startup mod discovery/population against a real Mod Organizer 2
 /// instance (default <c>S:\Skyrim NPC Selection</c>, profile <c>NPC Test</c>), comparing the legacy and the
 /// targeted FaceGen discovery over identical inputs. <b>One measured scenario per process</b>: the driver
-/// (<c>Tests/Benchmark/run_discovery_benchmark.py</c>) launches a fresh test host for every run, so caches
+/// (<c>NPC2.Gui.Tests/Benchmark/run_discovery_benchmark.py</c>) launches a fresh test host for every run, so caches
 /// held in statics (<c>PluginArchiveIndex</c>, the archive listing cache, the race cache) start empty unless
 /// the scenario seeds them from disk.
 ///

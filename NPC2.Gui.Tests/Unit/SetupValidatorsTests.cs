@@ -4,10 +4,10 @@ using System.IO;
 using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
+using NPC2.Services.SetupValidation;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="SetupValidators"/>: the setup wizard's per-page checks. Each case is a setup mistake

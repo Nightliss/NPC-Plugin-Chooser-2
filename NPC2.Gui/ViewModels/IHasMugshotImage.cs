@@ -1,6 +1,6 @@
 ﻿using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public interface IHasMugshotImage
 {

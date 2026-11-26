@@ -4,9 +4,9 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Benchmark;
+namespace NPC2.Gui.Tests.Integration.Benchmark;
 
 /// <summary>
 /// Builds NPC2's real <see cref="EnvironmentStateProvider"/> the way it resolves when the app is launched

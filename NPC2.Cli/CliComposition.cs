@@ -1,9 +1,9 @@
 using Autofac;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost.Adapters;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
 using SkyRender;
 
 namespace NPC2.Cli;

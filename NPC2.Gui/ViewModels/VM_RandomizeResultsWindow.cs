@@ -11,7 +11,7 @@ using System.Windows;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>One NPC the randomize run could not place or had to leave out, as a table row.
 /// <paramref name="Detail"/> is what differs between NPCs under a shared <paramref name="Issue"/>

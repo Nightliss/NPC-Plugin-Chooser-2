@@ -9,10 +9,10 @@ using Mutagen.Bethesda.Plugins.Assets;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC_Plugin_Chooser_2.Models;
-using static NPC_Plugin_Chooser_2.BackEnd.RecordHandler;
+using NPC2.Models;
+using static NPC2.Services.RecordHandler;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public class AssetHandler : OptionalUIModule
 {

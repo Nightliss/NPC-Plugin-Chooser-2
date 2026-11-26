@@ -8,14 +8,14 @@ using SkyRender;
 using SkyRender.Character;
 using SkyRender.Offscreen;
 using SkyRender.Character.Offscreen;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost.Adapters;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services.CharacterViewerHost.Adapters;
+using NPC2.Models;
+using NPC2.ViewModels;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Wpf;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// Slim live-preview UserControl for the Internal mugshot renderer. Hosts a
@@ -350,7 +350,7 @@ public partial class UC_InternalMugshotPreview : UserControl
     }
 
     /// <summary>Routes <see cref="MeshAwareCameraFitter"/>'s diagnostic
-    /// messages into the active <see cref="BackEnd.CharacterViewerHost.RenderLogCapture"/>
+    /// messages into the active <see cref="Services.CharacterViewerHost.RenderLogCapture"/>
     /// session so the live-preview's <c>_Preview.txt</c> file gains
     /// per-shape bbox + final-distance lines (matching what the offscreen
     /// renderer emits into the parallel <c>_Mugshot.txt</c>). Returns null
@@ -358,8 +358,8 @@ public partial class UC_InternalMugshotPreview : UserControl
     /// log-message construction.</summary>
     private static Action<string>? BuildFramingLogger()
     {
-        if (!BackEnd.CharacterViewerHost.RenderLogCapture.IsCapturing) return null;
-        return msg => BackEnd.CharacterViewerHost.RenderLogCapture.Write("[CharacterViewer] " + msg);
+        if (!Services.CharacterViewerHost.RenderLogCapture.IsCapturing) return null;
+        return msg => Services.CharacterViewerHost.RenderLogCapture.Write("[CharacterViewer] " + msg);
     }
 
     // Internal (not private): UC_LiveTileViewport reuses the exact same spec so a

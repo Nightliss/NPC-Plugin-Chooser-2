@@ -4,7 +4,7 @@ using Mutagen.Bethesda.Plugins;
 using Tomlyn;
 using Tomlyn.Model;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// One side of a Recast entry: a FormID selector (<c>"0x&lt;hex&gt;~Plugin.esp"</c> or

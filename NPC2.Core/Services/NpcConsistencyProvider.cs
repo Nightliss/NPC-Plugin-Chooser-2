@@ -4,10 +4,10 @@ using System.Linq;
 using System.Reactive.Subjects; // For Subject
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models; // For Settings (to load/save)
+using NPC2.Models; // For Settings (to load/save)
 using ReactiveUI; // For MessageBus or Subjects
 
-namespace NPC_Plugin_Chooser_2.BackEnd
+namespace NPC2.Services
 {
     // Arguments for the selection changed event
     public class NpcSelectionChangedEventArgs : EventArgs

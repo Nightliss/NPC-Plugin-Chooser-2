@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public interface ISettingsSaveRequester
 {

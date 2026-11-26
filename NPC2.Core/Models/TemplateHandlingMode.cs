@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// How the patcher treats NPCs whose appearance is inherited from another NPC via the
@@ -9,7 +9,7 @@ namespace NPC_Plugin_Chooser_2.Models;
 ///
 /// Applies identically to record output and SkyPatcher output. In both cases the FaceGen
 /// SOURCE is unchanged — it is always measured at the terminus's paths (see
-/// <c>BackEnd.FaceGenLadder</c>); this mode only decides the DESTINATION and what the
+/// <c>Services.FaceGenLadder</c>); this mode only decides the DESTINATION and what the
 /// output record says about inheritance.
 /// </summary>
 public enum TemplateHandlingMode

@@ -1,8 +1,8 @@
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="RunLogClassifier"/> decides the colour of every line in the Run tab's log. It has
@@ -192,7 +192,7 @@ public class RunLogClassifierTests
         // "ERROR: ..." followed by unmarked stack frames: the frames carry no marker, so the
         // message-level severity (seeded from isError) has to colour them red as well.
         var message = new RunLogEntry(
-            "ERROR: Failed to copy file\n   at NPC_Plugin_Chooser_2.BackEnd.AssetHandler.Copy()\n   at Patcher.Run()",
+            "ERROR: Failed to copy file\n   at NPC2.Services.AssetHandler.Copy()\n   at Patcher.Run()",
             RunLogSeverity.Error);
 
         var lines = RunLogClassifier.SplitIntoLines(message);

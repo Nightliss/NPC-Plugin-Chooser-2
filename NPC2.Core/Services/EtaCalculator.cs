@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Produces a "time remaining" estimate for a batch of roughly-sequential work

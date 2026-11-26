@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+using NPC2.Services;
+using NPC2.Gui.Tests.Integration.GoldenOutput;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// Guards the 2.2.3 appearance-race rule (<see cref="Auxilliary.IsValidAppearanceRace"/>) against

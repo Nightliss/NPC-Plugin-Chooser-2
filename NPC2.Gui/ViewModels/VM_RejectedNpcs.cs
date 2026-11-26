@@ -7,11 +7,11 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Shared base for the two node kinds in the Rejected NPCs tree. The detail pane binds to one

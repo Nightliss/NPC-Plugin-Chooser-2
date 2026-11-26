@@ -3,13 +3,13 @@ using System.Reactive.Disposables;
 using System.Reflection;
 using FluentAssertions;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
+using NPC2.ViewModels;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.Memory;
+namespace NPC2.Gui.Tests.Integration.Memory;
 
 /// <summary>
 /// CI-safe memory-leak regression for the NPC-browse flow — the flow whose per-item VMs leaked before

@@ -3,7 +3,7 @@ using System.Windows.Media;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// One item in the Compare window. Wraps a snapshot of a gallery tile rather

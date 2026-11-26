@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using ReactiveUI;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Expander state for one section of the Settings view.

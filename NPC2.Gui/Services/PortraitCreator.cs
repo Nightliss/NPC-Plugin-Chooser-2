@@ -7,16 +7,16 @@ using Hjg.Pngcs.Chunks;
 using System.Security.Cryptography;
 using Mutagen.Bethesda.Skyrim;
 using Newtonsoft.Json.Linq;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using NPC_Plugin_Chooser_2.Models; // For Settings
+using NPC2.Models; // For Settings
 
 public class PortraitCreator
 {

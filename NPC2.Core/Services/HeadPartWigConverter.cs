@@ -3,9 +3,9 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Patch-time wig→HeadPart conversion (<see cref="WigHandlingMode.ConvertToHeadParts"/>).
@@ -16,7 +16,7 @@ namespace NPC_Plugin_Chooser_2.BackEnd;
 /// instruction (<see cref="NifHandler.BakeWigIntoFaceGen"/>) that merges the wig
 /// scene into the copied FaceGen NIF after the asset copy completes. The record
 /// shape minted here is engine-proven — it ports
-/// <c>Tests/Unit/WigHeadPartSpikeGeneratorTests.GenerateSpikeModFolder</c>, the
+/// <c>NPC2.Gui.Tests/Unit/WigHeadPartSpikeGeneratorTests.GenerateSpikeModFolder</c>, the
 /// spike package the user validated in game (full SMP wig from facegen, tint
 /// correct). The engine invariants that shape every decision here (EDID == baked
 /// shape name, every baked part needs a Model, ExtraParts stripped recursively,

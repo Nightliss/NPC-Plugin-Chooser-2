@@ -2,11 +2,11 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Machine-specific configuration for the patcher golden-output tests, deserialized from the gitignored
-/// <c>Tests/TestData/EnvironmentMap.local.json</c> (a committed <c>EnvironmentMap.example.json</c> documents
+/// <c>NPC2.Gui.Tests/TestData/EnvironmentMap.local.json</c> (a committed <c>EnvironmentMap.example.json</c> documents
 /// the schema). It maps the abstract test fixture - "USSEP", "RS Children Overhaul", the reference outputs -
 /// onto concrete on-disk locations for the machine that generated the reference set, so the tests
 /// <b>skip gracefully</b> on any machine where the file (or a referenced path) is absent.
@@ -65,7 +65,7 @@ internal sealed class GoldenOutputConfig
         var mapPath = GoldenPaths.LocalMapPath;
         if (mapPath == null)
         {
-            skipReason = "Could not locate the Tests/TestData directory.";
+            skipReason = "Could not locate the NPC2.Gui.Tests/TestData directory.";
             return false;
         }
         if (!File.Exists(mapPath))

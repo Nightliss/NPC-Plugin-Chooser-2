@@ -4,7 +4,7 @@ using SkyRender;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Detects mismatches between a baked FaceGen geometry NIF and the head parts an

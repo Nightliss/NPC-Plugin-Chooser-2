@@ -7,12 +7,12 @@ using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Analysis;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration;
+namespace NPC2.Gui.Tests.Integration;
 
 /// <summary>
 /// End-to-end coverage for Mutagen's automatic master-splitting (the <c>AutoSplitOutput</c>
@@ -90,7 +90,7 @@ public class AutoSplitOutputTests
     private static async Task WriteWithAutoSplitAsync(SkyrimMod mod, string path, IEnumerable<ModKey> masters,
         ModKey[]? extraMasters = null)
     {
-        // Mirror BackEnd/Patcher.cs's write chain. WithLoadOrder must be given LOADED mods (not bare
+        // Mirror NPC2.Core/Services/Patcher.cs's write chain. WithLoadOrder must be given LOADED mods (not bare
         // ModKeys) so the builder knows each master's style without a data folder - matching how the
         // patcher passes the environment's real load order. Empty stand-ins are enough here.
         // extraMasters mirrors the runtime-asset-dependency masters the patcher unions in via

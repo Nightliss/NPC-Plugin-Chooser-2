@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using NPC_Plugin_Chooser_2.BackEnd.Logging;
+using NPC2.Services.Logging;
 using System.IO;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Opt-in per-NPC memory sampler for diagnosing the RAM growth users report in long sessions evaluating

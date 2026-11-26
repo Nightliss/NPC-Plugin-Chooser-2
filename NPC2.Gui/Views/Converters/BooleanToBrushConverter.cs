@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Views // Or Converters namespace
+namespace NPC2.Views // Or Converters namespace
 {
     public class BooleanToBrushConverter : IValueConverter
     {

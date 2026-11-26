@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+namespace NPC2.Services.OutfitDistribution;
 
 /// <summary>The form types SPID's has_form check distinguishes for NPC form
 /// filters (LookupNPC.cpp). The resolver classifies each filter form so the

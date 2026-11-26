@@ -10,7 +10,7 @@ using Mutagen.Bethesda.Plugins;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>Which side of the Favorites window's "All From Mod" batch action is being run.</summary>
 public enum FavoriteBatchAction

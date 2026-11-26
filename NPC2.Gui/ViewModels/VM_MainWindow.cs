@@ -1,6 +1,6 @@
-﻿using NPC_Plugin_Chooser_2.BackEnd; // Added for EnvironmentStateProvider
-using NPC_Plugin_Chooser_2.Models; // Added for Settings
-using NPC_Plugin_Chooser_2.Views; // Not strictly needed if using ViewModelViewHost
+﻿using NPC2.Services;
+using NPC2.Models;
+using NPC2.Views; // Not strictly needed if using ViewModelViewHost
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using System;
@@ -8,9 +8,9 @@ using System.Collections.Specialized;
 using System.Reactive.Linq;
 using System.IO;
 using System.Reactive.Disposables;
-using System.Reactive.Disposables.Fluent; // Added for Directory.Exists
+using System.Reactive.Disposables.Fluent;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 public class VM_MainWindow : ReactiveObject, IDisposable
 {

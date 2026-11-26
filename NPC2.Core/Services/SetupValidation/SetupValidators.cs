@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Mutagen.Bethesda.Skyrim;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
+namespace NPC2.Services.SetupValidation;
 
 /// <summary>
 /// The setup wizard's per-page checks. Pure apart from reading (and, for writability, probing) the

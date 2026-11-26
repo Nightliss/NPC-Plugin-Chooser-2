@@ -9,10 +9,10 @@ using System.Windows.Media.Imaging;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 using Size = System.Drawing.Size;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 // --- MODIFICATION: New record to carry the results of a packing operation ---
 public record PackingResult(double DefinitiveWidth, double DefinitiveHeight);

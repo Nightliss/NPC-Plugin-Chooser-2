@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.Logging;
+namespace NPC2.Services.Logging;
 
 /// <summary>
 /// Buffered HTML log builder for the end-of-run reports that are composed in memory and written

@@ -1,7 +1,7 @@
 ﻿using DynamicData;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 using Newtonsoft.Json;
 using Mutagen.Bethesda.Json;

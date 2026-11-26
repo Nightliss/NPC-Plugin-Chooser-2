@@ -8,11 +8,11 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.OutfitDistribution;
+using NPC2.Models;
+using NPC2.Views;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
@@ -26,7 +26,7 @@ using Noggog;
 using SkyRender;
 using SkyRender.Character;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 [DebuggerDisplay("{ModName}")]
 public class VM_NpcsMenuMugshot : ReactiveObject, IDisposable, IHasMugshotImage, IDragSource, IDropTarget
@@ -48,7 +48,7 @@ public class VM_NpcsMenuMugshot : ReactiveObject, IDisposable, IHasMugshotImage,
     private readonly EventLogger _eventLogger;
     private readonly Func<VM_InternalMugshotPreview> _internalPreviewFactory;
     private readonly FaceGenAnalysisCache _faceGenAnalysisCache = null!;
-    private readonly BackEnd.OutfitDistribution.OutfitDisplayResolver _outfitDisplayResolver;
+    private readonly Services.OutfitDistribution.OutfitDisplayResolver _outfitDisplayResolver;
     private readonly DataFolderAssetAttributor _dataFolderAttributor;
     private readonly NpcMeshResolver _npcMeshResolver;
     private readonly CompositeDisposable Disposables = new();
@@ -394,7 +394,7 @@ public class VM_NpcsMenuMugshot : ReactiveObject, IDisposable, IHasMugshotImage,
         GeneratedMugshotTracker tracker,
         FaceFinderCacheTracker faceFinderTracker,
         FaceGenAnalysisCache faceGenAnalysisCache,
-        BackEnd.OutfitDistribution.OutfitDisplayResolver outfitDisplayResolver,
+        Services.OutfitDistribution.OutfitDisplayResolver outfitDisplayResolver,
         NpcMeshResolver npcMeshResolver,
         DataFolderAssetAttributor dataFolderAttributor)
     {

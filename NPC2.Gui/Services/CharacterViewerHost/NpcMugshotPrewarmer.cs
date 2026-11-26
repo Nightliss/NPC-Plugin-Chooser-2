@@ -5,10 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>One NPCs-menu tile the prewarmer may warm: the same (source NPC, mod, target NPC)
 /// triple the tile passes to <see cref="BatchMugshotGenerator.RunSelectedRendererAsync"/>.</summary>

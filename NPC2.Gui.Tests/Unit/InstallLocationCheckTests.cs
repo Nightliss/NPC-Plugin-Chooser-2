@@ -1,8 +1,8 @@
 using FluentAssertions;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Unit;
+namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
 /// <see cref="InstallLocationCheck"/>: N.P.C.2 installed as an MO2 mod runs from the virtual Data

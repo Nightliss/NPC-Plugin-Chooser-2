@@ -3,11 +3,8 @@ using System;
 using System.Globalization;
 using System.Windows.Data;
 
-using System;
-using System.Globalization;
-using System.Windows.Data;
 
-namespace NPC_Plugin_Chooser_2.Views 
+namespace NPC2.Views 
 {
     [ValueConversion(typeof(bool), typeof(bool))]
     public class BooleanNegationConverter : IValueConverter

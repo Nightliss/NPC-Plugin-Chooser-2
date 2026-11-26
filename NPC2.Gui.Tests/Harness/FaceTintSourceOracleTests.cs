@@ -2,11 +2,11 @@ using System.IO;
 using System.Linq;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
-using NPC_Plugin_Chooser_2.Tests.TestSupport;
+using NPC2.Gui.Tests.Integration.GoldenOutput;
+using NPC2.Gui.Tests.TestSupport;
 using Xunit;
 
-namespace NPC_Plugin_Chooser_2.Tests.Harness;
+namespace NPC2.Gui.Tests.Harness;
 
 /// <summary>
 /// Known-answer tests for <see cref="FaceTintSourceOracle"/>: the golden combos only ever show it

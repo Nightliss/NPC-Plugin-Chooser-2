@@ -1,7 +1,7 @@
 using System.IO;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.TemplateMatrix;
+namespace NPC2.Gui.Tests.Integration.TemplateMatrix;
 
 /// <summary>
 /// Authors the synthetic specimen plugins and stands the environment up ONCE for the whole matrix

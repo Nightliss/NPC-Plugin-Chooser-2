@@ -1,6 +1,6 @@
 ﻿using System.Text.RegularExpressions;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
     /// Represents a program version string with support for major, minor, patch, and a single character revision (e.g., 2.0.8a).

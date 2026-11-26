@@ -4,9 +4,9 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+using NPC2.Services.CharacterViewerHost;
 
-namespace NPC_Plugin_Chooser_2.Views;
+namespace NPC2.Views;
 
 /// <summary>
 /// Modal progress dialog hosting <see cref="MeshSurveyRunner.RunAsync"/>.

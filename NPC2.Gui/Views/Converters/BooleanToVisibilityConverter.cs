@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Windows; // Required for Visibility enum
 using System.Windows.Data; // Required for IValueConverter
 
-namespace NPC_Plugin_Chooser_2.Views // Adjust namespace if needed
+namespace NPC2.Views
 {
     /// <summary>
     /// Converts a Boolean value to a Visibility value.

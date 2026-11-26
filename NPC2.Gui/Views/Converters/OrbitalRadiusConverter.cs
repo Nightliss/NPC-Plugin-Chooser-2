@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 
-namespace NPC_Plugin_Chooser_2.Views // Make sure this namespace matches your project's Views folder
+namespace NPC2.Views // Make sure this namespace matches your project's Views folder
 {
     public class OrbitalRadiusConverter : IMultiValueConverter
     {

@@ -12,13 +12,13 @@ using Microsoft.WindowsAPICodePack.Shell.PropertySystem;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 [DebuggerDisplay("{DisplayName}")]
 public class VM_NpcsMenuSelection : ReactiveObject

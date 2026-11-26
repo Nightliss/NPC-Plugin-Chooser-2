@@ -4,9 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Models;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.OutfitDistribution;
+namespace NPC2.Services.OutfitDistribution;
 
 /// <summary>
 /// Republishes a wig/antler outfit duplicate through the SAME runtime

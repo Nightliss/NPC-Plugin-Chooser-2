@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Capture sink for the Internal renderer's per-render diagnostic trace. Two

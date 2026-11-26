@@ -1,5 +1,5 @@
 ﻿// [MultiImageDisplayView.xaml.cs] - Full Code
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.ViewModels;
 using ReactiveUI;
 using System;
 using System.Collections.ObjectModel; // Though not directly used here, often useful for collections
@@ -16,7 +16,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.Views
+namespace NPC2.Views
 {
     public partial class MultiImageDisplayView : ReactiveWindow<VM_MultiImageDisplay>
     {

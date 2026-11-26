@@ -2,7 +2,7 @@
 using System.Globalization;
 using System.Windows.Data;
 
-namespace NPC_Plugin_Chooser_2.Views // Ensure this namespace matches your project
+namespace NPC2.Views // Ensure this namespace matches your project
 {
     public class WidthPercentageConverter : IValueConverter
     {

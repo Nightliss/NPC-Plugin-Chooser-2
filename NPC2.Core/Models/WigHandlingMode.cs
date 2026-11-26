@@ -1,4 +1,4 @@
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// How the patcher (and the renderer, which previews the post-patch result)
@@ -37,7 +37,7 @@ public enum WigHandlingMode
     /// mint one Hair-type parent HDPT (+ one IsExtraPart HDPT per additional
     /// wig render shape), replace the donor's Hair head parts with the parent,
     /// and bake the wig scene into the copied FaceGen NIF (see
-    /// <c>BackEnd.HeadPartWigConverter</c> / <c>NifHandler.BakeWigIntoFaceGen</c>).
+    /// <c>Services.HeadPartWigConverter</c> / <c>NifHandler.BakeWigIntoFaceGen</c>).
     /// The wig ARMO is stripped from any forwarded outfit. Falls back to
     /// <see cref="ForwardToSkin"/> per NPC when the bake would be risky (no
     /// donor hair to harvest dismember partitions from, unresolvable wig NIF).

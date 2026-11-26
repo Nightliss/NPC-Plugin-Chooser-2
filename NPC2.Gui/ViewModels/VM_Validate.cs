@@ -8,12 +8,12 @@ using System.Threading.Tasks;
 using System.Windows;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
+using NPC2.Services;
+using NPC2.Models;
+using NPC2.Views;
 using ReactiveUI;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Backs the Validate tab. Runs <see cref="OutputValidator"/> against the real (untrimmed)

@@ -6,15 +6,15 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using GongSolutions.Wpf.DragDrop;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Models;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using System.Collections.Generic;
 using DynamicData;
 using DynamicData.Binding;
 
-namespace NPC_Plugin_Chooser_2.View_Models
+namespace NPC2.ViewModels
 {
     public enum LinkState { None, Automatic, Manual }
     public enum FilterMode { All, Linked, Unlinked }

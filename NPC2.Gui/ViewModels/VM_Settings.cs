@@ -23,18 +23,18 @@ using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Strings;
 using Newtonsoft.Json;
 using Noggog; // For IsNullOrWhitespace
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
-using NPC_Plugin_Chooser_2.BackEnd.SetupValidation;
-using NPC_Plugin_Chooser_2.View_Models.SetupWizard;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.Views;
-using NPC_Plugin_Chooser_2.Themes;
+using NPC2.Services;
+using NPC2.Services.CharacterViewerHost;
+using NPC2.Services.SetupValidation;
+using NPC2.ViewModels.SetupWizard;
+using NPC2.Models;
+using NPC2.Views;
+using NPC2.Themes;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Splat;
 
-namespace NPC_Plugin_Chooser_2.View_Models;
+namespace NPC2.ViewModels;
 
 /// <summary>
 /// Row VM for the "Non-Appearance Mods" list in the Settings view. Wraps the
@@ -2195,10 +2195,10 @@ public class VM_Settings : ReactiveObject, IDisposable, IActivatableViewModel, I
     public void SaveSettings()
     {
         if (SuppressSettingsSaves) return;
-        NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log($"SaveSettings ENTER — env.Status={_environmentStateProvider.Status} _model.ModSettings.Count={_model.ModSettings.Count}");
+        BsaContentsDiag.Log($"SaveSettings ENTER — env.Status={_environmentStateProvider.Status} _model.ModSettings.Count={_model.ModSettings.Count}");
         if (_environmentStateProvider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)
         {
-            NPC_Plugin_Chooser_2.BackEnd.BsaContentsDiag.Log($"SaveSettings EARLY RETURN — env not Valid");
+            BsaContentsDiag.Log($"SaveSettings EARLY RETURN — env not Valid");
             return;
         }
 

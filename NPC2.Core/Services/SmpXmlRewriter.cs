@@ -1,7 +1,7 @@
 using System.IO;
 using System.Xml.Linq;
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 /// <summary>
 /// Rewrites an HDT-SMP physics XML for the wig→HeadPart bake. SMP addresses

@@ -9,10 +9,10 @@ using SkyRender.Character;
 using SkyRender.Offscreen;
 using SkyRender.Character.Offscreen;
 using Mutagen.Bethesda.Plugins;
-using NPC_Plugin_Chooser_2.Models;
-using NPC_Plugin_Chooser_2.View_Models;
+using NPC2.Models;
+using NPC2.ViewModels;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.CharacterViewerHost;
+namespace NPC2.Services.CharacterViewerHost;
 
 /// <summary>
 /// Bridges NPC2's mugshot pipeline to the in-process CharacterViewer.Rendering

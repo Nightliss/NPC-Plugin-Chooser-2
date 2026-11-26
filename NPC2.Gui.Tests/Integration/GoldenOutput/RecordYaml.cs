@@ -9,7 +9,7 @@ using Mutagen.Bethesda.Serialization.Yaml;
 using Mutagen.Bethesda.Skyrim;
 using YamlDotNet.RepresentationModel;
 
-namespace NPC_Plugin_Chooser_2.Tests.Integration.GoldenOutput;
+namespace NPC2.Gui.Tests.Integration.GoldenOutput;
 
 /// <summary>
 /// Serializes a single Skyrim record to its full element tree (via Mutagen's YAML serialization) and

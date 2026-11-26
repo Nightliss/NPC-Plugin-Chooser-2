@@ -24,7 +24,7 @@ using ReactiveUI;
 using System.IO.Hashing;
 #endif
 
-namespace NPC_Plugin_Chooser_2.BackEnd;
+namespace NPC2.Services;
 
 public class Auxilliary : IDisposable
 {
@@ -628,7 +628,7 @@ public class Auxilliary : IDisposable
     /// place the patched NPCs for inspection): optional pre-commands, then one
     /// <c>player.placeatme &lt;FormID&gt;</c> per resolvable NPC (in the given order), then optional
     /// post-commands. Pure - no file IO or dialog - so the group-&gt;spawn-batch flow is unit-testable;
-    /// <see cref="NPC_Plugin_Chooser_2.View_Models.VM_Run.GenerateSpawnBatFileAsync"/> wraps it with the
+    /// <c>VM_Run.GenerateSpawnBatFileAsync</c> wraps it with the
     /// save dialog and disk write. FormKeys that cannot be resolved to a FormID are skipped and reported
     /// via <paramref name="unresolved"/>.
     /// </summary>

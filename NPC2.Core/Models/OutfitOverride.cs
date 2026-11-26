@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 public enum OutfitOverride
 {

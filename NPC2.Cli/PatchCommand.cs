@@ -1,6 +1,6 @@
 using Autofac;
-using NPC_Plugin_Chooser_2.BackEnd;
-using NPC_Plugin_Chooser_2.Models;
+using NPC2.Services;
+using NPC2.Models;
 
 namespace NPC2.Cli;
 

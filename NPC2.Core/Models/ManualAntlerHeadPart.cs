@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Mutagen.Bethesda.Plugins;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 /// <summary>
 /// A head part the user manually designated as an antler in the 3D preview's

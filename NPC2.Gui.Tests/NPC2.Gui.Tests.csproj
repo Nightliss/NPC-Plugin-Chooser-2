@@ -12,14 +12,14 @@
              UseWPF gives the test assembly the WindowsDesktop framework reference
              so it can construct and exercise those types headlessly. -->
         <UseWPF>true</UseWPF>
-        <RootNamespace>NPC_Plugin_Chooser_2.Tests</RootNamespace>
+        <RootNamespace>NPC2.Gui.Tests</RootNamespace>
         <!-- The app under test produces ~450 warnings; don't let them drown the test
              build output. CS0436 = the Noggog AssemblyVersions source-gen type also
              flows in transitively from Mutagen.Synthesis; the local copy wins, harmless. -->
         <NoWarn>$(NoWarn);CS0169;CS0414;CS0649;CS8618;CS0436</NoWarn>
         <GenerateProgramFile>true</GenerateProgramFile>
         <!-- The gitignored full reference-output set (NPC.esp + meshes/textures per combo, ~1.6 GB) lives
-             under Tests/ReferenceOutputs so it survives outside Downloads. Exclude it from the project's
+             under NPC2.Gui.Tests/ReferenceOutputs so it survives outside Downloads. Exclude it from the project's
              default item globs so MSBuild never enumerates it (it is read at runtime via the local map). -->
         <DefaultItemExcludes>$(DefaultItemExcludes);ReferenceOutputs\**</DefaultItemExcludes>
     </PropertyGroup>

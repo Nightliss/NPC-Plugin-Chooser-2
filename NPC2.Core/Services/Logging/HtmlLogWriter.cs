@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace NPC_Plugin_Chooser_2.BackEnd.Logging;
+namespace NPC2.Services.Logging;
 
 /// <summary>
 /// Streaming HTML log writer for the loggers that hold a file open across their lifetime

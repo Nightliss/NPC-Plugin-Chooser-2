@@ -5,9 +5,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using Mutagen.Bethesda.Strings;
 using Newtonsoft.Json;
-using NPC_Plugin_Chooser_2.BackEnd;
+using NPC2.Services;
 
-namespace NPC_Plugin_Chooser_2.Models;
+namespace NPC2.Models;
 
 public class Settings
 {
