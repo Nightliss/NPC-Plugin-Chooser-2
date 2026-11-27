@@ -22,6 +22,7 @@ public sealed class ScanCommandTests : IDisposable
     private readonly StringWriter _console = new();
     private readonly TextWriter _originalOut = Console.Out;
     private readonly TextWriter _originalError = Console.Error;
+    private readonly string _originalAppData = AppData.Directory;
     private readonly string _root = Path.Combine(Path.GetTempPath(), "Npc2ScanTest_" + Guid.NewGuid().ToString("N"));
 
     public ScanCommandTests(ITestOutputHelper output)
@@ -36,6 +37,7 @@ public sealed class ScanCommandTests : IDisposable
     {
         Console.SetOut(_originalOut);
         Console.SetError(_originalError);
+        AppData.Directory = _originalAppData;
         _output.WriteLine(_console.ToString());
         try
         {

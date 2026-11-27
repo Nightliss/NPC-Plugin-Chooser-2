@@ -15,7 +15,7 @@ internal static class BsaAssetHashDiag
     private static StreamWriter? _writer;
 
     public static readonly bool IsEnabled =
-        File.Exists(Path.Combine(AppContext.BaseDirectory, "LogBsaAssetHashes.txt"));
+        File.Exists(AppData.Combine("LogBsaAssetHashes.txt"));
 
     public static void LogFile(string mode, string bsaPath, string subpath, string filePath)
     {
@@ -53,7 +53,7 @@ internal static class BsaAssetHashDiag
             {
                 if (_writer == null)
                 {
-                    _writer = new StreamWriter(Path.Combine(AppContext.BaseDirectory, "BsaAssetHashes.csv"), append: false)
+                    _writer = new StreamWriter(AppData.Combine("BsaAssetHashes.csv"), append: false)
                     { AutoFlush = true };
                     _writer.WriteLine("Mode,Bsa,Subpath,Length,Sha256");
                 }

@@ -42,7 +42,7 @@ public static class MemoryLogger
     {
         try
         {
-            string triggerPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, TriggerFileName);
+            string triggerPath = AppData.Combine(TriggerFileName);
             if (File.Exists(triggerPath))
             {
                 Enable();
@@ -62,7 +62,7 @@ public static class MemoryLogger
 
             try
             {
-                string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFileName);
+                string logPath = AppData.Combine(LogFileName);
                 _writer = new HtmlLogWriter(logPath, "NPC Plugin Chooser 2 — Memory Log",
                     meta: new[]
                     {

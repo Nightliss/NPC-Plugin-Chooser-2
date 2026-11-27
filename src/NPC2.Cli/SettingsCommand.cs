@@ -7,14 +7,14 @@ namespace NPC2.Cli;
 public static class SettingsCommand
 {
     public const string Help = """
-        Usage: NPC2.Cli settings <show|import> [options]
+        Usage: npc2-cli settings <show|import> [options]
 
           show   [-s <file>]                   Print a summary of Settings.json and every load warning
           import [-s <file>] <choices.json>    Add NPC appearance choices from an N.P.C.2 choices export
                                                or an NPC_Token.json
 
         Options:
-          -s, --settings <file>   Settings.json (default: Settings.json next to the executable)
+          -s, --settings <file>   Settings.json (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -h, --help              Show this help
 
         import adds or replaces the listed NPCs and keeps every other choice. A choice naming a mod that is

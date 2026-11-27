@@ -22,6 +22,7 @@ public sealed class IssuesCommandTests : IDisposable
     private readonly StringWriter _console = new();
     private readonly TextWriter _originalOut = Console.Out;
     private readonly TextWriter _originalError = Console.Error;
+    private readonly string _originalAppData = AppData.Directory;
     private readonly string _root = Path.Combine(Path.GetTempPath(), "Npc2IssuesTest_" + Guid.NewGuid().ToString("N"));
 
     public IssuesCommandTests(ITestOutputHelper output)
@@ -36,6 +37,7 @@ public sealed class IssuesCommandTests : IDisposable
     {
         Console.SetOut(_originalOut);
         Console.SetError(_originalError);
+        AppData.Directory = _originalAppData;
         _output.WriteLine(_console.ToString());
         try
         {
@@ -146,6 +148,23 @@ public sealed class IssuesCommandTests : IDisposable
         {
             File.SetUnixFileMode(lockedDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
+    }
+
+    [Fact]
+    public async Task TwoRunsWriteByteIdenticalCsvsAndAppStateGoesNextToTheSettingsFile()
+    {
+        WriteGame();
+        WriteSettings();
+        (await ScanCommand.RunAsync(new[] { "-s", SettingsFile, "-d", DataFolder, "-l", LoadOrderFile }))
+            .Should().Be(Cli.Cli.ExitOk, _console.ToString());
+        File.Delete(_faceGenMesh);
+        string second = Path.Combine(_root, "issues2.csv");
+
+        await IssuesCommand.RunAsync(new[] { "-s", SettingsFile, "-d", DataFolder, "-l", LoadOrderFile, "-o", CsvFile });
+        await IssuesCommand.RunAsync(new[] { "-s", SettingsFile, "-d", DataFolder, "-l", LoadOrderFile, "-o", second });
+
+        File.ReadAllBytes(second).Should().Equal(File.ReadAllBytes(CsvFile));
+        AppData.Directory.Should().Be(_root);
     }
 
     [Fact]

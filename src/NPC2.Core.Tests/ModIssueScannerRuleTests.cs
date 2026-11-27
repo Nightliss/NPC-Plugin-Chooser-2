@@ -27,6 +27,27 @@ public class ModIssueScannerRuleTests
         };
     }
 
+    [Fact]
+    public void OrderIssuesBreaksTiesOnEveryRemainingField()
+    {
+        ModIssue Tied(string? shape, string? nif, string? record, string? detail) => new()
+        {
+            Type = ModIssueType.MissingFaceGenTint,
+            NpcFormKey = FormKey.Factory("000ABC:Test.esp"),
+            NpcDisplayName = "Test NPC",
+            AffectedPath = "p",
+            ShapeName = shape,
+            NifPath = nif,
+            ReferencingRecord = record,
+            Detail = detail,
+        };
+
+        List<ModIssue> sorted = new() { Tied(null, null, null, null), Tied("a", null, null, null), Tied("a", "n", null, null), Tied("a", "n", "r", null), Tied("a", "n", "r", "d") };
+        List<ModIssue> shuffled = new() { sorted[3], sorted[0], sorted[4], sorted[2], sorted[1] };
+
+        Assert.Equal(sorted, ModIssueScanner.OrderIssues(shuffled).ToList());
+    }
+
     // --- DeriveWeightSibling ---
     [Theory]
     [InlineData(@"meshes\armor\steel\cuirass_0.nif", @"meshes\armor\steel\cuirass_1.nif")]

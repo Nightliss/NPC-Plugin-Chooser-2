@@ -18,6 +18,7 @@ public sealed class SettingsCommandTests : IDisposable
     private readonly StringWriter _console = new();
     private readonly TextWriter _originalOut = Console.Out;
     private readonly TextWriter _originalError = Console.Error;
+    private readonly string _originalAppData = AppData.Directory;
     private readonly string _settingsPath;
     private readonly string _choicesPath;
 
@@ -44,6 +45,7 @@ public sealed class SettingsCommandTests : IDisposable
     {
         Console.SetOut(_originalOut);
         Console.SetError(_originalError);
+        AppData.Directory = _originalAppData;
         Directory.Delete(_root, recursive: true);
     }
 

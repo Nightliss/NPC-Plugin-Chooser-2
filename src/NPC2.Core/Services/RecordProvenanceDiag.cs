@@ -92,7 +92,7 @@ public static class RecordProvenanceDiag
     {
         try
         {
-            string triggerPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, TriggerFileName);
+            string triggerPath = AppData.Combine(TriggerFileName);
             if (File.Exists(triggerPath))
             {
                 _fileTriggerPresent = true;
@@ -370,7 +370,7 @@ public static class RecordProvenanceDiag
                   .Append(CsvField.Escape(r.History)).Append("\r\n");
             }
 
-            string outPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CsvFileName);
+            string outPath = AppData.Combine(CsvFileName);
             File.WriteAllText(outPath, sb.ToString());
         }
         catch

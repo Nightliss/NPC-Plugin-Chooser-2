@@ -86,7 +86,7 @@ public static class NpcDiagnosticLogger
             var newTargets = new Dictionary<FormKey, NpcLogTarget>();
             if (npcsToLog != null)
             {
-                string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFolderName);
+                string dir = AppData.Combine(LogFolderName);
                 foreach ((FormKey formKey, string? displayString) in npcsToLog)
                 {
                     if (formKey.IsNull || newTargets.ContainsKey(formKey))

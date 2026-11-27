@@ -26,7 +26,7 @@ the full end-user feature walkthrough and UI semantics.
   `src/NPC2.Gui/Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
   `ISettingsSaveRequester`, `IPatchRunHost`). Do not add `System.Windows` types to the library;
   settings use `RgbaColor` and `PersistedWindowState`.
-- **`NPC2.Cli`** (`net10.0`): `patch`, `scan`, `issues` and `settings show|import` (`--help` lists the options).
+- **`NPC2.Cli`** (`net10.0`, command `npc2-cli`): `patch`, `scan`, `issues` and `settings show|import` (`--help` lists the options).
   The patch run is `PatchRunService`, the mod scan is `ModScanService` and the render-free asset check is `ModIssueScanner`; the view models and the CLI
   both call them. `scan` and `settings import` save Settings.json atomically and keep the newest 5 timestamped `.bak` copies.
 - **Build, test and format on Linux:** `nix develop -c dotnet build src/NPC2.Cli`,
@@ -34,6 +34,10 @@ the full end-user feature walkthrough and UI semantics.
   `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui src/NPC2.Gui.Tests external`.
   The WPF app and `src/NPC2.Gui.Tests/` build there too, but their NPC Portrait Creator `Content` items
   fail with MSB3030 unless that sibling folder exists.
+- **Nix package:** `nix build .#npc2-cli`.
+- **Nix deps lock:** after changing a package reference in the CLI, Core or `external/` projects, run `nix build .#npc2-cli.passthru.fetch-deps --print-out-paths --no-link` and the printed script with `nix/deps.json` as its argument.
+- **Nix footgun:** new files must be `git add`ed (the flake reads only tracked files); `InternalsVisibleTo` in `NPC2.Core` must match the CLI `AssemblyName` (`npc2-cli`).
+- **App data:** everything the app writes or reads as state (logs, caches, FormKey allocator, `Settings.json`) goes through `AppData` (`src/NPC2.Core/Services/AppData.cs`); the GUI keeps the exe directory, the CLI uses the `Settings.json` directory. Only shipped read-only files (`Resources/`) use `AppContext.BaseDirectory`.
 - `external/SkyRender` is the Nightliss fork of SkyRender (the offscreen OpenGL renderer; adds `SkyRender.Character.Core`) as a git submodule, referenced by `ProjectReference`; clone with `--recursive`. Its GLSL shaders must be ASCII-only (non-ASCII comments fail with a misleading "unexpected $end"). It keeps its own build props (the `external/` files stop N.P.C.2's analyzers and central package versions reaching it), and `dotnet format` excludes it.
 - Nifly is the `external/NiflySharp` submodule (upstream `ousnius/NiflySharp`); `external/Directory.Build.targets` points the SkyRender projects at it instead of their Nifly package.
 - Game paths stay `\`; convert with `GamePath.ToDiskRelative`, look up loose files with `CaseInsensitivePath`.

@@ -48,8 +48,7 @@ public class NpcDescriptionProvider
     {
         try
         {
-            string exeDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location)!;
-            string overridesDir = Path.Combine(exeDir, "DescriptionOverrides");
+            string overridesDir = AppData.Combine("DescriptionOverrides");
 
             bool newDir = false;
             if (!Directory.Exists(overridesDir))

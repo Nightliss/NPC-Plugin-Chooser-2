@@ -54,7 +54,7 @@ public static class RejectedNpcLogParser
         new(@"^[0-9A-Fa-f]{6}:.+\.(esm|esp|esl)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public static string DefaultLogDirectory =>
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFolderName);
+        AppData.Combine(LogFolderName);
 
     public static List<RejectedNpcRecord> ParseFile(string filePath) =>
         ParseLines(File.ReadLines(filePath), Path.GetFileNameWithoutExtension(filePath));

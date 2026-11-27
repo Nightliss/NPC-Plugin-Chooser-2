@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Reactive.Subjects;
-using System.Reflection;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Environments;
 using Mutagen.Bethesda.Plugins;
@@ -102,11 +101,8 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
 
     public EnvironmentStateProvider()
     {
-        Assembly assembly = Assembly.GetEntryAssembly() ?? throw new InvalidOperationException("Could not locate running assembly");
-        string exeLocation = Path.GetDirectoryName(assembly.Location) ?? throw new InvalidOperationException("Could not locate running assembly");
-
-        ExtraSettingsDataPath = Path.Combine(exeLocation, "Settings");
-        InternalDataPath = Path.Combine(exeLocation, "InternalData");
+        ExtraSettingsDataPath = AppData.Combine("Settings");
+        InternalDataPath = AppData.Combine("InternalData");
     }
 
     public void Dispose()
@@ -523,7 +519,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     {
         string pluginName = Path.GetFileNameWithoutExtension(OutputPluginName);
         string allocatorName = "Allocator_" + pluginName;
-        return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, allocatorName) + ".txt";
+        return AppData.Combine(allocatorName) + ".txt";
     }
 
     /// <summary>

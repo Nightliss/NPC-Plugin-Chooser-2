@@ -46,7 +46,7 @@ public static class BsaContentsDiag
     {
         try
         {
-            string triggerPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, TriggerFileName);
+            string triggerPath = AppData.Combine(TriggerFileName);
             if (File.Exists(triggerPath))
             {
                 IsEnabled = true;
@@ -80,7 +80,7 @@ public static class BsaContentsDiag
             _openAttempted = true;
             try
             {
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFileName);
+                string path = AppData.Combine(LogFileName);
                 _writer = new HtmlLogWriter(path, "NPC2 — BSA Contents Diagnostic", new[]
                 {
                     new KeyValuePair<string, string>("Session start",

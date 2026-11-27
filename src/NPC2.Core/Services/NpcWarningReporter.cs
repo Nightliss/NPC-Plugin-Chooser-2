@@ -80,7 +80,7 @@ public static class NpcWarningReporter
     /// Next to the exe, like every other NPC2 log; overwritten per run, deleted when a run
     /// produces no warnings so a stale file cannot describe a clean run.</summary>
     public static string DetailedLogPath =>
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PatchWarnings.html");
+        AppData.Combine("PatchWarnings.html");
 
     /// <summary>Clears accumulated warnings. Called at the start of a patch run.</summary>
     public static void Reset()

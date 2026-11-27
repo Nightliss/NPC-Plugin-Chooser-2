@@ -3,13 +3,13 @@ namespace NPC2.Cli;
 public sealed class ScanOptions : CommonOptions
 {
     public const string Help = """
-        Usage: NPC2.Cli scan [options]
+        Usage: npc2-cli scan [options]
 
         Scans the Mods folder, analyses each mod for the NPCs it provides, and saves the result into Settings.json.
         Honours FilterByActiveModsMO2 and MO2ModlistPath (an Amethyst profile's modlist.txt).
 
         Options:
-          -s, --settings <file>     Settings.json to read and update (default: Settings.json next to the executable)
+          -s, --settings <file>     Settings.json to read and update (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath for this run, not saved)
           -l, --load-order <file>   Plugins.txt-style load order file (overrides Mutagen's lookup)
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease for this run, not saved)

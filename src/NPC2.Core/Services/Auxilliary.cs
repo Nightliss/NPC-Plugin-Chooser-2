@@ -568,7 +568,7 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static void DeletePersistedRaceValidityCache()
     {
-        string cachePath = Path.Combine(AppContext.BaseDirectory, RaceValidityCacheFileName);
+        string cachePath = AppData.Combine(RaceValidityCacheFileName);
         try
         {
             if (File.Exists(cachePath))

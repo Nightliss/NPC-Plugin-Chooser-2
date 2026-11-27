@@ -3,12 +3,12 @@ namespace NPC2.Cli;
 public sealed class PatchOptions : CommonOptions
 {
     public const string Help = """
-        Usage: NPC2.Cli patch [options]
+        Usage: npc2-cli patch [options]
 
         Runs the same patch as the GUI's Run tab, using the selections saved in Settings.json.
 
         Options:
-          -s, --settings <file>     Settings.json to read (default: Settings.json next to the executable)
+          -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath)
           -l, --load-order <file>   Plugins.txt-style load order file (overrides Mutagen's lookup)
           -o, --output <dir>        Output mod folder, absolute (overrides OutputDirectory). Its contents

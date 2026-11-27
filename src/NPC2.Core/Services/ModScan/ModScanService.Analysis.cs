@@ -981,10 +981,8 @@ public sealed partial class ModScanService
             }
             catch (Exception ex)
             {
-                string logDirectory = Path.Combine(AppContext.BaseDirectory, AnalysisLogCleaner.LoadingErrorsFolderName);
-                Directory.CreateDirectory(logDirectory);
+                string logDirectory = AppData.Combine(AnalysisLogCleaner.LoadingErrorsFolderName);
                 string safeDisplayName = Auxilliary.MakeStringPathSafe(entry.DisplayName);
-                string logFilePath = Path.Combine(logDirectory, $"{safeDisplayName}.txt");
 
                 reporter?.ReportWarning(new GenericWarning(
                     $"An error occurred during mod scanning for {plugin.ModKey.FileName} in {entry.DisplayName}. See {logDirectory} for details."));
@@ -992,16 +990,7 @@ public sealed partial class ModScanService
                 string errorMessage =
                     $"An error occurred during mod scanning for {plugin.ModKey.FileName}: {Environment.NewLine}{ExceptionLogger.GetExceptionStack(ex)}";
 
-                if (File.Exists(logFilePath))
-                {
-                    File.AppendAllText(logFilePath,
-                        Environment.NewLine + Environment.NewLine + "---" + Environment.NewLine + Environment.NewLine +
-                        errorMessage);
-                }
-                else
-                {
-                    File.WriteAllText(logFilePath, errorMessage);
-                }
+                AppendLoadingErrorLog(logDirectory, $"{safeDisplayName}.txt", errorMessage);
             }
         }
 
@@ -1101,10 +1090,8 @@ public sealed partial class ModScanService
             }
             catch (Exception ex)
             {
-                string logDirectory = Path.Combine(AppContext.BaseDirectory, AnalysisLogCleaner.LoadingErrorsFolderName);
-                Directory.CreateDirectory(logDirectory);
+                string logDirectory = AppData.Combine(AnalysisLogCleaner.LoadingErrorsFolderName);
                 string safeDisplayName = Auxilliary.MakeStringPathSafe(entry.DisplayName);
-                string logFilePath = Path.Combine(logDirectory, $"{safeDisplayName}_InjectionCheck.txt");
 
                 reporter?.ReportWarning(new GenericWarning(
                     $"An error occurred during mod record injection scanning for {plugin.ModKey.FileName} in {entry.DisplayName}. See {logDirectory} for details."));
@@ -1112,16 +1099,7 @@ public sealed partial class ModScanService
                 string errorMessage =
                     $"An error occurred during mod scanning for {plugin.ModKey.FileName}: {Environment.NewLine}{ExceptionLogger.GetExceptionStack(ex)}";
 
-                if (File.Exists(logFilePath))
-                {
-                    File.AppendAllText(logFilePath,
-                        Environment.NewLine + Environment.NewLine + "---" + Environment.NewLine + Environment.NewLine +
-                        errorMessage);
-                }
-                else
-                {
-                    File.WriteAllText(logFilePath, errorMessage);
-                }
+                AppendLoadingErrorLog(logDirectory, $"{safeDisplayName}_InjectionCheck.txt", errorMessage);
             }
         }
 
@@ -1254,24 +1232,13 @@ public sealed partial class ModScanService
                             }
                             catch (Exception ex)
                             {
-                                string logDirectory = Path.Combine(AppContext.BaseDirectory, AnalysisLogCleaner.LoadingErrorsFolderName);
-                                Directory.CreateDirectory(logDirectory);
+                                string logDirectory = AppData.Combine(AnalysisLogCleaner.LoadingErrorsFolderName);
                                 string safeDisplayName = Auxilliary.MakeStringPathSafe(entry.DisplayName);
-                                string logFilePath = Path.Combine(logDirectory, $"{safeDisplayName}.txt");
 
                                 string errorMessage =
                                     $"An error occurred during mod scanning for {plugin.ModKey.FileName}: {Environment.NewLine}{ExceptionLogger.GetExceptionStack(ex)}";
 
-                                if (File.Exists(logFilePath))
-                                {
-                                    File.AppendAllText(logFilePath,
-                                        Environment.NewLine + Environment.NewLine + "---" + Environment.NewLine +
-                                        Environment.NewLine + errorMessage);
-                                }
-                                else
-                                {
-                                    File.WriteAllText(logFilePath, errorMessage);
-                                }
+                                AppendLoadingErrorLog(logDirectory, $"{safeDisplayName}.txt", errorMessage);
                             }
                         }
 
@@ -1720,4 +1687,21 @@ public sealed partial class ModScanService
 
     public bool AddGuestAppearanceToSettings(FormKey targetNpcKey, FormKey guestNpcKey, string guestModName, string guestDisplayStr) =>
         GuestAppearanceReconciler.AddGuestAppearance(_settings, targetNpcKey, guestModName, guestNpcKey, guestDisplayStr);
+
+    private static void AppendLoadingErrorLog(string logDirectory, string fileName, string errorMessage)
+    {
+        try
+        {
+            Directory.CreateDirectory(logDirectory);
+            string logFilePath = Path.Combine(logDirectory, fileName);
+            string text = File.Exists(logFilePath)
+                ? Environment.NewLine + Environment.NewLine + "---" + Environment.NewLine + Environment.NewLine + errorMessage
+                : errorMessage;
+            File.AppendAllText(logFilePath, text);
+        }
+        catch (Exception logEx) when (logEx is IOException or UnauthorizedAccessException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not write loading-error log: {logEx.Message}");
+        }
+    }
 }

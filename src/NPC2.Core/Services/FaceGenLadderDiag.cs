@@ -39,7 +39,7 @@ public static class FaceGenLadderDiag
     {
         try
         {
-            if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, TriggerFileName)))
+            if (File.Exists(AppData.Combine(TriggerFileName)))
             {
                 _fileTriggerPresent = true;
                 IsEnabled = true;
@@ -112,7 +112,7 @@ public static class FaceGenLadderDiag
                 CsvField.Escape(i.ChainTrace)));
         }
 
-        string dir = outputDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
+        string dir = outputDirectory ?? AppData.Directory;
         try
         {
             Directory.CreateDirectory(dir);

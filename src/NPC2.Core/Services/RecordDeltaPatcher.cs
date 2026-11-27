@@ -77,7 +77,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
         try
         {
             // Place the log file in the same directory as the application executable.
-            string logPath = Path.Combine(AppContext.BaseDirectory, "DeltaPatchingLog.html");
+            string logPath = AppData.Combine("DeltaPatchingLog.html");
 
             // Write all captured warnings to the file.
             var doc = new Logging.HtmlLogDocument("NPC2 — Delta Patching Log", new[]

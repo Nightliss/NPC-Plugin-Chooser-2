@@ -83,7 +83,7 @@ public static class AssetProvenanceDiag
     {
         try
         {
-            string triggerPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, TriggerFileName);
+            string triggerPath = AppData.Combine(TriggerFileName);
             if (File.Exists(triggerPath))
             {
                 _fileTriggerPresent = true;
@@ -193,7 +193,7 @@ public static class AssetProvenanceDiag
                 }
             }
 
-            string outPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CsvFileName);
+            string outPath = AppData.Combine(CsvFileName);
             File.WriteAllText(outPath, sb.ToString());
         }
         catch

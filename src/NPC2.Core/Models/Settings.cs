@@ -84,11 +84,11 @@ public class Settings
 
     /// <summary>Default fallback path for the FaceFinder cache folder.</summary>
     public static string GetDefaultFaceFinderMugshotsFolder() =>
-        System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "FaceFinder Cache");
+        AppData.Combine("FaceFinder Cache");
 
     /// <summary>Default fallback path for the auto-generated mugshots folder.</summary>
     public static string GetDefaultAutogenMugshotsFolder() =>
-        System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "AutoGen Mugshots");
+        AppData.Combine("AutoGen Mugshots");
 
     /// <summary>Returns the configured FaceFinder folder, or the default if unset.</summary>
     public static string GetEffectiveFaceFinderMugshotsFolder(Settings s) =>

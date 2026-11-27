@@ -63,6 +63,12 @@ N.P.C.2 is theoretically compatible with both MO2 and Vortex, but I’ve only ev
 Install like you would any other similar utility such as EasyNPC. Extract the contents of the zip file to the location of your choice. Add the .exe as an executable in your mod manager, and run it from your mod manager.
 
 
+## Linux (headless CLI)
+
+`nix run github:Nightliss/NPC-Plugin-Chooser-2/headless-cli#npc2-cli -- --help`
+
+Needs Nix 2.27 or newer (`inputs.self.submodules`). Do not override the flake's `nixpkgs` input with `follows`; the build needs dotnet 10.
+
 ## Setup Wizard
 
 The first time you launch N.P.C.2 (when there is no `Settings.json` next to the exe yet), a welcome window offers three choices: **Launch Setup Wizard**, **Enter settings manually**, or **Import an existing Settings.json** (for example from a previous N.P.C.2 folder). You can run the wizard again at any time with the **Setup Wizard...** button at the top of the Settings tab.

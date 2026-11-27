@@ -8,7 +8,8 @@ internal static class CliSettings
     /// <summary>Loads the settings file and prints every load warning; null (with the reason printed) when it is missing or could not be read.</summary>
     public static Settings? TryLoad(string? path, string verb, out string fullPath)
     {
-        fullPath = Path.GetFullPath(path ?? Path.Combine(AppContext.BaseDirectory, "Settings.json"));
+        fullPath = Path.GetFullPath(path ?? DefaultSettingsPath());
+        AppData.Directory = Path.GetDirectoryName(fullPath)!;
         if (!File.Exists(fullPath))
         {
             Console.Error.WriteLine($"ERROR: settings file not found: {fullPath}");
@@ -28,6 +29,17 @@ internal static class CliSettings
         return settings;
     }
 
+    private static string DefaultSettingsPath()
+    {
+        string? dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        if (string.IsNullOrEmpty(dataHome))
+        {
+            dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        }
+
+        return Path.Combine(dataHome, "npc2", "Settings.json");
+    }
+
     public static void ApplyOverrides(Settings settings, CommonOptions options)
     {
         if (options.DataFolder != null)
@@ -43,6 +55,7 @@ internal static class CliSettings
 
     public static bool Save(Settings settings, string path)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         SettingsFile.Save(settings, path, out bool saved, out string error);
         if (!saved)
         {

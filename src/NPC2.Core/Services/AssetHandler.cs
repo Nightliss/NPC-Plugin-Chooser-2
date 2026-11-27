@@ -2747,7 +2747,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         RunLog("Loading auxiliary configuration files..."); // Verbose only
         bool success = true;
         // **Correction 3:** Use Resources path
-        string resourcesPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
+        string resourcesPath = Path.Combine(AppContext.BaseDirectory, "Resources");
 
         // Load Ignored Paths
         _pathsToIgnore.Clear();

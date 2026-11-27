@@ -45,7 +45,7 @@ public static class DiskSpaceGuard
     public static long DiskFullEventCount => Interlocked.Read(ref _diskFullEvents);
 
     /// <summary>The renderer's BSA extraction folder (SkyRender's default).</summary>
-    public static string RenderCacheFolder => Path.Combine(AppContext.BaseDirectory, "SkyRenderCache");
+    public static string RenderCacheFolder => AppData.Combine("SkyRenderCache");
 
     /// <summary>True when <paramref name="ex"/> (or an inner exception) is a
     /// Win32 out-of-space error.</summary>
@@ -134,7 +134,7 @@ public static class DiskSpaceGuard
         return msg;
     }
 
-    private static string LegacyCacheFolder => Path.Combine(AppContext.BaseDirectory, "CharacterViewerCache");
+    private static string LegacyCacheFolder => AppData.Combine("CharacterViewerCache");
 
     private static void RaiseWarning(string driveRoot, long? freeBytes)
     {

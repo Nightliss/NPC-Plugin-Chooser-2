@@ -10,7 +10,7 @@ public static class Cli
     private const string Usage = """
         NPC Plugin Chooser 2, headless
 
-        Usage: NPC2.Cli <command> [options]
+        Usage: npc2-cli <command> [options]
 
         Commands:
           scan     Scan the Mods folder and save each mod's NPCs into Settings.json
@@ -18,7 +18,10 @@ public static class Cli
           patch    Generate the output plugin and assets from the saved selections
           settings Show a Settings.json summary, or import NPC appearance choices into it
 
-        Run 'NPC2.Cli <command> --help' for a command's options.
+        Without -s, Settings.json is ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json. Logs, caches and
+        the FormKey allocator are written next to the Settings.json in use.
+
+        Run 'npc2-cli <command> --help' for a command's options.
         """;
 
     public static async Task<int> RunAsync(string[] args)

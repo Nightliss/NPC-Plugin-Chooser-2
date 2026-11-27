@@ -23,7 +23,7 @@ public sealed class ModIssuesCache
 
     public ModIssuesCache()
     {
-        CacheFilePath = Path.Combine(AppContext.BaseDirectory, CacheFileName);
+        CacheFilePath = AppData.Combine(CacheFileName);
     }
 
     /// <summary>Test seam.</summary>

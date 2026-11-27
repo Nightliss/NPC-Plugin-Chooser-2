@@ -46,7 +46,7 @@ public abstract class CommonOptions
         if (error != null)
         {
             Console.Error.WriteLine($"ERROR: {error}");
-            Console.Error.WriteLine($"Run 'NPC2.Cli {options.CommandName} --help' for the options.");
+            Console.Error.WriteLine($"Run 'npc2-cli {options.CommandName} --help' for the options.");
             exitCode = Cli.ExitUsage;
             return false;
         }

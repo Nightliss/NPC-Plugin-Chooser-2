@@ -324,14 +324,21 @@ public sealed class ModIssueScanner
             // Which NPCs failed isn't recorded, so the previous count carries
             // over unchanged; fresh failures among the rescanned NPCs add on top.
             FailedNpcCount = previous.FailedNpcCount + partial.FailedNpcCount,
-            Issues = previous.Issues
+            Issues = OrderIssues(previous.Issues
                 .Where(i => i.NpcFormKey.IsNull || !rescannedNpcs.Contains(i.NpcFormKey))
-                .Concat(partial.Issues)
-                .OrderBy(i => i.NpcDisplayName, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(i => i.Type)
-                .ThenBy(i => i.AffectedPath, StringComparer.OrdinalIgnoreCase)
+                .Concat(partial.Issues))
                 .ToList(),
         };
+
+    internal static IOrderedEnumerable<ModIssue> OrderIssues(IEnumerable<ModIssue> issues) => issues
+        .OrderBy(i => i.NpcDisplayName, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(i => i.Type)
+        .ThenBy(i => i.AffectedPath, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(i => i.NpcFormKey.ToString(), StringComparer.Ordinal)
+        .ThenBy(i => i.ShapeName ?? string.Empty, StringComparer.Ordinal)
+        .ThenBy(i => i.NifPath ?? string.Empty, StringComparer.Ordinal)
+        .ThenBy(i => i.ReferencingRecord ?? string.Empty, StringComparer.Ordinal)
+        .ThenBy(i => i.Detail ?? string.Empty, StringComparer.Ordinal);
 
     private async Task<ModIssueScanResult> ScanModAsync(
         ModSetting mod,
@@ -406,10 +413,7 @@ public sealed class ModIssueScanner
         await Task.WhenAll(tasks).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
-        result.Issues.AddRange(issues
-            .OrderBy(iss => iss.NpcDisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(iss => iss.Type)
-            .ThenBy(iss => iss.AffectedPath, StringComparer.OrdinalIgnoreCase));
+        result.Issues.AddRange(OrderIssues(issues));
         result.ScannedNpcCount = npcKeys.Count;
         result.FailedNpcCount = failedNpcs;
         result.ScanCompleted = true;

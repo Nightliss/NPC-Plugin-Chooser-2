@@ -3,14 +3,14 @@ namespace NPC2.Cli;
 public sealed class IssuesOptions : CommonOptions
 {
     public const string Help = """
-        Usage: NPC2.Cli issues -o <file.csv> [options]
+        Usage: npc2-cli issues -o <file.csv> [options]
 
         Scans every installed appearance mod in Settings.json for missing or broken assets, without
         rendering, and writes the same CSV the GUI's Mod Issues tab exports. Prints the issue count per
         kind and in total. Settings.json is not changed; scan results are not cached.
 
         Options:
-          -s, --settings <file>     Settings.json to read (default: Settings.json next to the executable)
+          -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath for this run)
           -l, --load-order <file>   Plugins.txt-style load order file (overrides Mutagen's lookup)
           -o, --output <file>       CSV file to write (required)

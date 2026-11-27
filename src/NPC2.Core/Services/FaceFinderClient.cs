@@ -48,7 +48,7 @@ public class FaceFinderClient
     // Anchored to the exe dir — the txt-era logger used a bare relative path, which under a
     // mod-manager launch could land in whatever the process working directory happened to be.
     private static readonly string LogFilePath =
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "FaceFinderLog.html");
+        AppData.Combine("FaceFinderLog.html");
     private static bool _isLogCleared;
     private static bool _logPrologueWritten;
     private static readonly object LogLock = new();
@@ -1022,7 +1022,7 @@ public class FaceFinderClient
     public const string SearchFallbackTriggerFileName = "FaceFinderSearchFallback.txt";
 
     private static bool UseSearchFallback() =>
-        File.Exists(Path.Combine(AppContext.BaseDirectory, SearchFallbackTriggerFileName));
+        File.Exists(AppData.Combine(SearchFallbackTriggerFileName));
 
     /// <summary>
     /// Entry point for the per-NPC face search. Uses the v2 endpoint

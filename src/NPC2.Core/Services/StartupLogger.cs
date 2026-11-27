@@ -24,7 +24,7 @@ public static class StartupLogger
     /// </summary>
     public static void InitializeFromFileTrigger()
     {
-        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        string baseDir = AppData.Directory;
         string triggerPath = Path.Combine(baseDir, TriggerFileName);
 
         if (File.Exists(triggerPath))
@@ -56,7 +56,7 @@ public static class StartupLogger
 
             try
             {
-                string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, LogFileName);
+                string logPath = AppData.Combine(LogFileName);
                 _writer = new HtmlLogWriter(logPath, "NPC Plugin Chooser 2 — Startup Log", new[]
                 {
                     new KeyValuePair<string, string>("Started", LogClock.StampMs()),

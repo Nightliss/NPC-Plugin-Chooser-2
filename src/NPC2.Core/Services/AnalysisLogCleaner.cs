@@ -122,7 +122,7 @@ public static class AnalysisLogCleaner
     }
 
     private static string ResolveBaseDirectory(string? baseDirectory) =>
-        string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory!;
+        string.IsNullOrWhiteSpace(baseDirectory) ? AppData.Directory : baseDirectory!;
 
     /// <summary>
     /// Deletes the folder's logs but not the folder. Leaving it in place keeps an Explorer window

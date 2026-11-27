@@ -24,10 +24,10 @@ public static class BsaAssetMode
 
     /// <summary>Where extraction mode writes archive files (SkyRender's default cache folder;
     /// NPC2 passes no other).</summary>
-    public static string ExtractionCacheFolder => Path.Combine(AppContext.BaseDirectory, "SkyRenderCache");
+    public static string ExtractionCacheFolder => AppData.Combine("SkyRenderCache");
 
     /// <summary>The extraction folder of the pre-SkyRender CharacterViewer renderer.</summary>
-    public static string LegacyExtractionCacheFolder => Path.Combine(AppContext.BaseDirectory, "CharacterViewerCache");
+    public static string LegacyExtractionCacheFolder => AppData.Combine("CharacterViewerCache");
 
     /// <param name="ExtractToDisk">True writes archive files to the extraction cache; false serves them from memory.</param>
     /// <param name="BudgetBytes">Null keeps SkyRender's default budget.</param>
@@ -41,7 +41,7 @@ public static class BsaAssetMode
         string source = "settings";
         try
         {
-            string triggerPath = Path.Combine(AppContext.BaseDirectory, TriggerFileName);
+            string triggerPath = AppData.Combine(TriggerFileName);
             if (File.Exists(triggerPath))
             {
                 foreach (string rawLine in File.ReadAllLines(triggerPath))

@@ -4449,7 +4449,7 @@ public class OutputValidator
         try
         {
             File.WriteAllText(
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ValidationLog.html"),
+                AppData.Combine("ValidationLog.html"),
                 RenderValidationHtml(log));
         }
         catch
