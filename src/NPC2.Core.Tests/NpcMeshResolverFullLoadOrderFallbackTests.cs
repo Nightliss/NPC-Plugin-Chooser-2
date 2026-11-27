@@ -1,11 +1,10 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Gui.Tests.TestSupport;
+using NPC2.Core.Services.ModIssues;
 using SkyRender.Character;
 using Xunit;
 
-namespace NPC2.Gui.Tests.Harness;
+namespace NPC2.Core.Tests;
 
 /// <summary>
 /// The full-load-order fallback behind
@@ -41,7 +40,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     // =====================================================================================
 
     [Fact]
-    public void DisabledListings_AreDropped()
+    public void DisabledListingsAreDropped()
     {
         // The game only loads an ENABLED plugin's archives, so a disabled listing's BSA
         // is exactly as invisible in game as it would be here.
@@ -58,7 +57,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void BaseGameAndCreationClub_AreFilteredOut()
+    public void BaseGameAndCreationClubAreFilteredOut()
     {
         // Their archives are indexed at startup via the synthetic ModSettings.
         HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
@@ -76,7 +75,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void NullVanillaAndCcLists_AreTolerated()
+    public void NullVanillaAndCcListsAreTolerated()
     {
         HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[] { (Mk("Armor.esp"), true) }, null, null);
@@ -85,14 +84,14 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void NullLoadOrder_ReturnsEmpty()
+    public void NullLoadOrderReturnsEmpty()
     {
         NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(null, Vanilla, null)
             .Should().BeEmpty();
     }
 
     [Fact]
-    public void NullModKey_IsNeverReturned()
+    public void NullModKeyIsNeverReturned()
     {
         HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[] { (ModKey.Null, true), (Mk("Armor.esp"), true) },
@@ -103,7 +102,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void DuplicateListings_AreDeduplicated()
+    public void DuplicateListingsAreDeduplicated()
     {
         HashSet<ModKey> result = NpcMeshResolver.SelectEnabledLoadOrderPluginsToIndex(
             new[] { (Mk("Armor.esp"), true), (Mk("Armor.esp"), true) },
@@ -126,7 +125,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     };
 
     [Fact]
-    public void NonFallbackOverrides_AreNotProbed()
+    public void NonFallbackOverridesAreNotProbed()
     {
         // Scope-chain overrides (wigs, worn armor, donor outfits) resolve from mod
         // folders the probes deliberately don't cover — probing them would false-trigger
@@ -144,16 +143,16 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void RootedPath_IsReachableByConstruction()
+    public void RootedPathIsReachableByConstruction()
     {
         // A rooted path was already rebased onto an on-disk mod folder.
         NpcMeshResolver.CollectUnreachableFallbackAssetPaths(
-                new[] { Fallback(@"C:\Mods\Gear\meshes\armor.nif") }, Nowhere, Nowhere)
+                new[] { Fallback("/Mods/Gear/meshes/armor.nif") }, Nowhere, Nowhere)
             .Should().BeEmpty();
     }
 
     [Fact]
-    public void LooseDataFolderHit_IsReachable()
+    public void LooseDataFolderHitIsReachable()
     {
         NpcMeshResolver.CollectUnreachableFallbackAssetPaths(
                 new[] { Fallback(@"meshes\Geralt Prologue\armor_1.nif") },
@@ -163,7 +162,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void IndexedArchiveHit_IsReachable()
+    public void IndexedArchiveHitIsReachable()
     {
         NpcMeshResolver.CollectUnreachableFallbackAssetPaths(
                 new[] { Fallback(@"meshes\Geralt Prologue\armor_1.nif") },
@@ -173,7 +172,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void UnreachableMesh_IsReported()
+    public void UnreachableMeshIsReported()
     {
         NpcMeshResolver.CollectUnreachableFallbackAssetPaths(
                 new[] { Fallback(@"meshes\Geralt Prologue\glove_1.nif") }, Nowhere, Nowhere)
@@ -181,7 +180,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void TexturePaths_AreProbed_OnBothChannels()
+    public void TexturePathsAreProbedOnBothChannels()
     {
         // The mesh resolves but its TXST overrides (flat + AlternateTextures) do not —
         // a texture-only resource archive must trigger the sweep too.
@@ -212,7 +211,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void DuplicatePathsAcrossOverrides_ReportOnce()
+    public void DuplicatePathsAcrossOverridesReportOnce()
     {
         // Case-insensitive: one shared missing texture reports (and logs) once.
         MeshOverride a = Fallback(@"meshes\Geralt Prologue\boots_1.nif");
@@ -224,7 +223,7 @@ public class NpcMeshResolverFullLoadOrderFallbackTests
     }
 
     [Fact]
-    public void EmptyMeshPath_IsSkipped()
+    public void EmptyMeshPathIsSkipped()
     {
         NpcMeshResolver.CollectUnreachableFallbackAssetPaths(
                 new[] { new MeshOverride { Key = "Empty", AllowLoadOrderFallback = true } },

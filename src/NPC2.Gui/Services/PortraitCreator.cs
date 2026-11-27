@@ -11,6 +11,7 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models; // For Settings
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.ViewModels;

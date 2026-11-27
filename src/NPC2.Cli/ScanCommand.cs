@@ -21,15 +21,7 @@ public static class ScanCommand
 
         string storedGamePath = settings.SkyrimGamePath;
         Mutagen.Bethesda.Skyrim.SkyrimRelease storedRelease = settings.SkyrimRelease;
-        if (options.DataFolder != null)
-        {
-            settings.SkyrimGamePath = Path.GetFullPath(options.DataFolder);
-        }
-
-        if (options.Release != null)
-        {
-            settings.SkyrimRelease = options.Release.Value;
-        }
+        CliSettings.ApplyOverrides(settings, options);
 
         var blocking = SettingsPathCheck.Find(settings)
             .Where(p => !p.Hint && p.Setting is nameof(Settings.SkyrimGamePath) or nameof(Settings.ModsFolder))

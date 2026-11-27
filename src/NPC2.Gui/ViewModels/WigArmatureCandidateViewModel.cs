@@ -1,5 +1,6 @@
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Gui.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;

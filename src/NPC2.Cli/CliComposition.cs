@@ -3,6 +3,7 @@ using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Services.CharacterViewerHost.Adapters;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Services.OutfitDistribution;
 using SkyRender;
 
@@ -11,7 +12,7 @@ namespace NPC2.Cli;
 /// <summary>The backend half of the app's Autofac graph, without view models, views or the 3D renderer.</summary>
 public static class CliComposition
 {
-    public static IContainer Build(Settings settings, EnvironmentStateProvider environment, ConsolePatchHost host)
+    public static IContainer Build(Settings settings, EnvironmentStateProvider environment, ConsolePatchHost host, ModIssuesCache? issuesCache = null)
     {
         var builder = new ContainerBuilder();
         builder.RegisterInstance(settings).AsSelf().ExternallyOwned().SingleInstance();
@@ -63,6 +64,13 @@ public static class CliComposition
             .AsSelf().SingleInstance();
         builder.RegisterType<NifMeshBuilder>().AsSelf().SingleInstance();
         builder.RegisterType<FaceGenConsistencyAnalyzer>().AsSelf().SingleInstance();
+
+        if (issuesCache != null)
+        {
+            builder.RegisterInstance(issuesCache).AsSelf().ExternallyOwned();
+            builder.RegisterType<NpcMeshResolver>().AsSelf().SingleInstance();
+            builder.RegisterType<ModIssueScanner>().AsSelf().SingleInstance();
+        }
 
         return builder.Build();
     }

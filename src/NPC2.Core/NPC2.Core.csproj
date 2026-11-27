@@ -17,12 +17,16 @@
       <PackageReference Include="Mutagen.Bethesda.Serialization.SourceGenerator" />
       <PackageReference Include="Mutagen.Bethesda.Serialization.Yaml" />
       <PackageReference Include="Mutagen.Bethesda.Skyrim" />
-      <PackageReference Include="SkyRender" />
       <PackageReference Include="Nifly" />
       <PackageReference Include="ReactiveUI" />
       <PackageReference Include="ReactiveUI.Fody" />
       <PackageReference Include="System.IO.Hashing" />
       <PackageReference Include="Tomlyn" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\external\SkyRender\src\SkyRender\SkyRender.csproj" />
+      <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character.Core\SkyRender.Character.Core.csproj" />
     </ItemGroup>
 
     <ItemGroup>

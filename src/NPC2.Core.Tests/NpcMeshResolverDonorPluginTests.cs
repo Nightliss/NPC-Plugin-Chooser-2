@@ -1,10 +1,9 @@
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Gui.Tests.TestSupport;
+using NPC2.Core.Services.ModIssues;
 using Xunit;
 
-namespace NPC2.Gui.Tests.Harness;
+namespace NPC2.Core.Tests;
 
 /// <summary>
 /// <see cref="NpcMeshResolver.SelectDonorPluginsToIndex"/> — decides which plugins' Data-folder
@@ -51,20 +50,20 @@ public class NpcMeshResolverDonorPluginTests
     // -------------------------------------------------------------------------------------
 
     [Fact]
-    public void NoDonors_ReturnsEmpty()
+    public void NoDonorsReturnsEmpty()
     {
-        Select(new ModKey[0], new[] { Listing("Armor.esp") }).Should().BeEmpty();
+        Select(Array.Empty<ModKey>(), new[] { Listing("Armor.esp") }).Should().BeEmpty();
     }
 
     [Fact]
-    public void NullLoadOrder_ReturnsEmpty()
+    public void NullLoadOrderReturnsEmpty()
     {
         NpcMeshResolver.SelectDonorPluginsToIndex(new[] { Mk("Armor.esp") }, null!, Vanilla, null)
             .Should().BeEmpty();
     }
 
     [Fact]
-    public void NullVanillaAndCcLists_AreTolerated()
+    public void NullVanillaAndCcListsAreTolerated()
     {
         NpcMeshResolver.SelectDonorPluginsToIndex(
                 new[] { Mk("Armor.esp") }, new[] { Listing("Armor.esp") }, null, null)
@@ -76,7 +75,7 @@ public class NpcMeshResolverDonorPluginTests
     // -------------------------------------------------------------------------------------
 
     [Fact]
-    public void DonorInLoadOrder_IsSelected()
+    public void DonorInLoadOrderIsSelected()
     {
         HashSet<ModKey> result = Select(
             new[] { Mk("Apachii_DivineEleganceStore.esm") },
@@ -90,7 +89,7 @@ public class NpcMeshResolverDonorPluginTests
     }
 
     [Fact]
-    public void DonorAbsentFromLoadOrder_IsDropped()
+    public void DonorAbsentFromLoadOrderIsDropped()
     {
         // The game would not load its archive either, so neither do we.
         HashSet<ModKey> result = Select(
@@ -106,7 +105,7 @@ public class NpcMeshResolverDonorPluginTests
     // -------------------------------------------------------------------------------------
 
     [Fact]
-    public void MastersOfADonor_AreSelected()
+    public void MastersOfADonorAreSelected()
     {
         HashSet<ModKey> result = Select(
             new[] { Mk("DeStandalone.esp") },
@@ -139,7 +138,7 @@ public class NpcMeshResolverDonorPluginTests
     }
 
     [Fact]
-    public void UnloadedListing_StillSelectsThePluginItself()
+    public void UnloadedListingStillSelectsThePluginItself()
     {
         // Masters unknown (Mod was null), but the plugin's own archive is still worth indexing.
         HashSet<ModKey> result = Select(
@@ -154,7 +153,7 @@ public class NpcMeshResolverDonorPluginTests
     // -------------------------------------------------------------------------------------
 
     [Fact]
-    public void BaseGamePlugins_AreFilteredOut_EvenAsDirectDonors()
+    public void BaseGamePluginsAreFilteredOutEvenAsDirectDonors()
     {
         HashSet<ModKey> result = Select(
             new[] { Mk("Skyrim.esm"), Mk("Dawnguard.esm"), Mk("Armor.esp") },
@@ -169,7 +168,7 @@ public class NpcMeshResolverDonorPluginTests
     }
 
     [Fact]
-    public void VanillaMastersOfADonor_AreFilteredOut()
+    public void VanillaMastersOfADonorAreFilteredOut()
     {
         // Nearly every mod masters Skyrim.esm; harvesting masters must not drag it back in.
         HashSet<ModKey> result = Select(
@@ -180,7 +179,7 @@ public class NpcMeshResolverDonorPluginTests
     }
 
     [Fact]
-    public void CreationClubPlugins_AreFilteredOut()
+    public void CreationClubPluginsAreFilteredOut()
     {
         HashSet<ModKey> result = Select(
             new[] { Mk("ccBGSSSE001-Fish.esm"), Mk("Armor.esp") },
@@ -200,7 +199,7 @@ public class NpcMeshResolverDonorPluginTests
     // -------------------------------------------------------------------------------------
 
     [Fact]
-    public void SharedMasterAcrossDonors_IsSelectedOnce()
+    public void SharedMasterAcrossDonorsIsSelectedOnce()
     {
         HashSet<ModKey> result = Select(
             new[] { Mk("AddonA.esp"), Mk("AddonB.esp") },
@@ -216,7 +215,7 @@ public class NpcMeshResolverDonorPluginTests
     }
 
     [Fact]
-    public void NullModKey_IsNeverReturned()
+    public void NullModKeyIsNeverReturned()
     {
         var donors = new List<ModKey> { ModKey.Null, Mk("Armor.esp") };
         HashSet<ModKey> result = Select(donors, new[] { Listing("Skyrim.esm"), Listing("Armor.esp") });

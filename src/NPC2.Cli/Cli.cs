@@ -14,6 +14,7 @@ public static class Cli
 
         Commands:
           scan     Scan the Mods folder and save each mod's NPCs into Settings.json
+          issues   Scan the installed mods for missing or broken assets and write a CSV
           patch    Generate the output plugin and assets from the saved selections
           settings Show a Settings.json summary, or import NPC appearance choices into it
 
@@ -32,6 +33,8 @@ public static class Cli
         {
             case "scan":
                 return await ScanCommand.RunAsync(args[1..]);
+            case "issues":
+                return await IssuesCommand.RunAsync(args[1..]);
             case "patch":
                 return await PatchCommand.RunAsync(args[1..]);
             case "settings":

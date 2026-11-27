@@ -4,6 +4,7 @@ using System.Windows;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
@@ -544,54 +545,6 @@ public partial class App : Application
         PortraitCreator portraitCreator = container.Resolve<PortraitCreator>();
         await portraitCreator.InitializeAsync();
         StartupLogger.Log("PortraitCreator initialized");
-
-        // SkyRender bundled-DLL version check. Bump the
-        // required version when this build starts depending on an API
-        // introduced in a newer release of SkyRender.
-        // Policy is documented at the top of SkyRenderInfo.cs:
-        // Major = breaking, Minor = additive, Patch = bugfix.
-        //
-        // 1.1.0 added OffscreenRenderRequest.AdditionalDataFolders +
-        // VM_CharacterViewer.AdditionalDataFolders (consumed by both the
-        // mugshot generator and the live preview), plus the per-render
-        // GL context release that fixes "WGL: Failed to make context
-        // current: The requested resource is in use" on parallel renders.
-        // 1.2.0 added the strict two-phase scope chain
-        // (OffscreenRenderRequest.AdditionalScopes + RenderScope +
-        // IBsaArchiveProvider.TryLocateInScopedBsa) so the active mod's
-        // BSAs win over vanilla when both ship the same relative path
-        // (e.g. mod-overridden FaceGen NIFs).
-        // 2.5.19 added the tone-map Exposure multiplier (u_exposure /
-        // OffscreenRenderRequest.Exposure). It degrades gracefully on an
-        // older renderer (the property is simply absent / defaults), so
-        // this stays a soft warning rather than a hard requirement.
-        // 2.6.2 added the structured mesh-override warnings
-        // (MeshOverrideWarning / OffscreenRenderRequest
-        // .MeshOverrideWarningDetailsOut) that the stale-physics-config
-        // icon and its staleness exemption are built on — this build
-        // compiles against those types, so an older DLL won't load at all;
-        // the warning documents the floor for the bundled-DLL swap case.
-        // 2.8.0 added engine-order asset resolution
-        // (OffscreenRenderRequest.AllowLoadOrderFallback +
-        // RenderScope.DeprioritizeBelowDataFolder), which the mugshot
-        // generator, 3D previews, and Mod Issues scan all rely on for
-        // out-of-scope BSA assets (e.g. hair textures referencing the
-        // original hair mod's archive).
-        // 3.0.0 split the renderer into SkyRender + SkyRender.Character (renamed
-        // namespaces and types, NpcRenderRequest): an older DLL won't load at all.
-        // 3.1.0 added IBsaArchiveByteReader (in-memory BSA assets, the
-        // NpcChooserBsaProviderAdapter's TryReadBytes) and AssetCache.Resolver.
-        // 3.1.1 added OrbitCamera.OnMouseMove(x, y, viewportHeight), the
-        // cursor-locked pan both 3D viewports call.
-        var requiredViewerVersion = new Version(3, 1, 1);
-        if (SkyRenderInfo.Version < requiredViewerVersion)
-        {
-            StartupLogger.Log(
-                $"Bundled SkyRender is v{SkyRenderInfo.Version}; " +
-                $"this build of NPC2 expects v{requiredViewerVersion} or newer. " +
-                "Some Internal-renderer features may be unavailable.",
-                "WARN");
-        }
 
         // GLFW requires the OffscreenRenderer to be constructed on the WPF UI
         // thread. We're already on it here; eagerly resolve so the GameWindow

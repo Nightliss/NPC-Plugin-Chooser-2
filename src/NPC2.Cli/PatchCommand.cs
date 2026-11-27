@@ -19,20 +19,12 @@ public static class PatchCommand
             return Cli.ExitFailure;
         }
 
-        if (options.DataFolder != null)
-        {
-            settings.SkyrimGamePath = Path.GetFullPath(options.DataFolder);
-        }
-
         if (options.OutputDirectory != null)
         {
             settings.OutputDirectory = Path.GetFullPath(options.OutputDirectory);
         }
 
-        if (options.Release != null)
-        {
-            settings.SkyrimRelease = options.Release.Value;
-        }
+        CliSettings.ApplyOverrides(settings, options);
 
         List<UnusablePath> blocking = NeededUnusablePaths(settings);
         if (blocking.Count > 0)

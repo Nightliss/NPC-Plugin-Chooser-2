@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost.Adapters;

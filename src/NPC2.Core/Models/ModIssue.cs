@@ -184,6 +184,15 @@ public class ModIssueIgnoreEntry
     public string? NifPath { get; set; }
     public string? ShapeName { get; set; }
 
+    public static Dictionary<string, List<ModIssueIgnoreEntry>> BuildLookup(IEnumerable<ModIssueIgnoreEntry> entries)
+        => entries
+            .GroupBy(e => e.AllMods ? "*" : e.ModName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsIgnored(IReadOnlyDictionary<string, List<ModIssueIgnoreEntry>> lookup, string modName, ModIssue issue)
+        => (lookup.TryGetValue(modName, out List<ModIssueIgnoreEntry>? entries) && entries.Any(e => e.Matches(modName, issue))) ||
+           (lookup.TryGetValue("*", out List<ModIssueIgnoreEntry>? globals) && globals.Any(e => e.Matches(modName, issue)));
+
     public bool Matches(string modName, ModIssue issue)
     {
         if (!AllMods && !ModName.Equals(modName, StringComparison.OrdinalIgnoreCase))

@@ -4,11 +4,11 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
-using NPC2.Gui.Services.CharacterViewerHost;
+using NPC2.Core.Services.ModIssues;
 using SkyRender.Character;
 using Xunit;
 
-namespace NPC2.Gui.Tests.Unit;
+namespace NPC2.Core.Tests;
 
 /// <summary>
 /// The rules NpcMeshResolver uses to turn an outfit into worn pieces, pinned against the
@@ -47,7 +47,7 @@ public class OutfitResolutionRulesTests
     // ── Item 1: female actor, ARMA with only a male world model ──
 
     [Fact]
-    public void FemaleActor_DrawsTheMaleModel_WhenTheArmaHasNoFemaleModel()
+    public void FemaleActorDrawsTheMaleModelWhenTheArmaHasNoFemaleModel()
     {
         // StormCloakBootsAA: MOD2 = Armor\StormCloaks\BootsM_1.nif, no MOD3.
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
@@ -60,7 +60,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void FemaleActor_FallsBackToMale_WhenTheFemaleModelHasNoFile()
+    public void FemaleActorFallsBackToMaleWhenTheFemaleModelHasNoFile()
     {
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
         ArmorAddon arma = Arma(mod, new Model { File = @"Armor\M\Boots.nif" }, new Model());
@@ -69,7 +69,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void TheMaleAlternateTextures_FollowTheFallbackModel()
+    public void TheMaleAlternateTexturesFollowTheFallbackModel()
     {
         // MODS belongs to MOD2: a female actor drawing the male model takes the male variants.
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
@@ -83,7 +83,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void BothModelsPresent_EachSexDrawsItsOwn()
+    public void BothModelsPresentEachSexDrawsItsOwn()
     {
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
         Model male = ModelWithVariant(@"Armor\M\Cuirass.nif", "CuirassM");
@@ -95,7 +95,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void MaleActor_NeverFallsBackToTheFemaleModel()
+    public void MaleActorNeverFallsBackToTheFemaleModel()
     {
         var mod = new SkyrimMod(TestKey, SkyrimRelease.SkyrimSE);
         ArmorAddon arma = Arma(mod, male: null, new Model { File = @"Armor\F\Dress.nif" });
@@ -110,7 +110,7 @@ public class OutfitResolutionRulesTests
     private static readonly FormKey Studded = FormKey.Factory("01D24A:Skyrim.esm"); // ArmorImperialStuddedSet
 
     [Fact]
-    public void PlainList_TriesTheMostListedEntryFirst_WhenAllLevelsMatch()
+    public void PlainListTriesTheMostListedEntryFirstWhenAllLevelsMatch()
     {
         // OutfitListSoldierImperial: light set once, studded set twice, all level 1 —
         // the game picks studded two times in three.
@@ -123,7 +123,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void PlainList_KeepsEntryOrder_OnATie()
+    public void PlainListKeepsEntryOrderOnATie()
     {
         // ArmorStormcloakHelmets: hide, scaled, full — one entry each.
         var hide = FormKey.Factory("013913:Skyrim.esm");
@@ -135,7 +135,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void PlainList_KeepsEntryOrder_WhenLevelsDiffer()
+    public void PlainListKeepsEntryOrderWhenLevelsDiffer()
     {
         // Eligibility depends on the actor's level, which the preview does not model.
         NpcMeshResolver.OrderPlainListEntries(new List<(FormKey, short)>
@@ -150,7 +150,7 @@ public class OutfitResolutionRulesTests
     private const int Head = 1 << 0, Hair = 1 << 1, Body = 1 << 2, Feet = 1 << 7, Circlet = 1 << 12, Ears = 1 << 13;
 
     [Fact]
-    public void SlotConflict_TheAlwaysCarriedArmorWins_TheSonsCommanderCase()
+    public void SlotConflictTheAlwaysCarriedArmorWinsTheSonsCommanderCase()
     {
         // GuardSonsOutfit: the hide helmet (slot 31) comes from a plain helmet list inside a
         // set, the full helmet (30, 31, 42, 43) from the full-face sets every spawn gets. Both
@@ -170,7 +170,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void SlotConflict_AmongEquals_TheEarlierArmorWins()
+    public void SlotConflictAmongEqualsTheEarlierArmorWins()
     {
         List<int> kept = NpcMeshResolver.SelectOutfitArmorsBySlot(
             new List<(int, bool)> { (Hair, false), (Head | Hair, false), (Body, false) }, out List<(int Dropped, int Winner)>? dropped);
@@ -180,7 +180,7 @@ public class OutfitResolutionRulesTests
     }
 
     [Fact]
-    public void SlotConflict_NeverKeepsTwoArmorsThatShareASlot()
+    public void SlotConflictNeverKeepsTwoArmorsThatShareASlot()
     {
         var candidates = new List<(int, bool)>
         {

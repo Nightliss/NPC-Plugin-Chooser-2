@@ -26,30 +26,18 @@ the full end-user feature walkthrough and UI semantics.
   `src/NPC2.Gui/Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
   `ISettingsSaveRequester`, `IPatchRunHost`). Do not add `System.Windows` types to the library;
   settings use `RgbaColor` and `PersistedWindowState`.
-- **`NPC2.Cli`** (`net10.0`): `patch`, `scan` and `settings show|import` (`--help` lists the options).
-  The patch run is `PatchRunService` and the mod scan is `ModScanService`; the view models and the CLI
+- **`NPC2.Cli`** (`net10.0`): `patch`, `scan`, `issues` and `settings show|import` (`--help` lists the options).
+  The patch run is `PatchRunService`, the mod scan is `ModScanService` and the render-free asset check is `ModIssueScanner`; the view models and the CLI
   both call them. `scan` and `settings import` save Settings.json atomically and keep the newest 5 timestamped `.bak` copies.
 - **Build, test and format on Linux:** `nix develop -c dotnet build src/NPC2.Cli`,
   `nix develop -c dotnet test src/NPC2.Core.Tests` and
-  `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui src/NPC2.Gui.Tests`.
+  `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui src/NPC2.Gui.Tests external`.
   The WPF app and `src/NPC2.Gui.Tests/` build there too, but their NPC Portrait Creator `Content` items
   fail with MSB3030 unless that sibling folder exists.
+- `external/SkyRender` is the Nightliss fork of SkyRender (the offscreen OpenGL renderer; adds `SkyRender.Character.Core`) as a git submodule, referenced by `ProjectReference`; clone with `--recursive`. Its GLSL shaders must be ASCII-only (non-ASCII comments fail with a misleading "unexpected $end"). It keeps its own build props (the `external/` files stop N.P.C.2's analyzers and central package versions reaching it), and `dotnet format` excludes it.
 - Game paths stay `\`; convert with `GamePath.ToDiskRelative`, look up loose files with `CaseInsensitivePath`.
 
-### External/sibling dependencies
-- **`CharacterViewer.Rendering`** — the offscreen OpenGL 3D renderer used for
-  in-app mugshot generation. It lives in the SynthEBD repo and is published to
-  nuget.org as **`SynthEBD.CharacterViewer.Rendering`**. The csproj reference is
-  *conditional*: if the SynthEBD repo is checked out as a sibling
-  (`../../SynthEBD/CharacterViewer.Rendering`) the build uses its live source (so
-  it can be co-developed in place — it is in-scope for edits; change it directly);
-  otherwise it restores the published NuGet package, so a fresh clone builds with
-  no extra setup. When bumping the renderer, keep the csproj `PackageReference`
-  version, the CV.R `<Version>`, and `CharacterViewerRendering.Version` in sync,
-  and publish a new package (SynthEBD `publish-cvr.yml` workflow). Its GLSL
-  shaders ship embedded in the assembly (and copied beside it for local builds)
-  and must be **ASCII-only** (non-ASCII chars in comments break the compiler with
-  a misleading "unexpected $end" error).
+### External dependencies
 - **NPC Portrait Creator** native binaries (`NPCPortraitCreator.exe`, `glfw3`,
   `libbsarch`, shaders, `lighting.json`) are copied from
   `../../../../NPC Portrait Creator/out/build/x64-Release` by `src/NPC2.Gui/NPC2.Gui.csproj`; the external
@@ -162,7 +150,7 @@ it). Judging the finished output cannot make that mistake. Pinned end-to-end by 
 
 ### Mugshot generation (`src/NPC2.Gui/Services/CharacterViewerHost/`)
 `InternalMugshotGenerator` / `BatchMugshotGenerator` drive the `IOffscreenRenderer`
-from `CharacterViewer.Rendering`. NPC2's services are bound behind the renderer's
+from `SkyRender`. NPC2's services are bound behind the renderer's
 interfaces by the **`Adapters/`** (e.g. `NpcChooserBsaProviderAdapter` →
 `IBsaArchiveProvider`, `NpcChooserNpcMeshDataSourceAdapter` → `INpcMeshDataSource`,
 `NpcChooserDataFolderAdapter`, logger/settings adapters) so the renderer never

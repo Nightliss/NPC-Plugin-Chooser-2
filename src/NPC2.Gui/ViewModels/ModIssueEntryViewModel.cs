@@ -1,6 +1,7 @@
 using System.Reactive;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
+using NPC2.Core.Services.ModIssues;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -75,7 +76,7 @@ public class ModIssueEntryViewModel : ReactiveObject
             .ToDictionary(g => g.Key, g => g.Count());
         CountsByTypeDisplay = CountsByType
             .OrderByDescending(kv => kv.Value)
-            .Select(kv => new IssueTypeCount(kv.Key, $"{GetIssueTypeDisplayName(kv.Key)}: {kv.Value}"))
+            .Select(kv => new IssueTypeCount(kv.Key, $"{ModIssueTypeNames.GetDisplayName(kv.Key)}: {kv.Value}"))
             .ToList();
 
         SummaryText = ModLevelIssues.Any(i => i.Type == ModIssueType.ModNotInstalled)
@@ -90,22 +91,6 @@ public class ModIssueEntryViewModel : ReactiveObject
         OpenInModsTabCommand = ReactiveCommand.Create(() => modsViewModel.NavigateToMod(SourceVm));
     }
 
-    public static string GetIssueTypeDisplayName(ModIssueType type) => type switch
-    {
-        ModIssueType.MissingFaceGenMesh => "Missing FaceGen mesh",
-        ModIssueType.MissingFaceGenTint => "Missing FaceGen tint",
-        ModIssueType.DarkFaceMismatch => "Dark-face mismatch",
-        ModIssueType.MissingArmaMesh => "Missing mesh",
-        ModIssueType.MissingWeightSibling => "Missing weight sibling",
-        ModIssueType.MissingAltTexture => "Missing alt texture",
-        ModIssueType.MissingNifTexture => "Missing texture",
-        ModIssueType.ModNotInstalled => "Mod not installed",
-        ModIssueType.MissingHeadPartPlugin => "Missing required mod",
-        ModIssueType.OutOfScopeAsset => "Out-of-scope asset",
-        _ => type.ToString(),
-    };
-
-    /// <summary>Builds the tile tooltip body for one NPC's issues, grouped by type.</summary>
     /// <summary>The repin-remedy sentence for a dark-face row whose sibling plugin(s)
     /// grade clean. Composed in exactly ONE place so the green table line, the tile
     /// tooltip, and the post-scan switch dialog agree. Empty when there is nothing to
@@ -213,7 +198,7 @@ public class ModIssueEntryViewModel : ReactiveObject
         sb.Append("Issues found by the mod scan:");
         foreach (IGrouping<ModIssueType, ModIssue>? group in listed.GroupBy(i => i.Type).OrderBy(g => g.Key))
         {
-            sb.Append('\n').Append(GetIssueTypeDisplayName(group.Key)).Append(':');
+            sb.Append('\n').Append(ModIssueTypeNames.GetDisplayName(group.Key)).Append(':');
             foreach (ModIssue? issue in group)
             {
                 sb.Append("\n - ").Append(issue.AffectedPath);

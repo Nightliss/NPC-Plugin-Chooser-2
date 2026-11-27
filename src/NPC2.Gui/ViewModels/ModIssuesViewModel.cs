@@ -12,6 +12,7 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Views;
@@ -273,7 +274,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
         var filterOptions = new List<IssueTypeFilterOption> { new("All issue types", null) };
         filterOptions.AddRange(Enum.GetValues<ModIssueType>()
-            .Select(t => new IssueTypeFilterOption(ModIssueEntryViewModel.GetIssueTypeDisplayName(t), t)));
+            .Select(t => new IssueTypeFilterOption(ModIssueTypeNames.GetDisplayName(t), t)));
         AvailableIssueTypeFilters = filterOptions;
         SelectedIssueTypeFilter = filterOptions[0];
 
@@ -1042,17 +1043,11 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private void RefreshIgnoreLookup()
     {
-        // Global entries live under the "*" bucket and are consulted for every mod.
-        _ignoreLookup = _settings.ModIssuesIgnored
-            .GroupBy(e => e.AllMods ? "*" : e.ModName, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        _ignoreLookup = ModIssueIgnoreEntry.BuildLookup(_settings.ModIssuesIgnored);
     }
 
     private bool IsIgnored(string modName, ModIssue issue)
-        => (_ignoreLookup.TryGetValue(modName, out List<ModIssueIgnoreEntry>? entries) &&
-            entries.Any(e => e.Matches(modName, issue))) ||
-           (_ignoreLookup.TryGetValue("*", out List<ModIssueIgnoreEntry>? globals) &&
-            globals.Any(e => e.Matches(modName, issue)));
+        => ModIssueIgnoreEntry.IsIgnored(_ignoreLookup, modName, issue);
 
     private void ApplyIgnore(IssueRow? row, bool exact, bool allMods = false)
     {
@@ -1772,7 +1767,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 npcDisplay,
                 npcCount > 1 || issue.NpcFormKey.IsNull ? string.Empty : issue.NpcFormKey.ToString(),
                 issue.IsOutfitIssue ? "Outfit" : "NPC",
-                ModIssueEntryViewModel.GetIssueTypeDisplayName(issue.Type),
+                ModIssueTypeNames.GetDisplayName(issue.Type),
                 issue.RecordPluginName ?? string.Empty,
                 issue.AffectedPath,
                 npcCount > 1 && groupIssues.Select(i => i.NifPath).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1
@@ -1890,61 +1885,12 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         try
         {
             using var writer = new StreamWriter(dialog.FileName, append: false);
-            // New columns appended at the END so existing spreadsheets/pivots
-            // built on the original schema keep working.
-            writer.WriteLine("Mod,Category,IssueType,NpcFormKey,NpcName,AffectedPath,Shape,Nif,Referencer,Detail,Severity,ProvidedBy,Ignored,RecordPlugin,CleanSiblingPlugins");
-            foreach ((string? modName, ModIssueScanResult? result) in _lastResults.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                foreach (ModIssue issue in result.Issues)
-                {
-                    bool ignored = IsIgnored(modName, issue);
-                    if (ignored && !ShowIgnored)
-                    {
-                        continue; // export mirrors the display rule
-                    }
-
-                    writer.WriteLine(string.Join(",", new[]
-                    {
-                        Csv(modName),
-                        issue.IsOutfitIssue ? "Outfit" : "NPC",
-                        Csv(ModIssueEntryViewModel.GetIssueTypeDisplayName(issue.Type)),
-                        Csv(issue.NpcFormKey.IsNull ? "" : issue.NpcFormKey.ToString()),
-                        Csv(issue.NpcDisplayName ?? ""),
-                        Csv(issue.AffectedPath),
-                        Csv(issue.ShapeName ?? ""),
-                        Csv(issue.NifPath ?? ""),
-                        Csv(issue.ReferencingRecord ?? ""),
-                        Csv(issue.Detail ?? ""),
-                        issue.Severity.ToString(),
-                        Csv(issue.SourceModName ?? ""),
-                        ignored ? "yes" : "",
-                        Csv(issue.RecordPluginName ?? ""),
-                        Csv(issue.CleanSiblingPlugins is { Count: > 0 }
-                            ? string.Join("; ", issue.CleanSiblingPlugins)
-                            : ""),
-                    }));
-                }
-            }
+            ModIssueCsvWriter.Write(writer, _lastResults, IsIgnored, ShowIgnored);
         }
         catch (Exception ex)
         {
             ScrollableMessageBox.ShowWarning($"Failed to export CSV:\n{ex.Message}", "Export Error");
         }
-    }
-
-    private static string Csv(string s)
-    {
-        if (string.IsNullOrEmpty(s))
-        {
-            return "";
-        }
-
-        if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0)
-        {
-            return s;
-        }
-
-        return "\"" + s.Replace("\"", "\"\"") + "\"";
     }
 
     public void Dispose()

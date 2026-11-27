@@ -1,8 +1,8 @@
 using System.Reflection;
-using System.Runtime.Serialization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
-namespace NPC2.Gui.Tests.TestSupport;
+namespace NPC2.Core.Tests;
 
 /// <summary>
 /// Minimal reflection helpers for exercising private members and for building
@@ -16,7 +16,7 @@ public static class Reflect
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
     /// <summary>Allocates an instance without running any constructor (fields default-initialised).</summary>
-    public static T Uninitialized<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
+    public static T Uninitialized<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 
     /// <summary>Sets a private/internal instance field by name.</summary>
     public static void SetField(object target, string name, object? value)

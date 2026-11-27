@@ -26,7 +26,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="SkyRender.Character" />
+      <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character\SkyRender.Character.csproj" />
     </ItemGroup>
 
     <ItemGroup>

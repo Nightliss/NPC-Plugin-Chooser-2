@@ -1,7 +1,6 @@
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services;
 
-namespace NPC2.Gui.Services.CharacterViewerHost;
+namespace NPC2.Core.Services.ModIssues;
 
 /// <summary>
 /// Per-NPC resolution scope. When non-null, <see cref="NpcMeshResolver"/>

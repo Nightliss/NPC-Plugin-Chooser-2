@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;

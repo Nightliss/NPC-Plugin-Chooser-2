@@ -1,0 +1,3 @@
+[submodule "external/SkyRender"]
+	path = external/SkyRender
+	url = https://github.com/Nightliss/SkyRender.git

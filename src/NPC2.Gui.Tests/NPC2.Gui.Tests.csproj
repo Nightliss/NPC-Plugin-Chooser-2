@@ -37,6 +37,7 @@
 
     <ItemGroup>
         <Compile Include="..\NPC2.Core.Tests\TempDir.cs" Link="TestSupport\TempDir.cs" />
+        <Compile Include="..\NPC2.Core.Tests\Reflect.cs" Link="TestSupport\Reflect.cs" />
         <Compile Include="..\NPC2.Core.Tests\MutagenFixtures.cs" Link="TestSupport\MutagenFixtures.cs" />
         <Compile Include="..\NPC2.Core.Tests\BsaFixtureWriter.cs" Link="TestSupport\BsaFixtureWriter.cs" />
         <Compile Include="..\NPC2.Core.Tests\StaticStateGuard.cs" Link="TestSupport\StaticStateGuard.cs" />

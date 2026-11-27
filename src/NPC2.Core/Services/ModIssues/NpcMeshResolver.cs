@@ -1,18 +1,17 @@
 using System.Drawing;
-using System.IO;
+using System.Globalization;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
-using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Services.OutfitDistribution;
 using SkyRender;
 using SkyRender.Character;
 
-namespace NPC2.Gui.Services.CharacterViewerHost;
+namespace NPC2.Core.Services.ModIssues;
 
 /// <summary>
 /// Resolves all mesh + texture + record-derived state needed to render an NPC:
@@ -76,14 +75,12 @@ public class NpcMeshResolver
 
     /// <summary>
     /// Returns <see cref="ModSetting.CorrespondingFolderPaths"/> for the
-    /// given mod, or null if no mod was provided. Hosts pass this to
-    /// <c>OffscreenRenderRequest.AdditionalDataFolders</c> (offscreen path)
-    /// or <c>VM_CharacterViewer.AdditionalDataFolders</c> (live preview) so
-    /// the renderer's <c>GameAssetResolver</c> consults the mod's loose
+    /// given mod, or null if no mod was provided. Renderers take this as
+    /// their additional data folders so the renderer's <c>GameAssetResolver</c> consults the mod's loose
     /// overrides before vanilla — including textures referenced lazily from
     /// inside NIFs that this resolver never sees directly.
     /// </summary>
-    public IReadOnlyList<string>? GetModFolders(ModSetting? modSetting)
+    public static IReadOnlyList<string>? GetModFolders(ModSetting? modSetting)
         => modSetting?.CorrespondingFolderPaths;
 
     /// <summary>
@@ -510,8 +507,7 @@ public class NpcMeshResolver
     /// Phase 1 FaceGen skip), then any scoped BSA owned by the matching
     /// plugin keys (vanilla BSA last). Callers use this to early-abort
     /// templated NPCs (no FaceGen on disk) before the renderer would
-    /// otherwise produce a headless body — see
-    /// <see cref="InternalMugshotGenerator"/>'s pre-render gate.
+    /// otherwise produce a headless body.
     /// </summary>
     public bool FaceGenExists(FormKey npcFormKey, ModSetting? modSetting)
     {
@@ -1027,8 +1023,7 @@ public class NpcMeshResolver
     //  Attire / headgear mesh-override resolution
     //  ("Include Default Outfit" / "Include headgear" preview features).
     //  Resolves Mutagen Armor / Outfit / NPC records into neutral
-    //  CharacterViewer.Rendering MeshOverrides fed through
-    //  VM_CharacterViewer.ApplyMeshOverrides. Mutagen stays host-side here, like
+    //  MeshOverrides for the renderer. Mutagen stays host-side here, like
     //  the rest of this resolver; the renderer never sees a Mutagen type. Slot
     //  occupancy/hiding is the renderer's job — body armor hides the nude body,
     //  headgear hides hair — so this only has to label each piece with its biped
@@ -1397,7 +1392,7 @@ public class NpcMeshResolver
                     // main) — it goes with it — or when that specific ExtraPart is.
                     bool designated = mainDesignated ||
                         _settings.IsManualAntlerHeadPart(extraRec.EditorID, modSetting.DisplayName, npcFormKey);
-                    string extraDisplay = extraRec.Name?.String;
+                    string? extraDisplay = extraRec.Name?.String;
                     if (string.IsNullOrEmpty(extraDisplay))
                     {
                         extraDisplay = extraRec.EditorID;
@@ -1527,7 +1522,7 @@ public class NpcMeshResolver
     /// <summary>
     /// Resolves the NPC's worn attire ("Include Default Outfit") and/or head
     /// gear ("Include headgear") into neutral <see cref="MeshOverride"/>s for
-    /// <see cref="VM_CharacterViewer.ApplyMeshOverrides"/>. Walks
+    /// the renderer. Walks
     /// <c>NPC.DefaultOutfit → OTFT.Items</c> (ARMO directly; LeveledItem per its
     /// Use All flag — every entry for use-all gear lists, else a deterministic
     /// stand-in for the roll, <see cref="OrderPlainListEntries"/> — and logged),
@@ -1625,7 +1620,7 @@ public class NpcMeshResolver
         if (alwaysRenderOutfitWigsAndAntlers && modSetting != null)
         {
             undepictedPieces = new HashSet<FormKey>();
-            if (antlerMode == AntlerHandlingMode.None && modSetting.DetectedAntlerArmors.Any())
+            if (antlerMode == AntlerHandlingMode.None && modSetting.DetectedAntlerArmors.Count > 0)
             {
                 undepictedPieces.UnionWith(_outfitDisplayResolver.FindRuntimeDroppedOutfitPieces(
                     npcFormKey, targetNpcFormKey ?? npcFormKey, modSetting,
@@ -1655,7 +1650,7 @@ public class NpcMeshResolver
             wigMode, antlerMode, modSetting, alwaysRenderOutfitWigsAndAntlers, undepictedPieces);
     }
 
-    private IReadOnlyList<MeshOverride> ResolveAttireMeshOverrides(
+    private List<MeshOverride> ResolveAttireMeshOverrides(
         FormKey npcFormKey, ILinkCache linkCache, NpcResolutionContext? context,
         bool includeDefaultOutfit, bool includeHeadgear, OutfitDisplayResult outfitDisplay,
         WigHandlingMode wigMode = WigHandlingMode.None,
@@ -2233,7 +2228,7 @@ public class NpcMeshResolver
 
     /// <summary>
     /// Last-resort archive widening: if any fallback-eligible attire asset in
-    /// <paramref name="overrides"/> is reachable neither loose at the Data folder nor in
+    /// <c>overrides</c> is reachable neither loose at the Data folder nor in
     /// any indexed archive, index the archives of EVERY enabled load-order plugin not yet
     /// in the index — the engine's own rule, which the record-scoped donor widening only
     /// approximates.
@@ -2944,7 +2939,7 @@ public class NpcMeshResolver
         // diagnostic would log "OK (vanilla loose)" for a Bijin / Pandorable
         // override deployed into Data via VFS even though the renderer itself
         // ignores it and uses the vanilla BSA.
-        bool isFaceGen = path.IndexOf("FaceGenData", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isFaceGen = path.Contains("FaceGenData", StringComparison.OrdinalIgnoreCase);
 
         // Phase 1: loose files, walked highest-priority-first (last scope wins).
         for (int i = scopes.Count - 1; i >= 0; i--)
@@ -3550,14 +3545,14 @@ public class NpcMeshResolver
     private static string BuildFaceGenPath(FormKey formKey)
     {
         string plugin = formKey.ModKey.FileName;
-        string formId = formKey.ID.ToString("X8");
+        string formId = formKey.ID.ToString("X8", CultureInfo.InvariantCulture);
         return "meshes\\actors\\character\\FaceGenData\\FaceGeom\\" + plugin + "\\" + formId + ".nif";
     }
 
     private static string BuildFaceTintPath(FormKey formKey)
     {
         string plugin = formKey.ModKey.FileName;
-        string formId = formKey.ID.ToString("X8");
+        string formId = formKey.ID.ToString("X8", CultureInfo.InvariantCulture);
         return "textures\\actors\\character\\FaceGenData\\FaceTint\\" + plugin + "\\" + formId + ".dds";
     }
 

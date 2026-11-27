@@ -28,6 +28,19 @@ internal static class CliSettings
         return settings;
     }
 
+    public static void ApplyOverrides(Settings settings, CommonOptions options)
+    {
+        if (options.DataFolder != null)
+        {
+            settings.SkyrimGamePath = Path.GetFullPath(options.DataFolder);
+        }
+
+        if (options.Release != null)
+        {
+            settings.SkyrimRelease = options.Release.Value;
+        }
+    }
+
     public static bool Save(Settings settings, string path)
     {
         SettingsFile.Save(settings, path, out bool saved, out string error);

@@ -1214,6 +1214,12 @@ Therefore, while the tools were genuinely helpful (and I don’t think I would h
 **Update:** since the initial release, I’ve polished the project considerably using Claude and Claude Code. It still took a lot of manual validation, but it was significantly faster and more successful than my earlier experience, and it let me take on ambitious modules — like the in-app mugshot renderer — that would have been very difficult for me to write on my own.
 
 
+## Building
+
+Clone with `git clone --recursive` (or run `git submodule update --init` afterwards) so `external/SkyRender` is present.
+
 ## License
 
 NPC Plugin Chooser 2 is licensed under the **GNU General Public License v3.0 or later** — see [LICENSE](LICENSE) for the full text. This matches the upstream license of the project's core dependencies (Mutagen.Bethesda, nifly), and is required to be GPL-compatible because of them.
+
+The 3D renderer is a bundled fork of [SkyRender](https://github.com/Synthesis-Collective/SkyRender) (GPL-3.0, Synthesis-Collective) in `external/SkyRender`.

@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using System.Text;
 using System.Windows.Threading;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;

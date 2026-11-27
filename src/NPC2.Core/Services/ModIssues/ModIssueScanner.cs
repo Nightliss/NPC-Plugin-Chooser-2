@@ -1,14 +1,12 @@
 using System.Collections.Concurrent;
-using System.IO;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
-using NPC2.Core.Services;
 using SkyRender;
 using SkyRender.Character;
 
-namespace NPC2.Gui.Services.CharacterViewerHost;
+namespace NPC2.Core.Services.ModIssues;
 
 /// <summary>
 /// Render-free scanner behind the Mod Issues tab: walks every eligible
@@ -22,8 +20,8 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// NIF supersedes what the records claim.
 ///
 /// <para>Resolution goes through the same <see cref="NpcMeshResolver"/> +
-/// <see cref="GameAssetResolver"/> scope chain the mugshot renderer uses
-/// (mirroring <see cref="MeshSurveyRunner"/>), so a "missing" verdict here is
+/// <see cref="GameAssetResolver"/> scope chain the mugshot renderer uses,
+/// so a "missing" verdict here is
 /// exactly a wireframe/white/invisible outcome in a render. Results are cached
 /// per mod in <see cref="ModIssuesCache"/> and invalidated by
 /// <see cref="ModStateSnapshot"/> + loose-asset-tree drift.</para>
@@ -1339,18 +1337,18 @@ public sealed class ModIssueScanner
 
         if (providers.Count > 0)
         {
-            const int maxListed = 4;
+            const int MaxListed = 4;
             sb.Append(providers.Count == 1
                 ? ", which comes from the following mod:"
                 : ", which comes from one of the following:");
-            foreach (string? p in providers.Take(maxListed))
+            foreach (string? p in providers.Take(MaxListed))
             {
                 sb.Append('\n').Append(p);
             }
 
-            if (providers.Count > maxListed)
+            if (providers.Count > MaxListed)
             {
-                sb.Append("\n(+").Append(providers.Count - maxListed).Append(" more)");
+                sb.Append("\n(+").Append(providers.Count - MaxListed).Append(" more)");
             }
 
             sb.Append('\n').Append(providers.Count == 1

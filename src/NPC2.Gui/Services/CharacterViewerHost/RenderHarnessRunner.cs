@@ -5,6 +5,7 @@ using System.Text;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Models;
 using NPC2.Core.Services.CharacterViewerHost;
 using SkyRender;

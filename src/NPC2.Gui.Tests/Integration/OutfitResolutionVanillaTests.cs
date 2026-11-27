@@ -2,6 +2,7 @@ using Autofac;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Services.ModIssues;
 using NPC2.Core.Models;
 using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Tests.Integration.Memory;

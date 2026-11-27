@@ -3,12 +3,11 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
-using NPC2.Gui.Services.CharacterViewerHost;
-using NPC2.Gui.Tests.TestSupport;
+using NPC2.Core.Services.ModIssues;
 using SkyRender;
 using Xunit;
 
-namespace NPC2.Gui.Tests.Unit;
+namespace NPC2.Core.Tests;
 
 /// <summary>
 /// Asset-resolution scope chain construction (NpcMeshResolver.BuildResolutionScopes).
@@ -28,9 +27,9 @@ namespace NPC2.Gui.Tests.Unit;
 /// </summary>
 public class NpcMeshResolverScopeTests
 {
-    private const string DataFolder = @"C:\Game\Data";
-    private const string OriginFolder = @"S:\mods\Content Mod";
-    private const string OverhaulFolder = @"S:\mods\Appearance Overhaul";
+    private const string DataFolder = "/Game/Data";
+    private const string OriginFolder = "/mods/Content Mod";
+    private const string OverhaulFolder = "/mods/Appearance Overhaul";
 
     private static readonly ModKey ContentKey = ModKey.FromNameAndExtension("Content.esm");
     private static readonly ModKey OverhaulKey = ModKey.FromNameAndExtension("Overhaul.esp");
@@ -95,11 +94,11 @@ public class NpcMeshResolverScopeTests
         };
     }
 
-    private static IReadOnlyList<string> FoldersOf(IEnumerable<RenderScope> scopes)
+    private static List<string> FoldersOf(IEnumerable<RenderScope> scopes)
         => scopes.Select(s => s.FolderPath).ToList();
 
     [Fact]
-    public void SourceKey_AddsTheOriginModScope_BelowTheSelectedMod()
+    public void SourceKeyAddsTheOriginModScopeBelowTheSelectedMod()
     {
         Fixture f = BuildFixture();
 
@@ -111,7 +110,7 @@ public class NpcMeshResolverScopeTests
     }
 
     [Fact]
-    public void OmittingTheSourceKey_LosesTheOriginModScope()
+    public void OmittingTheSourceKeyLosesTheOriginModScope()
     {
         Fixture f = BuildFixture();
 
@@ -124,7 +123,7 @@ public class NpcMeshResolverScopeTests
     }
 
     [Fact]
-    public void ActiveSelectionPreview_IncludesTheOriginModScope()
+    public void ActiveSelectionPreviewIncludesTheOriginModScope()
     {
         Fixture f = BuildFixture();
         // The user picked the overhaul for this NPC; no guest appearance, so the
@@ -137,7 +136,7 @@ public class NpcMeshResolverScopeTests
     }
 
     [Fact]
-    public void ActiveSelectionPreview_KeysTheOriginOnTheDonor_NotThePatchTarget()
+    public void ActiveSelectionPreviewKeysTheOriginOnTheDonorNotThePatchTarget()
     {
         Fixture f = BuildFixture();
         // Guest appearance: a vanilla NPC wearing the face of an NPC that the
@@ -152,7 +151,7 @@ public class NpcMeshResolverScopeTests
     }
 
     [Fact]
-    public void SelectedModOwningTheOriginPlugin_AddsNoDuplicateScope()
+    public void SelectedModOwningTheOriginPluginAddsNoDuplicateScope()
     {
         Fixture f = BuildFixture();
 
