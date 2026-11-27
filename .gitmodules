@@ -1,3 +1,6 @@
 [submodule "external/SkyRender"]
 	path = external/SkyRender
 	url = https://github.com/Nightliss/SkyRender.git
+[submodule "external/NiflySharp"]
+	path = external/NiflySharp
+	url = https://github.com/ousnius/NiflySharp.git

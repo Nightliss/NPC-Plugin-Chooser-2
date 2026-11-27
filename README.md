@@ -1216,10 +1216,10 @@ Therefore, while the tools were genuinely helpful (and I don’t think I would h
 
 ## Building
 
-Clone with `git clone --recursive` (or run `git submodule update --init` afterwards) so `external/SkyRender` is present.
+Clone with `git clone --recursive` (or run `git submodule update --init --recursive` afterwards) so `external/SkyRender` and `external/NiflySharp` are present.
 
 ## License
 
 NPC Plugin Chooser 2 is licensed under the **GNU General Public License v3.0 or later** — see [LICENSE](LICENSE) for the full text. This matches the upstream license of the project's core dependencies (Mutagen.Bethesda, nifly), and is required to be GPL-compatible because of them.
 
-The 3D renderer is a bundled fork of [SkyRender](https://github.com/Synthesis-Collective/SkyRender) (GPL-3.0, Synthesis-Collective) in `external/SkyRender`.
+The 3D renderer is a bundled fork of [SkyRender](https://github.com/Synthesis-Collective/SkyRender) (GPL-3.0, Synthesis-Collective) in `external/SkyRender`. The NIF library is [NiflySharp](https://github.com/ousnius/NiflySharp) (GPL-3.0, ousnius), bundled as a submodule in `external/NiflySharp`.

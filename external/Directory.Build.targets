@@ -1,6 +1,9 @@
 <Project>
-  <!-- Same Nifly build as Directory.Packages.props; SkyRender's open range would otherwise resolve whatever prerelease the machine has cached. -->
-  <ItemGroup>
-    <PackageReference Update="Nifly" Version="[1.2.0-npc2.008f205.1]" />
+  <PropertyGroup>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectDirectory.Contains('external/SkyRender'))">
+    <PackageReference Remove="Nifly" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)NiflySharp/NiflySharp/NiflySharp.csproj" />
   </ItemGroup>
 </Project>

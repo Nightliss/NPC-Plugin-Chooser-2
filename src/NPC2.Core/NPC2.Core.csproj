@@ -17,7 +17,6 @@
       <PackageReference Include="Mutagen.Bethesda.Serialization.SourceGenerator" />
       <PackageReference Include="Mutagen.Bethesda.Serialization.Yaml" />
       <PackageReference Include="Mutagen.Bethesda.Skyrim" />
-      <PackageReference Include="Nifly" />
       <PackageReference Include="ReactiveUI" />
       <PackageReference Include="ReactiveUI.Fody" />
       <PackageReference Include="System.IO.Hashing" />
@@ -25,6 +24,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\..\external\NiflySharp\NiflySharp\NiflySharp.csproj" />
       <ProjectReference Include="..\..\external\SkyRender\src\SkyRender\SkyRender.csproj" />
       <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character.Core\SkyRender.Character.Core.csproj" />
     </ItemGroup>

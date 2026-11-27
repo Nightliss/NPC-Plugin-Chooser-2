@@ -18,8 +18,6 @@
     <PackageVersion Include="Mutagen.Bethesda.Skyrim" Version="0.54.0" />
     <PackageVersion Include="Mutagen.Bethesda.Synthesis.WPF" Version="0.36.0" />
     <PackageVersion Include="Mutagen.Bethesda.WPF" Version="0.54.0" />
-    <!-- Home-built from ousnius/NiflySharp main 008f205 plus a ref-array count fix; nuget.config maps it to LocalPackages/. -->
-    <PackageVersion Include="Nifly" Version="1.2.0-npc2.008f205.1" />
     <PackageVersion Include="ReactiveUI" Version="23.2.28" />
     <PackageVersion Include="ReactiveUI.Fody" Version="19.5.41" />
     <PackageVersion Include="ReactiveUI.WPF" Version="23.2.28" />

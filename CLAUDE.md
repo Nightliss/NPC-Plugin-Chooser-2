@@ -35,6 +35,7 @@ the full end-user feature walkthrough and UI semantics.
   The WPF app and `src/NPC2.Gui.Tests/` build there too, but their NPC Portrait Creator `Content` items
   fail with MSB3030 unless that sibling folder exists.
 - `external/SkyRender` is the Nightliss fork of SkyRender (the offscreen OpenGL renderer; adds `SkyRender.Character.Core`) as a git submodule, referenced by `ProjectReference`; clone with `--recursive`. Its GLSL shaders must be ASCII-only (non-ASCII comments fail with a misleading "unexpected $end"). It keeps its own build props (the `external/` files stop N.P.C.2's analyzers and central package versions reaching it), and `dotnet format` excludes it.
+- Nifly is the `external/NiflySharp` submodule (upstream `ousnius/NiflySharp`); `external/Directory.Build.targets` points the SkyRender projects at it instead of their Nifly package.
 - Game paths stay `\`; convert with `GamePath.ToDiskRelative`, look up loose files with `CaseInsensitivePath`.
 
 ### External dependencies
