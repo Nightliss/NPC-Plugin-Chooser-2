@@ -1,0 +1,30 @@
+using Mutagen.Bethesda.Plugins;
+using ReactiveUI;
+
+namespace NPC2.Gui.ViewModels;
+
+/// <summary>
+/// Lightweight row VM for the Settings &gt; Logging panel — both the editable
+/// "NPCs to log" list and the search-match dropdown. Mirrors the display format
+/// of the main NPC menu (<c>NpcsMenuSelectionViewModel</c>): the
+/// <see cref="DisplayName"/> shown is the same string the user sees there, and
+/// the name / EditorID / FormKey fields back the search filter. Add/Remove are
+/// driven by commands on <c>SettingsViewModel</c> (the row carries no behavior).
+/// </summary>
+public class LoggedNpcViewModel : ReactiveObject
+{
+    public FormKey NpcFormKey { get; }
+    public string DisplayName { get; }
+    public string NpcName { get; }
+    public string NpcEditorId { get; }
+    public string NpcFormKeyString { get; }
+
+    public LoggedNpcViewModel(FormKey npcFormKey, string displayName, string npcName, string npcEditorId)
+    {
+        NpcFormKey = npcFormKey;
+        NpcFormKeyString = npcFormKey.ToString();
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? NpcFormKeyString : displayName;
+        NpcName = npcName ?? string.Empty;
+        NpcEditorId = npcEditorId ?? string.Empty;
+    }
+}

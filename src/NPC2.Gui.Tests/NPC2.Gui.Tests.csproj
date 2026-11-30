@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\NPC2.Gui\NPC2.Gui.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="NPC2.Core.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\NPC2.Core.Tests\TempDir.cs" Link="TestSupport\TempDir.cs" />
+        <Compile Include="..\NPC2.Core.Tests\Reflect.cs" Link="TestSupport\Reflect.cs" />
+        <Compile Include="..\NPC2.Core.Tests\MutagenFixtures.cs" Link="TestSupport\MutagenFixtures.cs" />
+    </ItemGroup>
+
+</Project>

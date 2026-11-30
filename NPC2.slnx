@@ -7,6 +7,7 @@
     <Project Path="src/NPC2.Core/NPC2.Core.csproj" />
     <Project Path="src/NPC2.Gui/NPC2.Gui.csproj" />
     <Project Path="src/NPC2.Core.Tests/NPC2.Core.Tests.csproj" />
+    <Project Path="src/NPC2.Gui.Tests/NPC2.Gui.Tests.csproj" />
   </Folder>
   <Folder Name="/external/">
     <Project Path="external/NiflySharp/NiflySharp/NiflySharp.csproj" />

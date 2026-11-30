@@ -8,14 +8,18 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Autofac" />
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Desktop" />
         <PackageReference Include="ReactiveUI.Avalonia" />
+        <PackageReference Include="ReactiveUI.Fody" />
         <PackageReference Include="Avalonia.Fonts.Inter" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\NPC2.Core\GlobalUsings.cs" Link="GlobalUsings.cs" />
+        <InternalsVisibleTo Include="NPC2.Gui.Tests" />
         <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
     </ItemGroup>
 

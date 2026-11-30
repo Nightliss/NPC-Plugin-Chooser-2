@@ -1,0 +1,89 @@
+using FluentAssertions;
+using Mutagen.Bethesda.Plugins;
+using Newtonsoft.Json.Linq;
+using NPC2.Core.Models;
+using NPC2.Gui.Services.CharacterViewerHost;
+using Xunit;
+
+namespace NPC2.Gui.Tests.Unit;
+
+/// <summary>
+/// Pins the stale-physics-config notice contract: notices stamped on a mugshot
+/// PNG (an attire mesh links an SMP/HDT physics XML that doesn't exist — a
+/// broken link in the mod itself) are informational ONLY. They must round-trip
+/// through their own metadata key, must never surface as missing assets, and
+/// must never perturb the settings hash — i.e. nothing about them may ever
+/// re-stale a cached mugshot.
+/// </summary>
+public class PhysicsConfigNoticeMetadataTests
+{
+    private static readonly FormKey Npc = FormKey.Factory("01326F:Skyrim.esm");
+
+    private static string BuildJson(IReadOnlyList<string>? notices) =>
+        InternalMugshotMetadata.Build(
+            Npc, new InternalMugshotSettings(),
+            effectiveIncludeDefaultOutfit: true, effectiveIncludeHeadgear: false,
+            effectiveOutfitIdentity: "none",
+            physicsConfigNotices: notices);
+
+    [Fact]
+    public void NoticesRoundTripThroughOwnKey()
+    {
+        var notices = new List<string>
+        {
+            "Outfit:00080A:Nocturnal Noir Outfit.esp:4194304: the mesh links physics config " +
+            "'Meshes\\Obicnii\\NocturnalNoir\\SkirtYXXY.xml' which does not exist",
+        };
+        string json = BuildJson(notices);
+
+        InternalMugshotMetadata.TryReadPhysicsConfigNotices(json)
+            .Should().BeEquivalentTo(notices);
+    }
+
+    [Fact]
+    public void NoticesDoNotCountAsMissingAssets()
+    {
+        string json = BuildJson(["some stale physics link notice"]);
+
+        InternalMugshotMetadata.TryReadMissingAssets(json, out List<string>? meshes, out List<string>? textures);
+        meshes.Should().BeEmpty();
+        textures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NoticesDoNotPerturbSettingsHash()
+    {
+        // The staleness checker compares the stamped settings_hash against a
+        // recomputed one — if the notices leaked into the hash, every stamped
+        // notice would re-stale its mugshot each session (the exact bug this
+        // key exists to avoid).
+        var withNotices = JObject.Parse(BuildJson(["notice"]));
+        var without = JObject.Parse(BuildJson(null));
+
+        withNotices["settings_hash"]!.Value<string>()
+            .Should().Be(without["settings_hash"]!.Value<string>());
+    }
+
+    [Fact]
+    public void NoticesEmptyListOmitsKeyEntirely()
+    {
+        // Matches the missing-asset arrays: the common success case stays small
+        // and older readers see no unfamiliar key.
+        JObject.Parse(BuildJson(new List<string>()))
+            .Should().NotContainKey("physics_config_notices");
+        JObject.Parse(BuildJson(null))
+            .Should().NotContainKey("physics_config_notices");
+    }
+
+    [Fact]
+    public void ReadAbsentKeyOrMalformedJsonYieldsEmpty()
+    {
+        // Pre-existing PNGs stamped before this key existed.
+        InternalMugshotMetadata.TryReadPhysicsConfigNotices(BuildJson(null))
+            .Should().BeEmpty();
+        InternalMugshotMetadata.TryReadPhysicsConfigNotices("not json {{{")
+            .Should().BeEmpty();
+        InternalMugshotMetadata.TryReadPhysicsConfigNotices("")
+            .Should().BeEmpty();
+    }
+}
