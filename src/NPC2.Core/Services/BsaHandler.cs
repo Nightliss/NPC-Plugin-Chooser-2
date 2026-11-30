@@ -16,9 +16,8 @@ public class BsaHandler : OptionalUIModule, IDisposable
     /// Cache entry for an open <see cref="IArchiveReader"/>. <see cref="RefCount"/>
     /// tracks how many logical "openers" hold the reader so that
     /// <see cref="UnloadReadersInFolders"/> only disposes when the last opener
-    /// releases. Without this, <c>PortraitCreator.FindNpcNifPath</c>'s
-    /// open/extract/unload sequence could yank a reader that an in-flight
-    /// preview render still needs, producing a stochastic BSA-CACHE-MISS on
+    /// releases. Without this, an open/extract/unload sequence could yank a
+    /// reader that an in-flight preview render still needs, producing a stochastic BSA-CACHE-MISS on
     /// the next extraction (head NIF missing, etc.).
     /// </summary>
     private sealed class ReaderEntry
@@ -650,7 +649,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
     // Override for reading specific BSA files which are already assumed to exist.
     // When cacheReaders=true, every successful open increments the cached
     // entry's refcount — pair with UnloadReadersInFolders so transient users
-    // (PortraitCreator.FindNpcNifPath, etc.) don't yank readers out from
+    // (transient users) don't yank readers out from
     // under longer-lived users (CharacterViewer adapter's
     // EnsureAllArchivesOpened).
     public Dictionary<string, IArchiveReader> OpenBsaArchiveReaders(IEnumerable<string> bsaPaths, GameRelease gameRelease,
@@ -825,8 +824,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         BsaContentsDiag.Log($"AddMissingModToCache delegating to PopulateBsaContentPathsAsync mod='{mod.DisplayName}'");
         // ConfigureAwait(false): this method is bridged over synchronously by
         // NpcChooserBsaProviderAdapter (EnsureAllArchivesOpened /
-        // RefreshArchivesForMod, both .GetAwaiter().GetResult()) and by
-        // PortraitCreator.FindNpcNifPath's caller in FaceGenAnalysisCache.
+        // RefreshArchivesForMod, both .GetAwaiter().GetResult()).
         // Called from a thread carrying a SynchronizationContext — the WPF
         // dispatcher — a context-capturing await here would try to resume on
         // the very thread the blocking call is holding and hang forever. The
@@ -885,8 +883,8 @@ public class BsaHandler : OptionalUIModule, IDisposable
         // its continuation back to the dispatcher. This await is the method's
         // last statement (the EXIT log is inside the lambda) and the method
         // returns plain Task, so there is no continuation beyond completing the
-        // returned Task. Awaiting callers (Patcher.PreInitializationLogicAsync,
-        // PortraitCreator) are unaffected: they capture their OWN context at
+        // returned Task. Awaiting callers (Patcher.PreInitializationLogicAsync)
+        // are unaffected: they capture their OWN context at
         // their own await, which nothing done in here can change.
         await Task.Run(() =>
         {

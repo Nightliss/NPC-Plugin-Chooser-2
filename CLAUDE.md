@@ -41,10 +41,6 @@ the full end-user feature walkthrough and UI semantics.
 - Game paths stay `\`; convert with `GamePath.ToDiskRelative`, look up loose files with `CaseInsensitivePath`.
 
 ### External dependencies
-- **NPC Portrait Creator** native binaries (`NPCPortraitCreator.exe`, `glfw3`,
-  `libbsarch`, shaders, `lighting.json`) are copied from
-  `../../../../NPC Portrait Creator/out/build/x64-Release` by `src/NPC2.Gui.Wpf/NPC2.Gui.Wpf.csproj`; the external
-  portrait renderer won't work without them.
 - **Mutagen.Bethesda** (Skyrim) is the core library for reading/writing
   Bethesda plugins and resolving the load order. Versions are pinned to specific
   alphas — match them when adding Mutagen calls, and verify API signatures
@@ -159,8 +155,6 @@ interfaces by the **`Adapters/`** (e.g. `NpcChooserBsaProviderAdapter` →
 `NpcChooserDataFolderAdapter`, logger/settings adapters) so the renderer never
 sees Mutagen or NPC2 types directly. The renderer is a singleton (its GLFW window
 + FBO are amortized; the factory must run on the WPF UI thread).
-`PortraitCreator` is a separate path that shells out to the external
-`NPCPortraitCreator.exe`.
 
 ## Diagnostics (use these first)
 The app emits several opt-in logs next to the exe — prefer reading them over

@@ -5,12 +5,10 @@ using Hjg.Pngcs.Chunks;
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
 /// <summary>
-/// Reads and writes the "Parameters" tEXt chunk used by both the legacy NPC
-/// Portrait Creator subprocess and the in-process Internal renderer to mark
-/// mugshots as auto-generated and carry the metadata needed for staleness
-/// detection. The legacy executable writes this chunk directly; the Internal
-/// renderer writes it through <see cref="InjectParameters"/> after the
-/// offscreen renderer's PNG output is on disk.
+/// Reads and writes the "Parameters" tEXt chunk that marks a mugshot as
+/// auto-generated and carries the metadata needed for staleness detection.
+/// The renderer writes it through <see cref="InjectParameters"/> after its PNG
+/// output is on disk.
 /// </summary>
 public static class MugshotPngMetadata
 {

@@ -33,4 +33,19 @@ public sealed class SettingsLoaderTests : IDisposable
         loaded.MugshotBackgroundColor.Should().Be(RgbaColor.FromRgb(1, 2, 3));
         File.ReadAllText(_path).Should().Contain("#FF010203");
     }
+
+    [Fact]
+    public void RemovedRendererKeyLoadsAndRoundTrips()
+    {
+        File.WriteAllText(_path, "{\"OutputPluginName\":\"Out\",\"SelectedRenderer\":\"LegacyPortraitCreator\"}");
+
+        Settings loaded = SettingsLoader.Load(_path, out bool fresh);
+        JSONhandler.SaveJSONFile<Settings>(loaded, _path, out bool ok, out string? error);
+
+        fresh.Should().BeFalse();
+        loaded.OutputPluginName.Should().Be("Out");
+        ok.Should().BeTrue(error);
+        File.ReadAllText(_path).Should().Contain("LegacyPortraitCreator");
+        SettingsLoader.Load(_path, out _).OutputPluginName.Should().Be("Out");
+    }
 }

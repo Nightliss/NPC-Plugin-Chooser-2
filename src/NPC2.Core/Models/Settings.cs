@@ -894,7 +894,7 @@ public class Settings
 
     // Order in which the mugshot sources are tried at resolution time.
     // The list is user-rearrangeable via a drag-and-drop widget in the settings
-    // menu. Disabled sources (UseFaceFinderFallback off / UsePortraitCreatorFallback
+    // menu. Disabled sources (UseFaceFinderFallback off / auto-generation
     // off / no curated MugshotsFolder) are skipped in-place rather than reordered,
     // so re-enabling restores the user's previous priority choice. LoadSettings
     // back-fills missing entries so old JSONs lacking the field load cleanly.
@@ -905,15 +905,9 @@ public class Settings
         MugshotSourceType.AutoGeneration,
     };
 
-    // Which mugshot renderer to use when UsePortraitCreatorFallback fires.
-    // Internal = in-process .NET CharacterViewer; Legacy = NPC Portrait Creator subprocess.
-    public MugshotRenderer SelectedRenderer { get; set; } = MugshotRenderer.Internal;
-
-    // Configuration block for the Internal renderer. Persisted as a nested object
-    // so the legacy fields below aren't shadowed when the user toggles back.
+    // Configuration block for the Internal renderer.
     public InternalMugshotSettings InternalMugshot { get; set; } = new();
 
-    // -- Portrait Creator Parameters --
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate)]
     [DefaultValue(4)]
     public int MaxParallelPortraitRenders { get; set; } = 4;
@@ -1132,12 +1126,6 @@ public enum TemplateIconPosition
 {
     Left,
     Right
-}
-
-public enum MugshotRenderer
-{
-    Internal,            // default — in-process CharacterViewer.Rendering
-    LegacyPortraitCreator,
 }
 
 public enum InternalMugshotCameraMode

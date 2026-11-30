@@ -7,9 +7,7 @@ namespace NPC2.Core.Services.ModIssues;
 /// reads records from <see cref="PreferredModKeys"/> first (falling back to
 /// the load-order winner via <see cref="RecordHandler"/>) and rebases asset
 /// paths to absolute when the file is present under any
-/// <see cref="PreferredFolderPaths"/> entry. Mirrors the behavior of the
-/// legacy <c>PortraitCreator.FindNpcNifPath</c> + <c>AssetHandler.FindAssetSource</c>
-/// pair for the in-process renderer.
+/// <see cref="PreferredFolderPaths"/> entry.
 /// </summary>
 public sealed class NpcResolutionContext
 {
