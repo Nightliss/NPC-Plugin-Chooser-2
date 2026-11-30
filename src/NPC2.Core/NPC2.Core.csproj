@@ -18,6 +18,7 @@
       <PackageReference Include="Mutagen.Bethesda.Skyrim" />
       <PackageReference Include="ReactiveUI" />
       <PackageReference Include="ReactiveUI.Fody" />
+      <PackageReference Include="SkiaSharp" />
       <PackageReference Include="System.IO.Hashing" />
       <PackageReference Include="Tomlyn" />
     </ItemGroup>

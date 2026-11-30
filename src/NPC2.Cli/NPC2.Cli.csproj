@@ -6,6 +6,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
     </ItemGroup>
 

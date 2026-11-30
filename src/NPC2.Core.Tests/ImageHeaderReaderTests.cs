@@ -1,16 +1,10 @@
-using System.IO;
 using FluentAssertions;
-using NPC2.Gui.Services;
-using NPC2.Gui.Tests.TestSupport;
+using NPC2.Core.Services;
+using SkiaSharp;
 using Xunit;
 
-namespace NPC2.Gui.Tests.Unit;
+namespace NPC2.Core.Tests;
 
-/// <summary>
-/// <see cref="ImageHeaderReader"/>'s hand-written PNG/JPEG header parsing, driven with synthetic
-/// byte streams so every branch is reachable without real image files. Encoded-image round trips
-/// through WIC (and the non-PNG/JPEG fallback) live in Integration/ImageWicRoundTripTests.
-/// </summary>
 public class ImageHeaderReaderTests
 {
     private static byte[] PngHeader(uint width, uint height)
@@ -62,21 +56,21 @@ public class ImageHeaderReaderTests
     [InlineData(750u, 750u)]
     [InlineData(1u, 65537u)]
     [InlineData(2560u, 1440u)]
-    public void Png_ReadsIhdrDimensions(uint w, uint h)
+    public void PngReadsIhdrDimensions(uint w, uint h)
     {
         ImageHeaderReader.TryGetDimensions(PngHeader(w, h), out int width, out int height).Should().BeTrue();
         (width, height).Should().Be(((int)w, (int)h));
     }
 
     [Fact]
-    public void Png_ZeroOrOverflowingDimensions_AreRejected()
+    public void PngZeroOrOverflowingDimensionsAreRejected()
     {
         ImageHeaderReader.TryGetDimensions(PngHeader(0, 10), out _, out _).Should().BeFalse();
         ImageHeaderReader.TryGetDimensions(PngHeader(0x8000_0000, 10), out _, out _).Should().BeFalse();
     }
 
     [Fact]
-    public void Jpeg_SkipsAppSegmentsToBaselineFrame()
+    public void JpegSkipsAppSegmentsToBaselineFrame()
     {
         // APP0 (JFIF) + a large APP1 (EXIF with thumbnail) before the frame header, as cameras write.
         byte[] data = Jpeg(Segment(0xE0, 14), Segment(0xE1, 60000, fill: 0xFF), Sof(0xC0, 795, 640));
@@ -89,7 +83,7 @@ public class ImageHeaderReaderTests
     [InlineData(0xC1)] // extended sequential
     [InlineData(0xC2)] // progressive
     [InlineData(0xC3)] // lossless
-    public void Jpeg_ReadsOtherFrameTypes(byte sofMarker)
+    public void JpegReadsOtherFrameTypes(byte sofMarker)
     {
         byte[] data = Jpeg(Segment(0xE0, 14), Sof(sofMarker, 616, 616));
 
@@ -98,7 +92,7 @@ public class ImageHeaderReaderTests
     }
 
     [Fact]
-    public void Jpeg_DhtAndDqtMarkersInTheSofRangeAreNotMistakenForFrames()
+    public void JpegDhtAndDqtMarkersInTheSofRangeAreNotMistakenForFrames()
     {
         // 0xC4 (DHT) sits inside 0xC0-0xCF but carries no dimensions; its payload here would read as 0x4142 x 0x4344.
         byte[] dht = new byte[] { 0xFF, 0xC4, 0x00, 0x07, 0x00, 0x41, 0x42, 0x43, 0x44 };
@@ -109,7 +103,7 @@ public class ImageHeaderReaderTests
     }
 
     [Fact]
-    public void Jpeg_FillBytesBeforeAMarkerAreSkipped()
+    public void JpegFillBytesBeforeAMarkerAreSkipped()
     {
         byte[] data = Jpeg(new byte[] { 0xFF, 0xFF, 0xFF }, Sof(0xC0, 320, 240)[1..]);
         // ^ three 0xFF fill bytes then the SOF marker byte: FF FF FF C0 ...
@@ -119,14 +113,14 @@ public class ImageHeaderReaderTests
     }
 
     [Fact]
-    public void Jpeg_ScanBeforeAnyFrameHeader_IsRejected()
+    public void JpegScanBeforeAnyFrameHeaderIsRejected()
     {
         byte[] data = Jpeg(Segment(0xE0, 14), Segment(0xDA, 10));
         ImageHeaderReader.TryGetDimensions(data, out _, out _).Should().BeFalse();
     }
 
     [Fact]
-    public void Jpeg_SegmentLengthRunningPastTheEnd_IsRejected()
+    public void JpegSegmentLengthRunningPastTheEndIsRejected()
     {
         byte[] data = new byte[] { 0xFF, 0xD8, 0xFF, 0xE1, 0xFF, 0xF0, 0x00, 0x00 };
         ImageHeaderReader.TryGetDimensions(data, out _, out _).Should().BeFalse();
@@ -136,14 +130,14 @@ public class ImageHeaderReaderTests
     [InlineData(new byte[0])]
     [InlineData(new byte[] { 0x89, 0x50 })]
     [InlineData(new byte[] { 0x74, 0x65, 0x78, 0x74, 0x20, 0x6E, 0x6F, 0x74, 0x20, 0x61, 0x6E, 0x20, 0x69, 0x6D, 0x61, 0x67, 0x65 })]
-    public void NonImageOrTruncatedData_ReturnsFalseWithZeros(byte[] data)
+    public void NonImageOrTruncatedDataReturnsFalseWithZeros(byte[] data)
     {
         ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeFalse();
         (w, h).Should().Be((0, 0));
     }
 
     [Fact]
-    public void FilePath_ReadsHeaderFromDisk_AndMissingFileIsFalse()
+    public void FilePathReadsHeaderFromDiskAndMissingFileIsFalse()
     {
         using var tmp = new TempDir();
         string path = tmp.Combine("head.png");
@@ -155,16 +149,76 @@ public class ImageHeaderReaderTests
     }
 
     [Fact]
-    public void DetectExtension_RecognizesPngAndJpegSignatures()
+    public void DetectExtensionRecognizesPngAndJpegSignatures()
     {
         ImageHeaderReader.DetectExtension(PngHeader(1, 1)).Should().Be("png");
         ImageHeaderReader.DetectExtension(Jpeg(Sof(0xC0, 1, 1))).Should().Be("jpg");
     }
 
     [Fact]
-    public void DetectExtension_UnrecognizedData_ReturnsNull()
+    public void DetectExtensionUnrecognizedDataReturnsNull()
     {
         ImageHeaderReader.DetectExtension("<html>404</html>"u8.ToArray()).Should().BeNull();
         ImageHeaderReader.DetectExtension(Array.Empty<byte>()).Should().BeNull();
+    }
+
+    private static byte[] EncodedBitmap(int width, int height, SKEncodedImageFormat format)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(SKColors.CornflowerBlue);
+        using var image = SKImage.FromBitmap(bitmap);
+        using SKData data = image.Encode(format, 90);
+        return data.ToArray();
+    }
+
+    private static byte[] Bmp24(int width, int height)
+    {
+        int stride = (width * 3 + 3) & ~3;
+        int pixelBytes = stride * height;
+        var b = new List<byte> { (byte)'B', (byte)'M' };
+        b.AddRange(BitConverter.GetBytes(54 + pixelBytes));
+        b.AddRange(new byte[4]);
+        b.AddRange(BitConverter.GetBytes(54));
+        b.AddRange(BitConverter.GetBytes(40));
+        b.AddRange(BitConverter.GetBytes(width));
+        b.AddRange(BitConverter.GetBytes(height));
+        b.AddRange(BitConverter.GetBytes((short)1));
+        b.AddRange(BitConverter.GetBytes((short)24));
+        b.AddRange(new byte[24]);
+        b.AddRange(new byte[pixelBytes]);
+        return b.ToArray();
+    }
+
+    [Fact]
+    public void RealEncodedPngAndJpegReportTheirDimensionsAndExtension()
+    {
+        byte[] png = EncodedBitmap(37, 21, SKEncodedImageFormat.Png);
+        byte[] jpg = EncodedBitmap(64, 48, SKEncodedImageFormat.Jpeg);
+
+        ImageHeaderReader.TryGetDimensions(png, out int pw, out int ph).Should().BeTrue();
+        ImageHeaderReader.TryGetDimensions(jpg, out int jw, out int jh).Should().BeTrue();
+        (pw, ph, jw, jh).Should().Be((37, 21, 64, 48));
+        ImageHeaderReader.DetectExtension(png).Should().Be("png");
+        ImageHeaderReader.DetectExtension(jpg).Should().Be("jpg");
+    }
+
+    [Fact]
+    public void WebpFallsBackToTheDecoderForDimensionsAndExtension()
+    {
+        byte[] data = EncodedBitmap(50, 30, SKEncodedImageFormat.Webp);
+
+        ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue();
+        (w, h).Should().Be((50, 30));
+        ImageHeaderReader.DetectExtension(data).Should().Be("webp");
+    }
+
+    [Fact]
+    public void BmpFallsBackToTheDecoderForDimensionsAndExtension()
+    {
+        byte[] data = Bmp24(5, 3);
+
+        ImageHeaderReader.TryGetDimensions(data, out int w, out int h).Should().BeTrue();
+        (w, h).Should().Be((5, 3));
+        ImageHeaderReader.DetectExtension(data).Should().Be("bmp");
     }
 }

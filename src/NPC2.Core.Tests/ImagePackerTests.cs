@@ -1,29 +1,15 @@
 using System.Collections.ObjectModel;
-using System.Windows.Media;
 using FluentAssertions;
-using NPC2.Gui.Tests.TestSupport;
-using NPC2.Gui.ViewModels;
+using NPC2.Core.Services;
+using SkiaSharp;
 using Xunit;
 
-namespace NPC2.Gui.Tests.Unit;
+namespace NPC2.Core.Tests;
 
-/// <summary>
-/// <see cref="ImagePacker"/> packing geometry — the deterministic, dispatcher-free surface:
-/// <see cref="ImagePacker.FitOriginalImagesToContainer"/> driven with <c>normalizeAndCropImages:false</c>
-/// (the only mode that never touches real bitmaps), plus the private binary-search helpers
-/// <c>CalculatePackerScale</c> / <c>CanPackAll</c> reached via <see cref="Reflect"/>, and the public
-/// static <see cref="ImagePacker.GetImageDimensions"/>. No WPF dispatcher is required: these are pure math.
-///
-/// NOTE: the normalize/crop branch (normalizeAndCropImages:true) is not covered here — it resizes
-/// real WPF bitmaps (ImagePacker.CenterCropResize) and needs the STA fixture, so it lives in
-/// Integration/ImageWicRoundTripTests.
-/// </summary>
 public class ImagePackerTests
 {
-    /// <summary>Minimal in-memory <see cref="IHasMugshotImage"/> with all sizing fields settable.</summary>
     private sealed class FakeImage : IHasMugshotImage
     {
-        public ImageSource? MugshotSource { get; set; }
         public double ImageWidth { get; set; }
         public double ImageHeight { get; set; }
         public int OriginalPixelWidth { get; set; }
@@ -34,13 +20,22 @@ public class ImagePackerTests
         public bool HasMugshot { get; set; }
         public bool IsVisible { get; set; } = true;
         public string ImagePath { get; set; } = string.Empty;
+        public SKBitmap? Source { get; set; }
+        public SKBitmap? Applied { get; private set; }
+
+        public SKBitmap? GetSourceBitmap() => Source;
+
+        public void ApplyNormalizedMugshot(SKBitmap bitmap)
+        {
+            Applied?.Dispose();
+            Applied = bitmap;
+        }
     }
 
     private static FakeImage Img(double w, double h, bool visible = true) => new()
     {
         OriginalDipWidth = w,
         OriginalDipHeight = h,
-        // Pixel dims mirror DIP dims so the (unused-here) normalize path stays internally consistent.
         OriginalPixelWidth = (int)w,
         OriginalPixelHeight = (int)h,
         IsVisible = visible,
@@ -78,7 +73,7 @@ public class ImagePackerTests
     // ---- empty / invisible / excluded sets ---------------------------------------------------
 
     [Fact]
-    public void Empty_Collection_ReturnsScaleOne_AndFiresZeroResult()
+    public void EmptyCollectionReturnsScaleOneAndFiresZeroResult()
     {
         var packer = new ImagePacker();
         (double scale, PackingResult? result) = Pack(packer, Coll(), availableHeight: 1000, availableWidth: 1000, margin: 0);
@@ -88,7 +83,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void AllInvisible_TreatedAsEmpty_ZeroesSizesAndReturnsOne()
+    public void AllInvisibleTreatedAsEmptyZeroesSizesAndReturnsOne()
     {
         var packer = new ImagePacker();
         FakeImage a = Img(100, 100, visible: false);
@@ -106,7 +101,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void ZeroOriginalDip_ImagesAreExcludedFromVisibleSet()
+    public void ZeroOriginalDipImagesAreExcludedFromVisibleSet()
     {
         var packer = new ImagePacker();
         FakeImage zeroW = Img(0, 100);   // width 0 -> excluded
@@ -122,14 +117,14 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void MixedVisibility_OnlyVisiblePositiveImagesCount()
+    public void MixedVisibilityOnlyVisiblePositiveImagesCount()
     {
         var packer = new ImagePacker();
         FakeImage visible = Img(100, 100, visible: true);
         FakeImage hidden = Img(100, 100, visible: false);
         hidden.ImageWidth = 99; hidden.ImageHeight = 99;
 
-        (double scale, PackingResult _) = Pack(packer, Coll(visible, hidden), 1000, 1000, margin: 0);
+        (double scale, PackingResult? _) = Pack(packer, Coll(visible, hidden), 1000, 1000, margin: 0);
 
         scale.Should().BeGreaterThan(0);
         // Hidden image is zeroed; visible image is scaled.
@@ -142,7 +137,7 @@ public class ImagePackerTests
     // ---- single image fits ------------------------------------------------------------------
 
     [Fact]
-    public void SingleImage_FitsContainer_ScalesToFitAndReportsFinalSize()
+    public void SingleImageFitsContainerScalesToFitAndReportsFinalSize()
     {
         var packer = new ImagePacker();
         FakeImage img = Img(100, 100);
@@ -158,14 +153,14 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void SingleImage_NonSquareContainer_LimitedByTighterAxis()
+    public void SingleImageNonSquareContainerLimitedByTighterAxis()
     {
         var packer = new ImagePacker();
         FakeImage img = Img(100, 50); // wide aspect
 
         // height 100, width 1000, no margin. effectiveH=50 -> high<=100/50=2; effectiveW=100 -> high<=1000/100=10.
         // Tighter axis (height) caps scale at 2.0.
-        (double scale, PackingResult _) = Pack(packer, Coll(img), availableHeight: 100, availableWidth: 1000, margin: 0);
+        (double scale, PackingResult? _) = Pack(packer, Coll(img), availableHeight: 100, availableWidth: 1000, margin: 0);
 
         scale.Should().BeApproximately(2.0, 0.01);
     }
@@ -173,14 +168,14 @@ public class ImagePackerTests
     // ---- oversized collapse -----------------------------------------------------------------
 
     [Fact]
-    public void OversizedByMargin_CannotPack_CollapsesToZeroScale()
+    public void OversizedByMarginCannotPackCollapsesToZeroScale()
     {
         var packer = new ImagePacker();
         FakeImage img = Img(10, 10);
 
         // Margin alone (2*600 = 1200) exceeds the 1000-wide container regardless of scale,
         // so CanPackAll never succeeds and the search collapses low to 0.
-        (double scale, PackingResult _) = Pack(packer, Coll(img), availableHeight: 1000, availableWidth: 1000, margin: 600);
+        (double scale, PackingResult? _) = Pack(packer, Coll(img), availableHeight: 1000, availableWidth: 1000, margin: 600);
 
         scale.Should().Be(0.0);
         img.ImageWidth.Should().Be(0);
@@ -190,31 +185,31 @@ public class ImagePackerTests
     // ---- maxMugshotsToFit limit -------------------------------------------------------------
 
     [Fact]
-    public void MaxMugshotsToFit_LimitsImagesConsideredForScale()
+    public void MaxMugshotsToFitLimitsImagesConsideredForScale()
     {
         var packer = new ImagePacker();
         // Many 100x100 images in a small container; capping the count to 1 lets the single
         // considered image scale large, whereas considering all of them would force a tiny scale.
         ObservableCollection<IHasMugshotImage> images = Coll(Enumerable.Range(0, 20).Select(_ => (IHasMugshotImage)Img(100, 100)).ToArray());
 
-        (double scaleCapped, PackingResult _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 1);
+        (double scaleCapped, PackingResult? _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 1);
 
         // One 100x100 in 250x250 -> scale 2.5 (min(10, 2.5, 2.5)).
         scaleCapped.Should().BeApproximately(2.5, 0.01);
 
-        (double scaleAll, PackingResult _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 50);
+        (double scaleAll, PackingResult? _) = Pack(packer, images, availableHeight: 250, availableWidth: 250, margin: 0, maxToFit: 50);
         scaleAll.Should().BeLessThan(scaleCapped, "packing all 20 images into the same box forces a smaller scale");
     }
 
     // ---- margin lowers scale ----------------------------------------------------------------
 
     [Fact]
-    public void Margin_LowersAchievableScale()
+    public void MarginLowersAchievableScale()
     {
         var packer = new ImagePacker();
 
-        (double noMargin, PackingResult _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 0);
-        (double withMargin, PackingResult _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 50);
+        (double noMargin, PackingResult? _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 0);
+        (double withMargin, PackingResult? _) = Pack(packer, Coll(Img(100, 100)), 300, 300, margin: 50);
 
         // effective dim grows from 100 to 200, halving the cap from 3.0 to 1.5.
         noMargin.Should().BeApproximately(3.0, 0.01);
@@ -225,7 +220,7 @@ public class ImagePackerTests
     // ---- cancellation -----------------------------------------------------------------------
 
     [Fact]
-    public void PreCancelledToken_WithVisibleImages_ThrowsOperationCanceled()
+    public void PreCancelledTokenWithVisibleImagesThrowsOperationCanceled()
     {
         var packer = new ImagePacker();
         using var cts = new CancellationTokenSource();
@@ -239,7 +234,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void PreCancelledToken_EmptySet_DoesNotThrow_ReturnsOne()
+    public void PreCancelledTokenEmptySetDoesNotThrowReturnsOne()
     {
         var packer = new ImagePacker();
         using var cts = new CancellationTokenSource();
@@ -256,7 +251,7 @@ public class ImagePackerTests
     // ---- CalculatePackerScale (private, via Reflect) ----------------------------------------
 
     [Fact]
-    public void CalculatePackerScale_EmptyDimensions_ReturnsHighCap()
+    public void CalculatePackerScaleEmptyDimensionsReturnsHighCap()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)>();
@@ -270,7 +265,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void CalculatePackerScale_SingleSquare_MatchesContainerRatio()
+    public void CalculatePackerScaleSingleSquareMatchesContainerRatio()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)> { (100, 100) };
@@ -283,7 +278,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void CalculatePackerScale_PreCancelled_Throws()
+    public void CalculatePackerScalePreCancelledThrows()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)> { (100, 100) };
@@ -301,7 +296,7 @@ public class ImagePackerTests
     // ---- CanPackAll (private, via Reflect) --------------------------------------------------
 
     [Fact]
-    public void CanPackAll_EmptyList_IsVacuouslyTrue()
+    public void CanPackAllEmptyListIsVacuouslyTrue()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)>();
@@ -313,7 +308,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void CanPackAll_SingleImageWithinBounds_ReturnsTrue()
+    public void CanPackAllSingleImageWithinBoundsReturnsTrue()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)> { (50, 50) };
@@ -326,7 +321,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void CanPackAll_SingleImageTooWide_ReturnsFalse()
+    public void CanPackAllSingleImageTooWideReturnsFalse()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)> { (200, 50) };
@@ -339,7 +334,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void CanPackAll_WrapsToNewRow_WhenRowExceedsWidth()
+    public void CanPackAllWrapsToNewRowWhenRowExceedsWidth()
     {
         var packer = new ImagePacker();
         // Three 40x40 tiles: two fit per 100-wide row (40+40=80<=100, third wraps).
@@ -357,7 +352,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void CanPackAll_MarginCountedTwicePerAxis()
+    public void CanPackAllMarginCountedTwicePerAxis()
     {
         var packer = new ImagePacker();
         var dims = new List<(double Width, double Height)> { (80, 80) };
@@ -374,14 +369,14 @@ public class ImagePackerTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void GetImageDimensions_NullOrEmptyPath_ReturnsZeros(string? path)
+    public void GetImageDimensionsNullOrEmptyPathReturnsZeros(string? path)
     {
         (int PixelWidth, int PixelHeight, double DipWidth, double DipHeight) dims = ImagePacker.GetImageDimensions(path!);
         dims.Should().Be((0, 0, 0.0, 0.0));
     }
 
     [Fact]
-    public void GetImageDimensions_MissingFile_ReturnsZeros()
+    public void GetImageDimensionsMissingFileReturnsZeros()
     {
         using var tmp = new TempDir();
         string missing = System.IO.Path.Combine(tmp.Path, "does-not-exist.png");
@@ -390,7 +385,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void GetImageDimensions_EmptyFile_ReturnsZeros()
+    public void GetImageDimensionsEmptyFileReturnsZeros()
     {
         using var tmp = new TempDir();
         string empty = tmp.WriteText("empty.png", string.Empty); // zero-length file
@@ -399,10 +394,9 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void GetImageDimensions_NonImageContent_ReturnsZeros()
+    public void GetImageDimensionsNonImageContentReturnsZeros()
     {
         using var tmp = new TempDir();
-        // Non-empty but not a decodable image: header parse and WIC fallback both fail -> zeros.
         string notAnImage = tmp.WriteText("notanimage.png", "this is plain text, not a PNG");
 
         ImagePacker.GetImageDimensions(notAnImage).Should().Be((0, 0, 0.0, 0.0));
@@ -411,7 +405,7 @@ public class ImagePackerTests
     // ---- PackingCompleted event semantics ---------------------------------------------------
 
     [Fact]
-    public void PackingCompleted_FiresOncePerCall_WithFinalDimensions()
+    public void PackingCompletedFiresOncePerCallWithFinalDimensions()
     {
         var packer = new ImagePacker();
         var results = new List<PackingResult>();
@@ -427,7 +421,7 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void PackingResult_RecordEquality_HoldsByValue()
+    public void PackingResultRecordEqualityHoldsByValue()
     {
         new PackingResult(12.5, 30.0).Should().Be(new PackingResult(12.5, 30.0));
         new PackingResult(12.5, 30.0).Should().NotBe(new PackingResult(12.5, 31.0));
@@ -444,43 +438,43 @@ public class ImagePackerTests
         { 250, 300, 400, 550, 700, 850, 1000, 1200, 1395 };
 
     [Fact]
-    public void SplitterSweep_PackedLayoutFitsContainer_AtEveryWidth()
+    public void SplitterSweepPackedLayoutFitsContainerAtEveryWidth()
     {
         var packer = new ImagePacker();
-        const double height = 800;
-        const int margin = 2;
+        const double Height = 800;
+        const int Margin = 2;
 
         foreach (double width in SplitterPaneWidths)
         {
             ObservableCollection<IHasMugshotImage> images = Coll(Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384));
-            (double scale, PackingResult _) = Pack(packer, images, height, width, margin);
+            (double scale, PackingResult? _) = Pack(packer, images, Height, width, Margin);
 
             // The chosen scale must genuinely fit — re-run the packer's own feasibility check.
             var dims = images.Select(i => (i.OriginalDipWidth, i.OriginalDipHeight)).ToList();
             bool fits = Reflect.Invoke<bool>(packer, "CanPackAll",
-                dims, scale, width, height, margin, CancellationToken.None);
+                dims, scale, width, Height, Margin, CancellationToken.None);
 
             fits.Should().BeTrue($"the packed layout must fit a {width}px pane");
 
             // And no single item may overflow the pane horizontally.
             foreach (IHasMugshotImage? img in images.Where(i => i.IsVisible))
             {
-                (img.ImageWidth + 2 * margin).Should().BeLessThanOrEqualTo(width + 1e-6);
+                (img.ImageWidth + 2 * Margin).Should().BeLessThanOrEqualTo(width + 1e-6);
             }
         }
     }
 
     [Fact]
-    public void SplitterSweep_WiderPaneNeverShrinksImages()
+    public void SplitterSweepWiderPaneNeverShrinksImages()
     {
         var packer = new ImagePacker();
-        const double height = 800;
+        const double Height = 800;
         double previousScale = -1;
 
         foreach (double width in SplitterPaneWidths)
         {
             ObservableCollection<IHasMugshotImage> images = Coll(Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384), Img(256, 384));
-            (double scale, PackingResult _) = Pack(packer, images, height, width, margin: 2);
+            (double scale, PackingResult? _) = Pack(packer, images, Height, width, margin: 2);
 
             // Widening the pane can only add room, so the achievable scale is monotonic.
             // Tolerance covers the binary search's 0.001 convergence epsilon.
@@ -491,29 +485,150 @@ public class ImagePackerTests
     }
 
     [Fact]
-    public void SplitterSweep_ReturningToAWidthReproducesTheSameLayout()
+    public void SplitterSweepReturningToAWidthReproducesTheSameLayout()
     {
         // The packer must be stateless across calls: dragging the splitter out and back
         // (or restoring a saved position at startup) must land on the identical layout,
         // never a hysteresis-drifted one.
         var packer = new ImagePacker();
-        const double height = 800;
-        const double originalWidth = 550;
+        const double Height = 800;
+        const double OriginalWidth = 550;
 
         ObservableCollection<IHasMugshotImage> images = Coll(Img(256, 384), Img(300, 300), Img(256, 384), Img(512, 512));
-        (double baseline, PackingResult? baselineResult) = Pack(packer, images, height, originalWidth, margin: 2);
+        (double baseline, PackingResult? baselineResult) = Pack(packer, images, Height, OriginalWidth, margin: 2);
         var baselineSizes = images.Select(i => (i.ImageWidth, i.ImageHeight)).ToList();
 
         // Drag all over the range, then come back.
         foreach (double width in SplitterPaneWidths)
         {
-            Pack(packer, images, height, width, margin: 2);
+            Pack(packer, images, Height, width, margin: 2);
         }
 
-        (double returned, PackingResult? returnedResult) = Pack(packer, images, height, originalWidth, margin: 2);
+        (double returned, PackingResult? returnedResult) = Pack(packer, images, Height, OriginalWidth, margin: 2);
 
         returned.Should().Be(baseline);
         returnedResult.Should().Be(baselineResult);
         images.Select(i => (i.ImageWidth, i.ImageHeight)).Should().Equal(baselineSizes);
+    }
+
+    private static string WritePng(TempDir tmp, string name, int width, int height, SKColor left, SKColor middle, SKColor right)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            using var paint = new SKPaint();
+            float third = width / 3f;
+            paint.Color = left;
+            canvas.DrawRect(0, 0, third, height, paint);
+            paint.Color = middle;
+            canvas.DrawRect(third, 0, third, height, paint);
+            paint.Color = right;
+            canvas.DrawRect(2 * third, 0, width - 2 * third, height, paint);
+        }
+
+        using SKData data = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Png, 100);
+        string path = tmp.Combine(name);
+        File.WriteAllBytes(path, data.ToArray());
+        return path;
+    }
+
+    private static FakeImage FileTile(string path, int w, int h) => new()
+    {
+        ImagePath = path,
+        OriginalPixelWidth = w,
+        OriginalPixelHeight = h,
+        OriginalDipWidth = w,
+        OriginalDipHeight = h,
+    };
+
+    [Fact]
+    public void CenterCropResizeWideSourceKeepsTheCenteredColumnsAtTheExactTargetSize()
+    {
+        using var tmp = new TempDir();
+        using var source = SKBitmap.Decode(WritePng(tmp, "wide.png", 900, 300, SKColors.Red, SKColors.Lime, SKColors.Blue));
+
+        using SKBitmap result = ImagePacker.CenterCropResize(source, 300, 300);
+
+        (result.Width, result.Height).Should().Be((300, 300));
+        result.GetPixel(5, 150).Should().Be(SKColors.Lime);
+        result.GetPixel(294, 150).Should().Be(SKColors.Lime);
+    }
+
+    [Fact]
+    public void CenterCropResizeUpscalesSmallSources()
+    {
+        using var tmp = new TempDir();
+        using var source = SKBitmap.Decode(WritePng(tmp, "small.png", 90, 40, SKColors.Red, SKColors.Lime, SKColors.Blue));
+
+        using SKBitmap result = ImagePacker.CenterCropResize(source, 795, 795);
+
+        (result.Width, result.Height).Should().Be((795, 795));
+        result.GetPixel(397, 397).Should().Be(SKColors.Lime);
+    }
+
+    [Fact]
+    public void NormalizingPacksOffSizeFilesToTheModeSizeAndLeavesOthersUntouched()
+    {
+        using var tmp = new TempDir();
+        FakeImage a = FileTile(WritePng(tmp, "a.png", 100, 100, SKColors.Red, SKColors.Lime, SKColors.Blue), 100, 100);
+        FakeImage b = FileTile(WritePng(tmp, "b.png", 100, 100, SKColors.Red, SKColors.Lime, SKColors.Blue), 100, 100);
+        FakeImage odd = FileTile(WritePng(tmp, "odd.png", 300, 150, SKColors.Red, SKColors.Lime, SKColors.Blue), 300, 150);
+
+        new ImagePacker().FitOriginalImagesToContainer(Coll(a, b, odd), 1000, 1000, 5, normalizeAndCropImages: true);
+
+        a.Applied.Should().BeNull();
+        odd.Applied.Should().NotBeNull();
+        (odd.Applied!.Width, odd.Applied.Height).Should().Be((100, 100));
+        odd.Applied.GetPixel(50, 50).Should().Be(SKColors.Lime);
+        (odd.OriginalPixelWidth, odd.OriginalPixelHeight).Should().Be((100, 100));
+        odd.OriginalDipDiagonal.Should().BeApproximately(Math.Sqrt(2) * 100, 1e-9);
+        odd.ImageWidth.Should().Be(a.ImageWidth);
+    }
+
+    [Fact]
+    public void NormalizingReleasesTheSourceFileAfterLoading()
+    {
+        using var tmp = new TempDir();
+        FakeImage a = FileTile(WritePng(tmp, "a.png", 50, 50, SKColors.Red, SKColors.Lime, SKColors.Blue), 50, 50);
+        FakeImage b = FileTile(WritePng(tmp, "b.png", 50, 50, SKColors.Red, SKColors.Lime, SKColors.Blue), 50, 50);
+        string oddPath = WritePng(tmp, "odd.png", 200, 100, SKColors.Red, SKColors.Lime, SKColors.Blue);
+
+        new ImagePacker().FitOriginalImagesToContainer(Coll(a, b, FileTile(oddPath, 200, 100)), 500, 500, 0, normalizeAndCropImages: true);
+
+        File.Delete(oddPath);
+        File.Exists(oddPath).Should().BeFalse();
+    }
+
+    [Fact]
+    public void NormalizingSkipsTilesWhoseFileIsMissing()
+    {
+        FakeImage a = FileTile("a.png", 100, 100);
+        FakeImage missing = FileTile("/nonexistent/odd.png", 300, 150);
+
+        new ImagePacker().FitOriginalImagesToContainer(Coll(a, FileTile("b.png", 100, 100), missing), 1000, 1000, 0, normalizeAndCropImages: true);
+
+        missing.Applied.Should().BeNull();
+        (missing.OriginalPixelWidth, missing.OriginalPixelHeight).Should().Be((300, 150));
+        missing.ImageWidth.Should().BeGreaterThan(0);
+        missing.ImageHeight.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void NormalizingResizesATileThatHasOnlyAnInMemorySource()
+    {
+        using var source = new SKBitmap(300, 150);
+        source.Erase(SKColors.Lime);
+        FakeImage a = FileTile("a.png", 100, 100);
+        FakeImage inMemory = FileTile("in-memory", 300, 150);
+        inMemory.Source = source;
+
+        new ImagePacker().FitOriginalImagesToContainer(Coll(a, FileTile("b.png", 100, 100), inMemory), 1000, 1000, 0, normalizeAndCropImages: true);
+
+        inMemory.Applied.Should().NotBeNull();
+        (inMemory.Applied!.Width, inMemory.Applied.Height).Should().Be((100, 100));
+        (inMemory.OriginalPixelWidth, inMemory.OriginalPixelHeight).Should().Be((100, 100));
+        inMemory.ImageWidth.Should().BeGreaterThan(0);
+        inMemory.ImageWidth.Should().Be(a.ImageWidth);
+        inMemory.ImageHeight.Should().Be(a.ImageHeight);
     }
 }

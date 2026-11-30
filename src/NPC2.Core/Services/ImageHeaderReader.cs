@@ -1,22 +1,11 @@
-using System.IO;
-using System.Windows.Media.Imaging;
+using SkiaSharp;
 
-namespace NPC2.Gui.Services;
+namespace NPC2.Core.Services;
 
-/// <summary>
-/// Reads image dimensions and container format without decoding pixels.
-/// PNG and JPEG (every mugshot NPC2 produces or downloads) are parsed by hand: PNG's IHDR is
-/// required to be the first chunk, and a JPEG's frame size sits in its first SOFn segment.
-/// Anything else falls back to the Windows Imaging Component decoder, which reads only the
-/// header when created with <see cref="BitmapCreateOptions.DelayCreation"/>.
-/// This replaced SixLabors.ImageSharp's Image.Identify / Image.DetectFormat; on a 600-file
-/// mugshot sample all three agreed on every dimension and format (tools/imagebench).
-/// </summary>
 public static class ImageHeaderReader
 {
     private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
 
-    /// <summary>Dimensions of the image file at <paramref name="path"/>; false if unreadable or not an image.</summary>
     public static bool TryGetDimensions(string path, out int width, out int height)
     {
         width = height = 0;
@@ -32,7 +21,6 @@ public static class ImageHeaderReader
         }
     }
 
-    /// <summary>Dimensions of an encoded image held in memory; false if not an image.</summary>
     public static bool TryGetDimensions(byte[] data, out int width, out int height)
     {
         width = height = 0;
@@ -45,10 +33,6 @@ public static class ImageHeaderReader
         return TryGetDimensions(ms, out width, out height);
     }
 
-    /// <summary>
-    /// Dimensions from a readable, seekable stream positioned at the start of the image.
-    /// The stream position is not preserved.
-    /// </summary>
     public static bool TryGetDimensions(Stream stream, out int width, out int height)
     {
         width = height = 0;
@@ -60,14 +44,15 @@ public static class ImageHeaderReader
                 return true;
             }
 
-            // Not PNG/JPEG (or a malformed header): let WIC try. DelayCreation keeps it to the header.
             stream.Position = start;
-            var decoder = BitmapDecoder.Create(stream,
-                BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile,
-                BitmapCacheOption.None);
-            BitmapFrame frame = decoder.Frames[0];
-            width = frame.PixelWidth;
-            height = frame.PixelHeight;
+            using var codec = SKCodec.Create(stream);
+            if (codec is null)
+            {
+                return false;
+            }
+
+            width = codec.Info.Width;
+            height = codec.Info.Height;
             return width > 0 && height > 0;
         }
         catch (Exception)
@@ -77,10 +62,6 @@ public static class ImageHeaderReader
         }
     }
 
-    /// <summary>
-    /// File extension (without dot, lower case) for the encoded image: "png", "jpg", or for other
-    /// formats WIC's first registered extension (e.g. "bmp"). Null if the data is not a recognized image.
-    /// </summary>
     public static string? DetectExtension(byte[] data)
     {
         if (data == null || data.Length == 0)
@@ -100,11 +81,16 @@ public static class ImageHeaderReader
 
         try
         {
-            using var ms = new MemoryStream(data, writable: false);
-            var decoder = BitmapDecoder.Create(ms, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
-            // FileExtensions is a comma-separated list such as ".tiff,.tif".
-            string? first = decoder.CodecInfo?.FileExtensions?.Split(',')[0].Trim().TrimStart('.').ToLowerInvariant();
-            return string.IsNullOrEmpty(first) ? null : first;
+            using SKMemoryStream ms = new(data);
+            using var codec = SKCodec.Create(ms);
+            return codec?.EncodedFormat switch
+            {
+                SKEncodedImageFormat.Bmp => "bmp",
+                SKEncodedImageFormat.Gif => "gif",
+                SKEncodedImageFormat.Ico => "ico",
+                SKEncodedImageFormat.Webp => "webp",
+                _ => null,
+            };
         }
         catch (Exception)
         {
@@ -140,13 +126,12 @@ public static class ImageHeaderReader
 
         if (head[0] == 0xFF && head[1] == 0xD8)
         {
-            s.Position -= got - 2; // resume right after SOI
+            s.Position -= got - 2;
             return TryParseJpegFrame(s, out width, out height);
         }
         return false;
     }
 
-    /// <summary>Walks JPEG marker segments to the first start-of-frame (SOF0-SOF15 except DHT/JPG/DAC).</summary>
     private static bool TryParseJpegFrame(Stream s, out int width, out int height)
     {
         width = height = 0;
@@ -160,7 +145,7 @@ public static class ImageHeaderReader
             }
 
             int marker;
-            do { marker = s.ReadByte(); } while (marker == 0xFF); // fill bytes
+            do { marker = s.ReadByte(); } while (marker == 0xFF);
             if (marker < 0)
             {
                 return false;
@@ -168,12 +153,12 @@ public static class ImageHeaderReader
 
             if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7))
             {
-                continue; // no length field
+                continue;
             }
 
             if (marker == 0xD9 || marker == 0xDA)
             {
-                return false; // EOI / start of scan before any frame header
+                return false;
             }
 
             if (ReadUpTo(s, buf[..2]) < 2)
@@ -190,7 +175,6 @@ public static class ImageHeaderReader
             bool isFrame = marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
             if (isFrame)
             {
-                // precision(1) height(2) width(2)
                 if (ReadUpTo(s, buf[..5]) < 5)
                 {
                     return false;
