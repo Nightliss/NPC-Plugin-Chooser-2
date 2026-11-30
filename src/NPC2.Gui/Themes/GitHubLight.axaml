@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ColorPaletteResources x:Key="FluentPalette"
+                           Accent="#1F6FEB"
+                           RegionColor="#FFFFFF"
+                           AltHigh="#FFFFFF"
+                           BaseHigh="#1F2328"
+                           BaseMediumHigh="#636C76"
+                           BaseMedium="#9198A1"
+                           BaseMediumLow="#9198A1"
+                           BaseLow="#EAEEF2"
+                           ChromeLow="#F6F8FA"
+                           ChromeMediumLow="#EAEEF2"
+                           ChromeMedium="#F6F8FA"
+                           ChromeHigh="#D0D7DE"
+                           ListLow="#DDF4FF"
+                           ListMedium="#DDF4FF"
+                           ErrorText="#CF222E"/>
+
+    <SolidColorBrush x:Key="PrimaryBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SecondaryBackground" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="TertiaryBackground" Color="#EAEEF2"/>
+    <SolidColorBrush x:Key="NavBarBackground" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="PrimaryForeground" Color="#1F2328"/>
+    <SolidColorBrush x:Key="SecondaryForeground" Color="#636C76"/>
+    <SolidColorBrush x:Key="HintForeground" Color="#9198A1"/>
+    <SolidColorBrush x:Key="DisabledForeground" Color="#8C959F"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#D0D7DE"/>
+    <SolidColorBrush x:Key="TextBoxBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonBackground" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="ButtonHoverBackground" Color="#EAEEF2"/>
+    <SolidColorBrush x:Key="ButtonPressBackground" Color="#EAEEF2"/>
+    <SolidColorBrush x:Key="DisabledButtonBackground" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#1F6FEB"/>
+    <SolidColorBrush x:Key="AccentForeground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="FocusBrush" Color="#1F6FEB"/>
+    <SolidColorBrush x:Key="StatusValidForeground" Color="#1A7F37"/>
+    <SolidColorBrush x:Key="StatusErrorForeground" Color="#CF222E"/>
+    <SolidColorBrush x:Key="StatusPendingForeground" Color="#9A6700"/>
+    <SolidColorBrush x:Key="StatusWarningForeground" Color="#845700"/>
+    <SolidColorBrush x:Key="SelectionNoDataBrush" Color="#8250DF"/>
+    <SolidColorBrush x:Key="SelectedItemBackground" Color="#DDF4FF"/>
+    <SolidColorBrush x:Key="LogSelectionBackground" Color="#DDF4FF"/>
+    <SolidColorBrush x:Key="HighlightAlteredText" Color="#8250DF"/>
+    <SolidColorBrush x:Key="MugshotCaptionBackground" Color="#CCF6F8FA"/>
+    <SolidColorBrush x:Key="MugshotCaptionForeground" Color="#1F2328"/>
+    <SolidColorBrush x:Key="MugshotCaptionSecondaryForeground" Color="#636C76"/>
+    <SolidColorBrush x:Key="ScrollBarThumbBackground" Color="#8C959F"/>
+    <SolidColorBrush x:Key="LinkAutoColor" Color="#1A7F37"/>
+    <SolidColorBrush x:Key="LinkManualColor" Color="#8250DF"/>
+    <SolidColorBrush x:Key="LinkUsedColor" Color="#8C959F"/>
+</ResourceDictionary>

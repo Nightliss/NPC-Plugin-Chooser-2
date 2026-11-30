@@ -163,7 +163,7 @@ public class App : Application
         splashVm.UpdateProgress(30, "Building DI container...");
         _container = GuiComposition.Build(settings, uiThread, windows, dialogs);
         IContainer container = _container;
-        container.Resolve<IThemeService>().ApplyTheme(!string.IsNullOrEmpty(settings.ThemeName) ? settings.ThemeName : settings.IsDarkMode ? "Dark" : "Light");
+        container.Resolve<IThemeService>().ApplySavedTheme();
         IUserNotifier notifier = container.Resolve<IUserNotifier>();
         UserNotification.Current = notifier;
         queuedNotifier.Replay(notifier);

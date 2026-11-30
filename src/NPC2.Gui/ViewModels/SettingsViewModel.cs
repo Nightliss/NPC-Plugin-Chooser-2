@@ -462,8 +462,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     // --- New: Properties for display settings
     [Reactive] public bool NormalizeImageDimensions { get; set; }
     [Reactive] public int MaxMugshotsToFit { get; set; }
-    [Reactive] public bool IsDarkMode { get; set; }
-    [Reactive] public string SelectedThemeName { get; set; } = "Dark";
+    [Reactive] public string SelectedThemeName { get; set; } = ThemeService.DefaultTheme;
     public ObservableCollection<string> AvailableThemes { get; } = new();
     [Reactive] public string SelectedTabStyle { get; set; } = "Box";
     public List<string> AvailableTabStyles { get; } = new() { "Box", "Underline" };
@@ -827,7 +826,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         IsLocalizationEnabled = _model.LocalizationLanguage.HasValue;
         SelectedLocalizationLanguage = _model.LocalizationLanguage;
         FixGarbledText = _model.FixGarbledText;
-        IsDarkMode = _model.IsDarkMode;
 
         // --- FaceGen Analysis ---
         EnableFaceGenAnalysis = _model.EnableFaceGenAnalysis;
@@ -857,15 +855,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             AvailableThemes.Add(theme);
         }
 
-        // Resolve saved theme: prefer ThemeName, fall back to IsDarkMode for backward compatibility
-        if (!string.IsNullOrEmpty(_model.ThemeName) && AvailableThemes.Contains(_model.ThemeName))
-        {
-            SelectedThemeName = _model.ThemeName;
-        }
-        else if (AvailableThemes.Count > 0)
-        {
-            SelectedThemeName = _model.IsDarkMode ? "Dark" : "Light";
-        }
+        SelectedThemeName = _themeService.CurrentTheme;
 
         SelectedTabStyle = _model.TabStyle;
         SelectedNpcSelectionIndicator = _model.NpcSelectionIndicator;
@@ -1524,7 +1514,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .Where(name => !string.IsNullOrEmpty(name))
             .Subscribe(themeName =>
             {
-                _model.ThemeName = themeName;
                 _themeService.ApplyTheme(themeName);
             })
             .DisposeWith(_disposables);
