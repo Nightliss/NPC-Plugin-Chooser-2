@@ -138,7 +138,7 @@ public static class GuiComposition
         builder.RegisterType<ModFaceFinderLinkerWindow>().As<IViewFor<ModFaceFinderLinkerViewModel>>();
         builder.RegisterType<KeywordSelectionWindow>().As<IViewFor<KeywordSelectionViewModel>>();
         builder.RegisterType<PlaceholderView<NpcSelectionBarViewModel>>().As<IViewFor<NpcSelectionBarViewModel>>();
-        builder.RegisterType<PlaceholderView<ModsViewModel>>().As<IViewFor<ModsViewModel>>();
+        builder.RegisterType<ModsView>().As<IViewFor<ModsViewModel>>();
         builder.RegisterType<PlaceholderView<ModIssuesViewModel>>().As<IViewFor<ModIssuesViewModel>>();
         builder.RegisterType<PlaceholderView<SummaryViewModel>>().As<IViewFor<SummaryViewModel>>();
         builder.RegisterType<PlaceholderView<SettingsViewModel>>().As<IViewFor<SettingsViewModel>>();

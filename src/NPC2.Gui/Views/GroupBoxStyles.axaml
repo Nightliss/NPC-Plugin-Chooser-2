@@ -1,0 +1,20 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="HeaderedContentControl.group">
+        <Setter Property="Margin" Value="5,2" />
+        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+                        Padding="{TemplateBinding Padding}">
+                    <StackPanel>
+                        <ContentPresenter Content="{TemplateBinding Header}" FontWeight="SemiBold" FontSize="11"
+                                          Foreground="{DynamicResource SecondaryForeground}" />
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+</Styles>

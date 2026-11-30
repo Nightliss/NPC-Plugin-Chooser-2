@@ -133,6 +133,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     public ReactiveCommand<Unit, Unit> ResetZoomModsCommand { get; }
     private const double MinZoomPercentage = 1.0;
     private const double MaxZoomPercentage = 1000.0;
+    private const int MugshotTileMargin = 5;
     private const double ZoomStepPercentage = 2.5; // For +/- buttons and scroll wheel
 
     /// <summary>
@@ -2751,6 +2752,37 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         }
 
         return true;
+    }
+
+    public void FitMugshotsToContainer(double width, double height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            foreach (ModsMenuMugshotViewModel tile in CurrentModNpcMugshots)
+            {
+                tile.ImageWidth = 0;
+                tile.ImageHeight = 0;
+            }
+
+            return;
+        }
+
+        try
+        {
+            double scale = _imagePacker.FitOriginalImagesToContainer(
+                new ObservableCollection<IHasMugshotImage>(CurrentModNpcMugshots),
+                height,
+                width,
+                MugshotTileMargin,
+                NormalizeImageDimensions,
+                MaxMugshotsToFit,
+                GetCurrentMugshotLoadToken());
+            ModsViewZoomLevel = scale * 100.0;
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("ModsViewModel: mugshot fit cancelled.");
+        }
     }
 
     public CancellationToken GetCurrentMugshotLoadToken()
