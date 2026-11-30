@@ -513,7 +513,7 @@ public class SettingsViewModelPureTests
         item.Source.Should().Be(MugshotSourceType.FaceFinder);
         item.DisplayName.Should().Be("FaceFinder");
         item.IsEnabled.Should().BeTrue("the default-enabled flag is set in the field initializer");
-        item.DisabledReason.Should().BeEmpty();
+        item.DisabledReason.Should().BeNull();
     }
 
     [Fact]

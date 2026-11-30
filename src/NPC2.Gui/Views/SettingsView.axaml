@@ -1,0 +1,1061 @@
+<rxui:ReactiveUserControl x:TypeArguments="vm:SettingsViewModel"
+                          xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                          xmlns:vm="using:NPC2.Gui.ViewModels"
+                          xmlns:local="using:NPC2.Gui.Views"
+                          x:Class="NPC2.Gui.Views.SettingsView"
+                          x:DataType="vm:SettingsViewModel">
+    <UserControl.Resources>
+        <local:PathToFolderNameConverter x:Key="FolderName" />
+        <local:BooleanToOpacityConverter x:Key="BoolOpacity" />
+        <local:EnumDescriptionConverter x:Key="EnumDescription" />
+        <local:EnumMatchToBooleanConverter x:Key="EnumMatch" />
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Expander.section">
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="5" />
+        </Style>
+        <Style Selector="Expander.section /template/ ToggleButton#ExpanderHeader">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="TextBlock.missing">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
+        </Style>
+        <Style Selector="TextBox.valid /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusValidForeground}" />
+        </Style>
+        <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorForeground}" />
+        </Style>
+        <Style Selector="ToolTip">
+            <Setter Property="MaxWidth" Value="{DynamicResource ToolTipMaxWidth}" />
+            <Setter Property="ContentTemplate">
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+        <Style Selector="TextBlock.label.row">
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+        <Style Selector="ComboBox.keyed">
+            <Setter Property="local:KeyedComboBox.IsEnabled" Value="True" />
+        </Style>
+        <Style Selector="NumericUpDown.required">
+            <Setter Property="local:NumericRestore.IsEnabled" Value="True" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="Foreground" Value="{DynamicResource HintForeground}" />
+        </Style>
+        <Style Selector="TextBlock.diag">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryForeground}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.status">
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="TextBlock.status.valid">
+            <Setter Property="Foreground" Value="{DynamicResource StatusValidForeground}" />
+        </Style>
+        <Style Selector="TextBlock.status.invalid">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
+        </Style>
+        <Style Selector="TextBlock.status.pending">
+            <Setter Property="Foreground" Value="{DynamicResource StatusPendingForeground}" />
+        </Style>
+        <Style Selector="TextBlock.status.valid.warn">
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarningForeground}" />
+        </Style>
+        <Style Selector="TextBlock.diag.ok">
+            <Setter Property="Foreground" Value="{DynamicResource StatusValidForeground}" />
+        </Style>
+        <Style Selector="TextBlock.diag.bad">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
+        </Style>
+        <Style Selector="TextBlock.diag.maybe">
+            <Setter Property="Foreground" Value="{DynamicResource StatusPendingForeground}" />
+        </Style>
+        <Style Selector="Border.panel">
+            <Setter Property="Margin" Value="15,5,0,5" />
+            <Setter Property="Padding" Value="10" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="Border.swatch">
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Width" Value="60" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="{DynamicResource StatusErrorForeground}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
+            <Setter Property="Padding" Value="10,5" />
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Button.remove">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="5,0,0,0" />
+        </Style>
+        <Style Selector="Button.flat">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="2,1" />
+        </Style>
+        <Style Selector="TreeViewItem" x:DataType="vm:RejectedNodeViewModel">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10">
+        <StackPanel>
+            <Button Content="Setup Wizard..." Padding="12,4" Margin="0,0,0,8" HorizontalAlignment="Left"
+                    Command="{Binding LaunchSetupWizardCommand}"
+                    ToolTip.Tip="Walk through the essential settings one page at a time, with checks for common setup problems." />
+
+            <Expander Classes="section" Header="Game Environment" IsExpanded="{Binding SectionGameEnvironment.IsExpanded, Mode=TwoWay}">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="GameEnvLabel" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Skyrim Game Data Path:" />
+                        <TextBox Grid.Column="1" Text="{Binding SkyrimGamePath, Mode=TwoWay}" Margin="0,0,5,0"
+                                 ToolTip.Tip="Optional. Leave blank to attempt auto-detection based on the selected Skyrim version." />
+                        <Button Grid.Column="2" Content="Browse..." Command="{Binding SelectGameFolderCommand}" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="GameEnvLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Skyrim Version:" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding SkyrimReleases}" MinWidth="160" HorizontalAlignment="Left"
+                                  SelectedItem="{Binding SkyrimRelease, Mode=TwoWay}"
+                                  ToolTip.Tip="Ensure this matches the game version you are modding." />
+                    </Grid>
+
+                    <TextBlock Text="Environment Status:" FontWeight="Bold" Margin="0,5,0,2" />
+                    <WrapPanel>
+                        <TextBlock Text="Mutagen Environment Status: " />
+                        <TextBlock Classes="status" Text="{Binding EnvironmentStatus}"
+                                   Classes.valid="{Binding EnvironmentStatus, Converter={StaticResource EnumMatch}, ConverterParameter=Valid}"
+                                   Classes.invalid="{Binding EnvironmentStatus, Converter={StaticResource EnumMatch}, ConverterParameter=Invalid}"
+                                   Classes.pending="{Binding EnvironmentStatus, Converter={StaticResource EnumMatch}, ConverterParameter=Pending}"
+                                   Classes.warn="{Binding EnvironmentLoadOrderIsVanillaOnly}" />
+                        <TextBlock Classes="status valid warn" FontWeight="Normal" Text=" (no mod plugins found)">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="EnvironmentLoadOrderIsVanillaOnly" />
+                                    <Binding Path="EnvironmentStatus" Converter="{StaticResource EnumMatch}" ConverterParameter="Valid" />
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
+                        <TextBlock Text=" - " />
+                        <TextBlock FontSize="10" VerticalAlignment="Center" Text="{Binding NumPluginsInEnvironment, StringFormat='{}{0} Plugins in Load Order'}" />
+                        <TextBlock FontSize="10" VerticalAlignment="Center" Text="{Binding NumActivePluginsInEnvironment, StringFormat=' ({0} Active)'}" />
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource StatusWarningForeground}"
+                               Text="Your load order contains only base game and Creation Club plugins. Check that the Skyrim Game Data Path above matches the game install your mods are set up for, and that the plugins.txt shown below lists your mods."
+                               ToolTip.Tip="N.P.C.2 reads the load order from the plugins.txt shown below. Your appearance mods are still detected, since those are read directly from the Mods folder. What breaks is everything that depends on the load order: the output plugin will not be patched against the correct conflict winners, and NPCs from anything other than the base game and Creation Club will not appear in the NPCs menu.">
+                        <TextBlock.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="EnvironmentLoadOrderIsVanillaOnly" />
+                                <Binding Path="EnvironmentStatus" Converter="{StaticResource EnumMatch}" ConverterParameter="Valid" />
+                            </MultiBinding>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
+
+                    <StackPanel IsVisible="{Binding EnvironmentErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Text="{Binding EnvironmentErrorText}" Foreground="{DynamicResource StatusErrorForeground}"
+                                   TextWrapping="Wrap" MaxHeight="100" />
+                        <Button Classes="link" Margin="0,2,0,0" Content="Click to display whole error"
+                                Command="{Binding ShowFullEnvironmentErrorCommand}" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Classes="diag"><Run Text="Data Folder: " FontWeight="Bold" /><Run Text="{Binding EnvironmentDataFolderPath, Mode=OneWay}" /></TextBlock>
+                        <WrapPanel>
+                            <TextBlock Classes="diag"><Run Text="plugins.txt: " FontWeight="Bold" /><Run Text="{Binding EnvironmentLoadOrderFilePath, Mode=OneWay}" /><Run Text=" (" /></TextBlock>
+                            <TextBlock Classes="diag ok" Text="exists" IsVisible="{Binding EnvironmentLoadOrderFileExists}" />
+                            <TextBlock Classes="diag bad" Text="missing" IsVisible="{Binding !EnvironmentLoadOrderFileExists}" />
+                            <TextBlock Classes="diag" Text=")" />
+                        </WrapPanel>
+                        <WrapPanel>
+                            <TextBlock Classes="diag"><Run Text="Skyrim.ccc: " FontWeight="Bold" /><Run Text="{Binding EnvironmentCreationClubListingsFilePath, Mode=OneWay}" /><Run Text=" (" /></TextBlock>
+                            <TextBlock Classes="diag ok" Text="from Mutagen" IsVisible="{Binding EnvironmentCreationClubListingsSource, Converter={StaticResource EnumMatch}, ConverterParameter=Mutagen}" />
+                            <TextBlock Classes="diag ok" Text="next to Data folder" IsVisible="{Binding EnvironmentCreationClubListingsSource, Converter={StaticResource EnumMatch}, ConverterParameter=DataFolder}" />
+                            <TextBlock Classes="diag maybe" Text="from fallback probe" IsVisible="{Binding EnvironmentCreationClubListingsSource, Converter={StaticResource EnumMatch}, ConverterParameter=Fallback}" />
+                            <TextBlock Classes="diag bad" Text="not found" IsVisible="{Binding EnvironmentCreationClubListingsSource, Converter={StaticResource EnumMatch}, ConverterParameter=NotFound}" />
+                            <TextBlock Classes="diag" Text=")" />
+                        </WrapPanel>
+                        <TextBlock Classes="diag"><Run Text="CC plugins detected: " /><Run Text="{Binding EnvironmentCreationClubPluginsCount, Mode=OneWay}" /><Run Text=" (of which " /><Run Text="{Binding EnvironmentCreationClubPluginsInLoadOrderCount, Mode=OneWay}" /><Run Text=" are in the resolved load order)" /></TextBlock>
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Mod Environment" IsExpanded="{Binding SectionModEnvironment.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                        <TextBlock Classes="label row" Text="Mods Folder:" />
+                        <TextBox Grid.Column="1" Text="{Binding ModsFolder, Mode=TwoWay}" Margin="0,0,5,0"
+                                 ToolTip.Tip="The root folder where your mods are installed (e.g. your MO2 mods folder), used for mod linking." />
+                        <Button Grid.Column="2" Content="Browse..." Command="{Binding SelectModsFolderCommand}" />
+                    </Grid>
+
+                    <CheckBox Content="Filter by active mods (MO2)" IsChecked="{Binding FilterByActiveModsMO2, Mode=TwoWay}" Margin="0,0,0,5"
+                              ToolTip.Tip="When enabled, only mod folders corresponding to enabled entries in the selected MO2 modlist.txt are shown, including mods that were already in the list. Hidden mods keep their per-mod settings and come back when re-enabled." />
+
+                    <Grid ColumnDefinitions="*,Auto" Margin="15,0,0,5" IsVisible="{Binding FilterByActiveModsMO2}">
+                        <TextBox Text="{Binding MO2ModlistPath, Mode=TwoWay}" IsReadOnly="True" Margin="0,0,5,0"
+                                 ToolTip.Tip="Select your MO2 profile's modlist.txt to filter which mod folders are shown. Changing either setting offers to reload the mod list." />
+                        <Button Grid.Column="1" Content="Browse..." Command="{Binding SelectMO2ModlistCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Output Settings" IsExpanded="{Binding SectionOutputSettings.IsExpanded, Mode=TwoWay}">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Output Directory:" />
+                        <TextBox Grid.Column="1" Text="{Binding OutputDirectory, Mode=TwoWay}" Margin="0,0,5,0" />
+                        <Button Grid.Column="2" Content="Browse..." Command="{Binding SelectOutputDirectoryCommand}" />
+                    </Grid>
+
+                    <CheckBox Content="Append Date/Time Stamp to Output Directory" IsChecked="{Binding AppendTimestampToOutputDirectory, Mode=TwoWay}" Margin="0,0,0,10"
+                              ToolTip.Tip="If checked, a timestamp (YYYYMMDD_HHMMSS) will be appended to the Output Directory name upon generation." />
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Output Plugin Name:" />
+                        <TextBox Grid.Column="1" Text="{Binding TargetPluginName, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Patching Mode:" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <ComboBox ItemsSource="{Binding PatchingModes}" SelectedItem="{Binding SelectedPatchingMode, Mode=TwoWay}" MinWidth="160" VerticalAlignment="Center" />
+                            <Button Content="?" Command="{Binding ShowPatchingModeHelpCommand}" Padding="6,2" Margin="5,0,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,5,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Output Mode:" />
+                        <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding OutputBackends}"
+                                  SelectedValue="{Binding SelectedOutputBackend, Mode=TwoWay}"
+                                  MinWidth="160" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                  ToolTip.Tip="ESP: the selected appearances are written as NPC records in the output plugin. SkyPatcher: the output plugin carries a copy of each chosen appearance, and a SkyPatcher .ini applies it at runtime; an advanced feature that may conflict with other runtime patchers. Recast: like SkyPatcher, but the appearance is applied at runtime by Recast (requires Recast)." />
+                    </Grid>
+
+                    <Grid Margin="0,5,0,0" IsVisible="{Binding IsRecastOptionsVisible}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <WrapPanel Grid.Column="1">
+                            <TextBlock Classes="label row" Text="Recast Mode:" />
+                            <ComboBox Classes="keyed" ItemsSource="{Binding RecastModes}"
+                                      SelectedValue="{Binding SelectedRecastMode, Mode=TwoWay}"
+                                      MinWidth="220" VerticalAlignment="Center"
+                                      ToolTip.Tip="Recast changes the face, body, skin, height, weight, hair color and sex, but never race, outfits or keywords. Hybrid adds a SkyPatcher .ini for those. Recast only drops outfits and keywords, and rejects NPCs whose race change would render a broken body." />
+                            <TextBlock Classes="label" Text="Patch Priority:" Margin="15,0,8,0" />
+                            <NumericUpDown Classes="required" Value="{Binding RecastPatchPriority, Mode=TwoWay}" FormatString="0" Increment="1" Width="110" VerticalAlignment="Center"
+                                           ToolTip.Tip="Recast lets the patch with the higher priority win when two patches change the same NPC. Replacer mods usually use 100." />
+                        </WrapPanel>
+                    </Grid>
+
+                    <CheckBox Content="Auto-ESLify If Possible" IsChecked="{Binding AutoEslIfy, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="When writing the output plugin, checks if it can be ESLified and performs the ESLification process." />
+                    <CheckBox Content="Auto-split if over the master limit" IsChecked="{Binding AutoSplitOutput, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="If the output plugin would exceed Skyrim's 255-master limit, automatically split it into multiple files (e.g. &quot;MyPatch.esp&quot;, &quot;MyPatch_2.esp&quot;, ...). Only triggers on overflow - a normal-sized patch stays a single plugin. When it does split, ALL of the resulting plugins must be enabled in your load order. Also applies per-plugin when 'Split Output' is on." />
+
+                    <WrapPanel Margin="0,8,0,0">
+                        <CheckBox Content="Split Output" IsChecked="{Binding SplitOutput, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="Splits the generated patch into multiple smaller plugins based on the criteria to the right." />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0" IsVisible="{Binding SplitOutput}">
+                            <TextBlock Text="by" VerticalAlignment="Center" Margin="0,0,10,0" FontStyle="Italic" />
+                            <CheckBox Content="Gender" IsChecked="{Binding SplitOutputByGender, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <CheckBox Content="Race" IsChecked="{Binding SplitOutputByRace, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <NumericUpDown Value="{Binding SplitOutputMaxNpcs, Mode=TwoWay}" FormatString="0" Increment="1" Width="110" VerticalAlignment="Center"
+                                           ToolTip.Tip="Maximum number of NPCs to place in a single split plugin." />
+                            <TextBlock Text="Max # NPCs" VerticalAlignment="Center" Margin="5,0,0,0" />
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Templated NPCs:" />
+                        <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding TemplateHandlingModes}"
+                                  SelectedValue="{Binding SelectedTemplateHandlingMode, Mode=TwoWay}"
+                                  MinWidth="220" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                  ToolTip.Tip="Some NPCs copy their face from another NPC instead of having one of their own (the NPC menu marks them with a Template icon).&#10;&#10;Use the template's appearance (default): they keep showing the other NPC's face, and any appearance you pick for them is ignored.&#10;&#10;Give each NPC its own copy: your choice is applied to each of them individually, so NPCs that share a template can look different. Adds one copy of the face files per NPC. NPCs whose face the game picks at random from a levelled list keep inheriting either way." />
+                    </Grid>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="OutputLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Default Override Handling Mode:" />
+                        <WrapPanel Grid.Column="1">
+                            <ComboBox ItemsSource="{Binding RecordOverrideHandlingModes}" SelectedItem="{Binding SelectedRecordOverrideHandlingMode, Mode=TwoWay}" MinWidth="120"
+                                      ToolTip.Tip="Determines how overriden records of other plugins are handled." />
+                            <Button Content="?" Command="{Binding ShowOverrideHandlingModeHelpCommand}" Padding="6,2" Margin="5,0,0,0" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="15,0,0,0" IsVisible="{Binding IsDefaultOverrideHandlingControlsVisible}">
+                                <TextBlock Classes="label" Text="Max Nested Search Layers:" Margin="0,0,5,0" IsVisible="{Binding IsDefaultMaxNestedIntervalDepthVisible}" />
+                                <NumericUpDown Classes="required" Value="{Binding DefaultMaxNestedIntervalDepth, Mode=TwoWay}" Minimum="0" FormatString="0" Increment="1" Width="110" VerticalAlignment="Center"
+                                               IsVisible="{Binding IsDefaultMaxNestedIntervalDepthVisible}"
+                                               ToolTip.Tip="How many layers deep to keep searching for overridden records between finding relevant ones. This is not a total depth limit - the count resets every time a record from the mod is found, so a continuous chain of the mod's records is always followed all the way down. Default is 2, which is what lets the search cross one unrelated record (e.g. a vanilla outfit) to reach the mod's edits below it. Higher values find more obscure overrides but take exponentially longer." />
+                                <CheckBox Content="Include All" IsChecked="{Binding DefaultIncludeAllOverrides, Mode=TwoWay}" VerticalAlignment="Center" Margin="15,0,0,0"
+                                          ToolTip.Tip="If checked, grabs ALL override records from the plugins rather than searching by NPC dependencies. Use with caution." />
+                                <Button Content="{Binding DefaultOverrideTraversalRootsSummary}" Command="{Binding SetDefaultOverrideTraversalRootsCommand}"
+                                        Margin="15,0,0,0" Padding="6,1" VerticalAlignment="Center"
+                                        IsVisible="{Binding IsDefaultMaxNestedIntervalDepthVisible}"
+                                        ToolTip.Tip="The default choice of which NPC-record fields the search for a mod's overridden records may start from. Individual mods can override this from their own &quot;Override Roots&quot; button.&#10;&#10;A selected field is followed as deep as it goes, through any kind of record. This does not limit which record types can be merged in - only where the search begins." />
+                            </StackPanel>
+                        </WrapPanel>
+                    </Grid>
+
+                    <Expander Classes="section" Header="Head Editing" Margin="0,10,0,0" IsExpanded="{Binding SectionHeadEditing.IsExpanded, Mode=TwoWay}">
+                        <StackPanel Grid.IsSharedSizeScope="True">
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HeadEditLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="label row" Text="Default Wig Handling Mode:" />
+                                <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding WigHandlingModes}"
+                                          SelectedValue="{Binding SelectedDefaultWigHandlingMode, Mode=TwoWay}"
+                                          MinWidth="120" HorizontalAlignment="Left"
+                                          ToolTip.Tip="How detected wigs are handled during patching. Wigs come from two places: hair-slot wig armors in a mod's Default Outfits, and hair meshes carried directly in an NPC's skin (worn armor - the High Poly NPC Overhaul pattern). Applies in Create and Patch mode and in SkyPatcher mode; individual mods can override this in the Mods menu when a wig is detected. Antlers are controlled separately (below).&#10;&#10;Forward To Skin: an outfit wig becomes part of the NPC's skin (WornArmor), so it shows no matter what outfit the NPC wears (falls back to Forward To Outfit if the appearance plugin assigns no WornArmor). A skin-carried wig is already in this state and is left as-is.&#10;&#10;Forward To Outfit: the outfit the NPC actually wears in game is duplicated and the wig added to the duplicate (no change if it already contains the wig). A skin-carried wig is moved into that outfit as a generated wig armor.&#10;&#10;Convert To Headparts (EXPERIMENTAL): the wig armor is discarded entirely and the wig becomes the NPC's hair - new head part records are generated and the wig mesh is baked into the FaceGen file (HDT-SMP physics is preserved). Survives outfit changes and helmets hide it like normal hair. Works for outfit wigs AND skin-carried wigs (the 3D preview's &quot;Set Wig Meshes&quot; button corrects which skin meshes count as wigs). An outfit wig falls back to Forward To Skin per NPC when the bake would be unsafe (e.g. the appearance mod ships no baked hair to replace); a skin-carried wig is left as-is instead.&#10;&#10;Leave As Is: wigs are treated like any other outfit/skin element - an outfit wig is forwarded only if Include Outfits is selected; a skin-carried wig stays in the skin." />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HeadEditLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="label row" Text="Converted Wig Hair Color:" />
+                                <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding WigHairTintModes}"
+                                          SelectedValue="{Binding SelectedDefaultWigHairTintMode, Mode=TwoWay}"
+                                          MinWidth="120" HorizontalAlignment="Left"
+                                          ToolTip.Tip="Only applies to wigs handled with Convert To Headparts. Many wig meshes are authored with a near-black placeholder hair color because they expect RaceMenu to recolor them in game (RaceMenu automatically tints worn hair-slot items - it is why some mods, notably High Poly NPC Overhaul, give every NPC black hair until RaceMenu is installed). Once a wig is baked into the FaceGen file it is no longer a worn item, so RaceMenu stops recoloring it and the placeholder becomes permanent. This setting bakes the NPC's own hair color in instead, which is what the Creation Kit does for normal hair.&#10;&#10;Auto: recolor only wigs that carry a placeholder tint. Wigs whose textures are already colored by their author (a neutral white tint) are left alone. The default, and the safe choice.&#10;&#10;Always: recolor every converted wig with the NPC's hair color, exactly as RaceMenu would have done to the original worn wig.&#10;&#10;Never: leave the wig's baked hair color untouched." />
+                            </Grid>
+
+                            <CheckBox Content="Preview worn wigs the way RaceMenu tints them" IsChecked="{Binding EmulateRaceMenuHairSlotTint, Mode=TwoWay}" Margin="0,0,0,10"
+                                      ToolTip.Tip="Affects mugshots and the 3D preview only - never the patch output. RaceMenu automatically recolors worn hair-slot items that use the Hair Tint shader, which the base game does not; wig meshes are usually authored with a near-black placeholder color that relies on it. With this on, wigs are previewed using the NPC's hair color, matching what you see in game with RaceMenu installed. Turn it off if you don't use RaceMenu - then the black hair shown here is what the game really renders." />
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HeadEditLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="label row" Text="Manual Wig Designation Scope:" />
+                                <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding WigBlockScopes}"
+                                          SelectedValue="{Binding SelectedWigBlockScope, Mode=TwoWay}"
+                                          MinWidth="120" HorizontalAlignment="Left"
+                                          ToolTip.Tip="How broadly a skin-carried hair mesh you manually mark as a wig - or as NOT a wig - (via the 3D preview's &quot;Set Wig Meshes&quot; button) applies. This controls scope only - a wig is still converted only when its mod's Wig Handling Mode is Convert To Head Parts.&#10;&#10;All NPCs (any mod): apply the designation to that mesh's EditorID wherever it appears (the default).&#10;&#10;Same mod only: apply it only in the mod it was designated in.&#10;&#10;Specific NPC(s) only: apply it only on the NPC(s) it was designated on." />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HeadEditLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="label row" Text="Default Antler Handling Mode:" />
+                                <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding AntlerHandlingModes}"
+                                          SelectedValue="{Binding SelectedDefaultAntlerHandlingMode, Mode=TwoWay}"
+                                          MinWidth="120" HorizontalAlignment="Left"
+                                          ToolTip.Tip="How detected antler armors/head parts are handled during patching. Applies in Create and Patch mode and in SkyPatcher mode; individual mods can override this in the Mods menu when an antler is detected.&#10;&#10;Forward To Skin: the antler becomes part of the NPC's skin (WornArmor), so it shows no matter what outfit the NPC wears. Falls back to Forward To Outfit if the appearance plugin assigns no WornArmor. (The pre-split default - leave this to keep existing behavior.)&#10;&#10;Forward To Outfit: the outfit the NPC actually wears in game is duplicated and the antler added to the duplicate.&#10;&#10;Remove: keep the antler OFF the NPC entirely - stripped from a forwarded outfit, from the worn armor, and from the FaceGen (keyword-detected antler head parts). Antlers baked into an outfit the load order owns (not forwarded) can't be reached.&#10;&#10;Leave As Is: the antler is treated like any other outfit element - forwarded only if Include Outfits is selected." />
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="HeadEditLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="label row" Text="Manual Antler Block Scope:" />
+                                <ComboBox Classes="keyed" Grid.Column="1" ItemsSource="{Binding AntlerBlockScopes}"
+                                          SelectedValue="{Binding SelectedAntlerBlockScope, Mode=TwoWay}"
+                                          MinWidth="120" HorizontalAlignment="Left"
+                                          ToolTip.Tip="How broadly a head part you manually designate as an antler (via the 3D preview's &quot;Set Antler Head Parts&quot; button) is blocked. This controls scope only - a head part is still removed only when its mod's Antler Handling Mode is Remove.&#10;&#10;All NPCs (any mod): block that head part's EditorID wherever it appears (the default).&#10;&#10;Same mod only: block it only in the mod it was designated in.&#10;&#10;Specific NPC(s) only: block it only on the NPC(s) it was designated on, regardless of which mod supplies that NPC's appearance." />
+                            </Grid>
+
+                            <CheckBox Content="Publish forwarded outfits to SkyPatcher/SPID" IsChecked="{Binding PublishForwardedOutfitsToDistributors, Mode=TwoWay}" Margin="0,10,0,0"
+                                      ToolTip.Tip="Some NPCs have their outfit assigned at runtime by SkyPatcher or SPID rather than by a plugin record. For those NPCs a wig or antler forwarded to the outfit would be wiped out in game, because the distributor overwrites the outfit the patch assigned.&#10;&#10;With this on, the patcher writes its own config for exactly those NPCs - a SkyPatcher entry when a SkyPatcher config contests the outfit, a generated *_DISTR.ini when a SPID config does - pointing at the duplicated outfit that carries the wig/antler, so it survives. Nothing is written for NPCs whose outfit no distributor touches.&#10;&#10;With this off, those NPCs are only warned about in the patch log and the forwarded wig/antler will most likely not appear in game." />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Mugshot Settings" IsExpanded="{Binding SectionMugshotSettings.IsExpanded, Mode=TwoWay}">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                        <TextBlock Classes="label row" Text="Mugshots Folder:" />
+                        <TextBox Grid.Column="1" Text="{Binding MugshotsFolder, Mode=TwoWay}" Margin="0,0,5,0"
+                                 ToolTip.Tip="Folder containing subfolders for each mod's NPC preview images." />
+                        <Button Grid.Column="2" Content="Browse..." Command="{Binding SelectMugshotsFolderCommand}" />
+                    </Grid>
+
+                    <TextBlock Text="Mugshot Source Priority:" Margin="0,0,0,2" ToolTip.Tip="Drag to reorder. Disabled sources are skipped at runtime." />
+                    <ListBox ItemsSource="{Binding MugshotSourcePriority}" local:ReorderDragDrop.IsEnabled="True"
+                             ToolTip.Tip="Drag to reorder. Disabled sources are skipped at runtime."
+                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Left" MinWidth="220">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MugshotSourcePriorityItemViewModel">
+                                <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding DisabledReason}"
+                                      Opacity="{Binding IsEnabled, Converter={StaticResource BoolOpacity}}">
+                                    <TextBlock Text="≡  " Foreground="{DynamicResource HintForeground}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding DisplayName}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <CheckBox Content="Enable Live Tiles on Selection" IsChecked="{Binding EnableLiveTilesOnSelection, Mode=TwoWay}" Margin="0,0,0,10"
+                              ToolTip.Tip="Allows the 'Live Tile' mugshot source above: when NPC selection reaches it, the tile becomes an embedded 3D viewport rendered on the spot instead of a static image. Costs a render per tile each time an NPC is selected. Individual tiles can always be switched via right-click &gt; Make Live Tile, regardless of this setting.&#10;&#10;Place the 'Live Tile' source first to always get live 3D tiles, or last as a fallback when no image exists." />
+
+                    <CheckBox Content="Use FaceFinder API for missing mugshots" IsChecked="{Binding UseFaceFinderFallback, Mode=TwoWay}" Margin="0,0,0,5" />
+
+                    <Border Classes="panel" Padding="5" IsVisible="{Binding UseFaceFinderFallback}">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,5,0,5">
+                                <TextBlock Classes="label row" Text="FaceFinder Cache Folder:" />
+                                <TextBox Grid.Column="1" Text="{Binding FaceFinderMugshotsFolder, Mode=TwoWay}" Margin="0,0,5,0"
+                                         ToolTip.Tip="Folder where FaceFinder downloads are cached, in subfolders per mod. Defaults to a 'FaceFinder Cache' folder next to the application." />
+                                <Button Grid.Column="2" Content="Browse..." Command="{Binding SelectFaceFinderMugshotsFolderCommand}" />
+                                <Button Grid.Column="3" Content="Reset" Margin="5,0,0,0" Command="{Binding ResetFaceFinderMugshotsFolderCommand}"
+                                        ToolTip.Tip="Reset to the default FaceFinder cache folder." />
+                            </Grid>
+
+                            <CheckBox Content="Cache downloaded images locally" IsChecked="{Binding CacheFaceFinderImages, Mode=TwoWay}" Margin="0,10,0,0"
+                                      ToolTip.Tip="If checked, images downloaded from FaceFinder are saved and checked for updates. If unchecked, images are downloaded fresh every time." />
+                            <CheckBox Content="Log API Requests/Responses" IsChecked="{Binding LogFaceFinderRequests, Mode=TwoWay}" Margin="0,5,0,0"
+                                      ToolTip.Tip="Writes API traffic to FaceFinderLog.html in the application directory (open it in any web browser). Each request is a collapsible entry with its status, headers, and full response body." />
+
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Content="Link Mod Names to FaceFinder" Command="{Binding OpenModLinkerCommand}" Padding="10,5" Margin="0,0,15,0"
+                                        ToolTip.Tip="Manually link local mod names to their corresponding entry on the FaceFinder server." />
+                                <Button Content="Batch Download Mugshots" Command="{Binding BatchDownloadFaceFinderMugshotsCommand}" Padding="10,5"
+                                        ToolTip.Tip="Iterates every mod's NPCs and queries the FaceFinder API for an available mugshot. When image caching is on, hits are downloaded and persisted; when off, only availability is checked. Independent of the local-renderer 'Generate All Mugshots' batch - neither falls back to the other." />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Classes="danger" Content="Delete All Cached FaceFinder Images" Command="{Binding DeleteCachedFaceFinderImagesCommand}" Margin="0,0,15,0"
+                                        ToolTip.Tip="Permanently deletes all cached FaceFinder images and their metadata files." />
+                                <TextBlock Classes="label" Text="Search Mode:" Margin="0,0,5,0" />
+                                <ComboBox ItemsSource="{Binding MugshotSearchModes}" SelectedItem="{Binding SelectedMugshotSearchModeFF, Mode=TwoWay}" MinWidth="120"
+                                          ToolTip.Tip="Fast: Uses cached list of generated mugshots (recommended). Comprehensive: Scans all mugshot folders and reads metadata." />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <CheckBox Content="Auto-Generate missing mugshots" IsChecked="{Binding UseAutoGeneration, Mode=TwoWay}" Margin="0,5,0,0" />
+
+                    <Grid Margin="15,5,0,5" IsVisible="{Binding UseAutoGeneration}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="AutogenLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Max parallel renders:" />
+                        <NumericUpDown Name="MaxParallelRendersBox" Classes="required" Grid.Column="1" Value="{Binding MaxParallelPortraitRenders, Mode=TwoWay}" Minimum="1" Maximum="32" Increment="1" FormatString="0"
+                                       Width="110" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                       ToolTip.Tip="How many mugshots may be generated at once. Higher values can finish batches sooner on CPUs with many cores but use more RAM and can slow everything down once the CPU is saturated; lower values reduce system load. Takes effect immediately: raising it starts queued renders right away, lowering it lets in-flight renders finish first." />
+                    </Grid>
+
+                    <Grid Margin="15,5,0,5" IsVisible="{Binding UseAutoGeneration}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="AutogenLabel" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="label row" Text="Auto-Generated Mugshots Folder:" />
+                        <TextBox Grid.Column="1" Text="{Binding AutogenMugshotsFolder, Mode=TwoWay}" Margin="0,0,5,0"
+                                 ToolTip.Tip="Folder where renderer output is saved, in subfolders per mod. Defaults to an 'AutoGen Mugshots' folder next to the application." />
+                        <Button Grid.Column="2" Content="Browse..." Command="{Binding SelectAutogenMugshotsFolderCommand}" />
+                        <Button Grid.Column="3" Content="Reset" Margin="5,0,0,0" Command="{Binding ResetAutogenMugshotsFolderCommand}"
+                                ToolTip.Tip="Reset to the default auto-generated mugshots folder." />
+                    </Grid>
+
+                    <WrapPanel Margin="15,5,0,5" IsVisible="{Binding UseAutoGeneration}">
+                        <Button Content="Batch Generate Mugshots" Command="{Binding GenerateAllMugshotsCommand}" Padding="10,5" Margin="0,0,8,0"
+                                ToolTip.Tip="Generates a mugshot for each local NPC that doesn't already have one, using the scope chosen in the dropdown to the right. NPCs are grouped by sex and shared NPC-record assets (race, worn armor, head parts, hair) so the renderer reuses meshes and textures across consecutive frames. FaceFinder downloads are handled separately via the FaceFinder section's 'Batch Download Mugshots' button." />
+                        <ComboBox Name="MugshotGenerationModBox" ItemsSource="{Binding MugshotGenerationModOptions}" SelectedItem="{Binding SelectedMugshotGenerationMod, Mode=TwoWay}"
+                                  MinWidth="140" MaxWidth="260" VerticalAlignment="Center" Margin="0,0,8,0"
+                                  ToolTip.Tip="Choose which mod to generate mugshots for. 'All' processes every data-containing (non-mugshot-only) mod; selecting a specific mod limits the batch to that mod's NPCs." />
+                        <CheckBox Content="Asset-Validated Only" IsChecked="{Binding AssetValidatedMugshotsOnly, Mode=TwoWay}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                  ToolTip.Tip="When checked, a mugshot whose render reports any missing meshes or textures is skipped - no PNG is written - so the batch only persists complete renders. Uncheck to save the wireframe / placeholder-textured result anyway. Per-tile clicks ignore this toggle and always render." />
+                    </WrapPanel>
+
+                    <Border Classes="panel" IsVisible="{Binding UseAutoGeneration}">
+                        <StackPanel>
+                            <DockPanel LastChildFill="False" Margin="0,0,0,5">
+                                <TextBlock Text="Internal Renderer (in-process CharacterViewer)" FontWeight="Bold" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                                <CheckBox Content="Log Render Logic" IsChecked="{Binding InternalLogRenderLogic, Mode=TwoWay}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"
+                                          ToolTip.Tip="When checked, every Internal-renderer load writes its full asset-resolution + renderer trace to &lt;ExeDir&gt;/RenderLogs/: live previews go to Preview_&lt;ModName&gt;_&lt;FormKey&gt;.txt, mugshot tile generations go to Mugshot_&lt;ModName&gt;_&lt;FormKey&gt;.txt. Use to diff a working preview against a tile that fails to render. Forces verbose logging on for the duration of the captured render." />
+                            </DockPanel>
+
+                            <WrapPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                    <TextBlock Classes="label" Text="Camera Mode:" />
+                                    <ComboBox ItemsSource="{Binding InternalCameraModeChoices}" SelectedItem="{Binding InternalCameraMode, Mode=TwoWay}" Width="110" VerticalAlignment="Center"
+                                              ToolTip.Tip="Auto: hair-aware framing (head + hair-above-head). Manual: use the saved orbit camera state from the live preview." />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" IsVisible="{Binding InternalCameraMode, Converter={StaticResource EnumMatch}, ConverterParameter=Auto}">
+                                    <TextBlock Classes="label" Text="Frame Top:"
+                                               ToolTip.Tip="Vertical position the TOP of the head bounding box is mapped to, expressed as a fraction of the rendered frame height (1.0 = frame top edge, 0.0 = frame bottom edge). Examples: 0.95 leaves a 5% margin above the head top; 1.0 puts the head top exactly at the frame's top edge; values above 1.0 push the head top above the frame for an ultra-tight crop where the top of the head is clipped." />
+                                    <NumericUpDown Classes="required" Width="120" Minimum="-0.5" Maximum="1.5" Increment="0.05" FormatString="0.00" Value="{Binding InternalHeadTopFraction, Mode=TwoWay}" VerticalAlignment="Center"
+                                                   ToolTip.Tip="Vertical position the TOP of the head bounding box is mapped to, expressed as a fraction of the rendered frame height (1.0 = frame top edge, 0.0 = frame bottom edge). Values above 1.0 push the head top above the frame for an ultra-tight crop." />
+                                    <TextBlock Classes="label" Text="Bottom:" Margin="10,0,4,0"
+                                               ToolTip.Tip="Vertical position the BOTTOM of the head bounding box is mapped to, expressed as a fraction of the rendered frame height (1.0 = frame top edge, 0.0 = frame bottom edge). Examples: 0.10 leaves a 10% margin below the head bottom; 0.0 puts the head bottom exactly at the frame's bottom edge; negative values (e.g. -0.1) push the head bottom below the frame for an ultra-tight crop where the chin / neck is clipped. Values above the Frame Top setting are nonsensical (head bottom above head top)." />
+                                    <NumericUpDown Classes="required" Width="120" Minimum="-0.5" Maximum="1.5" Increment="0.05" FormatString="0.00" Value="{Binding InternalHeadBottomFraction, Mode=TwoWay}" VerticalAlignment="Center"
+                                                   ToolTip.Tip="Vertical position the BOTTOM of the head bounding box is mapped to, expressed as a fraction of the rendered frame height. Negative values (e.g. -0.1) push the head bottom below the frame for an ultra-tight crop where the chin / neck is clipped." />
+                                    <TextBlock Classes="label" Text="Yaw:" Margin="10,0,4,0" ToolTip.Tip="Camera yaw in degrees. 180 = facing camera." />
+                                    <NumericUpDown Classes="required" Width="120" Increment="1" FormatString="0.##" Value="{Binding InternalYaw, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="label" Text="Pitch:" Margin="10,0,4,0" />
+                                    <NumericUpDown Classes="required" Width="120" Increment="1" FormatString="0.##" Value="{Binding InternalPitch, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="label" Text="Hair pad:" Margin="10,0,4,0" />
+                                    <NumericUpDown Classes="required" Width="120" Increment="0.5" FormatString="0.##" Value="{Binding InternalHairAbovePadding, Mode=TwoWay}" VerticalAlignment="Center"
+                                                   ToolTip.Tip="Hair-above-head padding (world units)." />
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,6,0,0">
+                                <TextBlock Classes="label" Text="Texture/geometry cache:"
+                                           ToolTip.Tip="How the in-process renderer sizes its decoded-texture and parsed-mesh RAM caches during mugshot generation. '% Free RAM' (default) grows the cache into a share of spare system memory; 'Fixed RAM' caps the total at the budget below; 'Disabled' turns caching off (renders decode fresh each time - slower, minimal RAM). Takes effect within a few renders; no restart needed." />
+                                <ComboBox ItemsSource="{Binding MugshotCacheModeChoices}" SelectedItem="{Binding MugshotCacheMode, Mode=TwoWay}" Width="150" VerticalAlignment="Center">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{ReflectionBinding ., Converter={StaticResource EnumDescription}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <StackPanel Orientation="Horizontal" Margin="12,0,0,0" IsVisible="{Binding MugshotCacheMode, Converter={StaticResource EnumMatch}, ConverterParameter=PercentFreeRam}"
+                                            ToolTip.Tip="Total share of free RAM the decode caches may use together (they keep their fixed 75:9:1 ratio). 85 is the default; higher caches more aggressively, lower frees RAM for other work. Takes effect within a few renders; no restart needed.">
+                                    <TextBlock Classes="label" Text="Free RAM %:" />
+                                    <NumericUpDown Classes="required" Width="130" Minimum="0" Maximum="100" Increment="5" FormatString="0.##" Value="{Binding MugshotCacheFreeRamPercent, Mode=TwoWay}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="12,0,0,0" IsVisible="{Binding MugshotCacheMode, Converter={StaticResource EnumMatch}, ConverterParameter=FixedRam}"
+                                            ToolTip.Tip="Approximate total RAM (GB) the renderer's decode caches may use in Fixed RAM mode.">
+                                    <TextBlock Classes="label" Text="Budget (GB):" />
+                                    <NumericUpDown Classes="required" Width="130" Minimum="0.25" Maximum="256" Increment="0.5" FormatString="0.##" Value="{Binding MugshotCacheFixedGB, Mode=TwoWay}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <CheckBox Content="Use compressed textures (restart required)" IsChecked="{Binding MugshotUseCompressedTextures, Mode=TwoWay}" Margin="0,6,0,0"
+                                      ToolTip.Tip="On (default): textures go to the GPU in their compressed formats with the mod's own mip levels, skipping CPU decoding. About twice as fast on high-poly mods and uses much less RAM; differences are sub-visible, mostly a few pixels at hair-strand edges. Off: textures are decoded on the CPU first (the older route). Applies to mugshots and the 3D preview after restarting. Changing it re-renders only mugshots made with the other setting since this option was added." />
+
+                            <WrapPanel Margin="0,4,0,0">
+                                <CheckBox Content="Read archive files in memory (restart required)" IsChecked="{Binding MugshotServeArchiveAssetsFromMemory, Mode=TwoWay}" VerticalAlignment="Center"
+                                          ToolTip.Tip="On (default): meshes and textures inside BSA archives are read straight into memory, so rendering writes nothing to the SkyRenderCache folder next to N.P.C.2. Off: they are extracted to that folder first (the older route), which can use several GB of disk space. The images are the same either way. Takes effect after restarting." />
+                                <TextBlock Classes="label" Text="Memory (MB):" Margin="12,0,4,0" />
+                                <NumericUpDown Classes="required" Width="130" Minimum="32" Maximum="8192" Increment="64" FormatString="0" Value="{Binding MugshotArchiveMemoryBudgetMB, Mode=TwoWay}"
+                                               IsEnabled="{Binding MugshotServeArchiveAssetsFromMemory}" VerticalAlignment="Center"
+                                               ToolTip.Tip="How much recently read archive data to keep in memory. Files read longer ago are read from the archive again when needed, so a larger value means fewer repeat reads and more RAM in use. Takes effect after restarting." />
+                            </WrapPanel>
+
+                            <CheckBox Content="Prepare the next NPC's mugshots in advance" IsChecked="{Binding MugshotPrewarmNextNpc, Mode=TwoWay}" Margin="0,4,0,0"
+                                      ToolTip.Tip="When the current NPC's mugshots are done, loads the meshes and textures for the next NPC in the list in the background, so its mugshots appear faster when you move to it. Uses spare CPU and RAM only while nothing is rendering, and skips itself when free memory is below 4 GB or a quarter of your RAM. Doesn't change the images." />
+                            <CheckBox Content="Warm up the renderer at start-up" IsChecked="{Binding MugshotWarmUpAtStartup, Mode=TwoWay}" Margin="0,4,0,0"
+                                      ToolTip.Tip="Prepares the archive index in the background after start-up, a one-time cost otherwise paid by the first NPC whose mugshots are generated. Skipped when free memory is low. Takes effect on the next start-up. Doesn't change the images." />
+
+                            <CheckBox Content="Include hair / brows / mouth in framing" IsChecked="{Binding InternalIncludeAccessories, Mode=TwoWay}" Margin="0,6,0,0"
+                                      IsVisible="{Binding InternalCameraMode, Converter={StaticResource EnumMatch}, ConverterParameter=Auto}"
+                                      ToolTip.Tip="When enabled, hair-above-head and other facial accessories help frame the shot - but floor-length braids are clipped at the head's lower bound so they don't blow out the frame." />
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Classes="label" Text="Background:" />
+                                    <Border Classes="swatch" Background="{Binding InternalBackgroundColor}" />
+                                    <Button Content="Change..." Margin="6,0,0,0" Padding="6,1" VerticalAlignment="Center" Command="{Binding SelectInternalBackgroundColorCommand}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Classes="label" Text="Output:" />
+                                    <NumericUpDown Classes="required" Width="130" Minimum="1" Increment="16" FormatString="0" Value="{Binding InternalOutputWidth, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Text=" x " VerticalAlignment="Center" Margin="3,0" />
+                                    <NumericUpDown Classes="required" Width="130" Minimum="1" Increment="16" FormatString="0" Value="{Binding InternalOutputHeight, Mode=TwoWay}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBlock Classes="label row" Text="Asset Resolution:" FontWeight="SemiBold" />
+                                <CheckBox Content="BSA &lt; loose" IsChecked="{Binding InternalVanillaLooseOverridesBsa, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on (default), a loose copy of an asset under your Skyrim Data folder takes precedence over any BSA copy of the same path - including BSAs scoped to a non-vanilla mod. Mirrors the engine's actual rule that loose Data files override BSA-packed ones. Turn off for strict-BSA mode (preview the original mod content without your installed loose-file overrides)." />
+                                <CheckBox Content="Mod loose &lt; Data loose" IsChecked="{Binding InternalVanillaLooseOverridesModLoose, Mode=TwoWay}" VerticalAlignment="Center"
+                                          ToolTip.Tip="When on, a loose copy of an asset in your Skyrim Data folder takes precedence over the same path in any mod folder, letting your installed body / skin / texture replacers leak into mod-specific previews. FaceGen NIFs and FaceTint DDS are excluded so the mod's actual face overrides aren't replaced by vanilla copies. Off by default." />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBlock Classes="label row" Text="Re-render When:" FontWeight="SemiBold" />
+                                <CheckBox Content="Newer renderer version" IsChecked="{Binding AutoUpdateOldMugshots, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on (default), a mugshot produced by an older version of the renderer is treated as stale and re-rendered, so it picks up rendering fixes and improvements from the current version. Turn off to keep older-version mugshots in place." />
+                                <CheckBox Content="Stale Conditions" IsChecked="{Binding AutoUpdateStaleMugshots, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on (default), a mugshot is re-rendered when the settings it was generated with - lighting, camera / framing, background, resolution and render options - no longer match your current settings. Turn off to keep existing mugshots in place even after you change these settings." />
+                                <CheckBox Content="Missing NPC Assets" IsChecked="{Binding AutoUpdateMugshotsWithMissingAssets, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on (default), a previously-generated mugshot whose stamped metadata records missing BASE NPC assets - the NPC's own head/body/hair meshes or textures, or a FaceGen mismatch - is treated as stale and re-rendered on the next session, giving newly-installed assets a chance to fill in the wireframe / placeholder areas automatically. Turn off to keep the existing PNG in place even when it depicts an incomplete model." />
+                                <CheckBox Content="Missing Outfit Assets" IsChecked="{Binding AutoUpdateMugshotsWithMissingOutfitAssets, Mode=TwoWay}" VerticalAlignment="Center"
+                                          ToolTip.Tip="When on (default), a mugshot whose stamped metadata records missing outfit/headgear meshes or textures is re-rendered on the next session so newly-installed attire assets fill in the wireframe / placeholder areas. (Broken outfit physics links are excluded: nothing you install can fix a stale link inside the mod.) Turn off to keep the existing PNG in place." />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBlock Classes="label row" Text="Warning Icons:" FontWeight="SemiBold" />
+                                <CheckBox Content="Show Missing NPC Assets Icon" IsChecked="{Binding InternalShowMissingNpcAssetsIcon, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on (default), a mugshot rendered with missing meshes/textures (or a detected FaceGen mismatch) shows the missing-asset warning icon, and that state is recorded in the PNG so the icon survives restarts. Unchecking hides the icon and re-renders the affected mugshots once so their recorded state is cleared. Note: while off, newly-rendered mugshots record no missing assets, so the 'Re-render When: Missing Assets' option has nothing to act on for them." />
+                                <CheckBox Content="Show Missing Outfit Assets Icon" IsChecked="{Binding InternalShowMissingOutfitAssetsIcon, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on (default), a mugshot whose outfit/headgear is missing meshes or textures - or references a physics config that doesn't exist (a broken SMP/HDT link inside the mod; the render itself is correct) - shows the outfit-assets warning icon, recorded in the PNG so it survives restarts. The missing meshes/textures re-render when you install the assets (via 'Re-render When: Missing Assets'); the broken physics link is informational. Unchecking hides the icon and re-renders the affected mugshots once so their recorded state is cleared." />
+                                <CheckBox Content="Show Data Folder Assets Icon" IsChecked="{Binding InternalShowDataFolderAssetsIcon, Mode=TwoWay}" VerticalAlignment="Center"
+                                          ToolTip.Tip="When on (default), a mugshot that pulled non-vanilla assets from your data folder - because they were not found in the mod's Corresponding Mod Folders - shows the data-folder-assets icon, recorded in the PNG so it survives restarts. These assets come from some other installed mod: it must stay activated, or be added to this mod's Corresponding Mod Folders, for the NPC to look right in game. Informational only - the render itself is correct. Unchecking hides the icon and re-renders the affected mugshots once so their recorded state is cleared." />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBlock Classes="label row" Text="Attire:" FontWeight="SemiBold" />
+                                <CheckBox Content="Include default outfit" IsChecked="{Binding InternalIncludeDefaultOutfit, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip.Tip="When on, render the NPC's default outfit in mugshots and the 3D preview. Body-covering armor hides the nude body underneath. On by default." />
+                                <CheckBox Content="Include headgear" IsChecked="{Binding InternalIncludeHeadgear, Mode=TwoWay}" IsVisible="{Binding InternalIncludeDefaultOutfit}" VerticalAlignment="Center"
+                                          ToolTip.Tip="When on, render worn/outfit head gear (helmets/hoods/circlets); hair is hidden under headgear, as in game. Off by default - the sensible choice for a face-picking tool." />
+                            </WrapPanel>
+
+                            <Grid ColumnDefinitions="Auto,*" Margin="0,10,0,5">
+                                <TextBlock Classes="label row" Text="Mugshot Background Color:" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Border Classes="swatch" Width="100" Height="25" Background="{Binding MugshotBackgroundColor}" />
+                                    <Button Content="Change..." Margin="10,0,0,0" VerticalAlignment="Center" Command="{Binding SelectBackgroundColorCommand}" />
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox Content="Enable Normal Map Hack" IsChecked="{Binding EnableNormalMapHack, Mode=TwoWay}" Margin="0,5,0,0"
+                                      ToolTip.Tip="The normal maps as loaded by the Nif model don't produce maximal brightness when illuminated directly, but rather at an angle. This seems physically incorrect, since things should generally look brightest when illuminated head-on. This hack explicitly rotates non-model-space normals to maximally illuminate in the direction of the incident light, making things like eyes and hair look brighter. I think this is more accurate than default, but you can disable this if you think the generated portraits have too much glare." />
+                            <CheckBox Content="Use Modded Fallback Textures" IsChecked="{Binding UseModdedFallbackTextures, Mode=TwoWay}" Margin="0,5,0,0"
+                                      ToolTip.Tip="If enabled (default), missing textures will search ALL files (loose or BSA) in the base game Data folder as a last resort. For example, vanilla skinned NPCs will use your installed skin textures. If disabled, this fallback search is restricted to ONLY vanilla Skyrim and Creation Club BSAs, preventing loose or mod-added BSA textures in the base Data folder from overwriting the base game." />
+                            <TextBlock Text="Lighting Profile (JSON)" FontWeight="Bold" Margin="0,10,0,0" />
+                            <TextBox Text="{Binding DefaultLightingJsonString, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="200" FontFamily="monospace"
+                                     Classes.valid="{Binding IsLightingJsonValid}" Classes.invalid="{Binding !IsLightingJsonValid}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="15,10,0,5" IsVisible="{Binding UseAutoGeneration}">
+                        <Button Classes="danger" Content="Delete All Auto-Generated Mugshots" Command="{Binding DeleteAutoGeneratedMugshotsCommand}"
+                                ToolTip.Tip="Permanently deletes all auto-generated portrait images and cleans up empty folders. Detects mugshots via the &quot;Parameters&quot; PNG metadata chunk." />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="15,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Classes="label" Text="Search Mode:" Margin="0,0,5,0" />
+                            <ComboBox ItemsSource="{Binding MugshotSearchModes}" SelectedItem="{Binding SelectedMugshotSearchModePC, Mode=TwoWay}" MinWidth="120"
+                                      ToolTip.Tip="Fast: Uses cached list of generated mugshots (recommended). Comprehensive: Scans all mugshot folders and reads metadata." />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox Content="Normalize Image Dimensions" IsChecked="{Binding NormalizeImageDimensions, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="If checked, all images will be cropped and resized to the most common dimensions for a uniform appearance. This may slightly increase load times." />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                        <TextBlock Classes="label" Text="Max # Mugshots To Fit On Screen:" Margin="0,0,5,0" />
+                        <NumericUpDown Classes="required" Width="130" Minimum="1" Increment="1" FormatString="0" Value="{Binding MaxMugshotsToFit, Mode=TwoWay}" VerticalAlignment="Center"
+                                       ToolTip.Tip="The maximum number of mugshots to fit on-screen when auto-sizing. A lower number results in larger images." />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="FaceGen Analysis" IsExpanded="{Binding SectionFaceGenAnalysis.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <CheckBox Content="Enable FaceGen Analysis" IsChecked="{Binding EnableFaceGenAnalysis, Mode=TwoWay}" Margin="0,0,0,5"
+                              ToolTip.Tip="Analyze each tile's FaceGen NIF to show polycount / vertex / size info on the mugshot. First view of each FaceGen costs ~10ms; results are cached SHA-keyed across runs.&#10;&#10;Each mugshot's FaceGen NIF is parsed (or just stat'd for size-only) to surface authoring metrics. Useful for spotting absurdly heavy hair / head meshes." />
+
+                    <Border Classes="panel" IsVisible="{Binding EnableFaceGenAnalysis}">
+                        <StackPanel>
+                            <TextBlock Text="Reporting Metrics" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <WrapPanel Margin="0,0,0,8">
+                                <CheckBox Content="File Size" IsChecked="{Binding ReportFaceGenSize, Mode=TwoWay}" Margin="0,0,16,0" />
+                                <CheckBox Content="Polygons" IsChecked="{Binding ReportFaceGenPolys, Mode=TwoWay}" Margin="0,0,16,0"
+                                          ToolTip.Tip="Triangle count summed across all shapes in the FaceGen NIF." />
+                                <CheckBox Content="Vertices" IsChecked="{Binding ReportFaceGenVerts, Mode=TwoWay}"
+                                          ToolTip.Tip="Vertex count summed across all shapes." />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,8">
+                                <TextBlock Classes="label" Text="Display Mode:" Margin="0,0,6,0" />
+                                <ComboBox ItemsSource="{Binding FaceGenDisplayModes}" SelectedItem="{Binding FaceGenDisplayMode, Mode=TwoWay}" MinWidth="130"
+                                          ToolTip.Tip="Text Overlay draws the numbers directly on the mugshot. Tooltip shows a small dot - hover for the same info." />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,8" IsVisible="{Binding FaceGenDisplayMode, Converter={StaticResource EnumMatch}, ConverterParameter=TextOverlay}">
+                                <TextBlock Classes="label" Text="Text Height (% of mugshot):" Margin="0,0,6,0" />
+                                <NumericUpDown Classes="required" Width="130" Minimum="3" Maximum="30" Increment="0.5" FormatString="0.#" Value="{Binding FaceGenTextHeightPercent, Mode=TwoWay}" />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,8" IsVisible="{Binding FaceGenDisplayMode, Converter={StaticResource EnumMatch}, ConverterParameter=Tooltip}">
+                                <TextBlock Classes="label" Text="Indicator Position:" Margin="0,0,6,0" />
+                                <ComboBox ItemsSource="{Binding FaceGenTooltipPositions}" SelectedItem="{Binding FaceGenTooltipPosition, Mode=TwoWay}" MinWidth="130" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Highlight Criterion" FontWeight="SemiBold" Margin="0,4,0,4" />
+                            <WrapPanel Margin="0,0,0,8">
+                                <ComboBox ItemsSource="{Binding FaceGenHighlightCriteria}" SelectedItem="{Binding FaceGenHighlightCriterion, Mode=TwoWay}" MinWidth="130" Margin="0,0,8,0"
+                                          ToolTip.Tip="Top % marks the heaviest N% of visible tiles per metric. Std Dev marks tiles whose value exceeds mean + N*stddev. Spectrum maps every tile along a Low-Mid-High gradient using min/max of visible tiles." />
+                                <NumericUpDown Classes="required" Width="130" Minimum="0" Maximum="100" Increment="1" FormatString="0.##" Value="{Binding FaceGenHighlightThreshold, Mode=TwoWay}"
+                                               IsVisible="{Binding !IsSpectrumMode}" />
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,8" IsVisible="{Binding !IsSpectrumMode}">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Classes="label" Text="Highlight color:" />
+                                    <Border Classes="swatch" Background="{Binding FaceGenHighlightColor}" />
+                                    <Button Content="Change..." Margin="6,0,0,0" Padding="6,1" VerticalAlignment="Center" Command="{Binding SelectFaceGenHighlightColorCommand}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Classes="label" Text="Normal color:" />
+                                    <Border Classes="swatch" Background="{Binding FaceGenNoHighlightColor}" />
+                                    <Button Content="Change..." Margin="6,0,0,0" Padding="6,1" VerticalAlignment="Center" Command="{Binding SelectFaceGenNoHighlightColorCommand}" />
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <WrapPanel Margin="0,0,0,8" IsVisible="{Binding IsSpectrumMode}">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Classes="label" Text="Low color:" />
+                                    <Border Classes="swatch" Background="{Binding FaceGenSpectrumLowColor}" />
+                                    <Button Content="Change..." Margin="6,0,0,0" Padding="6,1" VerticalAlignment="Center" Command="{Binding SelectFaceGenSpectrumLowColorCommand}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                    <TextBlock Classes="label" Text="Mid color:" />
+                                    <Border Classes="swatch" Background="{Binding FaceGenSpectrumMidColor}" />
+                                    <Button Content="Change..." Margin="6,0,0,0" Padding="6,1" VerticalAlignment="Center" Command="{Binding SelectFaceGenSpectrumMidColorCommand}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Classes="label" Text="High color:" />
+                                    <Border Classes="swatch" Background="{Binding FaceGenSpectrumHighColor}" />
+                                    <Button Content="Change..." Margin="6,0,0,0" Padding="6,1" VerticalAlignment="Center" Command="{Binding SelectFaceGenSpectrumHighColorCommand}" />
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <Button Content="Clear FaceGen Analysis Cache" Command="{Binding ClearFaceGenAnalysisCacheCommand}" Padding="10,3" HorizontalAlignment="Left"
+                                    ToolTip.Tip="Forgets every cached FaceGen stat. Next view of each tile will re-parse its NIF." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Display Settings" IsExpanded="{Binding SectionDisplaySettings.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <WrapPanel Margin="0,5,0,0">
+                        <TextBlock Classes="label row" Text="Theme:" />
+                        <ComboBox ItemsSource="{Binding AvailableThemes}" SelectedItem="{Binding SelectedThemeName, Mode=TwoWay}" MinWidth="160" />
+                        <TextBlock Classes="label" Text="Tab Style:" Margin="20,0,8,0" />
+                        <ComboBox ItemsSource="{Binding AvailableTabStyles}" SelectedItem="{Binding SelectedTabStyle, Mode=TwoWay}" MinWidth="100" />
+                        <TextBlock Classes="label" Text="NPC Selection Label:" Margin="20,0,8,0" />
+                        <ComboBox ItemsSource="{Binding AvailableNpcSelectionIndicators}" SelectedItem="{Binding SelectedNpcSelectionIndicator, Mode=TwoWay}" MinWidth="100"
+                                  ToolTip.Tip="Show a colored indicator on NPCs with saved selections. Green = has data, Purple = mugshot only, Red = not in load order." />
+                    </WrapPanel>
+
+                    <CheckBox Content="Auto-advance after selection" IsChecked="{Binding AutoAdvanceAfterSelection, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="Automatically advance to the next NPC in the list after selecting a mugshot." />
+
+                    <WrapPanel Margin="0,5,0,0">
+                        <CheckBox Content="Enable Localization" IsChecked="{Binding IsLocalizationEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding AvailableLanguages}" SelectedItem="{Binding SelectedLocalizationLanguage, Mode=TwoWay}" MinWidth="120" Margin="10,0,0,0"
+                                  IsVisible="{Binding IsLocalizationEnabled}" />
+                        <CheckBox Content="Fix Encoding" IsChecked="{Binding FixGarbledText, Mode=TwoWay}" Margin="5,0,0,0" IsVisible="{Binding IsLocalizationEnabled}"
+                                  ToolTip.Tip="If your localized NPC names look garbled, try checking this box to enable the fix." />
+                    </WrapPanel>
+
+                    <CheckBox Content="Don't show me popup warnings for actions with potential side effects" IsChecked="{Binding SuppressPopupWarnings, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="If checked, confirmation dialogs for potentially risky settings will be suppressed. Only check this if you're sure you understand what you're doing." />
+
+                    <WrapPanel Margin="0,8,0,0">
+                        <TextBlock Classes="label" Text="NPC List Display:" Margin="0,0,5,0" />
+                        <CheckBox Content="Name" IsChecked="{Binding ShowNpcNameInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="Show the NPC's in-game name." />
+                        <CheckBox Content="EditorID" IsChecked="{Binding ShowNpcEditorIdInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="Show the NPC's editor ID." />
+                        <CheckBox Content="FormKey" IsChecked="{Binding ShowNpcFormKeyInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="Show the NPC's FormKey (e.g., 000123AB:Skyrim.esm)." />
+                        <CheckBox Content="FormID" IsChecked="{Binding ShowNpcFormIdInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="Show the NPC's full FormID based on your load order (e.g., 010123AB)." />
+                        <CheckBox Content="Template Status" IsChecked="{Binding ShowTemplateStatusInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,5,0"
+                                  ToolTip.Tip="Show template status icons (T / !) next to NPCs that are used as appearance templates by other NPCs or mods." />
+                        <ComboBox ItemsSource="{Binding TemplateIconPositions}" SelectedItem="{Binding TemplateIconPosition, Mode=TwoWay}" MinWidth="80" VerticalAlignment="Center" Margin="0,0,10,0"
+                                  IsVisible="{Binding ShowTemplateStatusInList}"
+                                  ToolTip.Tip="Choose whether template icons appear to the left or right of the NPC name." />
+                        <TextBlock Classes="label" Text="Separator:" Margin="0,0,5,0" />
+                        <TextBox Text="{Binding NpcListSeparator, Mode=TwoWay}" Width="60" VerticalAlignment="Center" />
+                    </WrapPanel>
+
+                    <WrapPanel Margin="0,5,0,0">
+                        <CheckBox Content="Group templated NPCs under their template" IsChecked="{Binding GroupTemplatedNpcsInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,15,0"
+                                  ToolTip.Tip="Show each templated NPC indented under the NPC it copies its face from, with an arrow to collapse the group.&#10;In Create mode the template is taken from the appearance mod selected for the NPC; otherwise from your load order's winning record.&#10;NPCs that copy from a levelled list have no single template NPC and stay at the top level." />
+                        <CheckBox Content="Group same-name NPCs" IsChecked="{Binding GroupSameNameNpcsInList, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,15,0"
+                                  ToolTip.Tip="Gather NPCs that share an in-game name (e.g. every &quot;Bandit&quot;) under the first of them in your sort order, with an arrow to collapse the group.&#10;Templated NPCs and unnamed NPCs are never grouped by name." />
+                        <CheckBox Content="Hide templated NPCs whose template has a selection" IsChecked="{Binding HideInheritingTemplatedNpcs, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="Hide templated NPCs that will show their template's face in game, once that template NPC has an appearance selected.&#10;Only applies while Templated NPCs is set to &quot;Use the template's appearance&quot; for them; under &quot;Give each NPC its own copy&quot; they stay visible so you can pick their faces.&#10;The selected NPC, and any NPC you jump to, always stays visible." />
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="EasyNPC Transfer" IsExpanded="{Binding SectionEasyNpcTransfer.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <Button Content="Import NPC Appearance Choices from EasyNPC Profile" Command="{Binding ImportEasyNpcCommand}" HorizontalAlignment="Left" Margin="0,0,0,5"
+                            ToolTip.Tip="Import appearance plugins and supported FaceGen overrides from an EasyNPC or EasyNPC NEXT text profile." />
+                    <Button Content="Import NPC Appearance Choices from EasyNPC Autosave" Command="{Binding ImportEasyNpcAutosaveCommand}" HorizontalAlignment="Left" Margin="0,0,0,5"
+                            ToolTip.Tip="Read Profile.log from EasyNPC or NEXT without changing it. Normally found in the EasyNPC folder under your local app data. NPC exclusions are not included." />
+                    <Button Content="Export NPC Appearance Choices To New EasyNPC Profile" Command="{Binding ExportEasyNpcCommand}" HorizontalAlignment="Left" Margin="0,0,0,5"
+                            ToolTip.Tip="Export selections and supported FaceGen overrides to an EasyNPC or NEXT text profile. Shared faces are reported and skipped." />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+                        <Button Content="Update Existing EasyNPC Profile" Command="{Binding UpdateEasyNpcProfileCommand}" CommandParameter="{Binding AddMissingNpcsOnUpdate}" VerticalAlignment="Center"
+                                ToolTip.Tip="Update an existing EasyNPC profile file with current selections." />
+                        <CheckBox Content="Add Missing NPCs?" IsChecked="{Binding AddMissingNpcsOnUpdate, Mode=TwoWay}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                  ToolTip.Tip="If checked, NPCs selected here but not found in the file will be added." />
+                    </StackPanel>
+
+                    <TextBlock Text="NPC Default Plugin Exclusions:" Margin="0,0,0,2" />
+                    <rxui:ViewModelViewHost ViewModel="{Binding ExclusionSelectorViewModel}" Height="180" Margin="0,0,0,10"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            ToolTip.Tip="Select plugins to exclude when determining the 'default' appearance plugin in EasyNPC-like mode. Plugins selected here will be ignored when assigning conflict-winning overrides to EasyNPC's Default Plugin selections." />
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Load Order Import Settings" IsExpanded="{Binding SectionLoadOrderImport.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <TextBlock Text="Import Choices from Load Order Exclusions:" Margin="0,0,0,2" />
+                    <rxui:ViewModelViewHost ViewModel="{Binding ImportFromLoadOrderExclusionSelectorViewModel}" Height="180" Margin="0,0,0,10"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            ToolTip.Tip="Select plugins to exclude when using the 'Import Choices from Load Order' feature. Winning override plugins selected here will be ignored, and the next available override will be chosen instead." />
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Mod Import Settings" Margin="0,5,0,10" IsExpanded="{Binding SectionModImport.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <TextBlock Text="Non-Appearance Mods:" Margin="0,0,0,2"
+                               ToolTip.Tip="These mods have been auto-determined to not provide NPC replacers.&#10;Mouse over each entry to see the reason.&#10;Delete a mod if you want to re-scan it." />
+                    <TextBlock Foreground="{DynamicResource StatusErrorForeground}" TextWrapping="Wrap" FontStyle="Italic" FontSize="10" Margin="0,0,0,4"
+                               Text="The highlighted mods could not be scanned due to missing masters. Install the listed masters as separate mod folders and click the refresh button to re-scan."
+                               IsVisible="{Binding HasMissingMasterMods}" />
+                    <TextBox Text="{Binding NonAppearanceModFilterText, Mode=TwoWay}" Margin="0,0,0,3" ToolTip.Tip="Filter the list of non-appearance mods below." />
+
+                    <ListBox ItemsSource="{Binding FilteredNonAppearanceMods}" Height="150" BorderThickness="1">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CachedNonAppearanceModEntry">
+                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="2">
+                                    <TextBlock Text="{Binding Path, Converter={StaticResource FolderName}}" ToolTip.Tip="{Binding TooltipText}" VerticalAlignment="Center"
+                                               Classes.missing="{Binding IsMissingMasters}" />
+                                    <Button Grid.Column="1" Classes="flat" Content="🔄" Margin="10,0,0,0" FontWeight="Bold" VerticalAlignment="Center"
+                                            Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).RescanCachedModCommand}"
+                                            CommandParameter="{Binding Path}"
+                                            ToolTip.Tip="Re-scan this folder to check if it is now an appearance mod" />
+                                    <Button Grid.Column="2" Classes="remove" Content="X"
+                                            Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).RemoveCachedModCommand}"
+                                            CommandParameter="{Binding Path}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Separator Margin="0,12,0,8" />
+
+                    <TextBlock Text="Ignored Mods:" Margin="0,0,0,2"
+                               ToolTip.Tip="Mods added here will be skipped during import. If a mod is already loaded, it will be removed.&#10;Remove a mod from this list to allow it to be imported again." />
+                    <TextBox Text="{Binding IgnoredModFilterText, Mode=TwoWay}" Margin="0,0,0,3" ToolTip.Tip="Filter the list of ignored mods below." />
+
+                    <ListBox ItemsSource="{Binding FilteredIgnoredMods}" Height="150" BorderThickness="1">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid ColumnDefinitions="*,Auto" Margin="2">
+                                    <TextBlock Text="{Binding Converter={StaticResource FolderName}}" ToolTip.Tip="{Binding}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="remove" Content="X"
+                                            Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).RemoveIgnoredModCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Button Content="Add Folder(s)..." Command="{Binding AddIgnoredModCommand}" Margin="0,4,0,0" HorizontalAlignment="Left" Padding="10,3"
+                            ToolTip.Tip="Select folder(s) to ignore during mod import.&#10;&#10;Mods added here will be skipped during import. If a mod is already loaded, it will be removed.&#10;Remove a mod from this list to allow it to be imported again." />
+
+                    <Separator Margin="0,12,0,8" />
+
+                    <Expander Classes="section" Header="Rejected NPCs" Margin="0" IsExpanded="{Binding SectionRejectedNpcs.IsExpanded, Mode=TwoWay}">
+                        <StackPanel DataContext="{Binding RejectedNpcs}" x:DataType="vm:RejectedNpcsViewModel">
+                            <WrapPanel Margin="0,0,0,4">
+                                <Button Content="Refresh" Command="{Binding RefreshCommand}" Padding="10,3"
+                                        ToolTip.Tip="Re-read the 'Rejected NPCs' folder, which lists the NPCs discarded while analyzing your mods, and why. Re-scan your mods first to bring it up to date." />
+                                <Button Content="Open Folder" Command="{Binding OpenFolderCommand}" Padding="10,3" Margin="6,0,0,0"
+                                        ToolTip.Tip="Open the 'Rejected NPCs' folder (next to the application) in the file manager." />
+                                <TextBlock Classes="hint" Text="{Binding StatusText}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" />
+                            </WrapPanel>
+
+                            <TextBox Text="{Binding FilterText, Mode=TwoWay}" Margin="0,0,0,3"
+                                     ToolTip.Tip="Filter by mod name, NPC name / EditorID / FormKey, or rejection reason." />
+
+                            <Grid Height="320">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="280" MinWidth="140" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" MinWidth="180" />
+                                </Grid.ColumnDefinitions>
+
+                                <TreeView ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                                          Background="{DynamicResource TextBoxBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <TreeView.DataTemplates>
+                                        <TreeDataTemplate DataType="vm:RejectedModGroupViewModel" x:DataType="vm:RejectedModGroupViewModel" ItemsSource="{Binding Entries}">
+                                            <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ModName}" />
+                                        </TreeDataTemplate>
+                                        <DataTemplate DataType="vm:RejectedNpcEntryViewModel" x:DataType="vm:RejectedNpcEntryViewModel">
+                                            <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NpcIdentifier}" />
+                                        </DataTemplate>
+                                    </TreeView.DataTemplates>
+                                </TreeView>
+
+                                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" />
+
+                                <Border Grid.Column="2" Background="{DynamicResource TextBoxBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="8">
+                                    <Grid>
+                                        <TextBlock Classes="hint" Text="Select a mod or an NPC on the left to see why it was rejected." TextWrapping="Wrap"
+                                                   IsVisible="{Binding HasNoSelection}" />
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasSelection}">
+                                            <StackPanel DataContext="{Binding SelectedNode}" x:DataType="vm:RejectedNodeViewModel">
+                                                <TextBlock Text="{Binding DetailTitle}" FontWeight="Bold" FontSize="14" TextWrapping="Wrap" />
+                                                <TextBlock Classes="hint" Text="{Binding DetailSubtitle}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                                                <TextBox Text="{Binding DetailReason, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Background="Transparent" BorderThickness="0" Padding="0" />
+                                                <TextBox Text="{Binding DetailMeta, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,10,0,0" FontSize="10"
+                                                         Foreground="{DynamicResource HintForeground}" />
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Spawn Bat File Options" IsExpanded="{Binding SectionSpawnBatFile.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <TextBlock Text="Console Commands Before Spawning:" Margin="0,0,0,2" />
+                    <TextBox Text="{Binding BatFilePreCommands, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" Height="80"
+                             ToolTip.Tip="Enter any console commands you want to execute BEFORE the player.placeatme commands in the generated file." />
+                    <TextBlock Text="Console Commands After Spawning:" Margin="0,10,0,2" />
+                    <TextBox Text="{Binding BatFilePostCommands, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" Height="80"
+                             ToolTip.Tip="Enter any console commands you want to execute AFTER the player.placeatme commands." />
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Logging" IsExpanded="{Binding SectionLogging.IsExpanded, Mode=TwoWay}">
+                <StackPanel>
+                    <CheckBox Content="Log Activity" IsChecked="{Binding LogActivity, Mode=TwoWay}"
+                              ToolTip.Tip="Enables detailed logging of application activity to EventLog.html (next to the application) to help diagnose issues. Open the file in any web browser." />
+                    <CheckBox Content="Log Startup" IsChecked="{Binding LogStartup, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="Logs detailed startup operations to StartupLog.html on next launch (open it in any web browser). Useful for diagnosing startup hangs. Can also be triggered by placing a LogStartup.txt file next to the application." />
+                    <CheckBox Content="Log Record Provenance" IsChecked="{Binding LogRecordProvenance, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="When on, a patch run writes RecordProvenance.csv next to the application: one row per record merged into the output plugin (excluding the patched NPC records themselves) - its FormKey, EditorID, record type, and the full chain of references that pulled it in, from the root NPC down to the record. Open in a spreadsheet and sort/filter by any column. Takes effect on the next Run - no restart needed. Useful for tracing why a particular record ended up in your output plugin." />
+                    <CheckBox Content="Log Asset Provenance" IsChecked="{Binding LogAssetProvenance, Mode=TwoWay}" Margin="0,5,0,0"
+                              ToolTip.Tip="When on, a patch run writes AssetProvenance.csv next to the application: one row per asset file copied into the output - which NPC, mod, and (for plugin-referenced assets) which record pulled it in, plus its source (loose or BSA). Open in a spreadsheet and sort/filter by any column. Takes effect on the next Run - no restart needed. Useful for tracing why a particular texture/mesh ended up in your output." />
+
+                    <Separator Margin="0,10,0,8" />
+
+                    <TextBlock Text="Per-NPC Patch / Validation Logs" FontWeight="Bold" />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,2,0,6"
+                               Text="For each NPC in the list below, the Validator and Patcher write a full activity trace - every change to the NPC record plus the dependency merge-in logic (discovered records, abort conditions) - to 'NPC Logs/{NPC}.html' next to the application (open it in any web browser). Files are overwritten at the start of each run. Search the NPCs you've made a selection for (by name, EditorID, or FormKey) and click a result to add it." />
+
+                    <TextBox Text="{Binding NpcLogSearchText, Mode=TwoWay}"
+                             ToolTip.Tip="Type to search NPCs you've made a selection for, by name, EditorID, or FormKey." />
+
+                    <ListBox Name="NpcLogResults" ItemsSource="{Binding NpcLogSearchResults}" IsVisible="{Binding HasNpcLogSearchResults}"
+                             MaxHeight="160" BorderThickness="1" Margin="0,2,0,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LoggedNpcViewModel">
+                                <Button Classes="flat" HorizontalAlignment="Stretch"
+                                        Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).AddNpcToLogCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="Click to add this NPC to the per-NPC log list">
+                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <ListBox Name="LoggedNpcList" ItemsSource="{Binding LoggedNpcs}" Height="150" Margin="0,6,0,0" BorderThickness="1">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LoggedNpcViewModel">
+                                <Grid ColumnDefinitions="*,Auto" Margin="2">
+                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                        <ToolTip.Tip>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding NpcName}" />
+                                                <TextBlock Text="{Binding NpcEditorId}" />
+                                                <TextBlock Text="{Binding NpcFormKeyString}" />
+                                            </StackPanel>
+                                        </ToolTip.Tip>
+                                    </TextBlock>
+                                    <Button Grid.Column="1" Classes="remove" Content="X"
+                                            Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).RemoveNpcFromLogCommand}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip.Tip="Remove this NPC from the per-NPC log list" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Expander>
+
+            <Expander Classes="section" Header="Settings Backup" IsExpanded="{Binding SectionSettingsBackup.IsExpanded, Mode=TwoWay}">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Back Up Settings..." Command="{Binding BackUpSettingsCommand}" Padding="10,3" Margin="0,0,8,0"
+                            ToolTip.Tip="Saves the current settings, then copies Settings.json to a file you choose.&#10;&#10;Settings.json holds all of N.P.C.2's state: paths, mod settings, NPC selections and groups. N.P.C.2 keeps the previous version as Settings.json.bak and falls back to it automatically if Settings.json can't be read; a backup here is a copy you control." />
+                    <Button Content="Restore Settings..." Command="{Binding RestoreSettingsCommand}" Padding="10,3"
+                            ToolTip.Tip="Replaces all current settings with a backup file. N.P.C.2 closes afterwards; start it again to load the restored settings. The settings being replaced are kept as Settings.json.bak." />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</rxui:ReactiveUserControl>

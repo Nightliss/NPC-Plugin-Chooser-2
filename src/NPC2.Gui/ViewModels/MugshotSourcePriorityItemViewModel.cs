@@ -10,7 +10,7 @@ public sealed class MugshotSourcePriorityItemViewModel : ReactiveObject
     public string DisplayName { get; }
 
     [Reactive] public bool IsEnabled { get; set; } = true;
-    [Reactive] public string DisabledReason { get; set; } = string.Empty;
+    [Reactive] public string? DisabledReason { get; set; }
 
     public MugshotSourcePriorityItemViewModel(MugshotSourceType source)
     {

@@ -150,7 +150,7 @@ public static class GuiComposition
         builder.RegisterType<ModsView>().As<IViewFor<ModsViewModel>>();
         builder.RegisterType<ModIssuesView>().As<IViewFor<ModIssuesViewModel>>();
         builder.RegisterType<SummaryView>().As<IViewFor<SummaryViewModel>>();
-        builder.RegisterType<PlaceholderView<SettingsViewModel>>().As<IViewFor<SettingsViewModel>>();
+        builder.RegisterType<SettingsView>().As<IViewFor<SettingsViewModel>>();
         builder.RegisterType<RunView>().As<IViewFor<RunViewModel>>();
         builder.RegisterType<ValidateView>().As<IViewFor<ValidateViewModel>>();
     }

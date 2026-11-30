@@ -63,7 +63,7 @@ public class CachedNonAppearanceModEntry
     }
 }
 
-public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewModel, ISettingsSaveRequester
+public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IActivatableViewModel, ISettingsSaveRequester
 {
     private readonly EnvironmentStateProvider _environmentStateProvider;
     private readonly Auxilliary _aux;
@@ -99,7 +99,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     public string EnvironmentLoadOrderFilePath => _environmentStateProvider.LoadOrderFilePath;
     public bool EnvironmentLoadOrderFileExists => _environmentStateProvider.LoadOrderFileExists;
     public string EnvironmentCreationClubListingsFilePath => _environmentStateProvider.CreationClubListingsFilePath;
-    public bool EnvironmentCreationClubListingsFileExists => _environmentStateProvider.CreationClubListingsFileExists;
     public string EnvironmentCreationClubListingsSource => _environmentStateProvider.CreationClubListingsSource.ToString();
     public int EnvironmentCreationClubPluginsCount => _environmentStateProvider.CreationClubPluginsCount;
     public int EnvironmentCreationClubPluginsInLoadOrderCount => _environmentStateProvider.CreationClubPluginsInLoadOrderCount;
@@ -113,6 +112,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     [Reactive] public bool FilterByActiveModsMO2 { get; set; }
     [Reactive] public string MO2ModlistPath { get; set; }
     [Reactive] public SkyrimRelease SkyrimRelease { get; set; }
+    public IReadOnlyList<SkyrimRelease> SkyrimReleases { get; } = SkyrimReleaseChoices.All;
 
     [Reactive] public bool UseFaceFinderFallback { get; set; }
     [Reactive] public bool CacheFaceFinderImages { get; set; }
@@ -123,7 +123,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
     /// <summary>Ordered, user-rearrangeable list of mugshot sources tried at
     /// resolution time. Backed by <see cref="Settings.MugshotSourcePriority"/>;
-    /// reordering this collection (via gong-wpf-dragdrop on the settings
+    /// reordering this collection (via drag-drop on the settings
     /// ListBox) immediately writes the new order back to the model. Each item
     /// carries an <see cref="MugshotSourcePriorityItemViewModel.IsEnabled"/> flag
     /// driven by the matching feature toggle / folder check, so disabled
@@ -652,7 +652,6 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                 this.RaisePropertyChanged(nameof(EnvironmentLoadOrderFilePath));
                 this.RaisePropertyChanged(nameof(EnvironmentLoadOrderFileExists));
                 this.RaisePropertyChanged(nameof(EnvironmentCreationClubListingsFilePath));
-                this.RaisePropertyChanged(nameof(EnvironmentCreationClubListingsFileExists));
                 this.RaisePropertyChanged(nameof(EnvironmentCreationClubListingsSource));
                 this.RaisePropertyChanged(nameof(EnvironmentCreationClubPluginsCount));
                 this.RaisePropertyChanged(nameof(EnvironmentCreationClubPluginsInLoadOrderCount));
@@ -1099,13 +1098,11 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             .Subscribe(_ => RefreshMugshotSourceEnabledStates())
             .DisposeWith(_disposables);
 
-        // Persist any reorder (gong-wpf-dragdrop mutates the ObservableCollection
-        // in place; CollectionChanged fires on Move). Cheap enough to do on
-        // every change rather than throttling.
         MugshotSourcePriority.CollectionChanged += (_, _) =>
         {
             _model.MugshotSourcePriority =
                 MugshotSourcePriority.Select(i => i.Source).ToList();
+            RequestThrottledSave();
         };
 
         // Internal-renderer settings: write through to the model AND schedule
@@ -2020,6 +2017,19 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
         _saveRequestSubject.OnNext(Unit.Default);
     }
 
+    void IReorderTarget.DragOver(DropRequest request)
+    {
+        bool sameList = request.Data is MugshotSourcePriorityItemViewModel && ReferenceEquals(request.TargetCollection, MugshotSourcePriority);
+        request.Effect = sameList ? DropEffect.Move : DropEffect.None;
+        request.Adorner = sameList ? DropAdorner.Insert : DropAdorner.None;
+    }
+
+    Task IReorderTarget.Drop(DropRequest request)
+    {
+        request.MoveWithinTargetCollection();
+        return Task.CompletedTask;
+    }
+
     /// <summary>Bridges the live drag from the preview UC into the bound
     /// Yaw/Pitch textboxes. Setting the [Reactive] properties fires INPC
     /// (so the TextBoxes refresh in real time) and the WhenAnyValue
@@ -2083,25 +2093,25 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
                     else
                     {
                         item.IsEnabled = true;
-                        item.DisabledReason = string.Empty;
+                        item.DisabledReason = null;
                     }
                     break;
                 case MugshotSourceType.FaceFinder:
                     item.IsEnabled = UseFaceFinderFallback;
                     item.DisabledReason = UseFaceFinderFallback
-                        ? string.Empty
+                        ? null
                         : "Enable 'Use FaceFinder API for missing mugshots' below.";
                     break;
                 case MugshotSourceType.AutoGeneration:
                     item.IsEnabled = UseAutoGeneration;
                     item.DisabledReason = UseAutoGeneration
-                        ? string.Empty
+                        ? null
                         : "Enable 'Auto-Generate missing mugshots' below.";
                     break;
                 case MugshotSourceType.LiveTile:
                     item.IsEnabled = EnableLiveTilesOnSelection;
                     item.DisabledReason = EnableLiveTilesOnSelection
-                        ? string.Empty
+                        ? null
                         : "Enable 'Enable Live Tiles on Selection' below.";
                     break;
             }

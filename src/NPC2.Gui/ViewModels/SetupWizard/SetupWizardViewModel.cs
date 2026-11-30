@@ -162,7 +162,7 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDialogViewModel, IDi
     [Reactive] public RecastMode RecastMode { get; set; }
 
     public IReadOnlyList<SetupModManager> ModManagers { get; } = Enum.GetValues<SetupModManager>();
-    public IReadOnlyList<SkyrimRelease> SkyrimReleases { get; } = Enum.GetValues<SkyrimRelease>();
+    public IReadOnlyList<SkyrimRelease> SkyrimReleases { get; } = SkyrimReleaseChoices.All;
     public IReadOnlyList<PatchingMode> PatchingModes { get; } = Enum.GetValues<PatchingMode>();
     public IReadOnlyList<OutputBackend> OutputBackends { get; } = Enum.GetValues<OutputBackend>();
     public IReadOnlyList<RecastMode> RecastModes { get; } = Enum.GetValues<RecastMode>();

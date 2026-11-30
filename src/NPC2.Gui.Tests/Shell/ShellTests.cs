@@ -5,15 +5,12 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
-using NPC2.Core.Models;
 using NPC2.Core.Services.Ui;
 using NPC2.Gui.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using NPC2.Gui.Views;
 using ReactiveUI;
-using SkyRender.Offscreen;
-using Splat;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Shell;
@@ -21,26 +18,17 @@ namespace NPC2.Gui.Tests.Shell;
 [Collection(StaticStateGroup.Name)]
 public sealed class ShellTests : IDisposable
 {
-    private readonly StaticStateGuard _guard = new(immediateSchedulers: false);
-    private readonly IDependencyResolver _originalLocator = (IDependencyResolver)Locator.Current;
-    private readonly AvaloniaUiThread _ui = new();
-    private IContainer? _container;
-    private RecordingWindowService _recording = null!;
+    private GuiHarness? _harness;
 
-    public void Dispose()
-    {
-        _container?.Dispose();
-        Locator.SetLocator(_originalLocator);
-        _guard.Dispose();
-    }
+    private GuiHarness Harness => _harness ??= new GuiHarness();
 
-    private IContainer Build()
-    {
-        _recording = new RecordingWindowService(new WindowService(_ui));
-        _container = GuiComposition.Build(new Settings(), _ui, _recording, new DialogService(_recording),
-            builder => builder.RegisterType<StubOffscreenRenderer>().As<IOffscreenRenderer>().SingleInstance());
-        return _container;
-    }
+    private AvaloniaUiThread _ui => Harness.Ui;
+
+    private RecordingWindowService _recording => Harness.Windows;
+
+    public void Dispose() => _harness?.Dispose();
+
+    private IContainer Build() => Harness.Build();
 
     [AvaloniaFact]
     public void EveryRegisteredViewResolves()
@@ -73,7 +61,7 @@ public sealed class ShellTests : IDisposable
         tabs.Select(t => t.Content).Should().Equal("NPCs", "Mods", "Mod Issues", "Summary", "Settings", "Run", "Validate");
         tabs.Single(t => (string?)t.Content == "Settings").IsChecked.Should().BeTrue();
         tabs.Where(t => (string?)t.Content != "Settings").Should().OnlyContain(t => !t.IsEnabled);
-        window.GetVisualDescendants().OfType<PlaceholderView<SettingsViewModel>>().Should().ContainSingle();
+        window.GetVisualDescendants().OfType<SettingsView>().Should().ContainSingle();
         window.Close();
     }
 
