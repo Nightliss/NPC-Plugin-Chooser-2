@@ -11,6 +11,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
+        <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character\SkyRender.Character.csproj" />
     </ItemGroup>
 
 </Project>

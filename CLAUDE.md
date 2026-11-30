@@ -20,17 +20,18 @@ the full end-user feature walkthrough and UI semantics.
 
 ### Projects and the Linux CLI
 - **`NPC2.Core`** (`net10.0`, no WPF): `Services/` and `Models/`. Anything
-  needing WPF, Windows or `SkyRender.Character` (net8.0-windows only) stays in the app's own
+  needing WPF or Windows stays in the app's own
   `Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
   `ISettingsSaveRequester`, `IPatchRunHost`). Do not add `System.Windows` types to the library;
   settings use `RgbaColor` and `PersistedWindowState`.
-- **`NPC2.Cli`** (`net10.0`, command `npc2-cli`): `patch`, `scan`, `issues` and `settings show|import` (`--help` lists the options).
+- **`NPC2.Cli`** (`net10.0`, command `npc2-cli`): `patch`, `scan`, `issues`, `render-mugshot` and `settings show|import` (`--help` lists the options).
   The patch run is `PatchRunService`, the mod scan is `ModScanService` and the render-free asset check is `ModIssueScanner`; the view models and the CLI
   both call them. `scan` and `settings import` save Settings.json atomically and keep the newest 5 timestamped `.bak` copies.
 - **Build, test and format on Linux:** `nix develop -c dotnet build src/NPC2.Cli`,
   `nix develop -c dotnet test src/NPC2.Core.Tests` and
   `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui.Wpf src/NPC2.Gui.Wpf.Tests external`.
-  Run the GUI with `nix develop -c npc2-gui-dev` (sets the native library path Avalonia needs).
+  Run the GUI with `nix develop -c npc2-gui-dev` and the CLI with `nix develop -c npc2-cli-dev <command>` (they set the native library path).
+  `render-mugshot` needs OpenGL and an X11 display; headless, run it under `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1 __GLX_VENDOR_LIBRARY_NAME=mesa`.
 - **Nix package:** `nix build .#npc2-cli`.
 - **Nix deps lock:** after changing a package reference in the CLI, Core or `external/` projects, run `nix build .#npc2-cli.passthru.fetch-deps --print-out-paths --no-link` and the printed script with `nix/deps.json` as its argument.
 - **Nix footgun:** new files must be `git add`ed (the flake reads only tracked files); `InternalsVisibleTo` in `NPC2.Core` must match the CLI `AssemblyName` (`npc2-cli`).

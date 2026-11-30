@@ -15,6 +15,9 @@ internal sealed class GoldenOutputConfig
     /// <summary>Root folder holding the 12 reference output sub-folders ("NPC 01 - ...", etc.). Gitignored (assets).</summary>
     public string ReferenceOutputRoot { get; set; } = string.Empty;
 
+    /// <summary>Game Data folder holding vanilla, DLC and Creation Club plugins. Required: the environment is never resolved from a Steam/Proton install.</summary>
+    public string GameDataFolder { get; set; } = string.Empty;
+
     /// <summary>The MO2 profile load-order file (full order, incl. inactive plugins). Optional; used to order the env.</summary>
     public string? LoadOrderFile { get; set; }
 
@@ -91,6 +94,22 @@ internal sealed class GoldenOutputConfig
         if (!Directory.Exists(parsed.ReferenceOutputRoot))
         {
             skipReason = $"ReferenceOutputRoot '{parsed.ReferenceOutputRoot}' does not exist.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(parsed.GameDataFolder))
+        {
+            skipReason = $"'{mapPath}' has no GameDataFolder key.";
+            return false;
+        }
+        if (!Directory.Exists(parsed.GameDataFolder))
+        {
+            skipReason = $"GameDataFolder '{parsed.GameDataFolder}' does not exist.";
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(parsed.PluginsFile) && !File.Exists(parsed.PluginsFile))
+        {
+            skipReason = $"PluginsFile '{parsed.PluginsFile}' does not exist.";
             return false;
         }
 

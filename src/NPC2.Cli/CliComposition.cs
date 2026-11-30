@@ -4,8 +4,12 @@ using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Services.CharacterViewerHost.Adapters;
 using NPC2.Core.Services.ModIssues;
+using NPC2.Core.Services.Mugshots;
 using NPC2.Core.Services.OutfitDistribution;
 using SkyRender;
+using SkyRender.Character;
+using SkyRender.Character.Offscreen;
+using SkyRender.Offscreen;
 
 namespace NPC2.Cli;
 
@@ -13,6 +17,9 @@ namespace NPC2.Cli;
 public static class CliComposition
 {
     public static IContainer Build(Settings settings, EnvironmentStateProvider environment, ConsolePatchHost host, ModIssuesCache? issuesCache = null)
+        => CreateBuilder(settings, environment, host, issuesCache).Build();
+
+    public static ContainerBuilder CreateBuilder(Settings settings, EnvironmentStateProvider environment, ConsolePatchHost host, ModIssuesCache? issuesCache = null)
     {
         var builder = new ContainerBuilder();
         builder.RegisterInstance(settings).AsSelf().ExternallyOwned().SingleInstance();
@@ -39,13 +46,14 @@ public static class CliComposition
         builder.RegisterType<SkyPatcherInterface>().AsSelf().SingleInstance();
         builder.RegisterType<RecastInterface>().AsSelf().SingleInstance();
         builder.RegisterType<MasterAnalyzer>().AsSelf().SingleInstance();
+        builder.RegisterType<NpcMeshResolver>().AsSelf().SingleInstance();
         builder.RegisterType<OutfitDisplayResolver>().AsSelf().SingleInstance();
         builder.RegisterType<ForwardedOutfitDistributor>().AsSelf().SingleInstance();
 
         // Same chain the GUI hands CharacterPreviewCache, so FaceGen consistency checks see archive and loose assets alike.
-        builder.RegisterType<NpcChooserViewerLoggerAdapter>().As<IRenderLogger>().SingleInstance();
+        builder.RegisterType<ConsoleRenderLogger>().As<IRenderLogger>().SingleInstance();
         builder.RegisterType<NpcChooserDataFolderAdapter>().As<IDataFolderProvider>().SingleInstance();
-        builder.RegisterType<NpcChooserBsaProviderAdapter>().As<IBsaArchiveProvider>().SingleInstance();
+        builder.RegisterType<NpcChooserBsaProviderAdapter>().AsSelf().As<IBsaArchiveProvider>().SingleInstance();
         builder.RegisterType<ModelRenderSettings>().As<IRenderSettings>().SingleInstance();
         builder.RegisterType<RenderLogGate>().AsSelf().SingleInstance();
         builder.Register(c =>
@@ -68,10 +76,21 @@ public static class CliComposition
         if (issuesCache != null)
         {
             builder.RegisterInstance(issuesCache).AsSelf().ExternallyOwned();
-            builder.RegisterType<NpcMeshResolver>().AsSelf().SingleInstance();
             builder.RegisterType<ModIssueScanner>().AsSelf().SingleInstance();
         }
 
-        return builder.Build();
+        return builder;
+    }
+
+    /// <summary>The offscreen renderer and mugshot generator; resolving <see cref="IOffscreenRenderer"/> creates the OpenGL context.</summary>
+    public static void AddMugshots(this ContainerBuilder builder)
+    {
+        builder.RegisterType<NpcChooserNpcMeshDataSourceAdapter>().As<INpcMeshDataSource>().SingleInstance();
+        builder.RegisterType<NpcChooserReadOnlySettingsAdapter>().As<ICharacterViewerSettings>().SingleInstance();
+        builder.RegisterType<CharacterPreviewCache>().AsSelf().SingleInstance();
+        builder.RegisterType<MugshotGenerator>().AsSelf().SingleInstance();
+        builder.Register(c => NpcOffscreenRendererFactory.Create(c.Resolve<CharacterPreviewCache>(), c.Resolve<GameAssetResolver>(),
+                c.Resolve<ICharacterViewerSettings>(), c.Resolve<RenderLogGate>(), c.Resolve<IRenderLogger>()))
+            .As<IOffscreenRenderer>().SingleInstance();
     }
 }

@@ -100,8 +100,8 @@ internal static class GoldenEnvironmentBuilder
 
         try
         {
-            var provider = new EnvironmentStateProvider();
-            provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName, outputModFolderPath);
+            var provider = new EnvironmentStateProvider { LoadOrderFileOverride = config.PluginsFile };
+            provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, config.GameDataFolder, outputPluginName, outputModFolderPath);
             provider.UpdateEnvironmentForTest(Transform);
 
             if (provider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid

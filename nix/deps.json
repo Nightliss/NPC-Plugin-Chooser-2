@@ -21,6 +21,11 @@
   },
   {
     "pname": "Fody",
+    "version": "6.6.4",
+    "hash": "sha256-Xe9sGzIdQ970f0RwxD3KhdfqvGUoTpim2u2oqYHkDcI="
+  },
+  {
+    "pname": "Fody",
     "version": "6.8.0",
     "hash": "sha256-2laYscz0i0LalGTAup7dsh6XlYRZSojYpp8XOwZJJfg="
   },
@@ -398,6 +403,11 @@
     "pname": "Pfim",
     "version": "0.11.4",
     "hash": "sha256-84mFvufgL1XS1fRTGBpR4zVB4E7/cj2pI9G0k+l7q7M="
+  },
+  {
+    "pname": "PropertyChanged.Fody",
+    "version": "4.1.0",
+    "hash": "sha256-SAId/w7y5RZqMnpnJ6nmMjaPXQIr2h6QsRKZ4yuoYYU="
   },
   {
     "pname": "ReactiveUI",

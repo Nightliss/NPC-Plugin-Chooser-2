@@ -26,6 +26,7 @@
     <ItemGroup>
       <ProjectReference Include="..\..\external\NiflySharp\NiflySharp\NiflySharp.csproj" />
       <ProjectReference Include="..\..\external\SkyRender\src\SkyRender\SkyRender.csproj" />
+      <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character\SkyRender.Character.csproj" />
       <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character.Core\SkyRender.Character.Core.csproj" />
     </ItemGroup>
 
