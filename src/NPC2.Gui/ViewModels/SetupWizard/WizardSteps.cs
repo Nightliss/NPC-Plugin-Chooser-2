@@ -3,6 +3,7 @@ using System.Reactive;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Core.Services.SetupValidation;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -101,11 +102,11 @@ public sealed class InstallLocationStep : WizardStep
     public InstallLocationStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Install Location";
     public override string Explanation =>
-        $"N.P.C.2 is running from:\n{AppContext.BaseDirectory}\n\nIt saves Settings.json, caches and logs next to its exe, " +
-        "so it needs its own folder outside the game, the Mods folder and protected locations.";
+        $"N.P.C.2 saves Settings.json, caches and logs in:\n{AppData.Directory}\n\n" +
+        "That folder must be writable and outside the game's Data folder and the Mods folder.";
 
     protected override Task<List<SetupFinding>> ValidateAsync() => Done(SetupValidators.InstallLocation(
-        AppContext.BaseDirectory, Wizard.EffectiveDataFolder, Wizard.ModsFolder));
+        AppData.Directory, Wizard.EffectiveDataFolder, Wizard.ModsFolder));
 }
 
 public sealed class GameVersionStep : WizardStep
@@ -140,21 +141,12 @@ public sealed class GameDataStep : WizardStep
 {
     private (SkyrimRelease, string)? _probedFor;
 
-    public GameDataStep(SetupWizardViewModel wizard) : base(wizard)
-    {
-        PortableGameDataFolders = SetupValidators.FindPortableGameDataFolders(AppContext.BaseDirectory);
-        UseFolderCommand = ReactiveCommand.Create<string>(folder => Wizard.SkyrimGamePath = folder);
-    }
-
-    public ReactiveCommand<string, Unit> UseFolderCommand { get; }
+    public GameDataStep(SetupWizardViewModel wizard) : base(wizard) { }
 
     public override string Title => "Game Data Folder";
     public override string Explanation =>
         "Leave blank for a standard Steam or GOG install. If you play from a Stock Game or Root Builder copy (most " +
         "modlists do), select that copy's Data folder. N.P.C.2 checks the result by loading your load order.";
-
-    public IReadOnlyList<string> PortableGameDataFolders { get; }
-    public bool HasPortableGameDataFolders => PortableGameDataFolders.Count > 0;
 
     protected override async Task<List<SetupFinding>> ValidateAsync()
     {
@@ -175,13 +167,6 @@ public sealed class GameDataStep : WizardStep
             _probedFor = key;
         }
         findings.AddRange(Wizard.LastProbe.Findings);
-
-        if (string.IsNullOrWhiteSpace(Wizard.SkyrimGamePath) && PortableGameDataFolders.Count > 0)
-        {
-            findings.Add(SetupFinding.Warning(
-                "A portable game copy was found near N.P.C.2 (listed above). If you play from it, select its Data folder; " +
-                "otherwise N.P.C.2 will patch against the standard install."));
-        }
         return findings;
     }
 }

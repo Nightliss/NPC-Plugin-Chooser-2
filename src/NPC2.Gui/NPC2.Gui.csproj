@@ -20,7 +20,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="Resources\*.png" />
+        <AvaloniaResource Include="Resources\*.png;Resources\*.ico" />
+        <Content Include="Resources\*.png;Resources\*.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

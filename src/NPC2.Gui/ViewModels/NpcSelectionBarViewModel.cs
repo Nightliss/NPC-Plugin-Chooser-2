@@ -6847,7 +6847,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         }
 
         string confirmationMessage = $"This will change the selected appearance for {npcsToUpdate.Count} NPC(s) from '{fromModName} ({fromNpcKey})' to '{toModName} ({toNpcKey})'. Proceed?";
-        string imagePath = Path.Combine("Resources", "Replace Selected Mod.png");
+        string imagePath = ResourcePaths.Of("Replace Selected Mod.png");
         if (await _dialogs.ConfirmAsync(confirmationMessage, "Confirm Mass Update", imagePath: imagePath))
         {
             foreach (NpcsMenuSelectionViewModel? npc in npcsToUpdate)

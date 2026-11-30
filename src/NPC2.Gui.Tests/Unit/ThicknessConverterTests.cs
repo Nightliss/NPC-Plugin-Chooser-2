@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Windows;
+using Avalonia;
 using FluentAssertions;
 using NPC2.Gui.Views;
 using Xunit;
@@ -15,7 +15,7 @@ public class ThicknessConverterTests
     [Theory]
     [InlineData(true, 1.0, 2.0)]
     [InlineData(false, 0.0, 0.0)]
-    public void ThicknessConverter_ZeroesChromeWhenCollapsed(bool expanded, double border, double padding)
+    public void ThicknessConverterZeroesChromeWhenCollapsed(bool expanded, double border, double padding)
     {
         var borderConverter = new BooleanToThicknessConverter { TrueThickness = new Thickness(1), FalseThickness = new Thickness(0) };
         var paddingConverter = new BooleanToThicknessConverter { TrueThickness = new Thickness(2), FalseThickness = new Thickness(0) };
@@ -27,7 +27,7 @@ public class ThicknessConverterTests
     }
 
     [Fact]
-    public void ThicknessConverter_NonBoolIsTreatedAsCollapsedAndNeverThrows()
+    public void ThicknessConverterNonBoolIsTreatedAsCollapsedAndNeverThrows()
     {
         var converter = new BooleanToThicknessConverter();
         converter.Invoking(c => c.Convert("not a bool", typeof(Thickness), null!, CultureInfo.InvariantCulture))

@@ -60,16 +60,6 @@ public sealed class SetupValidatorsTests : IDisposable
         Errors(SetupValidators.DataFolderPath(Path.Combine(_root, "Game", "Data"))).Should().BeEmpty();
     }
 
-    [Fact]
-    public void PortableGameCopy_NextToToolsFolder_IsFound()
-    {
-        // Typical modlist layout: <instance>\Stock Game\Data and <instance>\tools\NPC2\exe.
-        File("Instance", "Stock Game", "Data", "Skyrim.esm");
-        string exeDir = Dir("Instance", "tools", "NPC2");
-        SetupValidators.FindPortableGameDataFolders(exeDir)
-            .Should().Contain(Path.Combine(_root, "Instance", "Stock Game", "Data"));
-    }
-
     // ---- game version
 
     [Fact]

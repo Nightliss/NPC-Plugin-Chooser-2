@@ -15,21 +15,21 @@ public static class SetupValidators
 
     // ---------------------------------------------------------------- install location
 
-    public static List<SetupFinding> InstallLocation(string exeDirectory, string? dataFolder, string? modsFolder)
+    public static List<SetupFinding> InstallLocation(string dataDirectory, string? dataFolder, string? modsFolder)
     {
         var findings = new List<SetupFinding>();
 
-        string? insideWarning = InstallLocationCheck.GetWarning(exeDirectory, dataFolder, modsFolder);
+        string? insideWarning = InstallLocationCheck.GetWarning(dataDirectory, dataFolder, modsFolder);
         if (insideWarning != null)
         {
             findings.Add(SetupFinding.Warning(insideWarning));
         }
 
-        if (!CanWriteTo(exeDirectory))
+        if (!CanWriteTo(dataDirectory))
         {
             findings.Add(SetupFinding.Error(
-                $"N.P.C.2 cannot write to its own folder ({exeDirectory}), so it cannot save your settings. " +
-                "Move it to a folder you own."));
+                $"N.P.C.2 cannot write to its data folder ({dataDirectory}), so it cannot save your settings. " +
+                "Fix the folder permissions."));
         }
 
         if (findings.Count == 0)
@@ -86,40 +86,6 @@ public static class SetupValidators
     }
 
     // ---------------------------------------------------------------- game data path
-
-    /// <summary>
-    /// Data folders of portable game copies near the N.P.C.2 exe: walks up a few levels from the exe and
-    /// looks one folder down for a Data folder holding Skyrim.esm.
-    /// </summary>
-    public static List<string> FindPortableGameDataFolders(string startDirectory, int levelsUp = 4)
-    {
-        var found = new List<string>();
-        try
-        {
-            var dir = new DirectoryInfo(startDirectory);
-            for (int i = 0; i <= levelsUp && dir != null; i++, dir = dir.Parent)
-            {
-                IEnumerable<DirectoryInfo> children;
-                try { children = dir.EnumerateDirectories().ToList(); }
-                catch { continue; }
-
-                foreach (DirectoryInfo child in children)
-                {
-                    string data = Path.Combine(child.FullName, "Data");
-                    if (File.Exists(Path.Combine(data, "Skyrim.esm")) &&
-                        !found.Contains(data, StringComparer.OrdinalIgnoreCase))
-                    {
-                        found.Add(data);
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // Probing only: an unreadable parent just ends the search.
-        }
-        return found;
-    }
 
     /// <summary>Checks the path itself; the trial environment build is <see cref="EnvironmentProbe"/>.</summary>
     public static List<SetupFinding> DataFolderPath(string? dataFolder)

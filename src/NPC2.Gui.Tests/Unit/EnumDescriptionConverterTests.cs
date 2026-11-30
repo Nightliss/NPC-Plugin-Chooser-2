@@ -7,7 +7,7 @@ using Xunit;
 namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
-/// <see cref="EnumDescriptionConverter"/> is a display-only WPF value converter. It must
+/// <see cref="EnumDescriptionConverter"/> is a display-only value converter. It must
 /// return an enum's [Description] (or its name as a fallback) and, critically, must never
 /// throw — a hard cast that failed would crash the whole window during layout. WPF can
 /// momentarily activate the binding against a non-enum value while a ComboBox selection
@@ -22,29 +22,29 @@ public class EnumDescriptionConverterTests
         _converter.Convert(value!, typeof(string), null!, CultureInfo.InvariantCulture);
 
     [Fact]
-    public void Convert_EnumWithDescription_ReturnsDescription()
+    public void ConvertEnumWithDescriptionReturnsDescription()
     {
         Convert(FavoriteFaceSearchType.EditorID).Should().Be("EditorID");
         Convert(NpcSearchType.InAppearanceMod).Should().Be("In Appearance Mod");
     }
 
     [Fact]
-    public void Convert_EnumWithoutDescription_FallsBackToName()
+    public void ConvertEnumWithoutDescriptionFallsBackToName()
     {
         Convert(GenderFilterType.Female).Should().Be("Female");
         Convert(UniquenessFilterType.Generic).Should().Be("Generic");
     }
 
     [Fact]
-    public void Convert_Null_ReturnsEmptyString()
+    public void ConvertNullReturnsEmptyString()
     {
         Convert(null).Should().Be(string.Empty);
     }
 
     [Fact]
-    public void Convert_NonEnumString_DoesNotThrowAndReturnsString()
+    public void ConvertNonEnumStringDoesNotThrowAndReturnsString()
     {
-        Func<object> act = () => Convert("All Favorites");
+        Func<object?> act = () => Convert("All Favorites");
         act.Should().NotThrow("a display converter must not crash the UI on a stray non-enum value");
         Convert("All Favorites").Should().Be("All Favorites");
     }

@@ -351,8 +351,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
     // --- Placeholder Image Configuration ---
 
-    private static readonly string FullPlaceholderPath =
-        Path.Combine(AppContext.BaseDirectory, "Resources", "No Mugshot.png");
+    private static readonly string FullPlaceholderPath = ResourcePaths.Of("No Mugshot.png");
 
     private static readonly bool PlaceholderExists = File.Exists(FullPlaceholderPath);
 
@@ -1673,7 +1672,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
     {
         if (_targetNpcFormKey != null && ModKey != null)
         {
-            string imagePath = Path.Combine("Resources", "Face Bug.png");
+            string imagePath = ResourcePaths.Of("Face Bug.png");
 
             IModContext<ISkyrimMod, ISkyrimModGetter, INpc, INpcGetter>? context = _environmentStateProvider.RequiredLinkCache
                 .ResolveAllContexts<INpc, INpcGetter>(_targetNpcFormKey)
@@ -3319,7 +3318,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         }
 
         var sb = new StringBuilder();
-        string imagePath = Path.Combine("Resources", "Dragon Drop.png");
+        string imagePath = ResourcePaths.Of("Dragon Drop.png");
 
         // FaceFinder name-mapping: an unbound FF-cached tile + a bound local mod.
         // Tightened from the old "AssociatedModSetting==null && HasMugshot"

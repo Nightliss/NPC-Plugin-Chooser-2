@@ -7,6 +7,7 @@ using System.Reactive.Subjects;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -320,7 +321,7 @@ public class SummaryViewModel : ReactiveObject, IDisposable, IActivatableViewMod
                 .ToList();
 
             // Create the heavy ViewModels ONLY for the visible page
-            string placeholderPath = Path.Combine(AppContext.BaseDirectory, @"Resources\No Mugshot.png");
+            string placeholderPath = ResourcePaths.Of("No Mugshot.png");
             var viewModelsForPage = pagedData.Select(data =>
             {
                 string imagePath = ResolveImagePath(data) ?? placeholderPath;

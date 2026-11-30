@@ -1,35 +1,30 @@
 namespace NPC2.Core.Services;
 
 /// <summary>
-/// Detects an N.P.C.2 install that lives inside the game's Data folder or the mod manager's Mods
-/// folder. N.P.C.2 keeps Settings.json (and its logs and caches) next to the exe, where tools sharing
-/// that folder (Pandora) write a file of the same name.
+/// Detects a data directory (<see cref="AppData.Directory"/>) inside the game's Data folder or the
+/// mod manager's Mods folder, where other tools' files of the same name can collide with Settings.json.
 /// </summary>
 public static class InstallLocationCheck
 {
     /// <summary>
-    /// Returns a warning for the user if <paramref name="exeDirectory"/> is inside
+    /// Returns a warning for the user if <paramref name="dataDirectory"/> is inside
     /// <paramref name="dataFolder"/> or <paramref name="modsFolder"/>; otherwise null.
     /// Blank or unparseable folders are ignored.
     /// </summary>
-    public static string? GetWarning(string exeDirectory, string? dataFolder, string? modsFolder)
+    public static string? GetWarning(string dataDirectory, string? dataFolder, string? modsFolder)
     {
         string? where =
-            IsInside(exeDirectory, dataFolder) ? $"the game's Data folder ({dataFolder})" :
-            IsInside(exeDirectory, modsFolder) ? $"your Mods folder ({modsFolder})" :
+            IsInside(dataDirectory, dataFolder) ? $"the game's Data folder ({dataFolder})" :
+            IsInside(dataDirectory, modsFolder) ? $"your Mods folder ({modsFolder})" :
             null;
         if (where == null)
         {
             return null;
         }
 
-        return $"N.P.C.2 is running from inside {where}:\n{exeDirectory}\n\n" +
-               "N.P.C.2 saves Settings.json and its logs next to its .exe. Installed as a mod, those files land in " +
-               "the game's (virtual) Data folder, where other tools installed the same way use the same file " +
-               "names — Pandora's Settings.json, for example. The tools then overwrite each other's settings, and " +
-               "N.P.C.2's selections can be lost.\n\n" +
-               "Move the N.P.C.2 folder somewhere outside the game and the Mods folder (for example ~/modding/npc2) " +
-               "and copy your Settings.json into the new folder.";
+        return $"N.P.C.2's data folder is inside {where}:\n{dataDirectory}\n\n" +
+               "Settings.json, caches and logs live there, where other tools can overwrite files of the same name. " +
+               "Set XDG_DATA_HOME to a folder outside the game and the Mods folder; the data folder is $XDG_DATA_HOME/npc2.";
     }
 
     internal static bool IsInside(string path, string? folder)

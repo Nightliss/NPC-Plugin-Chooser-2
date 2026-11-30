@@ -161,10 +161,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     [ObservableAsProperty] public bool HasMultipleLiveTiles { get; }
 
     // --- Placeholder Image Configuration --- 
-    private const string PlaceholderResourceRelativePath = @"Resources\No Mugshot.png";
-
-    public static readonly string FullPlaceholderPath =
-        Path.Combine(AppContext.BaseDirectory, PlaceholderResourceRelativePath);
+    public static readonly string FullPlaceholderPath = ResourcePaths.Of("No Mugshot.png");
 
     private static readonly bool PlaceholderExists = File.Exists(FullPlaceholderPath);
 
@@ -2763,7 +2760,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     private async Task ApplyCotRKeyword()
     {
-        string baseDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
+        string baseDirectory = ResourcePaths.Root;
         string[] pluginListFiles = Directory.GetFiles(baseDirectory, "CotR_Plugins*.txt");
 
         if (pluginListFiles.Length == 0)

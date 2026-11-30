@@ -10,6 +10,7 @@ using Noggog;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.Ui;
+using NPC2.Gui.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -913,7 +914,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRe
         await Task.Run(() =>
         {
             var npcViewModelMap = _npcsViewModel.AllNpcs.ToDictionary(npc => npc.NpcFormKey);
-            string placeholderPath = Path.Combine(AppContext.BaseDirectory, "Resources", "No Mugshot.png");
+            string placeholderPath = ResourcePaths.Of("No Mugshot.png");
             var favorites = new List<SummaryMugshotViewModel>();
 
             foreach ((FormKey sourceNpcKey, string? modName) in _settings.FavoriteFaces.OrderBy(f => f.ModName)

@@ -10,6 +10,7 @@ using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.Ui;
+using NPC2.Gui.Services;
 using NPC2.Gui.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -71,7 +72,7 @@ public class SummaryMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispos
     public ReactiveCommand<Unit, Unit> JumpToModCommand { get; }
     public ReactiveCommand<string, Unit> VisitModPageCommand { get; }
 
-    private static readonly string FullPlaceholderPath = Path.Combine(AppContext.BaseDirectory, "Resources", "No Mugshot.png");
+    private static readonly string FullPlaceholderPath = ResourcePaths.Of("No Mugshot.png");
 
 
     public SummaryMugshotViewModel(

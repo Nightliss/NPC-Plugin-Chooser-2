@@ -177,8 +177,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     public ReactiveCommand<string, Unit> OpenFolderCommand { get; }
     public ReactiveCommand<string, Unit> VisitModPageCommand { get; }
 
-    private static readonly string FullPlaceholderPath =
-        Path.Combine(AppContext.BaseDirectory, "Resources", "No Mugshot.png");
+    private static readonly string FullPlaceholderPath = ResourcePaths.Of("No Mugshot.png");
 
     public record ModPageInfo(string DisplayName, string Url);
 
