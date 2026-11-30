@@ -1,0 +1,870 @@
+<rxui:ReactiveUserControl x:TypeArguments="vm:NpcSelectionBarViewModel"
+                          xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                          xmlns:vm="using:NPC2.Gui.ViewModels"
+                          xmlns:local="using:NPC2.Gui.Views"
+                          xmlns:models="using:NPC2.Core.Models"
+                          x:Class="NPC2.Gui.Views.NpcsView"
+                          x:DataType="vm:NpcSelectionBarViewModel"
+                          x:Name="NpcsViewRoot">
+    <UserControl.Resources>
+        <local:EnumDescriptionConverter x:Key="EnumDescConverter" />
+        <local:EnumMatchToBooleanConverter x:Key="EnumMatchToBooleanConverter" />
+        <local:FilterInversionToBooleanConverter x:Key="FilterInversionConverter" />
+        <local:PercentageConverter x:Key="PercentageConverter" />
+        <local:ModKeyToStringConverter x:Key="ModKeyToStringConverter" />
+        <local:AreEqualMultiConverter x:Key="AreEqualMultiConverter" />
+        <local:PathToFolderNameConverter x:Key="PathToFolderNameConverter" />
+        <local:NoneTrueConverter x:Key="NoneTrueConverter" />
+        <local:SelectionIndicatorConverter x:Key="SelectionIndicatorConverter" />
+        <local:OrbitalRadiusConverter x:Key="OrbitalRadiusConverter" />
+
+        <DataTemplate x:Key="EnumDescriptionTemplate" x:DataType="x:Object">
+            <TextBlock Text="{Binding Converter={StaticResource EnumDescConverter}}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="CollapsibleGroupHeader" x:DataType="vm:CollapsibleGroupViewModel">
+            <Button Command="{Binding ToggleCommand}" Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                    ToolTip.Tip="Click to show or hide this group. Collapsed groups stay collapsed next time you launch.">
+                <StackPanel Orientation="Horizontal">
+                    <Path Classes="chevron" Classes.collapsed="{Binding !IsExpanded}" Data="M 0,0 L 5,0 L 2.5,3 Z"
+                          Fill="{Binding $parent[Button].Foreground}" Stretch="Uniform" Width="7" Height="7"
+                          VerticalAlignment="Center" Margin="0,0,5,0" RenderTransformOrigin="50%,50%" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TemplateIndicators" x:DataType="vm:NpcsMenuSelectionViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <TextBlock Text="T" FontWeight="Bold" Foreground="{DynamicResource HintForeground}"
+                           ToolTip.Tip="{Binding WinningOverrideTemplateUsersTooltip}" IsVisible="{Binding IsWinningOverrideTemplateSource}" />
+                <TextBlock Classes="appModT" Classes.green="{Binding IsAppModTemplateGreen}" Text="T" FontWeight="Bold"
+                           ToolTip.Tip="{Binding AppModTemplateTooltip}" IsVisible="{Binding ShowAppModTemplateT}" />
+                <TextBlock Text="!" FontWeight="Bold" Foreground="{DynamicResource StatusErrorForeground}"
+                           ToolTip.Tip="{Binding TemplateConflictTooltip}" IsVisible="{Binding HasTemplateConflict}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <StyleInclude Source="avares://npc2/Views/GroupBoxStyles.axaml" />
+        <Style Selector="Path.chevron.collapsed">
+            <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+        </Style>
+        <Style Selector="TextBlock.appModT">
+            <Setter Property="Foreground" Value="{DynamicResource SelectionNoDataBrush}" />
+        </Style>
+        <Style Selector="TextBlock.appModT.green">
+            <Setter Property="Foreground" Value="{DynamicResource StatusValidForeground}" />
+        </Style>
+        <Style Selector="Button.done">
+            <Setter Property="Background" Value="{DynamicResource StatusValidForeground}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
+        </Style>
+        <Style Selector="Button.plain">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="#NpcListBox ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="4,2" />
+        </Style>
+
+        <Style Selector="Grid.badge10" x:CompileBindings="False">
+            <Setter Property="Width" Value="{ReflectionBinding $parent[Grid].Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=10}" />
+            <Setter Property="Height" Value="{ReflectionBinding $self.Width}" />
+        </Style>
+        <Style Selector="Grid.badge20" x:CompileBindings="False">
+            <Setter Property="Width" Value="{ReflectionBinding $parent[Grid].Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=20}" />
+            <Setter Property="Height" Value="{ReflectionBinding $self.Width}" />
+        </Style>
+        <Style Selector="Grid.faceGenDot.centerLeft">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="3,0,0,0" />
+        </Style>
+        <Style Selector="Grid.faceGenDot.centerRight">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+        </Style>
+        <Style Selector="Grid.faceGenDot.bottomCenter">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="0,0,0,18" />
+        </Style>
+        <Style Selector="Grid.faceGenDot.topCenter">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <Style Selector="Viewbox.issueMark.faceGenOnly">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Image.noMugshot">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="Panel.orbit">
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+        </Style>
+        <Style Selector="Panel.orbit.loading">
+            <Style.Animations>
+                <Animation Duration="0:0:3" IterationCount="Infinite">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+
+        <Style Selector="CheckBox.compare">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" BorderBrush="{DynamicResource MugshotCaptionForeground}" BorderThickness="1,0,0,1">
+                        <Viewbox Stretch="Uniform" Margin="2">
+                            <Path Data="M 0 5 L 3.5 8.5 L 8.5 0" Stroke="{DynamicResource MugshotCaptionForeground}" StrokeThickness="1.5"
+                                  IsVisible="{TemplateBinding IsChecked}" />
+                        </Viewbox>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="RadioButton.mugshotSource">
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="RadioButton.md">
+            <Setter Property="ToolTip.Tip" Value="Show Manual-Download mugshots first for this NPC. Click again to clear." />
+        </Style>
+        <Style Selector="RadioButton.md:disabled">
+            <Setter Property="ToolTip.Tip" Value="Set a valid Mugshots Folder in Settings to use this option." />
+        </Style>
+        <Style Selector="RadioButton.ff">
+            <Setter Property="ToolTip.Tip" Value="Show FaceFinder mugshots first for this NPC. Click again to clear." />
+        </Style>
+        <Style Selector="RadioButton.ff:disabled">
+            <Setter Property="ToolTip.Tip" Value="Enable 'Use FaceFinder API for missing mugshots' in Settings to use this option." />
+        </Style>
+        <Style Selector="RadioButton.ag">
+            <Setter Property="ToolTip.Tip" Value="Show Auto-Generated mugshots first for this NPC. Any whose render was missing assets is re-rendered now against the mod's current folders. Click again to clear." />
+        </Style>
+        <Style Selector="RadioButton.ag:disabled">
+            <Setter Property="ToolTip.Tip" Value="Enable 'Auto-Generate missing mugshots' in Settings to use this option." />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <HeaderedContentControl Classes="group" Classes.collapsed="{Binding !GroupNpcGroups.IsExpanded}" Header="{Binding GroupNpcGroups}"
+                                        HeaderTemplate="{StaticResource CollapsibleGroupHeader}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2" IsVisible="{Binding GroupNpcGroups.IsExpanded}">
+                        <TextBlock Text="Group:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <AutoCompleteBox MinWidth="120" MaxWidth="200" Margin="0,0,5,0" VerticalAlignment="Center" MinimumPrefixLength="0" FilterMode="Contains"
+                                         ItemsSource="{Binding AvailableNpcGroups}" Text="{Binding SelectedGroupName, Mode=TwoWay}"
+                                         ToolTip.Tip="Select or type a group name" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
+                            <Button x:Name="AddCurrentNpcButton" Content="Add" Padding="3,1" Margin="0,0,1,0" Command="{Binding AddCurrentNpcToGroupCommand}"
+                                    ToolTip.Tip="Add the currently selected NPC to the specified group" />
+                            <Button x:Name="RemoveCurrentNpcButton" Content="Remove" Padding="3,1" Margin="0,0,2,0" Command="{Binding RemoveCurrentNpcFromGroupCommand}"
+                                    ToolTip.Tip="Remove the currently selected NPC from the specified group" />
+                            <TextBlock Text="Current" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
+                            <Button x:Name="AddVisibleNpcsButton" Content="Add" Padding="3,1" Margin="0,0,1,0" Command="{Binding AddAllVisibleNpcsToGroupCommand}"
+                                    ToolTip.Tip="Add all NPCs currently visible in the list below to the specified group" />
+                            <Button x:Name="RemoveVisibleNpcsButton" Content="Remove" Padding="3,1" Margin="0,0,2,0" Command="{Binding RemoveAllVisibleNpcsFromGroupCommand}"
+                                    ToolTip.Tip="Remove all NPCs currently visible in the list below from the specified group" />
+                            <TextBlock Text="Visible" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Classes="group" Classes.collapsed="{Binding !GroupShow.IsExpanded}" Header="{Binding GroupShow}"
+                                        HeaderTemplate="{StaticResource CollapsibleGroupHeader}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" MinHeight="26" IsVisible="{Binding GroupShow.IsExpanded}">
+                        <CheckBox Content="Single-Option NPCs" Margin="3,2" IsChecked="{Binding ShowSingleOptionNpcs, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="If unchecked, hides NPCs that only have one available appearance." />
+                        <CheckBox Content="Unloaded NPCs" Margin="3,2" IsChecked="{Binding ShowUnloadedNpcs, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="If unchecked, hides NPCs that are not part of your current load order (e.g., from mugshots or inactive mods)." />
+                        <CheckBox Content="SkyPatcher Templates" Margin="3,2" IsChecked="{Binding ShowSkyPatcherTemplates, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="If unchecked, hides dummy NPCs used by SkyPatcher NPC Replacers. You should not select an appearance for these dummy NPCs." />
+                        <CheckBox Content="Hidden Mods" Margin="3,2" IsChecked="{Binding ShowHiddenMods, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="Toggle visibility of hidden appearance mods" />
+                        <CheckBox Content="Uninstalled Mods" Margin="3,2" IsChecked="{Binding ShowUninstalledMods, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="If unchecked, hides mugshot-only appearance entries (mods without a corresponding data folder), including those from FaceFinder." />
+                        <CheckBox Content="NPC Descriptions" Margin="3,2" IsChecked="{Binding ShowNpcDescriptions, Mode=TwoWay}" VerticalAlignment="Center"
+                                  ToolTip.Tip="If checked, shows descriptions for selected base game NPCs from online sources." />
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Classes="group" Classes.collapsed="{Binding !GroupAppearanceSelections.IsExpanded}" Header="{Binding GroupAppearanceSelections}"
+                                        HeaderTemplate="{StaticResource CollapsibleGroupHeader}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding GroupAppearanceSelections.IsExpanded}">
+                        <Button Content="Match Load Order" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding ImportChoicesFromLoadOrderCommand}"
+                                ToolTip.Tip="Automatically select appearance mods for NPCs based on your current load order and loose file overrides." />
+                        <Button Content="Randomize" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding RandomizeChoicesCommand}"
+                                ToolTip.Tip="Open the Randomize dialog to pick random appearances for the visible or all NPCs, with options for base / shared / favorite faces and which mods are eligible as sources." />
+                        <Button Content="Export" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding ExportChoicesCommand}"
+                                ToolTip.Tip="Export the current list of selected appearance mods for each NPC to a .json file." />
+                        <Button Content="Import" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding ImportChoicesCommand}"
+                                ToolTip.Tip="Import NPC appearance selections from an exported choices .json file or a patch output's NPC_Token.json. The format is detected automatically. If current choices are missing from the file, choose whether to keep or clear them." />
+                        <Button Content="Clear" Margin="0,2,0,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding ClearChoicesCommand}"
+                                ToolTip.Tip="Clear all selections you have made." />
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Classes="group" Classes.collapsed="{Binding !GroupSelectedMugshots.IsExpanded}" Header="{Binding GroupSelectedMugshots}"
+                                        HeaderTemplate="{StaticResource CollapsibleGroupHeader}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" IsVisible="{Binding GroupSelectedMugshots.IsExpanded}">
+                        <Button Content="Compare" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding CompareSelectedCommand}"
+                                ToolTip.Tip="Compare all checked mugshots in a full-screen view (Requires 2+ selected)." />
+                        <Button x:Name="HideUnhideButton" Content="Hide/Unhide" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center"
+                                IsEnabled="{Binding CanOpenHideUnhideMenu}" Click="OnHideUnhideClick"
+                                ToolTip.Tip="Hide or unhide mugshots. Right-click or click for options (enabled if at least one mugshot is checked).">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Hide all selected" Command="{Binding HideAllSelectedCommand}" />
+                                    <MenuItem Header="Hide all but selected" Command="{Binding HideAllButSelectedCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Unhide all selected" Command="{Binding UnhideAllSelectedCommand}" />
+                                    <MenuItem Header="Unhide all but selected" Command="{Binding UnhideAllButSelectedCommand}" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button Content="Deselect" Margin="0,2,5,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding DeselectAllCommand}"
+                                ToolTip.Tip="Uncheck all mugshots for the current NPC (Requires 1+ selected)." />
+                        <Button Content="{Binding LiveTileToggleLabel}" Margin="0,2,0,2" Padding="5,2" VerticalAlignment="Center" Command="{Binding ToggleLiveTilesForCheckedCommand}"
+                                ToolTip.Tip="Toggle Live Tile mode for the checked mugshots (Requires 1+ selected). 3D turns them into embedded 3D viewports; 2D turns them back into static mugshots. On a mixed selection the button applies the state shown." />
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Classes="group" Classes.collapsed="{Binding !GroupSubmenus.IsExpanded}" Header="{Binding GroupSubmenus}"
+                                        HeaderTemplate="{StaticResource CollapsibleGroupHeader}" VerticalAlignment="Center">
+                    <Button Content="Favorites" Padding="5,2" VerticalAlignment="Center" Command="{Binding ShowFavoritesCommand}"
+                            IsVisible="{Binding GroupSubmenus.IsExpanded}" ToolTip.Tip="Add an appearance from your list of favorite faces." />
+                </HeaderedContentControl>
+            </WrapPanel>
+        </Border>
+
+        <Grid Grid.Row="1" x:Name="MainContentGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250" MinWidth="200" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="250" />
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0" LastChildFill="True">
+                <Border DockPanel.Dock="Top" BorderThickness="0,0,1,1" BorderBrush="{DynamicResource BorderBrush}" Padding="5">
+                    <StackPanel Orientation="Vertical">
+                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,5">
+                            <CheckBox Grid.Column="0" Content="Not" Margin="0,0,5,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding SearchInversion1, Mode=TwoWay, Converter={StaticResource FilterInversionConverter}}"
+                                      ToolTip.Tip="Unchecked: keep NPCs matching this filter.&#x0a;Checked: keep NPCs that do NOT match it." />
+                            <ComboBox Grid.Column="1" MinWidth="80" Margin="0,0,3,0" VerticalAlignment="Center"
+                                      ItemsSource="{Binding AvailableSearchTypes}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                      SelectedItem="{Binding SearchType1, Mode=TwoWay}"
+                                      ToolTip.Tip="Select search field 1&#x0a;Ctrl+Shift+C clears all search filters" />
+                            <Grid Grid.Column="2">
+                                <TextBox VerticalAlignment="Center" Text="{Binding SearchText1, Mode=TwoWay}" ToolTip.Tip="Enter search term 1">
+                                    <TextBox.IsVisible>
+                                        <MultiBinding Converter="{StaticResource NoneTrueConverter}">
+                                            <Binding Path="IsSelectionStateSearch1" />
+                                            <Binding Path="IsGroupSearch1" />
+                                            <Binding Path="IsShareStatusSearch1" />
+                                            <Binding Path="IsUniquenessSearch1" />
+                                            <Binding Path="IsGenderSearch1" />
+                                            <Binding Path="IsRaceSearch1" />
+                                            <Binding Path="IsTemplateSearch1" />
+                                        </MultiBinding>
+                                    </TextBox.IsVisible>
+                                </TextBox>
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableSelectionStateFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedStateFilter1, Mode=TwoWay}" ToolTip.Tip="Filter by selection state" IsVisible="{Binding IsSelectionStateSearch1}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.ShareStatusFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedShareStatusFilter1, Mode=TwoWay}" ToolTip.Tip="Filter by guest status" IsVisible="{Binding IsShareStatusSearch1}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.UniquenessFilters}"
+                                          SelectedItem="{Binding SelectedUniquenessFilter1, Mode=TwoWay}" ToolTip.Tip="Filter by uniqueness" IsVisible="{Binding IsUniquenessSearch1}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.GenderFilters}"
+                                          SelectedItem="{Binding SelectedGenderFilter1, Mode=TwoWay}" ToolTip.Tip="Filter by gender" IsVisible="{Binding IsGenderSearch1}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.TemplateFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedTemplateFilter1, Mode=TwoWay}" ToolTip.Tip="Filter by template status" IsVisible="{Binding IsTemplateSearch1}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableNpcGroups}"
+                                          SelectedItem="{Binding SelectedGroupFilter1, Mode=TwoWay}" ToolTip.Tip="Select group to filter by" IsVisible="{Binding IsGroupSearch1}" />
+                                <AutoCompleteBox VerticalAlignment="Center" MinimumPrefixLength="0" FilterMode="Contains" ItemsSource="{Binding AvailableRaces}"
+                                                 Text="{Binding SearchText1, Mode=TwoWay}" ToolTip.Tip="Filter by race Name or EditorID. Append ~ for an exact match (e.g. NordRace~)."
+                                                 IsVisible="{Binding IsRaceSearch1}" />
+                            </Grid>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,5">
+                            <CheckBox Grid.Column="0" Content="Not" Margin="0,0,5,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding SearchInversion2, Mode=TwoWay, Converter={StaticResource FilterInversionConverter}}"
+                                      ToolTip.Tip="Unchecked: keep NPCs matching this filter.&#x0a;Checked: keep NPCs that do NOT match it." />
+                            <ComboBox Grid.Column="1" MinWidth="80" Margin="0,0,3,0" VerticalAlignment="Center"
+                                      ItemsSource="{Binding AvailableSearchTypes}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                      SelectedItem="{Binding SearchType2, Mode=TwoWay}"
+                                      ToolTip.Tip="Select search field 2&#x0a;Ctrl+Shift+C clears all search filters" />
+                            <Grid Grid.Column="2">
+                                <TextBox VerticalAlignment="Center" Text="{Binding SearchText2, Mode=TwoWay}" ToolTip.Tip="Enter search term 2">
+                                    <TextBox.IsVisible>
+                                        <MultiBinding Converter="{StaticResource NoneTrueConverter}">
+                                            <Binding Path="IsSelectionStateSearch2" />
+                                            <Binding Path="IsGroupSearch2" />
+                                            <Binding Path="IsShareStatusSearch2" />
+                                            <Binding Path="IsUniquenessSearch2" />
+                                            <Binding Path="IsGenderSearch2" />
+                                            <Binding Path="IsRaceSearch2" />
+                                            <Binding Path="IsTemplateSearch2" />
+                                        </MultiBinding>
+                                    </TextBox.IsVisible>
+                                </TextBox>
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableSelectionStateFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedStateFilter2, Mode=TwoWay}" ToolTip.Tip="Filter by selection state" IsVisible="{Binding IsSelectionStateSearch2}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.ShareStatusFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedShareStatusFilter2, Mode=TwoWay}" ToolTip.Tip="Filter by guest status" IsVisible="{Binding IsShareStatusSearch2}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.UniquenessFilters}"
+                                          SelectedItem="{Binding SelectedUniquenessFilter2, Mode=TwoWay}" ToolTip.Tip="Filter by uniqueness" IsVisible="{Binding IsUniquenessSearch2}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.GenderFilters}"
+                                          SelectedItem="{Binding SelectedGenderFilter2, Mode=TwoWay}" ToolTip.Tip="Filter by gender" IsVisible="{Binding IsGenderSearch2}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.TemplateFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedTemplateFilter2, Mode=TwoWay}" ToolTip.Tip="Filter by template status" IsVisible="{Binding IsTemplateSearch2}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableNpcGroups}"
+                                          SelectedItem="{Binding SelectedGroupFilter2, Mode=TwoWay}" ToolTip.Tip="Select group to filter by" IsVisible="{Binding IsGroupSearch2}" />
+                                <AutoCompleteBox VerticalAlignment="Center" MinimumPrefixLength="0" FilterMode="Contains" ItemsSource="{Binding AvailableRaces}"
+                                                 Text="{Binding SearchText2, Mode=TwoWay}" ToolTip.Tip="Filter by race Name or EditorID. Append ~ for an exact match (e.g. NordRace~)."
+                                                 IsVisible="{Binding IsRaceSearch2}" />
+                            </Grid>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,5">
+                            <CheckBox Grid.Column="0" Content="Not" Margin="0,0,5,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding SearchInversion3, Mode=TwoWay, Converter={StaticResource FilterInversionConverter}}"
+                                      ToolTip.Tip="Unchecked: keep NPCs matching this filter.&#x0a;Checked: keep NPCs that do NOT match it." />
+                            <ComboBox Grid.Column="1" MinWidth="80" Margin="0,0,3,0" VerticalAlignment="Center"
+                                      ItemsSource="{Binding AvailableSearchTypes}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                      SelectedItem="{Binding SearchType3, Mode=TwoWay}"
+                                      ToolTip.Tip="Select search field 3&#x0a;Ctrl+Shift+C clears all search filters" />
+                            <Grid Grid.Column="2">
+                                <TextBox VerticalAlignment="Center" Text="{Binding SearchText3, Mode=TwoWay}" ToolTip.Tip="Enter search term 3">
+                                    <TextBox.IsVisible>
+                                        <MultiBinding Converter="{StaticResource NoneTrueConverter}">
+                                            <Binding Path="IsSelectionStateSearch3" />
+                                            <Binding Path="IsGroupSearch3" />
+                                            <Binding Path="IsShareStatusSearch3" />
+                                            <Binding Path="IsUniquenessSearch3" />
+                                            <Binding Path="IsGenderSearch3" />
+                                            <Binding Path="IsRaceSearch3" />
+                                            <Binding Path="IsTemplateSearch3" />
+                                        </MultiBinding>
+                                    </TextBox.IsVisible>
+                                </TextBox>
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableSelectionStateFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedStateFilter3, Mode=TwoWay}" ToolTip.Tip="Filter by selection state" IsVisible="{Binding IsSelectionStateSearch3}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.ShareStatusFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedShareStatusFilter3, Mode=TwoWay}" ToolTip.Tip="Filter by guest status" IsVisible="{Binding IsShareStatusSearch3}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.UniquenessFilters}"
+                                          SelectedItem="{Binding SelectedUniquenessFilter3, Mode=TwoWay}" ToolTip.Tip="Filter by uniqueness" IsVisible="{Binding IsUniquenessSearch3}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.GenderFilters}"
+                                          SelectedItem="{Binding SelectedGenderFilter3, Mode=TwoWay}" ToolTip.Tip="Filter by gender" IsVisible="{Binding IsGenderSearch3}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:NpcsView.TemplateFilters}" ItemTemplate="{StaticResource EnumDescriptionTemplate}"
+                                          SelectedItem="{Binding SelectedTemplateFilter3, Mode=TwoWay}" ToolTip.Tip="Filter by template status" IsVisible="{Binding IsTemplateSearch3}" />
+                                <ComboBox VerticalAlignment="Center" HorizontalAlignment="Stretch" ItemsSource="{Binding AvailableNpcGroups}"
+                                          SelectedItem="{Binding SelectedGroupFilter3, Mode=TwoWay}" ToolTip.Tip="Select group to filter by" IsVisible="{Binding IsGroupSearch3}" />
+                                <AutoCompleteBox VerticalAlignment="Center" MinimumPrefixLength="0" FilterMode="Contains" ItemsSource="{Binding AvailableRaces}"
+                                                 Text="{Binding SearchText3, Mode=TwoWay}" ToolTip.Tip="Filter by race Name or EditorID. Append ~ for an exact match (e.g. NordRace~)."
+                                                 IsVisible="{Binding IsRaceSearch3}" />
+                            </Grid>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <RadioButton Content="AND (Match All)" GroupName="SearchLogic" VerticalAlignment="Center" Margin="0,0,10,0"
+                                         ToolTip.Tip="Results must match all active search terms"
+                                         IsChecked="{Binding CurrentSearchLogic, Mode=TwoWay, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=AND}" />
+                            <RadioButton Content="OR (Match Any)" GroupName="SearchLogic" VerticalAlignment="Center"
+                                         ToolTip.Tip="Results must match at least one active search term"
+                                         IsChecked="{Binding CurrentSearchLogic, Mode=TwoWay, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=OR}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,5,0,0">
+                            <TextBlock Text="Sort By:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                            <ComboBox ItemsSource="{Binding AvailableSortProperties}" SelectedItem="{Binding SelectedSortProperty, Mode=TwoWay}"
+                                      MinWidth="80" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip.Tip="Change the sort order of the NPC list." />
+                            <CheckBox Content="Reverse" IsChecked="{Binding IsSortReversed, Mode=TwoWay}" VerticalAlignment="Center" ToolTip.Tip="Reverse the current sort order." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border DockPanel.Dock="Bottom" BorderThickness="0,1,1,0" BorderBrush="{DynamicResource BorderBrush}" Padding="2">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button x:Name="NavPreviousButton" ToolTip.Tip="Previous NPC in list (Alt+Up)" Padding="4,2" Margin="2,0" MinWidth="28" MinHeight="22" Command="{Binding NavigatePreviousNpcCommand}">
+                            <TextBlock Text="▲" FontSize="11" />
+                        </Button>
+                        <Button x:Name="NavNextButton" ToolTip.Tip="Next NPC in list (Alt+Down)" Padding="4,2" Margin="2,0" MinWidth="28" MinHeight="22" Command="{Binding NavigateNextNpcCommand}">
+                            <TextBlock Text="▼" FontSize="11" />
+                        </Button>
+                        <Button x:Name="NavBackButton" ToolTip.Tip="Go to previously viewed NPC (Alt+Left)" Padding="4,2" Margin="2,0" MinWidth="28" MinHeight="22" Command="{Binding NavigateBackNpcCommand}">
+                            <TextBlock Text="◀" FontSize="11" />
+                        </Button>
+                        <Button x:Name="NavForwardButton" ToolTip.Tip="Go to next viewed NPC (Alt+Right)" Padding="4,2" Margin="2,0" MinWidth="28" MinHeight="22" Command="{Binding NavigateForwardNpcCommand}">
+                            <TextBlock Text="▶" FontSize="11" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}">
+                    <ListBox x:Name="NpcListBox" ItemsSource="{Binding FilteredNpcs}" SelectedItem="{Binding SelectedNpc, Mode=TwoWay}"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NpcsMenuSelectionViewModel">
+                                <Border BorderBrush="{Binding SelectionIndicatorBrush}" Classes.contextRow="{Binding IsTreeContextRow}">
+                                    <Border.Styles>
+                                        <Style Selector="Border.contextRow">
+                                            <Setter Property="Opacity" Value="0.5" />
+                                        </Style>
+                                    </Border.Styles>
+                                    <Border.BorderThickness>
+                                        <MultiBinding Converter="{StaticResource SelectionIndicatorConverter}" ConverterParameter="thickness">
+                                            <Binding Path="$parent[local:NpcsView].ViewModel.NpcSelectionIndicator" />
+                                            <Binding Path="SelectionIndicatorBrush" />
+                                        </MultiBinding>
+                                    </Border.BorderThickness>
+                                    <Border.Padding>
+                                        <MultiBinding Converter="{StaticResource SelectionIndicatorConverter}" ConverterParameter="padding">
+                                            <Binding Path="$parent[local:NpcsView].ViewModel.NpcSelectionIndicator" />
+                                            <Binding Path="SelectionIndicatorBrush" />
+                                        </MultiBinding>
+                                    </Border.Padding>
+                                    <ToolTip.Tip>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding NpcName}" />
+                                            <TextBlock Text="{Binding NpcEditorId}" />
+                                            <TextBlock Text="{Binding NpcFormKeyString}" />
+                                            <TextBlock Text="{Binding FormIdString}" />
+                                            <TextBlock Text="{Binding NpcGroupsDisplay}" />
+                                        </StackPanel>
+                                    </ToolTip.Tip>
+                                    <Border.ContextMenu>
+                                        <ContextMenu Opening="OnNpcContextMenuOpening">
+                                            <MenuItem Header="Include Outfits">
+                                                <MenuItem Header="Use the setting from the mod" ToggleType="Radio" GroupName="outfit" Tag="{x:Static models:OutfitOverride.UseModSetting}" Click="OnOutfitOverrideClick" />
+                                                <MenuItem Header="Always include the outfit" ToggleType="Radio" GroupName="outfit" Tag="{x:Static models:OutfitOverride.Yes}" Click="OnOutfitOverrideClick" />
+                                                <MenuItem Header="Never include the outfit" ToggleType="Radio" GroupName="outfit" Tag="{x:Static models:OutfitOverride.No}" Click="OnOutfitOverrideClick" />
+                                            </MenuItem>
+                                            <MenuItem Header="Render" SubmenuOpened="OnRenderSubmenuOpened">
+                                                <MenuItem Header="Override Global Setting" ToggleType="CheckBox" IsChecked="{Binding RenderOverrideGlobal, Mode=TwoWay}"
+                                                          ToolTip.Tip="When checked, this NPC's mugshots use the per-NPC Include Default Outfit / Include Headgear options below instead of the global Settings-tab toggles. Persists across sessions." />
+                                                <MenuItem Header="Include Default Outfit" ToggleType="CheckBox" IsChecked="{Binding RenderIncludeDefaultOutfit, Mode=TwoWay}" IsEnabled="{Binding RenderOverrideGlobal}"
+                                                          ToolTip.Tip="Render this NPC wearing its default outfit. Only applies when 'Override Global Setting' is checked." />
+                                                <MenuItem Header="Include Headgear" ToggleType="CheckBox" IsChecked="{Binding RenderIncludeHeadgear, Mode=TwoWay}" IsEnabled="{Binding RenderHeadgearEnabled}"
+                                                          ToolTip.Tip="Render this NPC wearing its headgear (e.g. a hood or helmet, which hides hair). Uncheck to see the NPC without headgear. Only applies when 'Override Global Setting' is checked." />
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Add Face from Favorites" Command="{Binding $parent[local:NpcsView].ViewModel.AddFavoriteFaceToNpcCommand}" CommandParameter="{Binding}" />
+                                            <Separator IsVisible="{Binding HasTemplateReferences}" />
+                                            <MenuItem Header="Jump to Template Reference" Tag="templateRefs" Click="OnTemplateReferenceClick">
+                                                <MenuItem.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:TemplateReferenceEntry">
+                                                        <TextBlock Text="{Binding DisplayText}" />
+                                                    </DataTemplate>
+                                                </MenuItem.ItemTemplate>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Copy">
+                                                <MenuItem Header="FormID" Command="{Binding CopyFormIdCommand}"
+                                                          ToolTip.Tip="Copy this NPC's load-order FormID (e.g. 0501A67C) to the clipboard.&#10;Note: the leading digits are the plugin's load order index. For NPCs from any plugin other than Skyrim.esm, the FormID will change if you reorder, add, or remove plugins." />
+                                                <MenuItem Header="FormKey" Command="{Binding CopyFormKeyCommand}"
+                                                          ToolTip.Tip="Copy this NPC's FormKey (e.g. 01A67C:Skyrim.esm) to the clipboard." />
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Left" IsVisible="{Binding ShowTreeGutter}">
+                                            <local:NpcTreeLines Guides="{Binding TreeGuides}" HasChildren="{Binding HasTreeChildren}" IsExpanded="{Binding IsTreeExpanded}"
+                                                                RowInset="{Binding $parent[Border].Padding}" RowBorder="{Binding $parent[Border].BorderThickness}"
+                                                                IsHitTestVisible="False" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="{Binding TreeIndent}" />
+                                                <Grid Width="14">
+                                                    <Button Classes="plain" Focusable="False" Cursor="Hand" IsVisible="{Binding HasTreeChildren}"
+                                                            Command="{Binding $parent[local:NpcsView].ViewModel.ToggleNpcTreeExpandedCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Collapse or expand the NPCs that copy their face from this one">
+                                                        <Panel>
+                                                            <TextBlock Text="&#x25BE;" IsVisible="{Binding IsTreeExpanded}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <TextBlock Text="&#x25B8;" IsVisible="{Binding !IsTreeExpanded}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Panel>
+                                                    </Button>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <ContentControl Grid.Column="0" Content="{Binding}" ContentTemplate="{StaticResource TemplateIndicators}" Margin="0,0,3,0">
+                                                <ContentControl.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="$parent[local:NpcsView].ViewModel.ShowTemplateStatusInList" />
+                                                        <Binding Path="$parent[local:NpcsView].ViewModel.TemplateIconPosition" Converter="{StaticResource EnumMatchToBooleanConverter}" ConverterParameter="Left" />
+                                                    </MultiBinding>
+                                                </ContentControl.IsVisible>
+                                            </ContentControl>
+                                            <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center">
+                                                <TextBlock.Foreground>
+                                                    <MultiBinding Converter="{StaticResource SelectionIndicatorConverter}" ConverterParameter="textBrush">
+                                                        <Binding Path="$parent[local:NpcsView].ViewModel.NpcSelectionIndicator" />
+                                                        <Binding Path="SelectionIndicatorBrush" />
+                                                    </MultiBinding>
+                                                </TextBlock.Foreground>
+                                            </TextBlock>
+                                            <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource TemplateIndicators}" Margin="3,0,0,0">
+                                                <ContentControl.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="$parent[local:NpcsView].ViewModel.ShowTemplateStatusInList" />
+                                                        <Binding Path="$parent[local:NpcsView].ViewModel.TemplateIconPosition" Converter="{StaticResource EnumMatchToBooleanConverter}" ConverterParameter="Right" />
+                                                    </MultiBinding>
+                                                </ContentControl.IsVisible>
+                                            </ContentControl>
+                                        </Grid>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </DockPanel>
+
+            <GridSplitter x:Name="ColumnSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="{DynamicResource BorderBrush}"
+                          ResizeBehavior="PreviousAndNext" DragCompleted="OnSplitterDragCompleted" />
+
+            <ScrollViewer Grid.Column="2" x:Name="ImageDisplayScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                <ItemsControl x:Name="AppearanceModsItemsControl" ItemsSource="{Binding CurrentNpcAppearanceMods}" local:ReorderDragDrop.IsEnabled="True">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NpcsMenuMugshotViewModel">
+                            <Border Margin="2" BorderThickness="3" BorderBrush="{Binding BorderColor}" Background="Transparent"
+                                    Width="{Binding ImageWidth}" Height="{Binding ImageHeight}" IsVisible="{Binding IsVisible}">
+                                <Grid Background="{DynamicResource NavBarBackground}">
+                                    <Image Source="{Binding MugshotSource}" Stretch="UniformToFill" ToolTip.Tip="{Binding ToolTipString}"
+                                           Classes.noMugshot="{Binding MugshotSource, Converter={x:Static ObjectConverters.IsNull}}" />
+
+                                    <Panel Classes="orbit" Classes.loading="{Binding IsLoading}" IsVisible="{Binding IsLoading}" IsHitTestVisible="False">
+                                        <Image Source="avares://npc2/Resources/RedDragon.png" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Width="{Binding $parent[Grid].Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=50}"
+                                               Height="{Binding $self.Width}">
+                                            <Image.RenderTransform>
+                                                <MultiBinding Converter="{StaticResource OrbitalRadiusConverter}" ConverterParameter="0.25">
+                                                    <Binding Path="ImageWidth" />
+                                                    <Binding Path="ImageHeight" />
+                                                </MultiBinding>
+                                            </Image.RenderTransform>
+                                        </Image>
+                                    </Panel>
+
+                                    <TextBlock Text="{Binding ModName}" VerticalAlignment="Bottom" HorizontalAlignment="Center" FontSize="10" Padding="3,1"
+                                               Background="{DynamicResource MugshotCaptionBackground}" Foreground="{DynamicResource MugshotCaptionForeground}"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ModName}" />
+
+                                    <Grid IsVisible="{Binding !IsLiveTile}">
+                                        <StackPanel Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Grid Classes="badge10" IsVisible="{Binding HasIssueNotification}" ToolTip.Tip="{Binding IssueNotificationText}">
+                                                    <Viewbox Classes="issueMark" Classes.faceGenOnly="{Binding IssueType, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=FaceGenOnly}" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock Text="!" FontWeight="Bold" Foreground="{DynamicResource StatusErrorForeground}"
+                                                                   Classes.resolves="{Binding TemplateResolvesPerNpc}">
+                                                            <TextBlock.Styles>
+                                                                <Style Selector="TextBlock.resolves">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource StatusWarningForeground}" />
+                                                                </Style>
+                                                            </TextBlock.Styles>
+                                                        </TextBlock>
+                                                    </Viewbox>
+                                                    <Image Source="avares://npc2/Resources/No Npc Record.png" Stretch="Uniform"
+                                                           IsVisible="{Binding IssueType, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=FaceGenOnly}" />
+                                                </Grid>
+                                                <Grid Classes="badge20" IsVisible="{Binding HasAntlerRemovalNotice}" ToolTip.Tip="{Binding AntlerRemovalNoticeText}">
+                                                    <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <Image Source="avares://npc2/Resources/No Antlers.png" />
+                                                    </Viewbox>
+                                                </Grid>
+                                                <Grid Classes="badge20" IsVisible="{Binding HasWigNotice}" ToolTip.Tip="{Binding WigNoticeText}">
+                                                    <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !WigNotPersisted}">
+                                                        <Viewbox.Effect>
+                                                            <DropShadowEffect Color="White" OffsetX="0" OffsetY="0" BlurRadius="6" Opacity="0.9" />
+                                                        </Viewbox.Effect>
+                                                        <Image Source="avares://npc2/Resources/Has Wig.png" />
+                                                    </Viewbox>
+                                                    <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding WigNotPersisted}">
+                                                        <Image Source="avares://npc2/Resources/No Wig.png" />
+                                                    </Viewbox>
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel Margin="3,1,0,0" IsHitTestVisible="False" IsVisible="{Binding ShowFaceGenTextOverlay}">
+                                                <TextBlock Text="{Binding FaceGenVertText}" FontSize="{Binding FaceGenTextFontSize}" FontWeight="Bold"
+                                                           Foreground="{Binding FaceGenVertColor}" IsVisible="{Binding ShowFaceGenVertLine}" />
+                                                <TextBlock Text="{Binding FaceGenPolyText}" FontSize="{Binding FaceGenTextFontSize}" FontWeight="Bold"
+                                                           Foreground="{Binding FaceGenPolyColor}" IsVisible="{Binding ShowFaceGenPolyLine}" />
+                                                <TextBlock Text="{Binding FaceGenSizeText}" FontSize="{Binding FaceGenTextFontSize}" FontWeight="Bold"
+                                                           Foreground="{Binding FaceGenSizeColor}" IsVisible="{Binding ShowFaceGenSizeLine}" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,16">
+                                            <Grid Classes="badge20" IsVisible="{Binding HasOutfitNotice}" ToolTip.Tip="{Binding OutfitNoticeText}">
+                                                <Viewbox Stretch="Uniform">
+                                                    <TextBlock Text="⚠" FontWeight="Bold" Foreground="{DynamicResource StatusPendingForeground}" />
+                                                </Viewbox>
+                                            </Grid>
+                                            <Grid Classes="badge20" IsVisible="{Binding HasMissingPatcherNotice}" ToolTip.Tip="{Binding MissingPatcherNoticeText}">
+                                                <Viewbox Stretch="Uniform">
+                                                    <TextBlock Text="⚠" FontWeight="Bold" Foreground="{DynamicResource StatusErrorForeground}" />
+                                                </Viewbox>
+                                            </Grid>
+                                            <Grid Classes="badge20" IsVisible="{Binding HasMissingAssets}" ToolTip.Tip="{Binding MissingAssetNotificationText}">
+                                                <Viewbox Stretch="Uniform">
+                                                    <Image Source="avares://npc2/Resources/Missing Asset.png" />
+                                                </Viewbox>
+                                            </Grid>
+                                            <Grid Classes="badge20" IsVisible="{Binding HasMissingOutfitAssets}" ToolTip.Tip="{Binding MissingOutfitAssetsText}">
+                                                <Viewbox Stretch="Uniform">
+                                                    <Image Source="avares://npc2/Resources/Missing Outfit Assets.png" />
+                                                </Viewbox>
+                                            </Grid>
+                                            <Grid Classes="badge20" IsVisible="{Binding HasDataFolderAssets}" ToolTip.Tip="{Binding DataFolderAssetsText}">
+                                                <Viewbox Stretch="Uniform">
+                                                    <Image Source="avares://npc2/Resources/Data Folder Assets.png" />
+                                                </Viewbox>
+                                            </Grid>
+                                            <Grid Classes="badge20" IsVisible="{Binding IsAmbiguousSource}"
+                                                  ToolTip.Tip="This NPC is defined in multiple source plugins. Right-click to select the correct source.">
+                                                <Viewbox Stretch="Uniform">
+                                                    <Image Source="avares://npc2/Resources/Multiple Plugins for NPC.png" />
+                                                </Viewbox>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <Grid Classes="badge10 faceGenDot" Classes.centerLeft="{Binding FaceGenIndicatorPosition, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=CenterLeft}"
+                                              Classes.centerRight="{Binding FaceGenIndicatorPosition, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=CenterRight}"
+                                              Classes.bottomCenter="{Binding FaceGenIndicatorPosition, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=BottomCenter}"
+                                              Classes.topCenter="{Binding FaceGenIndicatorPosition, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=TopCenter}"
+                                              IsVisible="{Binding ShowFaceGenIndicator}" ToolTip.Tip="{Binding FaceGenStatsTooltip}">
+                                            <Ellipse Fill="{Binding FaceGenIndicatorColor}" Stroke="{DynamicResource MugshotCaptionBackground}" StrokeThickness="0.5" />
+                                        </Grid>
+
+                                        <Grid Classes="badge10" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsVisible="{Binding HasNoData}" ToolTip.Tip="{Binding NoDataNotificationText}">
+                                            <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Image Source="avares://npc2/Resources/No Associated Data.png" />
+                                            </Viewbox>
+                                        </Grid>
+
+                                        <Grid Classes="badge20" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,10" IsVisible="{Binding IsGuestAppearance}">
+                                            <ToolTip.Tip>
+                                                <TextBlock>
+                                                    <TextBlock.Text>
+                                                        <MultiBinding StringFormat="Select this mugshot to apply this version of {0}'s appearance to {1}.">
+                                                            <Binding Path="OriginalTargetName" />
+                                                            <Binding Path="TargetDisplayName" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </ToolTip.Tip>
+                                            <Viewbox Stretch="Uniform">
+                                                <Image Source="avares://npc2/Resources/Guest Plugin.png" />
+                                            </Viewbox>
+                                        </Grid>
+
+                                        <Grid Classes="badge20" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,10" ToolTip.Tip="{Binding ShareSourceTooltipText}">
+                                            <Grid.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="IsShareSource" />
+                                                    <Binding Path="!IsGuestAppearance" />
+                                                </MultiBinding>
+                                            </Grid.IsVisible>
+                                            <Viewbox Stretch="Uniform">
+                                                <Panel>
+                                                    <Image Source="avares://npc2/Resources/SourcePlugin.png" IsVisible="{Binding !IsSelectedByGuest}" />
+                                                    <Image Source="avares://npc2/Resources/SelectedSourcePlugin.png" IsVisible="{Binding IsSelectedByGuest}" />
+                                                </Panel>
+                                            </Viewbox>
+                                        </Grid>
+                                    </Grid>
+
+                                    <CheckBox Classes="compare" IsChecked="{Binding IsCheckedForCompare, Mode=TwoWay}" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                              Width="{Binding $parent[Grid].Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=10}"
+                                              Height="{Binding $self.Width}"
+                                              ToolTip.Tip="Select this mugshot for comparison or hiding others.&#x0a;Tip: Ctrl+Click or Shift+Click anywhere on the mugshot also toggles this.&#x0a;Ctrl+A checks all visible mugshots (or clears all if already all checked)." />
+                                </Grid>
+                                <Border.ContextMenu>
+                                    <ContextMenu Opening="OnMugshotContextMenuOpening">
+                                        <MenuItem Header="Select" Command="{Binding SelectCommand}" />
+                                        <MenuItem Header="Hide" Command="{Binding HideCommand}" />
+                                        <MenuItem Header="Unhide" Command="{Binding UnhideCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Select All From This Mod" Command="{Binding SelectAllFromThisModCommand}" />
+                                        <MenuItem Header="Select Available From This Mod" Command="{Binding SelectAvailableFromThisModCommand}" />
+                                        <MenuItem Header="Select Visible From This Mod" Command="{Binding SelectVisibleFromThisModCommand}" />
+                                        <MenuItem Header="Select Visible &amp; Available From This Mod" Command="{Binding SelectVisibleAndAvailableFromThisModCommand}" />
+                                        <MenuItem Header="Unselect All From This Mod" Command="{Binding UnselectAllFromThisModCommand}" />
+                                        <MenuItem Header="Unselect Visible From This Mod" Command="{Binding UnselectVisibleFromThisModCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Hide All From This Mod" Command="{Binding HideAllFromThisModCommand}" />
+                                        <MenuItem Header="Unhide All From This Mod" Command="{Binding UnhideAllFromThisModCommand}" />
+                                        <Separator />
+                                        <MenuItem Header="Jump to Mod" Command="{Binding JumpToModCommand}" IsVisible="{Binding CanJumpToMod}" />
+                                        <MenuItem Header="Jump to Template" Command="{Binding JumpToTemplateCommand}" IsVisible="{Binding CanJumpToTemplate}" />
+                                        <Separator />
+                                        <MenuItem Header="Select Source Plugin" IsVisible="{Binding IsAmbiguousSource}" ItemsSource="{Binding AvailableSourcePlugins}" Click="OnSourcePluginClick">
+                                            <MenuItem.ItemTemplate>
+                                                <DataTemplate x:DataType="x:Object">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <TextBlock Text="✓" x:CompileBindings="False">
+                                                            <TextBlock.IsVisible>
+                                                                <MultiBinding Converter="{StaticResource AreEqualMultiConverter}">
+                                                                    <Binding Path="." x:CompileBindings="False" />
+                                                                    <Binding Path="$parent[ContextMenu].DataContext.CurrentSourcePlugin" x:CompileBindings="False" />
+                                                                </MultiBinding>
+                                                            </TextBlock.IsVisible>
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding Converter={StaticResource ModKeyToStringConverter}}" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </MenuItem.ItemTemplate>
+                                        </MenuItem>
+                                        <MenuItem Header="Select Same Source Plugin Where Possible" IsVisible="{Binding IsAmbiguousSource}" Command="{Binding SelectSameSourcePluginWherePossibleCommand}"
+                                                  ToolTip.Tip="For all other ambiguous NPCs in this mod, sets their source to this source plugin if it contains the NPC." />
+                                        <Separator IsVisible="{Binding IsAmbiguousSource}" />
+                                        <MenuItem Header="Show Full Image (Ctrl+RClick)" Command="{Binding ToggleFullScreenCommand}" />
+                                        <MenuItem Header="Show 3D Preview (Ctrl+Shift+RClick)" Command="{Binding Show3DPreviewCommand}" />
+                                        <MenuItem Command="{Binding ToggleLiveTileCommand}"
+                                                  ToolTip.Tip="Live Tile turns this mugshot into a miniature 3D viewport (left-drag to rotate, middle-drag to move, wheel to zoom), framed like the auto-generated mugshot. Make Mugshot turns it back into a static image.">
+                                            <MenuItem.Header>
+                                                <Panel>
+                                                    <TextBlock Text="Make Live Tile" IsVisible="{Binding !IsLiveTile}" />
+                                                    <TextBlock Text="Make Mugshot" IsVisible="{Binding IsLiveTile}" />
+                                                </Panel>
+                                            </MenuItem.Header>
+                                        </MenuItem>
+                                        <MenuItem Header="{Binding $parent[local:NpcsView].ViewModel.LiveTileCameraSync.TogglePivotHeader}"
+                                                  Command="{Binding $parent[local:NpcsView].ViewModel.LiveTileCameraSync.TogglePivotCommand}" IsVisible="{Binding IsLiveTile}"
+                                                  ToolTip.Tip="How Lock 3D View moves the other live tiles. Own center: each tile turns around the center of its own mugshot framing, so every face stays in frame. Shared pivot: all tiles use the moved tile's exact camera, showing true relative heights." />
+                                        <Separator />
+                                        <MenuItem Header="Generate Mugshot" Command="{Binding GenerateMugshotCommand}" IsVisible="{Binding CanGenerateMugshot}"
+                                                  ToolTip.Tip="Render this appearance now with the built-in 3D renderer, replacing any auto-generated mugshot it already has. Works whether or not Auto-Generate missing mugshots is switched on." />
+                                        <MenuItem Header="{Binding DeleteMugshotHeader}" Command="{Binding DeleteMugshotCommand}" IsVisible="{Binding CanDeleteMugshot}"
+                                                  ToolTip.Tip="Delete the image currently shown on this tile and fall back to the next available mugshot source." />
+                                        <Separator />
+                                        <MenuItem Header="Share with NPC" Command="{Binding ShareWithNpcCommand}" IsVisible="{Binding !IsGuestAppearance}"
+                                                  ToolTip.Tip="Make this appearance available for another NPC." />
+                                        <MenuItem Header="Unshare from this NPC" Command="{Binding UnshareFromNpcCommand}" IsVisible="{Binding IsGuestAppearance}"
+                                                  ToolTip.Tip="Remove this guest appearance from the current NPC." />
+                                        <MenuItem Command="{Binding AddToFavoritesCommand}">
+                                            <MenuItem.Header>
+                                                <Panel>
+                                                    <TextBlock Text="Add to Favorites" IsVisible="{Binding !IsFavorite}" />
+                                                    <TextBlock Text="Remove from Favorites" IsVisible="{Binding IsFavorite}" />
+                                                </Panel>
+                                            </MenuItem.Header>
+                                        </MenuItem>
+                                        <Separator />
+                                        <MenuItem Header="Open Mod Folder" Tag="modFolders" Click="OnOpenFolderClick">
+                                            <MenuItem.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{Binding Converter={StaticResource PathToFolderNameConverter}}" />
+                                                </DataTemplate>
+                                            </MenuItem.ItemTemplate>
+                                        </MenuItem>
+                                        <MenuItem Header="Open Mugshot Folder" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding MugshotFolderPath}" IsVisible="{Binding CanOpenMugshotFolder}" />
+                                        <MenuItem Header="Visit Mod Page" ItemsSource="{Binding ModPageUrls}" IsVisible="{Binding CanVisitModPage}" Click="OnVisitModPageClick">
+                                            <MenuItem.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:NpcsMenuMugshotViewModel+ModPageInfo">
+                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                </DataTemplate>
+                                            </MenuItem.ItemTemplate>
+                                        </MenuItem>
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock Grid.Column="2" Text="Select an NPC from the list on the left to see appearance options." HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="16" Foreground="{DynamicResource HintForeground}" TextWrapping="Wrap" Margin="20" IsHitTestVisible="False"
+                       IsVisible="{Binding SelectedNpc, Converter={x:Static ObjectConverters.IsNull}}" />
+            <TextBlock Grid.Column="2" Text="No appearance options found for the selected NPC." HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="16" Foreground="{DynamicResource HintForeground}" TextWrapping="Wrap" Margin="20" IsHitTestVisible="False">
+                <TextBlock.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="SelectedNpc" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                        <Binding Path="CurrentNpcAppearanceMods.Count" Converter="{x:Static local:ModsViewConverters.IsZero}" />
+                    </MultiBinding>
+                </TextBlock.IsVisible>
+            </TextBlock>
+        </Grid>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="5">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <Border Grid.Column="0" Background="{DynamicResource PrimaryBackground}" VerticalAlignment="Center">
+                    <Border.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="ShowNpcDescriptions" />
+                            <Binding Path="CurrentNpcDescription" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                        </MultiBinding>
+                    </Border.IsVisible>
+                    <Grid MinHeight="25">
+                        <ScrollViewer MaxHeight="40" VerticalScrollBarVisibility="Auto">
+                            <TextBlock Text="{Binding CurrentNpcDescription}" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryForeground}" />
+                        </ScrollViewer>
+                        <TextBlock Text="Loading description..." FontStyle="Italic" Foreground="{DynamicResource HintForeground}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding IsLoadingDescription}" />
+                    </Grid>
+                </Border>
+
+                <ToggleButton Grid.Column="1" Margin="10,0,0,0" IsChecked="{Binding LiveTileCameraSync.IsLocked, Mode=TwoWay}" IsVisible="{Binding HasMultipleLiveTiles}"
+                              VerticalAlignment="Stretch" ToolTip.Tip="Keep the live 3D tiles' cameras in step: moving one moves the others.">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Image Source="avares://npc2/Resources/Lock 3D View.png" Height="16" />
+                        <TextBlock Text="Lock 3D View" VerticalAlignment="Center" />
+                    </StackPanel>
+                </ToggleButton>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0"
+                            IsVisible="{Binding SelectedNpc, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="Mugshot Source:" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="{DynamicResource PrimaryForeground}" />
+                    <RadioButton Classes="mugshotSource md" Content="MD" GroupName="MugshotSourceOverride" IsEnabled="{Binding IsManualDownloadSourceAvailable}"
+                                 ToolTip.ShowOnDisabled="True" Command="{Binding ToggleMugshotSourceOverrideCommand}" CommandParameter="{x:Static models:MugshotSourceType.DownloadedMugshots}"
+                                 IsChecked="{Binding MugshotSourceOverride, Mode=OneWay, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=DownloadedMugshots}" />
+                    <RadioButton Classes="mugshotSource ff" Content="FF" GroupName="MugshotSourceOverride" IsEnabled="{Binding IsFaceFinderSourceAvailable}"
+                                 ToolTip.ShowOnDisabled="True" Command="{Binding ToggleMugshotSourceOverrideCommand}" CommandParameter="{x:Static models:MugshotSourceType.FaceFinder}"
+                                 IsChecked="{Binding MugshotSourceOverride, Mode=OneWay, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=FaceFinder}" />
+                    <RadioButton Classes="mugshotSource ag" Content="AG" GroupName="MugshotSourceOverride" IsEnabled="{Binding IsAutoGenSourceAvailable}"
+                                 ToolTip.ShowOnDisabled="True" Command="{Binding ToggleMugshotSourceOverrideCommand}" CommandParameter="{x:Static models:MugshotSourceType.AutoGeneration}"
+                                 IsChecked="{Binding MugshotSourceOverride, Mode=OneWay, Converter={StaticResource EnumMatchToBooleanConverter}, ConverterParameter=AutoGeneration}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="-" Width="25" Height="25" Margin="2,0" Command="{Binding ZoomOutNpcsCommand}" ToolTip.Tip="Zoom Out (Ctrl+Scroll Wheel)" />
+                    <TextBox x:Name="ZoomPercentageTextBox" Width="60" Height="25" Margin="2,0" TextAlignment="Center" VerticalContentAlignment="Center"
+                             ToolTip.Tip="Current Zoom Level. Editable. Ctrl+Scroll Wheel in image area or Scroll Wheel here to adjust." />
+                    <TextBlock Text="%" VerticalAlignment="Center" Margin="0,0,5,0" />
+                    <Button Content="+" Width="25" Height="25" Margin="2,0" Command="{Binding ZoomInNpcsCommand}" ToolTip.Tip="Zoom In (Ctrl+Scroll Wheel)" />
+                    <CheckBox Content="Lock Zoom" Margin="10,0,5,0" VerticalAlignment="Center" IsChecked="{Binding NpcsViewIsZoomLocked, Mode=TwoWay}"
+                              ToolTip.Tip="Lock the current zoom level. If unchecked, zoom adjusts to fit images." />
+                    <Button Content="Reset Zoom" Margin="5,0,0,0" Padding="5,2" Command="{Binding ResetZoomNpcsCommand}" ToolTip.Tip="Reset zoom to automatically fit images." />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</rxui:ReactiveUserControl>

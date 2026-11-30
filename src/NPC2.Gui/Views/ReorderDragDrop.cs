@@ -1,10 +1,9 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using NPC2.Core.Services;
+using NPC2.Gui.Services;
 using NPC2.Gui.ViewModels;
 
 namespace NPC2.Gui.Views;
@@ -120,20 +119,20 @@ public static class ReorderDragDrop
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"ReorderDragDrop: drag failed: {ExceptionLogger.GetExceptionStack(ex)}");
+            CrashLog.Write("ReorderDragDrop drag", ex);
         }
     }
 
     private static void OnDragOver(object? sender, DragEventArgs e)
     {
         var control = (ItemsControl)sender!;
-        if (control.DataContext is not IReorderTarget target || Payload == null)
+        (IReorderTarget? target, DropRequest request) = BuildRequest(control, e);
+        if (Payload == null || target == null)
         {
             e.DragEffects = DragDropEffects.None;
             return;
         }
 
-        DropRequest request = BuildRequest(control, e);
         target.DragOver(request);
         e.DragEffects = request.Effect switch
         {
@@ -149,13 +148,13 @@ public static class ReorderDragDrop
         try
         {
             var control = (ItemsControl)sender!;
-            if (control.DataContext is not IReorderTarget target || Payload == null)
+            (IReorderTarget? target, DropRequest request) = BuildRequest(control, e);
+            if (Payload == null || target == null)
             {
                 return;
             }
 
             e.Handled = true;
-            DropRequest request = BuildRequest(control, e);
             target.DragOver(request);
             if (request.Effect == DropEffect.None)
             {
@@ -166,25 +165,29 @@ public static class ReorderDragDrop
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"ReorderDragDrop: drop failed: {ExceptionLogger.GetExceptionStack(ex)}");
+            CrashLog.Write("ReorderDragDrop drop", ex);
         }
     }
 
-    private static DropRequest BuildRequest(ItemsControl control, DragEventArgs e)
+    private static (IReorderTarget? Target, DropRequest Request) BuildRequest(ItemsControl control, DragEventArgs e)
     {
         Point point = e.GetPosition(control);
-        int count = control.ItemCount;
-        int insertIndex = count;
+        bool wraps = control.ItemsPanelRoot is WrapPanel;
+        int insertIndex = wraps ? -1 : control.ItemCount;
         object? targetItem = null;
+        var target = control.DataContext as IReorderTarget;
         if (control.ItemsPanelRoot is Panel panel)
         {
-            for (int i = 0; i < panel.Children.Count; i++)
+            if (!wraps)
             {
-                Rect bounds = panel.Children[i].Bounds;
-                if (point.Y < bounds.Y + bounds.Height / 2)
+                for (int i = 0; i < panel.Children.Count; i++)
                 {
-                    insertIndex = i;
-                    break;
+                    Rect bounds = panel.Children[i].Bounds;
+                    if (point.Y < bounds.Y + bounds.Height / 2)
+                    {
+                        insertIndex = i;
+                        break;
+                    }
                 }
             }
 
@@ -193,12 +196,13 @@ public static class ReorderDragDrop
                 if (child.Bounds.Contains(point))
                 {
                     targetItem = control.ItemFromContainer(child);
+                    target ??= child.DataContext as IReorderTarget;
                     break;
                 }
             }
         }
 
-        return new DropRequest
+        var request = new DropRequest
         {
             Data = Payload,
             TargetItem = targetItem,
@@ -207,6 +211,7 @@ public static class ReorderDragDrop
             SourceOwner = SourceOwner,
             TargetOwner = control.DataContext,
         };
+        return (target, request);
     }
 
     private static Control? FindItem(ItemsControl control, Visual source)

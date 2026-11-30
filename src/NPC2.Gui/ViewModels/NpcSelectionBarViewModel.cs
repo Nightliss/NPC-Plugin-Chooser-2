@@ -1151,7 +1151,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         LoadDescriptionCommand.IsExecuting.ToPropertyEx(this, x => x.IsLoadingDescription)
             .DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SelectedNpc, x => x.ShowNpcDescriptions)
-            .Throttle(TimeSpan.FromMilliseconds(200)).Select(_ => Unit.Default)
+            .Throttle(TimeSpan.FromMilliseconds(200), RxApp.MainThreadScheduler).Select(_ => Unit.Default)
             .InvokeCommand(LoadDescriptionCommand).DisposeWith(_disposables);
 
         IObservable<bool> canExecuteGroupAction = this.WhenAnyValue(
@@ -1193,7 +1193,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         this.WhenAnyValue(x => x.NpcsViewZoomLevel)
             .Skip(1)
-            .Throttle(TimeSpan.FromMilliseconds(100))
+            .Throttle(TimeSpan.FromMilliseconds(100), RxApp.MainThreadScheduler)
             .Subscribe(zoom =>
             {
                 bool isFromPackerUpdate = !NpcsViewIsZoomLocked && !NpcsViewHasUserManuallyZoomed;

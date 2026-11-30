@@ -3,12 +3,13 @@
     <Style Selector="HeaderedContentControl.group">
         <Setter Property="Margin" Value="5,2" />
         <Setter Property="Padding" Value="5,2" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3"
                         Padding="{TemplateBinding Padding}">
                     <StackPanel>
-                        <ContentPresenter Content="{TemplateBinding Header}" FontWeight="SemiBold" FontSize="11"
+                        <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" FontWeight="SemiBold" FontSize="11"
                                           Foreground="{DynamicResource SecondaryForeground}" />
                         <ContentPresenter Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" />
@@ -16,5 +17,9 @@
                 </Border>
             </ControlTemplate>
         </Setter>
+    </Style>
+    <Style Selector="HeaderedContentControl.group.collapsed">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
     </Style>
 </Styles>

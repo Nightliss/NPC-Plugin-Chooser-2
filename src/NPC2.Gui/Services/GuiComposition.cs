@@ -146,7 +146,7 @@ public static class GuiComposition
         builder.RegisterType<FavoriteFacesWindow>().As<IViewFor<FavoriteFacesViewModel>>();
         builder.RegisterType<MultiImageDisplayView>().As<IViewFor<MultiImageDisplayViewModel>>();
         builder.RegisterType<FullScreenImageView>().As<IViewFor<FullScreenImageViewModel>>();
-        builder.RegisterType<PlaceholderView<NpcSelectionBarViewModel>>().As<IViewFor<NpcSelectionBarViewModel>>();
+        builder.RegisterType<NpcsView>().As<IViewFor<NpcSelectionBarViewModel>>();
         builder.RegisterType<ModsView>().As<IViewFor<ModsViewModel>>();
         builder.RegisterType<ModIssuesView>().As<IViewFor<ModIssuesViewModel>>();
         builder.RegisterType<SummaryView>().As<IViewFor<SummaryViewModel>>();
