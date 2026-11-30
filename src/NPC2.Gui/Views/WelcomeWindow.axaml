@@ -1,0 +1,23 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:WelcomeViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.WelcomeWindow"
+                     x:DataType="vm:WelcomeViewModel"
+                     Title="Welcome to N.P.C.2"
+                     Width="520"
+                     SizeToContent="Height"
+                     CanResize="False"
+                     WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="18" Spacing="6">
+        <TextBlock Text="Welcome to NPC Plugin Chooser 2" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,2" />
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Before you can pick appearances, N.P.C.2 needs to know where your game, your mods and your mugshots are. The Setup Wizard walks you through each setting one page at a time and checks it for the problems users run into most often." />
+        <Button Content="Launch Setup Wizard (recommended)" Padding="10,6" HorizontalAlignment="Stretch" IsDefault="True" Click="OnWizard" />
+        <Button Content="Enter settings manually" Padding="10,6" HorizontalAlignment="Stretch" Click="OnManual" />
+        <Button Content="Import an existing Settings.json..." Padding="10,6" HorizontalAlignment="Stretch" Click="OnImport" />
+        <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Opacity="0.7"
+                   Text="You can run the wizard again at any time from the Setup Wizard button at the top of the Settings tab." />
+    </StackPanel>
+</rxui:ReactiveWindow>

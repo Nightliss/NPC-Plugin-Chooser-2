@@ -1,0 +1,51 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:MainWindowViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.MainWindow"
+                     x:DataType="vm:MainWindowViewModel"
+                     Title="NPC Plugin Chooser 2"
+                     Width="1200" Height="800">
+    <Window.Styles>
+        <Style Selector="RadioButton.tab">
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Bar" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.tab:checked /template/ Border#Bar">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+        </Style>
+        <Style Selector="RadioButton.tab:disabled">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,*">
+        <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Margin="4,0">
+                <RadioButton Name="NpcsTab" Classes="tab" GroupName="MainTabs" Content="NPCs"
+                             IsChecked="{Binding IsNpcsTabSelected}" IsEnabled="{Binding AreOtherTabsEnabled}" />
+                <RadioButton Name="ModsTab" Classes="tab" GroupName="MainTabs" Content="Mods"
+                             IsChecked="{Binding IsModsTabSelected}" IsEnabled="{Binding AreOtherTabsEnabled}" />
+                <RadioButton Name="ModIssuesTab" Classes="tab" GroupName="MainTabs" Content="Mod Issues"
+                             IsChecked="{Binding IsModIssuesTabSelected}" IsEnabled="{Binding AreOtherTabsEnabled}" />
+                <RadioButton Name="SummaryTab" Classes="tab" GroupName="MainTabs" Content="Summary"
+                             IsChecked="{Binding IsSummaryTabSelected}" IsEnabled="{Binding AreOtherTabsEnabled}" />
+                <RadioButton Name="SettingsTab" Classes="tab" GroupName="MainTabs" Content="Settings"
+                             IsChecked="{Binding IsSettingsTabSelected}" />
+                <RadioButton Name="RunTab" Classes="tab" GroupName="MainTabs" Content="Run"
+                             IsChecked="{Binding IsRunTabSelected}" IsEnabled="{Binding AreOtherTabsEnabled}" />
+                <RadioButton Name="ValidateTab" Classes="tab" GroupName="MainTabs" Content="Validate"
+                             IsChecked="{Binding IsValidateTabSelected}" IsEnabled="{Binding AreOtherTabsEnabled}" />
+            </StackPanel>
+        </Border>
+        <rxui:ViewModelViewHost Grid.Row="1" ViewModel="{Binding CurrentViewModel}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </Grid>
+</rxui:ReactiveWindow>

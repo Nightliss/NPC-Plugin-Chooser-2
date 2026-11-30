@@ -101,3 +101,42 @@ internal sealed class StubFilePicker : IFilePickerService
         LastInitialDirectory = initialDirectory;
     }
 }
+
+internal sealed class RecordingWindowService(IWindowService inner) : IWindowService
+{
+    public List<object> Shown { get; } = [];
+
+    public Task<bool?> ShowDialogAsync<TViewModel>(TViewModel viewModel)
+        where TViewModel : class
+    {
+        Shown.Add(viewModel);
+        return inner.ShowDialogAsync(viewModel);
+    }
+
+    public IDisposable Show<TViewModel>(TViewModel viewModel, Action? onClosed = null, bool modal = false)
+        where TViewModel : class
+    {
+        Shown.Add(viewModel);
+        return inner.Show(viewModel, onClosed, modal);
+    }
+}
+
+internal sealed class StubOffscreenRenderer : SkyRender.Offscreen.IOffscreenRenderer
+{
+    public Task<byte[]> RenderToPngAsync(SkyRender.Offscreen.OffscreenRenderRequest request) => throw new NotSupportedException();
+
+    public Task<byte[]> RenderToBgra32Async(SkyRender.Offscreen.OffscreenRenderRequest request) => throw new NotSupportedException();
+
+    public void InvalidateCaches()
+    {
+    }
+
+    public Task PrewarmAsync(SkyRender.Offscreen.OffscreenRenderRequest request) => throw new NotSupportedException();
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
+internal sealed class RecordingClipboard : IClipboardService
+{
+    public Task SetTextAsync(string text) => Task.CompletedTask;
+}

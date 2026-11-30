@@ -4,6 +4,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -21,7 +22,7 @@ public enum FavoriteBatchAction
 /// plus a confirm/cancel pair. It only chooses a mod — the caller owns the actual favorite
 /// add/remove so the settings mutation stays in one place (<see cref="FavoriteFacesViewModel"/>).
 /// </summary>
-public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDisposable
+public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     public event Action? RequestClose;
 

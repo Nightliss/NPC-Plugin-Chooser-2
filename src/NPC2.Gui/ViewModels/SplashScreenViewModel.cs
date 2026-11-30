@@ -13,7 +13,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public sealed class SplashScreenViewModel : ReactiveObject, IDisposable
+public sealed class SplashScreenViewModel : ReactiveObject, IRequestClose, IDisposable
 {
     [Reactive] public string ProgramVersion { get; private set; }
     [Reactive] public double ProgressValue { get; private set; }

@@ -29,16 +29,7 @@ internal static class CliSettings
         return settings;
     }
 
-    private static string DefaultSettingsPath()
-    {
-        string? dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-        if (string.IsNullOrEmpty(dataHome))
-        {
-            dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-        }
-
-        return Path.Combine(dataHome, "npc2", "Settings.json");
-    }
+    private static string DefaultSettingsPath() => Path.Combine(AppData.DefaultDirectory, "Settings.json");
 
     public static void ApplyOverrides(Settings settings, CommonOptions options)
     {

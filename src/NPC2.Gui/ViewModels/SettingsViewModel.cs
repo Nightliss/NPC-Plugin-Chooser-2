@@ -2021,8 +2021,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
 
     public static Settings LoadSettings()
     {
-        Settings settings = SettingsLoader.Load(
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json"), out bool isFreshInstall);
+        Settings settings = SettingsLoader.Load(AppData.Combine("Settings.json"), out bool isFreshInstall);
         IsFreshInstall = isFreshInstall;
         return settings;
     }
@@ -2127,8 +2126,7 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
     /// </summary>
     internal static bool SuppressSettingsSaves { get; private set; }
 
-    private static string SettingsFilePath =>
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json");
+    private static string SettingsFilePath => AppData.Combine("Settings.json");
 
     private static readonly IReadOnlyList<FileTypeFilter> JsonFilters =
         new[] { new FileTypeFilter("JSON files", new[] { "*.json" }), FileTypeFilter.AllFiles };
@@ -2216,13 +2214,12 @@ public class SettingsViewModel : ReactiveObject, IDisposable, IActivatableViewMo
             new HashSet<ModKey>(ImportFromLoadOrderExclusionSelectorViewModel.SaveToModel());
         _lazyModListVM.Value.SaveModSettingsToModel();
 
-        string settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Settings.json");
+        string settingsPath = SettingsFilePath;
         _model.ProgramVersion = AppInfo.ProgramVersion;
         JSONhandler.SaveJSONFile<Settings>(_model, settingsPath, out bool success, out string exception, keepBackup: true);
         if (!success)
         {
-            // Maybe show a non-modal warning or log? Saving happens on exit.
-            System.Diagnostics.Debug.WriteLine($"ERROR saving settings: {exception}");
+            UserNotification.Current.ShowError($"Could not save settings to {settingsPath}:\n{exception}", "Save Settings Failed");
         }
     }
 

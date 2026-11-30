@@ -4,6 +4,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -16,7 +17,7 @@ public enum ShareReturn
     Cancel
 }
 
-public class NpcShareTargetSelectorViewModel : ReactiveObject, IDisposable
+public class NpcShareTargetSelectorViewModel : ReactiveObject, IRequestClose, IDisposable
 {
     private readonly List<NpcsMenuSelectionViewModel> _allNpcs;
     private readonly NpcsMenuSelectionViewModel? _excludedNpc;

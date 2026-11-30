@@ -6,6 +6,7 @@ using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Services.ModIssues;
 using SkyRender;
@@ -67,7 +68,7 @@ public static class RenderHarnessRunner
 {
     public const string TriggerFileName = "RenderHarness.json";
 
-    public static string TriggerPath => Path.Combine(AppContext.BaseDirectory, TriggerFileName);
+    public static string TriggerPath => AppData.Combine(TriggerFileName);
 
     public static bool ConfigExists => File.Exists(TriggerPath);
 
@@ -182,13 +183,13 @@ public static class RenderHarnessRunner
         {
             // No output dir known yet — fall back to a log next to the exe.
             File.WriteAllText(
-                Path.Combine(AppContext.BaseDirectory, "RenderHarness.log"),
+                AppData.Combine(Path.Combine("RenderHarness.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");
             return true; // unparseable config: still exit rather than hang a broken sweep
         }
 
         string outDir = string.IsNullOrWhiteSpace(config.OutputDirectory)
-            ? Path.Combine(AppContext.BaseDirectory, "RenderHarnessOutput")
+            ? AppData.Combine("RenderHarnessOutput")
             : config.OutputDirectory;
 
         int userMaxParallel = settings.MaxParallelPortraitRenders;
@@ -202,7 +203,7 @@ public static class RenderHarnessRunner
                 log.AppendLine(CultureInfo.InvariantCulture, $"MaxParallelRenders={maxParallel} (user setting {userMaxParallel})");
             }
 
-            string cacheDir = Path.Combine(AppContext.BaseDirectory, "SkyRenderCache");
+            string cacheDir = AppData.Combine("SkyRenderCache");
             BsaAssetStats statsBefore = assetResolver.GetBsaAssetStats();
             (int cacheFilesBefore, long cacheBytesBefore) = CountFiles(cacheDir);
             log.AppendLine(CultureInfo.InvariantCulture, $"BsaAssetMode: inMemory={assetResolver.ServesBsaAssetsFromMemory} " +

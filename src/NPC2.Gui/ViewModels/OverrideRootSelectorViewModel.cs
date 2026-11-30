@@ -4,6 +4,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -20,9 +21,11 @@ namespace NPC2.Gui.ViewModels;
 /// a per-mod choice rather than a fixed rule, because no allowlist of appearance fields can be
 /// proven complete and a mod that genuinely needs another root should be able to say so.</para>
 /// </summary>
-public class OverrideRootSelectorViewModel : ReactiveObject, IDisposable
+public class OverrideRootSelectorViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
-    public event Action RequestClose = delegate { };
+    public event Action? RequestClose;
+
+    public bool Confirmed { get; private set; }
 
     public ObservableCollection<SelectableRootFieldViewModel> Fields { get; }
     public bool HasChanged { get; private set; }
@@ -94,6 +97,7 @@ public class OverrideRootSelectorViewModel : ReactiveObject, IDisposable
 
     private void ExecuteOk()
     {
+        Confirmed = true;
         HasChanged = !_initialSelection.SetEquals(GetSelection());
         RequestClose?.Invoke();
     }

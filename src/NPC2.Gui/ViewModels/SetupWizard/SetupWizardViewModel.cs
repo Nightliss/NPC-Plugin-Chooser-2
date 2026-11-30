@@ -42,7 +42,7 @@ public sealed record SetupWizardDraft
     public RecastMode RecastMode { get; init; } = RecastMode.Hybrid;
 }
 
-public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
+public sealed class SetupWizardViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly Func<Task<int>> _testFaceFinder;

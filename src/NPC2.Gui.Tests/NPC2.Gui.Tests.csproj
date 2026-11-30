@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <PackageReference Include="Avalonia.Headless.XUnit" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\NPC2.Gui\NPC2.Gui.csproj" />
     </ItemGroup>
 

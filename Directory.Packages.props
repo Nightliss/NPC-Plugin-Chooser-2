@@ -5,8 +5,10 @@
   <ItemGroup>
     <PackageVersion Include="Autofac" Version="9.3.0" />
     <PackageVersion Include="Avalonia" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="11.3.23" />
     <PackageVersion Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="11.3.23" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <PackageVersion Include="FluentAssertions" Version="7.0.0-alpha.3" />
     <PackageVersion Include="gong-wpf-dragdrop" Version="4.0.0" />

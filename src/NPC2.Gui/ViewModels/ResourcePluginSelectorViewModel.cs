@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 
 namespace NPC2.Gui.ViewModels;
@@ -22,10 +23,12 @@ namespace NPC2.Gui.ViewModels;
 /// <see cref="MergeEligibility"/>, and only rows the user actually changes are written back
 /// as overrides — so the defaults keep tracking the owning mod's setting.</para>
 /// </summary>
-public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
+public class ResourcePluginSelectorViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     // --- Event for closing ---
-    public event Action RequestClose = delegate { };
+    public event Action? RequestClose;
+
+    public bool Confirmed { get; private set; }
 
     // --- Properties ---
     public ObservableCollection<SelectableModViewModel> SelectablePlugins { get; }
@@ -170,6 +173,7 @@ public class ResourcePluginSelectorViewModel : ReactiveObject, IDisposable
 
     private void ExecuteOk()
     {
+        Confirmed = true;
         HashSet<ModKey> finalSelection = GetSelectedModKeys();
         Dictionary<ModKey, bool> finalOverrides = GetMergeInOverrides();
 

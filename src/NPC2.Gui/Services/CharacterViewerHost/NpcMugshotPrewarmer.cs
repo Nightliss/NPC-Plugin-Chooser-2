@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using NPC2.Gui.ViewModels;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
@@ -171,7 +172,7 @@ public sealed class NpcMugshotPrewarmer : IDisposable
     // render (fresh autogen / FaceFinder image) or had nothing to warm.
     private static readonly object LogLock = new();
     private static readonly string LogPath =
-        System.IO.Path.Combine(AppContext.BaseDirectory, "RenderLogs", "PrewarmEvents.csv");
+        AppData.Combine(Path.Combine("RenderLogs", "PrewarmEvents.csv"));
     private static bool _logStarted;
 
     private static void LogEvent(FormKey targetNpc, PrewarmTile? tile, string outcome, long ms)

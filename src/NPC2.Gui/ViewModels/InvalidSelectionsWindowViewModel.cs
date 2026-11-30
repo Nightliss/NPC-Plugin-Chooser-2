@@ -21,7 +21,7 @@ namespace NPC2.Gui.ViewModels;
 /// filters. The window itself owns the go/no-go answer (DialogResult); this type is purely the
 /// presentation of what would be skipped.
 /// </summary>
-public sealed class InvalidSelectionsWindowViewModel : ReactiveObject, IDisposable
+public sealed class InvalidSelectionsWindowViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly IClipboardService _clipboard;
@@ -38,6 +38,20 @@ public sealed class InvalidSelectionsWindowViewModel : ReactiveObject, IDisposab
 
     public ReactiveCommand<Unit, Unit> CopyTextCommand { get; }
     public ReactiveCommand<Unit, Unit> CopySheetCommand { get; }
+
+    public event Action? RequestClose;
+
+    public bool Confirmed { get; private set; }
+
+    public void Confirm() => Close(true);
+
+    public void Cancel() => Close(false);
+
+    private void Close(bool confirmed)
+    {
+        Confirmed = confirmed;
+        RequestClose?.Invoke();
+    }
 
     private static readonly string[] SheetHeaders = { "Issue", "Mod", "NPC", "FormKey", "Missing Record" };
 

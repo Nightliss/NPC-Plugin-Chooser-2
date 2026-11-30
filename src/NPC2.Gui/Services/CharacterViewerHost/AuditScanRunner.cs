@@ -51,7 +51,7 @@ public static class AuditScanRunner
 {
     public const string TriggerFileName = "AuditScan.json";
 
-    public static string TriggerPath => Path.Combine(AppContext.BaseDirectory, TriggerFileName);
+    public static string TriggerPath => AppData.Combine(TriggerFileName);
 
     public static bool ConfigExists => File.Exists(TriggerPath);
 
@@ -106,13 +106,13 @@ public static class AuditScanRunner
         }
         catch (Exception ex)
         {
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "AuditScan.log"),
+            File.WriteAllText(AppData.Combine(Path.Combine("AuditScan.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");
             return true;
         }
 
         string outDir = string.IsNullOrWhiteSpace(config.OutputDirectory)
-            ? Path.Combine(AppContext.BaseDirectory, "AuditScanOutput")
+            ? AppData.Combine("AuditScanOutput")
             : config.OutputDirectory;
 
         var log = new StringBuilder();
@@ -135,7 +135,7 @@ public static class AuditScanRunner
         finally
         {
             try { File.WriteAllText(Path.Combine(outDir, "AuditScan.log"), log.ToString()); }
-            catch { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "AuditScan.log"), log.ToString()); }
+            catch { File.WriteAllText(AppData.Combine(Path.Combine("AuditScan.log")), log.ToString()); }
         }
 
         return config.ExitWhenDone;

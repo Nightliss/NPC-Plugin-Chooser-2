@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Reactive;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -16,7 +17,7 @@ public sealed class SelectableMasterViewModel : ReactiveObject
     public SelectableMasterViewModel(ModKey modKey) => ModKey = modKey;
 }
 
-public sealed class MasterSelectionWindowViewModel : ReactiveObject
+public sealed class MasterSelectionWindowViewModel : ReactiveObject, IDialogViewModel
 {
     public string TargetPluginFileName { get; }
     public ObservableCollection<SelectableMasterViewModel> Masters { get; } = new();

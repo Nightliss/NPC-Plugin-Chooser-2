@@ -15,7 +15,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDisposable, ISearchFilterHost
+public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRequestClose, IDisposable, ISearchFilterHost
 {
     public delegate FavoriteFacesViewModel Factory(FavoriteFacesMode mode, NpcsMenuSelectionViewModel? targetNpcForApply);
 
@@ -152,9 +152,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         ModSettingViewModel? associatedModSetting
     );
 
-    public delegate void CloseWindowAction();
-
-    public event CloseWindowAction? RequestClose;
+    public event Action? RequestClose;
 
     public FavoriteFacesViewModel(
         Settings settings,

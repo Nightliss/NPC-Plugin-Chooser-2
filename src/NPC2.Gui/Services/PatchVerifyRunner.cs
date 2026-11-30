@@ -34,7 +34,7 @@ public static class PatchVerifyRunner
 {
     public const string TriggerFileName = "PatchVerify.json";
 
-    public static string TriggerPath => Path.Combine(AppContext.BaseDirectory, TriggerFileName);
+    public static string TriggerPath => AppData.Combine(TriggerFileName);
 
     public static bool ConfigExists => File.Exists(TriggerPath);
 
@@ -96,7 +96,7 @@ public static class PatchVerifyRunner
         }
         catch (Exception ex)
         {
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "PatchVerify.log"),
+            File.WriteAllText(AppData.Combine(Path.Combine("PatchVerify.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");
             return true;
         }
@@ -110,7 +110,7 @@ public static class PatchVerifyRunner
         EnvironmentStateProvider env = container.Resolve<EnvironmentStateProvider>();
 
         string outDir = string.IsNullOrWhiteSpace(config.OutputDirectory)
-            ? Path.Combine(AppContext.BaseDirectory, "PatchVerifyOutput")
+            ? AppData.Combine("PatchVerifyOutput")
             : config.OutputDirectory;
 
         // The patch run reads these off the live Settings object, which is also what gets persisted
@@ -215,7 +215,7 @@ public static class PatchVerifyRunner
             settings.TemplateHandlingMode = origTemplateHandling;
 
             try { File.WriteAllText(Path.Combine(outDir, "_PatchVerify", "PatchVerify.log"), log.ToString()); }
-            catch { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "PatchVerify.log"), log.ToString()); }
+            catch { File.WriteAllText(AppData.Combine(Path.Combine("PatchVerify.log")), log.ToString()); }
         }
 
         return config.ExitWhenDone;

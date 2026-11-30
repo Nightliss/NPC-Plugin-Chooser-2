@@ -634,8 +634,7 @@ public class UpdateHandler
         string? failureLogPath = null;
         if (failureLines.Count > 0)
         {
-            failureLogPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "2.1.7-mugshot-migration.log");
+            failureLogPath = AppData.Combine("2.1.7-mugshot-migration.log");
             try
             {
                 string[] header = new[]

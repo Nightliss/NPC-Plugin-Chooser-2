@@ -1,0 +1,37 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:ScrollableMessageBoxViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.ScrollableMessageBox"
+                     x:DataType="vm:ScrollableMessageBoxViewModel"
+                     Title="{Binding Title}"
+                     Width="500"
+                     MinHeight="150"
+                     SizeToContent="Height"
+                     WindowStartupLocation="CenterOwner">
+    <Grid RowDefinitions="*,Auto">
+        <DockPanel Margin="10">
+            <Border DockPanel.Dock="Left"
+                    Width="32" Height="32" CornerRadius="16" Margin="0,0,10,0" VerticalAlignment="Top"
+                    Background="{Binding IconBrush}"
+                    IsVisible="{Binding IconBrush, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding IconGlyph}" Foreground="White" FontWeight="Bold" FontSize="18"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <Image DockPanel.Dock="Left"
+                   Source="{Binding Image}"
+                   MaxWidth="160" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Top"
+                   IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+            </ScrollViewer>
+        </DockPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="10">
+            <Button Content="{Binding PrimaryText}" MinWidth="75" IsDefault="True" Click="OnPrimary" />
+            <Button Content="{Binding SecondaryText}" MinWidth="75" Click="OnSecondary"
+                    IsVisible="{Binding SecondaryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Content="Cancel" MinWidth="75" IsCancel="True" Click="OnCancel" IsVisible="{Binding ShowCancel}" />
+        </StackPanel>
+    </Grid>
+</rxui:ReactiveWindow>

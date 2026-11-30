@@ -84,7 +84,7 @@ public sealed class MeshSurveyRunner
         // can take several seconds.
         await Task.Run(() => _bsa.EnsureAllArchivesOpened(), ct).ConfigureAwait(false);
 
-        string folder = Path.Combine(AppContext.BaseDirectory, "RenderLogs");
+        string folder = AppData.Combine("RenderLogs");
         Directory.CreateDirectory(folder);
         string outputPath = Path.Combine(folder,
             $"MeshSurvey_{DateTime.Now:yyyyMMdd_HHmmss}.csv");

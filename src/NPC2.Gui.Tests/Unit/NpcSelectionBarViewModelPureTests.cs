@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
+using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
@@ -114,7 +115,7 @@ public class NpcSelectionBarViewModelPureTests
     // InterpolateSpectrumColor
     // ------------------------------------------------------------------
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorTZeroReturnsLowColor()
     {
         var low = Color.FromRgb(10, 20, 30);
@@ -122,7 +123,7 @@ public class NpcSelectionBarViewModelPureTests
         brush.Color.Should().Be(low);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorTHalfReturnsMidColorExactly()
     {
         var mid = Color.FromRgb(40, 80, 120);
@@ -130,7 +131,7 @@ public class NpcSelectionBarViewModelPureTests
         brush.Color.Should().Be(mid);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorTOneReturnsHighColor()
     {
         var high = Color.FromRgb(7, 8, 9);
@@ -138,7 +139,7 @@ public class NpcSelectionBarViewModelPureTests
         brush.Color.Should().Be(high);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorLowerQuarterBlendsLowTowardMid()
     {
         // t=0.25 -> localT = 0.5 on the low..mid leg -> exact midpoint of the two endpoints.
@@ -147,7 +148,7 @@ public class NpcSelectionBarViewModelPureTests
         brush.Color.Should().Be(Color.FromRgb(50, 100, 20));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorUpperQuarterBlendsMidTowardHigh()
     {
         // t=0.75 -> localT = 0.5 on the mid..high leg -> midpoint of mid and high.
@@ -156,7 +157,7 @@ public class NpcSelectionBarViewModelPureTests
         brush.Color.Should().Be(Color.FromRgb(150, 150, 150));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorTBelowZeroClampsToLow()
     {
         var low = Color.FromRgb(11, 22, 33);
@@ -164,7 +165,7 @@ public class NpcSelectionBarViewModelPureTests
         brush.Color.Should().Be(low);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void InterpolateSpectrumColorTAboveOneClampsToHigh()
     {
         var high = Color.FromRgb(44, 55, 66);

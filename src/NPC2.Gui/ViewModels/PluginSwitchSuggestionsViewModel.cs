@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Reactive;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -42,7 +43,7 @@ public sealed class PluginSwitchModGroupViewModel
 /// same mod grades clean. The caller (<see cref="ModIssuesViewModel"/>) applies
 /// <see cref="CheckedProposals"/> when <see cref="Confirmed"/>.
 /// </summary>
-public sealed class PluginSwitchSuggestionsViewModel
+public sealed class PluginSwitchSuggestionsViewModel : IDialogViewModel
 {
     public PluginSwitchSuggestionsViewModel(IReadOnlyList<ModIssuesViewModel.PluginSwitchProposal> proposals)
     {

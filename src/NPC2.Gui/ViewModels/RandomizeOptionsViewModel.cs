@@ -47,7 +47,7 @@ public class SelectableModSettingViewModel : ReactiveObject
 }
 
 /// <summary>Collects the Randomize options only; the caller owns the randomization and nothing is persisted.</summary>
-public sealed class RandomizeOptionsViewModel : ReactiveObject, IDisposable
+public sealed class RandomizeOptionsViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly List<SelectableModSettingViewModel> _allMods;

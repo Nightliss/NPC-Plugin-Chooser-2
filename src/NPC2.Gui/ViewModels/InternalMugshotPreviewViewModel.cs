@@ -1209,7 +1209,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
                           ?? formKey.ToString();
         string safeModName = SanitizeForFileName(modName);
         string safeNpcLabel = SanitizeForFileName(npcLabel);
-        string folder = Path.Combine(AppContext.BaseDirectory, "RenderLogs");
+        string folder = AppData.Combine("RenderLogs");
         // "_Preview" suffix mirrors the offscreen mugshot path's "_Mugshot"
         // suffix so the two render paths' files for the same NPC sort next to
         // each other and are easy to diff when debugging tile-vs-preview

@@ -10,11 +10,17 @@
     <ItemGroup>
         <PackageReference Include="Autofac" />
         <PackageReference Include="Avalonia" />
+        <PackageReference Include="Avalonia.Controls.ColorPicker" />
         <PackageReference Include="Avalonia.Desktop" />
         <PackageReference Include="ReactiveUI.Avalonia" />
         <PackageReference Include="ReactiveUI.Fody" />
+        <PackageReference Include="Splat.Autofac" />
         <PackageReference Include="Avalonia.Fonts.Inter" />
         <PackageReference Include="Avalonia.Themes.Fluent" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AvaloniaResource Include="Resources\*.png" />
     </ItemGroup>
 
     <ItemGroup>

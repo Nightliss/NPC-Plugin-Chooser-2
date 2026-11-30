@@ -381,10 +381,10 @@ public sealed class InternalMugshotGenerator : IDisposable
     // per-asset trace, whose I/O would otherwise inflate the very numbers being
     // measured.
     internal static readonly bool RenderTimingsEnabled =
-        File.Exists(Path.Combine(AppContext.BaseDirectory, "LogRenderTimings.txt"));
+        File.Exists(AppData.Combine(Path.Combine("LogRenderTimings.txt")));
     private static readonly object TimingsCsvLock = new();
     private static readonly string TimingsCsvPath =
-        Path.Combine(AppContext.BaseDirectory, "RenderLogs", "RenderTimings.csv");
+        AppData.Combine(Path.Combine("RenderLogs", "RenderTimings.csv"));
     // New columns are appended so existing column positions stay stable.
     // prewarmDecodeMs = DDS decode on the prewarm worker (not in rendererTotalMs);
     // prewarmWallMs = host wall time awaiting PrewarmAsync; hostElapsedMs =
@@ -403,7 +403,7 @@ public sealed class InternalMugshotGenerator : IDisposable
 
     private static readonly AsyncLocal<(string Mod, string Npc)?> CurrentTile = new();
     private static readonly string DecodeCsvPath =
-        Path.Combine(AppContext.BaseDirectory, "RenderLogs", "DecodeEvents.csv");
+        AppData.Combine(Path.Combine("RenderLogs", "DecodeEvents.csv"));
     private const string DecodeCsvHeader = "at,mod,npcFormKey,reason,cubemap,width,height,decodeMs,gamePath";
     private static bool _decodeCsvHeaderChecked;
 
@@ -560,7 +560,7 @@ public sealed class InternalMugshotGenerator : IDisposable
                           ?? formKey.ToString();
         string safeModName = SanitizeForFileName(modName);
         string safeNpcLabel = SanitizeForFileName(npcLabel);
-        string folder = Path.Combine(AppContext.BaseDirectory, "RenderLogs");
+        string folder = AppData.Combine("RenderLogs");
         string filePath = Path.Combine(folder, $"{safeModName}_{safeNpcLabel}_Mugshot.txt");
 
         bool prevVerbose = _logGate.Verbose;
