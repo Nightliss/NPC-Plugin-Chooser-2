@@ -1,15 +1,14 @@
 using System.Diagnostics;
-using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reflection;
-using Microsoft.WindowsAPICodePack.Dialogs;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.SetupValidation;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -17,7 +16,7 @@ namespace NPC2.Gui.ViewModels.SetupWizard;
 
 /// <summary>
 /// Every value the wizard can set. The wizard edits a draft and nothing reaches the running app
-/// until Finish, when <see cref="SettingsViewModel.ApplySetupWizardAsync"/> applies it in dependency
+/// until Finish, when the settings view model applies it in dependency
 /// order — so going back and forth never triggers a mods-folder rescan or an environment rebuild,
 /// and Cancel leaves everything as it was.
 /// </summary>
@@ -36,7 +35,6 @@ public sealed record SetupWizardDraft
     public string MugshotsFolder { get; init; } = string.Empty;
     public string FaceFinderMugshotsFolder { get; init; } = string.Empty;
     public string AutogenMugshotsFolder { get; init; } = string.Empty;
-    public MugshotRenderer Renderer { get; init; } = MugshotRenderer.Internal;
     public string OutputDirectory { get; init; } = "NPC Output";
     public string OutputPluginName { get; init; } = "NPC";
     public PatchingMode PatchingMode { get; init; } = PatchingMode.CreateAndPatch;
@@ -48,11 +46,16 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly Func<Task<int>> _testFaceFinder;
+    private readonly IFilePickerService _filePicker;
+
+    private static readonly IReadOnlyList<FileTypeFilter> ModlistFilters =
+        new[] { new FileTypeFilter("Text files (modlist.txt)", new[] { "modlist.txt" }), FileTypeFilter.AllFiles };
 
     public SetupWizardViewModel(SetupWizardDraft initial, string? appliedModsFolder, int existingModCount,
-        Func<Task<int>> testFaceFinder)
+        Func<Task<int>> testFaceFinder, IFilePickerService filePicker)
     {
         _testFaceFinder = testFaceFinder;
+        _filePicker = filePicker;
         AppliedModsFolder = appliedModsFolder;
         ExistingModCount = existingModCount;
 
@@ -69,7 +72,6 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
         MugshotsFolder = initial.MugshotsFolder;
         FaceFinderMugshotsFolder = initial.FaceFinderMugshotsFolder;
         AutogenMugshotsFolder = initial.AutogenMugshotsFolder;
-        Renderer = initial.Renderer;
         OutputDirectory = initial.OutputDirectory;
         OutputPluginName = initial.OutputPluginName;
         PatchingMode = initial.PatchingMode;
@@ -101,9 +103,9 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
             .Switch();
         NextCommand = ReactiveCommand.Create(GoNext, canGoNext).DisposeWith(_disposables);
         BackCommand = ReactiveCommand.Create(GoBack, this.WhenAnyValue(x => x.CanGoBack)).DisposeWith(_disposables);
-        CancelCommand = ReactiveCommand.Create(() => CloseRequested?.Invoke(false)).DisposeWith(_disposables);
-        BrowseFolderCommand = ReactiveCommand.Create<string>(BrowseFolder).DisposeWith(_disposables);
-        BrowseModlistCommand = ReactiveCommand.Create(BrowseModlist).DisposeWith(_disposables);
+        CancelCommand = ReactiveCommand.Create(() => Close(false)).DisposeWith(_disposables);
+        BrowseFolderCommand = ReactiveCommand.CreateFromTask<string>(BrowseFolderAsync).DisposeWith(_disposables);
+        BrowseModlistCommand = ReactiveCommand.CreateFromTask(BrowseModlistAsync).DisposeWith(_disposables);
         OpenLinkCommand = ReactiveCommand.Create<string>(OpenLink).DisposeWith(_disposables);
         TestFaceFinderCommand = ReactiveCommand.CreateFromTask(TestFaceFinderAsync).DisposeWith(_disposables);
 
@@ -120,11 +122,19 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
                 or nameof(StepCounterText) or nameof(NextButtonText) or nameof(FaceFinderTestResult)
                 or nameof(LastProbe)))
             .Throttle(TimeSpan.FromMilliseconds(350), RxApp.MainThreadScheduler)
-            .Subscribe(_ => CurrentStep.RevalidateAsync())
+            .Subscribe(change => { _ = CurrentStep.RevalidateAsync(); })
             .DisposeWith(_disposables);
     }
 
-    public event Action<bool>? CloseRequested;
+    public event Action? RequestClose;
+
+    public bool Confirmed { get; private set; }
+
+    private void Close(bool confirmed)
+    {
+        Confirmed = confirmed;
+        RequestClose?.Invoke();
+    }
 
     /// <summary>The mods folder currently applied in the app (null on a fresh install).</summary>
     public string? AppliedModsFolder { get; }
@@ -145,7 +155,6 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
     [Reactive] public string MugshotsFolder { get; set; }
     [Reactive] public string FaceFinderMugshotsFolder { get; set; }
     [Reactive] public string AutogenMugshotsFolder { get; set; }
-    [Reactive] public MugshotRenderer Renderer { get; set; }
     [Reactive] public string OutputDirectory { get; set; }
     [Reactive] public string OutputPluginName { get; set; }
     [Reactive] public PatchingMode PatchingMode { get; set; }
@@ -154,7 +163,6 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
 
     public IReadOnlyList<SetupModManager> ModManagers { get; } = Enum.GetValues<SetupModManager>();
     public IReadOnlyList<SkyrimRelease> SkyrimReleases { get; } = Enum.GetValues<SkyrimRelease>();
-    public IReadOnlyList<MugshotRenderer> Renderers { get; } = Enum.GetValues<MugshotRenderer>();
     public IReadOnlyList<PatchingMode> PatchingModes { get; } = Enum.GetValues<PatchingMode>();
     public IReadOnlyList<OutputBackend> OutputBackends { get; } = Enum.GetValues<OutputBackend>();
     public IReadOnlyList<RecastMode> RecastModes { get; } = Enum.GetValues<RecastMode>();
@@ -184,7 +192,6 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
         MugshotsFolder = MugshotsFolder?.Trim() ?? string.Empty,
         FaceFinderMugshotsFolder = FaceFinderMugshotsFolder?.Trim() ?? string.Empty,
         AutogenMugshotsFolder = AutogenMugshotsFolder?.Trim() ?? string.Empty,
-        Renderer = Renderer,
         OutputDirectory = OutputDirectory?.Trim() ?? string.Empty,
         OutputPluginName = Path.GetFileNameWithoutExtension(OutputPluginName?.Trim() ?? string.Empty),
         PatchingMode = PatchingMode,
@@ -217,7 +224,7 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
         int index = steps.IndexOf(CurrentStep);
         if (index >= steps.Count - 1)
         {
-            CloseRequested?.Invoke(true);
+            Close(true);
             return;
         }
         CurrentStep = steps[index + 1];
@@ -246,7 +253,7 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
     // ---------------------------------------------------------------- page actions
 
     /// <summary>Folder picker for the draft property named by <paramref name="propertyName"/>.</summary>
-    private void BrowseFolder(string propertyName)
+    private async Task BrowseFolderAsync(string propertyName)
     {
         PropertyInfo? property = GetType().GetProperty(propertyName);
         if (property == null)
@@ -255,34 +262,28 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDisposable
         }
 
         string? current = property.GetValue(this) as string;
+        string? initialDirectory = !string.IsNullOrWhiteSpace(current) && Directory.Exists(current) ? current : null;
 
-        using var dialog = new CommonOpenFileDialog
+        string? picked = await _filePicker.PickFolderAsync("Select Folder", initialDirectory);
+        if (picked != null)
         {
-            IsFolderPicker = true,
-            Title = "Select Folder",
-            InitialDirectory = !string.IsNullOrWhiteSpace(current) && Directory.Exists(current) ? current : null,
-        };
-        if (dialog.ShowDialog() == CommonFileDialogResult.Ok)
-        {
-            property.SetValue(this, dialog.FileName);
+            property.SetValue(this, picked);
         }
     }
 
-    private void BrowseModlist()
+    private async Task BrowseModlistAsync()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog
+        string? initialDirectory = !string.IsNullOrWhiteSpace(MO2ModlistPath) && File.Exists(MO2ModlistPath)
+            ? Path.GetDirectoryName(MO2ModlistPath)
+            : null;
+
+        string? picked = await _filePicker.OpenFileAsync(
+            "Select MO2 modlist.txt",
+            ModlistFilters,
+            initialDirectory);
+        if (picked != null)
         {
-            Title = "Select MO2 modlist.txt",
-            Filter = "Text files (modlist.txt)|modlist.txt|All files (*.*)|*.*",
-            FileName = "modlist.txt",
-        };
-        if (!string.IsNullOrWhiteSpace(MO2ModlistPath) && File.Exists(MO2ModlistPath))
-        {
-            dialog.InitialDirectory = Path.GetDirectoryName(MO2ModlistPath);
-        }
-        if (dialog.ShowDialog() == true)
-        {
-            MO2ModlistPath = dialog.FileName;
+            MO2ModlistPath = picked;
         }
     }
 

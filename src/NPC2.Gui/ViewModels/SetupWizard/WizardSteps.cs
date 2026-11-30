@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Reactive;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Skyrim;
@@ -319,8 +318,7 @@ public sealed class AutoGenerationStep : WizardStep
     public override bool IsApplicable => Wizard.UseAutoGeneration || Wizard.UseLiveTiles;
     public override string Title => "Auto-Generated Mugshots";
     public override string Explanation =>
-        "Where rendered mugshots are saved (blank = the default folder next to N.P.C.2), and which renderer draws them. " +
-        "Internal is the current renderer; Legacy is the older NPC Portrait Creator, kept for its look and no longer developed.";
+        "Where rendered mugshots are saved (blank = the default folder next to N.P.C.2).";
 
     protected override Task<List<SetupFinding>> ValidateAsync()
     {
@@ -331,11 +329,6 @@ public sealed class AutoGenerationStep : WizardStep
         if (Wizard.ModsFolder?.Any(c => c > 127) == true)
         {
             findings.Add(SetupFinding.Warning("Your mods folder path contains non-English characters, which have broken mugshot rendering for some users."));
-        }
-        if (Wizard.Renderer == MugshotRenderer.LegacyPortraitCreator &&
-            !File.Exists(Path.Combine(AppContext.BaseDirectory, "NPC Portrait Creator", "NPCPortraitCreator.exe")))
-        {
-            findings.Add(SetupFinding.Error("The Legacy renderer's NPCPortraitCreator.exe is missing from the N.P.C.2 folder. Use Internal, or reinstall N.P.C.2."));
         }
         return Done(findings);
     }
@@ -467,11 +460,6 @@ public sealed class SummaryStep : WizardStep
         if (d.UseCuratedMugshots)
         {
             rows.Add(new("Mugshots folder", d.MugshotsFolder));
-        }
-
-        if (d.UseAutoGeneration || d.UseLiveTiles)
-        {
-            rows.Add(new("Renderer", d.Renderer.ToString()));
         }
 
         rows.Add(new("Output folder", SetupValidators.ResolveOutputDirectory(d.OutputDirectory, d.ModsFolder) ?? d.OutputDirectory));

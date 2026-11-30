@@ -3,7 +3,6 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
-using System.Windows;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -45,30 +44,19 @@ public class SelectableModSettingViewModel : ReactiveObject
     }
 }
 
-/// <summary>
-/// Options-only view model for the Randomize dialog. It only collects the user's
-/// choices and hands them back to <see cref="NpcSelectionBarViewModel"/>, which owns the
-/// actual randomization (mirroring how <see cref="NpcShareTargetSelectorViewModel"/> just
-/// returns a target NPC). The dialog does not persist anything — it opens with the
-/// spec defaults every time.
-/// </summary>
-public class RandomizeOptionsViewModel : ReactiveObject, IDisposable
+/// <summary>Collects the Randomize options only; the caller owns the randomization and nothing is persisted.</summary>
+public sealed class RandomizeOptionsViewModel : ReactiveObject, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly List<SelectableModSettingViewModel> _allMods;
 
-    // --- Scope ---
     [Reactive] public RandomizeScope Scope { get; set; } = RandomizeScope.VisibleNpcs;
 
-    // --- Base appearance ---
     [Reactive] public bool AllowBaseMod { get; set; } = false;
 
-    // --- Single-option NPCs ---
-    // An NPC with exactly one eligible appearance has nothing to randomize between, so by
-    // default it is left out of the run entirely (keeping whatever selection it came in with).
+    // A single-appearance NPC has nothing to randomize between, so it is skipped by default and keeps its selection.
     [Reactive] public bool AllowSingleOptionNpcs { get; set; } = false;
 
-    // --- Shared appearances ---
     [Reactive] public bool AllowSharedAppearance { get; set; } = false;
     [Reactive] public bool ForceSharedAppearance { get; set; } = true;
     [Reactive] public bool ShareFromSameRace { get; set; } = true;
@@ -76,7 +64,6 @@ public class RandomizeOptionsViewModel : ReactiveObject, IDisposable
     [Reactive] public bool ShareFromSameWeight { get; set; } = false;
     [Reactive] public bool AllowDuplicateShares { get; set; } = false;
 
-    // --- Appearance source ---
     [Reactive] public RandomizeAppearanceSource AppearanceSource { get; set; } = RandomizeAppearanceSource.ModsAndFavorites;
 
     public IReadOnlyList<AppearanceSourceOption> AvailableAppearanceSources { get; } = new[]
@@ -97,11 +84,16 @@ public class RandomizeOptionsViewModel : ReactiveObject, IDisposable
     public ReactiveCommand<Unit, Unit> SelectVisibleCommand { get; }
     public ReactiveCommand<Unit, Unit> SelectNoneCommand { get; }
     public ReactiveCommand<Unit, Unit> ClearRandomizedNpcsCommand { get; }
-    public ReactiveCommand<Window, Unit> OkCommand { get; }
-    public ReactiveCommand<Window, Unit> CancelCommand { get; }
+    public ReactiveCommand<Unit, Unit> OkCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelCommand { get; }
+
+    public event Action? RequestClose;
 
     /// <summary>True when the user pressed OK (Randomize); false on Cancel/close.</summary>
     public bool Confirmed { get; private set; }
+
+    /// <summary>The shell calls this before showing the dialog so an earlier OK cannot leak.</summary>
+    public void PrepareForShow() => Confirmed = false;
 
     public RandomizeOptionsViewModel(IEnumerable<string> installedAppearanceModNames, Action clearRandomizedNpcs)
     {
@@ -150,16 +142,16 @@ public class RandomizeOptionsViewModel : ReactiveObject, IDisposable
         ClearRandomizedNpcsCommand = ReactiveCommand.Create(() => clearRandomizedNpcs?.Invoke())
             .DisposeWith(_disposables);
 
-        OkCommand = ReactiveCommand.Create<Window>(window =>
+        OkCommand = ReactiveCommand.Create(() =>
         {
             Confirmed = true;
-            window.Close();
+            RequestClose?.Invoke();
         }).DisposeWith(_disposables);
 
-        CancelCommand = ReactiveCommand.Create<Window>(window =>
+        CancelCommand = ReactiveCommand.Create(() =>
         {
             Confirmed = false;
-            window.Close();
+            RequestClose?.Invoke();
         }).DisposeWith(_disposables);
 
         ApplyModFilter();
