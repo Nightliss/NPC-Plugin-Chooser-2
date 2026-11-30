@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="NPC2.Gui.Views.FilterBar"
+             x:Name="Root">
+    <UserControl.Content>
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="0,0,6,0" />
+        <TextBox Grid.Column="1" Text="{Binding #Root.Text, Mode=TwoWay}" VerticalContentAlignment="Center"
+                 ToolTip.Tip="Filter rows by any column" />
+        <ContentPresenter Grid.Column="2" Content="{Binding #Root.Extras}" VerticalAlignment="Center" Margin="12,0,0,0"
+                          IsVisible="{Binding #Root.Extras, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Grid>
+    </UserControl.Content>
+</UserControl>

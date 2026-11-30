@@ -8,15 +8,12 @@
                      x:DataType="vm:FavoriteFacesViewModel"
                      Title="Favorite Faces" Width="800" Height="600" WindowStartupLocation="CenterOwner">
     <Window.Resources>
-        <v:EnumDescriptionConverter x:Key="EnumDesc" />
-        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
-        <v:FilterInversionToBooleanConverter x:Key="Inversion" />
     </Window.Resources>
     <Grid Margin="5" RowDefinitions="Auto,*,Auto">
         <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5" Margin="0,0,0,5">
             <StackPanel>
                 <WrapPanel Margin="0,0,0,5">
-                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="6,2" Margin="0,0,5,5">
+                    <Border Classes="listFrame" CornerRadius="3" Padding="6,2" Margin="0,0,5,5">
                         <StackPanel>
                             <TextBlock Text="Favorite Groups" FontWeight="SemiBold" />
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2" Spacing="5">
@@ -37,7 +34,7 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="6,2" Margin="0,0,0,5">
+                    <Border Classes="listFrame" CornerRadius="3" Padding="6,2" Margin="0,0,0,5">
                         <StackPanel>
                             <TextBlock Text="Batch Actions" FontWeight="SemiBold" />
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2" Spacing="1">
@@ -50,14 +47,14 @@
                 </WrapPanel>
                 <Grid Margin="0,0,0,5" ColumnDefinitions="Auto,Auto,*">
                     <CheckBox Content="Not" Margin="0,0,5,0" VerticalAlignment="Center"
-                              IsChecked="{Binding SearchInversion1, Converter={StaticResource Inversion}}"
+                              IsChecked="{Binding SearchInversion1, Converter={StaticResource FilterInversion}}"
                               ToolTip.Tip="Unchecked: keep favorites matching this filter.&#x0a;Checked: keep favorites that do NOT match it." />
                     <ComboBox Grid.Column="1" MinWidth="90" Margin="0,0,5,0" VerticalAlignment="Center"
                               ItemsSource="{x:Static v:FavoriteFacesWindow.SearchTypes}" SelectedItem="{Binding SearchType1}"
                               ToolTip.Tip="Select search field 1&#x0a;Ctrl+Shift+C clears all search filters">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FavoriteFaceSearchType">
-                                <TextBlock Text="{Binding Converter={StaticResource EnumDesc}}" />
+                                <TextBlock Text="{Binding Converter={StaticResource EnumDescription}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -81,14 +78,14 @@
                 </Grid>
                 <Grid Margin="0,0,0,5" ColumnDefinitions="Auto,Auto,*">
                     <CheckBox Content="Not" Margin="0,0,5,0" VerticalAlignment="Center"
-                              IsChecked="{Binding SearchInversion2, Converter={StaticResource Inversion}}"
+                              IsChecked="{Binding SearchInversion2, Converter={StaticResource FilterInversion}}"
                               ToolTip.Tip="Unchecked: keep favorites matching this filter.&#x0a;Checked: keep favorites that do NOT match it." />
                     <ComboBox Grid.Column="1" MinWidth="90" Margin="0,0,5,0" VerticalAlignment="Center"
                               ItemsSource="{x:Static v:FavoriteFacesWindow.SearchTypes}" SelectedItem="{Binding SearchType2}"
                               ToolTip.Tip="Select search field 2&#x0a;Ctrl+Shift+C clears all search filters">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FavoriteFaceSearchType">
-                                <TextBlock Text="{Binding Converter={StaticResource EnumDesc}}" />
+                                <TextBlock Text="{Binding Converter={StaticResource EnumDescription}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -112,14 +109,14 @@
                 </Grid>
                 <Grid Margin="0,0,0,5" ColumnDefinitions="Auto,Auto,*">
                     <CheckBox Content="Not" Margin="0,0,5,0" VerticalAlignment="Center"
-                              IsChecked="{Binding SearchInversion3, Converter={StaticResource Inversion}}"
+                              IsChecked="{Binding SearchInversion3, Converter={StaticResource FilterInversion}}"
                               ToolTip.Tip="Unchecked: keep favorites matching this filter.&#x0a;Checked: keep favorites that do NOT match it." />
                     <ComboBox Grid.Column="1" MinWidth="90" Margin="0,0,5,0" VerticalAlignment="Center"
                               ItemsSource="{x:Static v:FavoriteFacesWindow.SearchTypes}" SelectedItem="{Binding SearchType3}"
                               ToolTip.Tip="Select search field 3&#x0a;Ctrl+Shift+C clears all search filters">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FavoriteFaceSearchType">
-                                <TextBlock Text="{Binding Converter={StaticResource EnumDesc}}" />
+                                <TextBlock Text="{Binding Converter={StaticResource EnumDescription}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -169,24 +166,16 @@
         </ScrollViewer>
         <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="5">
             <Grid>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="4">
-                    <Button Command="{Binding ZoomOutCommand}" Content="-" Width="25" Height="25" ToolTip.Tip="Zoom Out (Ctrl+Scroll Wheel)" />
-                    <TextBox Name="ZoomPercentageTextBox" Width="70" Height="25" TextAlignment="Center" VerticalContentAlignment="Center"
-                             Text="{Binding ZoomLevel, StringFormat=F2}" ToolTip.Tip="Current Zoom Level. Editable." />
-                    <TextBlock Text="%" VerticalAlignment="Center" />
-                    <Button Command="{Binding ZoomInCommand}" Content="+" Width="25" Height="25" ToolTip.Tip="Zoom In (Ctrl+Scroll Wheel)" />
-                    <CheckBox Content="Lock Zoom" IsChecked="{Binding IsZoomLocked}" Margin="10,0,0,0" VerticalAlignment="Center" />
-                    <Button Content="Reset Zoom" Command="{Binding ResetZoomCommand}" Padding="5,2" />
-                </StackPanel>
+                <v:ZoomControls HorizontalAlignment="Left" VerticalAlignment="Center" Name="Zoom" />
                 <Button Classes="error" Content="Remove from Favorites" Command="{Binding RemoveFromFavoritesCommand}" HorizontalAlignment="Center"
                         FontWeight="SemiBold" ToolTip.Tip="Remove the selected face from your favorites." />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                    <Button Content="Apply" Command="{Binding ApplyCommand}" MinWidth="80" />
-                    <Button Content="Make Available" Command="{Binding MakeAvailableCommand}" MinWidth="80"
+                <StackPanel Classes="dialogButtons" Margin="0">
+                    <Button Content="Apply" Command="{Binding ApplyCommand}" />
+                    <Button Content="Make Available" Command="{Binding MakeAvailableCommand}"
                             ToolTip.Tip="Makes this appearance available as a 'guest' for the target NPC without selecting it." />
-                    <Button Content="Cancel" Command="{Binding CancelCommand}" MinWidth="80" IsCancel="True" IsVisible="{Binding IsApplyMode}" />
+                    <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" IsVisible="{Binding IsApplyMode}" />
                     <Button Content="Share with NPC" Command="{Binding ShareWithNpcCommand}" MinWidth="100" IsVisible="{Binding IsShareMode}" />
-                    <Button Content="Close" Command="{Binding CloseCommand}" MinWidth="80" IsCancel="True" IsVisible="{Binding IsShareMode}" />
+                    <Button Content="Close" Command="{Binding CloseCommand}" IsCancel="True" IsVisible="{Binding IsShareMode}" />
                 </StackPanel>
             </Grid>
         </Border>

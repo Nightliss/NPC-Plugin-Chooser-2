@@ -47,7 +47,7 @@ public class SelectableModSettingViewModel : ReactiveObject
 }
 
 /// <summary>Collects the Randomize options only; the caller owns the randomization and nothing is persisted.</summary>
-public sealed class RandomizeOptionsViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public sealed class RandomizeOptionsViewModel : DialogViewModelBase, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly List<SelectableModSettingViewModel> _allMods;
@@ -88,11 +88,6 @@ public sealed class RandomizeOptionsViewModel : ReactiveObject, IDialogViewModel
     public ReactiveCommand<Unit, Unit> ClearRandomizedNpcsCommand { get; }
     public ReactiveCommand<Unit, Unit> OkCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelCommand { get; }
-
-    public event Action? RequestClose;
-
-    /// <summary>True when the user pressed OK (Randomize); false on Cancel/close.</summary>
-    public bool Confirmed { get; private set; }
 
     /// <summary>The shell calls this before showing the dialog so an earlier OK cannot leak.</summary>
     public void PrepareForShow() => Confirmed = false;
@@ -148,14 +143,12 @@ public sealed class RandomizeOptionsViewModel : ReactiveObject, IDialogViewModel
 
         OkCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         }).DisposeWith(_disposables);
 
         CancelCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = false;
-            RequestClose?.Invoke();
+            Close(false);
         }).DisposeWith(_disposables);
 
         ApplyModFilter();

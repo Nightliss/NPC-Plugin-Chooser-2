@@ -1,6 +1,7 @@
 <rxui:ReactiveWindow x:TypeArguments="vm:EasyNpcTransferWindowViewModel"
                      xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:v="using:NPC2.Gui.Views"
                      xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
                      xmlns:vm="using:NPC2.Gui.ViewModels"
                      x:Class="NPC2.Gui.Views.EasyNpcTransferWindow"
@@ -10,15 +11,11 @@
                      WindowStartupLocation="CenterOwner">
     <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,*,Auto">
         <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
-        <Border Grid.Row="1" Margin="0,0,0,8" Padding="8" CornerRadius="3" Background="{DynamicResource TertiaryBackground}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" IsVisible="{Binding HasNotes}">
+        <Border Grid.Row="1" Classes="notes" IsVisible="{Binding HasNotes}">
             <TextBlock Text="{Binding NotesText}" TextWrapping="Wrap" FontStyle="Italic" />
         </Border>
-        <Grid Grid.Row="2" Margin="0,0,0,8" ColumnDefinitions="Auto,*,Auto">
-            <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <TextBox Grid.Column="1" Text="{Binding FilterText, Mode=TwoWay}" VerticalContentAlignment="Center"
-                     ToolTip.Tip="Filter rows by any column" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="12">
+        <v:FilterBar Grid.Row="2" Margin="0,0,0,8" Text="{Binding FilterText, Mode=TwoWay}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
                 <CheckBox Content="Show unchanged" IsChecked="{Binding ShowUnchanged, Mode=TwoWay}"
                           IsVisible="{Binding HasUnchangedRows}"
                           ToolTip.Tip="Show NPCs whose selection would stay exactly as it is." />
@@ -26,10 +23,8 @@
                           IsVisible="{Binding HasAmbiguousRows}"
                           ToolTip.Tip="Several mod entries provide the same plugin for these NPCs. Ticked: use the first one (listed in the New column; the others are in Note). Unticked: skip them." />
             </StackPanel>
-        </Grid>
-        <DataGrid Name="ResultsGrid" Grid.Row="3" Classes="wrap" ItemsSource="{Binding FilteredRows}" AutoGenerateColumns="False"
-                  IsReadOnly="True" CanUserResizeColumns="True" CanUserSortColumns="True" GridLinesVisibility="All"
-                  ClipboardCopyMode="ExcludeHeader" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+        </v:FilterBar>
+        <DataGrid Name="ResultsGrid" Grid.Row="3" Classes="results" ItemsSource="{Binding FilteredRows}">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Status" Binding="{Binding Status, DataType=vm:EasyNpcTransferRow}" Width="130" />
                 <DataGridTextColumn Header="NPC" Binding="{Binding Npc, DataType=vm:EasyNpcTransferRow}" Width="1.2*" MinWidth="120" />
@@ -43,12 +38,12 @@
             </DataGrid.Columns>
         </DataGrid>
         <Grid Grid.Row="4" Margin="0,12,0,0">
-            <Button Content="Copy Sheet" Command="{Binding CopySheetCommand}" Height="30" Padding="12,0" HorizontalAlignment="Left"
+            <Button Content="Copy Sheet" Command="{Binding CopySheetCommand}" Classes="action" HorizontalAlignment="Left"
                     ToolTip.Tip="Copy every row (including unchanged ones) as tab-separated text; paste directly into Excel." />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                <Button Content="{Binding ConfirmText}" Click="OnConfirm" IsEnabled="{Binding CanConfirm}" Height="30"
-                        Padding="12,0" IsDefault="True" />
-                <Button Content="Cancel" Click="OnCancel" Height="30" Width="100" IsCancel="True" />
+                <Button Content="{Binding ConfirmText}" Click="OnConfirm" IsEnabled="{Binding CanConfirm}" Classes="action"
+                        IsDefault="True" />
+                <Button Content="Cancel" Click="OnCancel" Classes="action" Width="100" IsCancel="True" />
             </StackPanel>
         </Grid>
     </Grid>

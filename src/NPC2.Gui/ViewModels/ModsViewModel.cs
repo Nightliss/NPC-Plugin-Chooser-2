@@ -23,7 +23,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
+public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZoomHost
 {
     private readonly Settings _settings;
     private readonly EnvironmentStateProvider _environmentStateProvider;
@@ -83,7 +83,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
 
     // This property will be set to true by the View (ModsView.xaml.cs) when the user
     // directly interacts with zoom (Ctrl+Scroll, +/- buttons).
-    [Reactive] public bool ModsViewHasUserManuallyZoomed { get; set; } = false;
+    [Reactive] public bool HasUserManuallyZoomed { get; set; } = false;
 
     // Subject for triggering right panel image refresh
     private readonly Subject<Unit> _refreshMugshotSizesSubject = new Subject<Unit>();
@@ -126,15 +126,13 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     public ReactiveCommand<Unit, Unit> ApplyCotRKeywordCommand { get; }
     public ReactiveCommand<Unit, Unit> WriteRsvExclusionCommand { get; }
 
-    [Reactive] public double ModsViewZoomLevel { get; set; }
-    [Reactive] public bool ModsViewIsZoomLocked { get; set; }
-    public ReactiveCommand<Unit, Unit> ZoomInModsCommand { get; }
-    public ReactiveCommand<Unit, Unit> ZoomOutModsCommand { get; }
-    public ReactiveCommand<Unit, Unit> ResetZoomModsCommand { get; }
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
+    [Reactive] public double ZoomLevel { get; set; }
+    [Reactive] public bool IsZoomLocked { get; set; }
+    public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
+    public ReactiveCommand<Unit, Unit> ZoomOutCommand { get; }
+    public ReactiveCommand<Unit, Unit> ResetZoomCommand { get; }
     private const int MugshotTileMargin = 5;
-    private const double ZoomStepPercentage = 2.5; // For +/- buttons and scroll wheel
+    public ZoomLimits ZoomLimits { get; } = new(1.0, 1000.0, 2.5);
 
     /// <summary>
     /// Persisted pixel width of the left (mod list) panel — i.e. the GridSplitter
@@ -252,43 +250,19 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             })
             .DisposeWith(_disposables);
 
-        ModsViewZoomLevel =
-        Math.Max(MinZoomPercentage,
-            Math.Min(MaxZoomPercentage, _settings.ModsViewZoomLevel)); // Clamp initial load
-        ModsViewIsZoomLocked = _settings.ModsViewIsZoomLocked;
+        ZoomLevel =
+        ZoomLimits.Clamp(_settings.ModsViewZoomLevel); // Clamp initial load
+        IsZoomLocked = _settings.ModsViewIsZoomLocked;
         Debug.WriteLine(
-            $"ModsViewModel.Constructor: Initial ZoomLevel: {ModsViewZoomLevel:F2}, IsZoomLocked: {ModsViewIsZoomLocked}");
+            $"ModsViewModel.Constructor: Initial ZoomLevel: {ZoomLevel:F2}, IsZoomLocked: {IsZoomLocked}");
 
-        ZoomInModsCommand = ReactiveCommand.Create(() =>
-    {
-        Debug.WriteLine("ModsViewModel: ZoomInModsCommand executed.");
-        ModsViewHasUserManuallyZoomed = true;
-        ModsViewZoomLevel = Math.Min(MaxZoomPercentage, ModsViewZoomLevel + ZoomStepPercentage);
-    }).DisposeWith(_disposables);
-        ZoomOutModsCommand = ReactiveCommand.Create(() =>
-        {
-            Debug.WriteLine("ModsViewModel: ZoomOutModsCommand executed.");
-            ModsViewHasUserManuallyZoomed = true;
-            ModsViewZoomLevel = Math.Max(MinZoomPercentage, ModsViewZoomLevel - ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-        ResetZoomModsCommand = ReactiveCommand.Create(() =>
-        {
-            Debug.WriteLine("ModsViewModel: ResetZoomModsCommand executed.");
-            ModsViewIsZoomLocked = false;
-            ModsViewHasUserManuallyZoomed = false; // This allows packer to take over
-            // The key is that the VIEW needs to be told to re-evaluate its layout
-            // BEFORE the packer uses the ScrollViewer's dimensions.
-            // So, just signaling the subject might not be enough if the view's layout
-            // isn't guaranteed to be updated first.
-            // This subject will trigger RefreshMugshotImageSizes in the view.
-            _refreshMugshotSizesSubject.OnNext(Unit.Default);
-        }).DisposeWith(_disposables);
-        ZoomInModsCommand.ThrownExceptions
-            .Subscribe(ex => Debug.WriteLine($"Error ZoomInModsCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
-        ZoomOutModsCommand.ThrownExceptions
-            .Subscribe(ex => Debug.WriteLine($"Error ZoomOutModsCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
-        ResetZoomModsCommand.ThrownExceptions
-            .Subscribe(ex => Debug.WriteLine($"Error ResetZoomModsCommand: {ExceptionLogger.GetExceptionStack(ex)}"))
+        (ZoomInCommand, ZoomOutCommand, ResetZoomCommand) = this.CreateZoomCommands(() => _refreshMugshotSizesSubject.OnNext(Unit.Default));
+        ZoomInCommand.ThrownExceptions
+            .Subscribe(ex => Debug.WriteLine($"Error ZoomInCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
+        ZoomOutCommand.ThrownExceptions
+            .Subscribe(ex => Debug.WriteLine($"Error ZoomOutCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
+        ResetZoomCommand.ThrownExceptions
+            .Subscribe(ex => Debug.WriteLine($"Error ResetZoomCommand: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
 
         Observable.FromEventPattern<ImagePacker.PackingCompletedEventArgs>(
@@ -421,17 +395,17 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             })
             .DisposeWith(_disposables);
 
-        this.WhenAnyValue(x => x.ModsViewZoomLevel)
+        this.WhenAnyValue(x => x.ZoomLevel)
         .Skip(1)
         .Throttle(TimeSpan.FromMilliseconds(100))
         .Subscribe(zoom =>
         {
-            bool isFromPackerUpdate = !ModsViewIsZoomLocked && !ModsViewHasUserManuallyZoomed;
+            bool isFromPackerUpdate = !IsZoomLocked && !HasUserManuallyZoomed;
             Debug.WriteLine(
-                $"ModsViewModel: ModsViewZoomLevel RAW input {zoom:F2}. IsFromPacker: {isFromPackerUpdate}, IsLocked: {ModsViewIsZoomLocked}, ManualZoom: {ModsViewHasUserManuallyZoomed}");
+                $"ModsViewModel: ZoomLevel RAW input {zoom:F2}. IsFromPacker: {isFromPackerUpdate}, IsLocked: {IsZoomLocked}, ManualZoom: {HasUserManuallyZoomed}");
 
             double previousVmZoomLevel = _settings.ModsViewZoomLevel;
-            double newClampedZoom = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, zoom));
+            double newClampedZoom = ZoomLimits.Clamp(zoom);
 
             if (Math.Abs(_settings.ModsViewZoomLevel - newClampedZoom) > 0.001)
             {
@@ -443,11 +417,11 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             {
                 Debug.WriteLine(
                     $"ModsViewModel: ZoomLevel IS being clamped from {zoom:F2} to {newClampedZoom:F2}. Updating property.");
-                ModsViewZoomLevel = newClampedZoom;
+                ZoomLevel = newClampedZoom;
                 return;
             }
 
-            if (ModsViewIsZoomLocked || ModsViewHasUserManuallyZoomed)
+            if (IsZoomLocked || HasUserManuallyZoomed)
             {
                 Debug.WriteLine(
                     $"ModsViewModel: ZoomLevel processed. IsLocked or ManualZoom. Triggering refresh. Value: {newClampedZoom:F2}");
@@ -461,14 +435,14 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
         })
         .DisposeWith(_disposables);
 
-        this.WhenAnyValue(x => x.ModsViewIsZoomLocked)
+        this.WhenAnyValue(x => x.IsZoomLocked)
             .Skip(1)
             .Subscribe(isLocked =>
             {
-                Debug.WriteLine($"ModsViewModel: ModsViewIsZoomLocked changed to {isLocked}.");
+                Debug.WriteLine($"ModsViewModel: IsZoomLocked changed to {isLocked}.");
                 _settings.ModsViewIsZoomLocked = isLocked;
-                ModsViewHasUserManuallyZoomed = false;
-                Debug.WriteLine("ModsViewModel: ModsViewIsZoomLocked changed - Triggering _refreshMugshotSizesSubject.");
+                HasUserManuallyZoomed = false;
+                Debug.WriteLine("ModsViewModel: IsZoomLocked changed - Triggering _refreshMugshotSizesSubject.");
                 _refreshMugshotSizesSubject.OnNext(Unit.Default);
             })
             .DisposeWith(_disposables);
@@ -481,11 +455,11 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             {
                 Debug.WriteLine(
                     $"ModsViewModel: SelectedModForMugshots changed to {selectedMod?.DisplayName ?? "null"}.");
-                if (!ModsViewIsZoomLocked)
+                if (!IsZoomLocked)
                 {
                     Debug.WriteLine(
-                        "ModsViewModel: SelectedModForMugshots changed - Zoom not locked, setting ModsViewHasUserManuallyZoomed = false");
-                    ModsViewHasUserManuallyZoomed = false;
+                        "ModsViewModel: SelectedModForMugshots changed - Zoom not locked, setting HasUserManuallyZoomed = false");
+                    HasUserManuallyZoomed = false;
                 }
                 // ShowMugshotsAsync (called when this property changes, typically via command) will trigger _refreshMugshotSizesSubject
             })
@@ -511,9 +485,9 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 }
 
                 // Reset manual zoom flag if not locked (existing logic)
-                if (!ModsViewIsZoomLocked)
+                if (!IsZoomLocked)
                 {
-                    ModsViewHasUserManuallyZoomed = false;
+                    HasUserManuallyZoomed = false;
                 }
             })
             .DisposeWith(_disposables);
@@ -959,9 +933,9 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
             Token = token,
         };
 
-        if (!ModsViewIsZoomLocked)
+        if (!IsZoomLocked)
         {
-            ModsViewHasUserManuallyZoomed = false;
+            HasUserManuallyZoomed = false;
         }
 
         _ = Task.Run(async () =>
@@ -2777,7 +2751,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 NormalizeImageDimensions,
                 MaxMugshotsToFit,
                 GetCurrentMugshotLoadToken());
-            ModsViewZoomLevel = scale * 100.0;
+            ZoomLevel = scale * 100.0;
         }
         catch (OperationCanceledException)
         {

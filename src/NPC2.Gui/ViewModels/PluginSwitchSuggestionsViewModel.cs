@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Reactive;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -41,9 +40,9 @@ public sealed class PluginSwitchModGroupViewModel
 /// Backs the post-scan "switchable dark faces" dialog: per-mod collapsible groups of
 /// NPCs whose CURRENT source plugin grades dark-face while a sibling plugin of the
 /// same mod grades clean. The caller (<see cref="ModIssuesViewModel"/>) applies
-/// <see cref="CheckedProposals"/> when <see cref="Confirmed"/>.
+/// <see cref="CheckedProposals"/> when <see cref="DialogViewModelBase.Confirmed"/>.
 /// </summary>
-public sealed class PluginSwitchSuggestionsViewModel : IDialogViewModel
+public sealed class PluginSwitchSuggestionsViewModel : DialogViewModelBase
 {
     public PluginSwitchSuggestionsViewModel(IReadOnlyList<ModIssuesViewModel.PluginSwitchProposal> proposals)
     {
@@ -67,10 +66,6 @@ public sealed class PluginSwitchSuggestionsViewModel : IDialogViewModel
         CloseCommand = ReactiveCommand.Create(() => Close(false));
     }
 
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
-
     public ReactiveCommand<Unit, Unit> CheckAllCommand { get; }
     public ReactiveCommand<Unit, Unit> UncheckAllCommand { get; }
     public ReactiveCommand<Unit, Unit> ApplyCommand { get; }
@@ -90,9 +85,4 @@ public sealed class PluginSwitchSuggestionsViewModel : IDialogViewModel
         }
     }
 
-    private void Close(bool confirmed)
-    {
-        Confirmed = confirmed;
-        RequestClose?.Invoke();
-    }
 }

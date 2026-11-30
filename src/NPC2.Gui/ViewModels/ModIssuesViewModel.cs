@@ -29,7 +29,7 @@ namespace NPC2.Gui.ViewModels;
 /// Rescan All ignores them. Both honor the toolbar's searchable scan-target box
 /// (default <see cref="AllModsScanTarget"/> = every eligible mod).
 /// </summary>
-public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
+public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZoomHost
 {
     private readonly ModIssueScanner _scanner;
     private readonly ModIssuesCache _cache;
@@ -237,9 +237,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
     }
 
     // --- Zoom / packing (mirrors ModsViewModel; session-local, not persisted) ---
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5;
+    public ZoomLimits ZoomLimits { get; } = new(1.0, 1000.0, 2.5);
     [Reactive] public double ZoomLevel { get; set; } = 100.0;
     [Reactive] public bool IsZoomLocked { get; set; }
     [Reactive] public bool HasUserManuallyZoomed { get; set; }
@@ -354,22 +352,7 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                 .DisposeWith(_disposables);
         }
 
-        ZoomInCommand = ReactiveCommand.Create(() =>
-        {
-            HasUserManuallyZoomed = true;
-            ZoomLevel = Math.Min(MaxZoomPercentage, ZoomLevel + ZoomStepPercentage);
-        });
-        ZoomOutCommand = ReactiveCommand.Create(() =>
-        {
-            HasUserManuallyZoomed = true;
-            ZoomLevel = Math.Max(MinZoomPercentage, ZoomLevel - ZoomStepPercentage);
-        });
-        ResetZoomCommand = ReactiveCommand.Create(() =>
-        {
-            IsZoomLocked = false;
-            HasUserManuallyZoomed = false;
-            _refreshMugshotSizesSubject.OnNext(Unit.Default);
-        });
+        (ZoomInCommand, ZoomOutCommand, ResetZoomCommand) = this.CreateZoomCommands(() => _refreshMugshotSizesSubject.OnNext(Unit.Default));
 
         this.WhenAnyValue(x => x.ZoomLevel)
             .Skip(1)

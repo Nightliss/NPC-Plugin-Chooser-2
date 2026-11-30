@@ -5,7 +5,6 @@
              x:Class="NPC2.Gui.Views.SummaryMugshotTile"
              x:DataType="vm:SummaryMugshotViewModel">
     <UserControl.Resources>
-        <v:PercentageConverter x:Key="Percent" />
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Border.tile">
@@ -13,19 +12,6 @@
         </Style>
         <Style Selector="Border.tile.selected">
             <Setter Property="BorderBrush" Value="{DynamicResource StatusValidForeground}" />
-        </Style>
-        <Style Selector="Image.spin">
-            <Setter Property="RenderTransform" Value="rotate(0deg)" />
-            <Style.Animations>
-                <Animation Duration="0:0:3" IterationCount="INFINITE">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="RotateTransform.Angle" Value="0" />
-                    </KeyFrame>
-                    <KeyFrame Cue="100%">
-                        <Setter Property="RotateTransform.Angle" Value="360" />
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
         </Style>
     </UserControl.Styles>
     <Border Classes="tile" Classes.selected="{Binding IsSelected}" BorderThickness="2" Margin="5" CornerRadius="2"
@@ -75,7 +61,7 @@
             </Border>
             <Image Classes="spin" Source="avares://npc2/Resources/RedDragon.png" IsVisible="{Binding IsLoading}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="50%,50%"
-                   Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=50}"
+                   Width="{Binding #Tile.Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=50}"
                    Height="{Binding $self.Width}" />
         </Grid>
     </Border>

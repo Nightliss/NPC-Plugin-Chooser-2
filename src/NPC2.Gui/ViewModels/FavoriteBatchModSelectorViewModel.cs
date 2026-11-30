@@ -4,7 +4,6 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -22,10 +21,8 @@ public enum FavoriteBatchAction
 /// plus a confirm/cancel pair. It only chooses a mod — the caller owns the actual favorite
 /// add/remove so the settings mutation stays in one place (<see cref="FavoriteFacesViewModel"/>).
 /// </summary>
-public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public class FavoriteBatchModSelectorViewModel : DialogViewModelBase, IDisposable
 {
-    public event Action? RequestClose;
-
     /// <summary>One pickable mod, carrying the counts that tell the user what the action will do.</summary>
     public sealed class ModOption
     {
@@ -59,9 +56,6 @@ public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDialogViewMode
     public ObservableCollection<ModOption> AvailableMods { get; } = new();
     [Reactive] public ModOption? SelectedMod { get; set; }
 
-    /// <summary>True when the window was closed with the confirm button rather than Cancel.</summary>
-    public bool Confirmed { get; private set; }
-
     public ReactiveCommand<Unit, Unit> ConfirmCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelCommand { get; }
 
@@ -88,14 +82,12 @@ public class FavoriteBatchModSelectorViewModel : ReactiveObject, IDialogViewMode
 
         ConfirmCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         }, canConfirm).DisposeWith(_disposables);
 
         CancelCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = false;
-            RequestClose?.Invoke();
+            Close(false);
         }).DisposeWith(_disposables);
     }
 

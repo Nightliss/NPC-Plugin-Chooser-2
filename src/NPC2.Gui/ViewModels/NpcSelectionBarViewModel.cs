@@ -27,7 +27,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilterHost
+public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilterHost, IZoomHost
 {
     // Shared diagnostic stopwatch — restarted whenever the user picks a new
     // NPC. Other VMs (notably NpcsMenuMugshotViewModel) read it to stamp
@@ -324,15 +324,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     }
 
     // --- NEW: Zoom Control Properties & Commands for NpcsView ---
-    [Reactive] public double NpcsViewZoomLevel { get; set; }
-    [Reactive] public bool NpcsViewIsZoomLocked { get; set; }
-    public ReactiveCommand<Unit, Unit> ZoomInNpcsCommand { get; }
-    public ReactiveCommand<Unit, Unit> ZoomOutNpcsCommand { get; }
-    public ReactiveCommand<Unit, Unit> ResetZoomNpcsCommand { get; }
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5; // For +/- buttons and scroll wheel
-    [Reactive] public bool NpcsViewHasUserManuallyZoomed { get; set; } = false;
+    [Reactive] public double ZoomLevel { get; set; }
+    [Reactive] public bool IsZoomLocked { get; set; }
+    public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
+    public ReactiveCommand<Unit, Unit> ZoomOutCommand { get; }
+    public ReactiveCommand<Unit, Unit> ResetZoomCommand { get; }
+    public ZoomLimits ZoomLimits { get; } = new(1.0, 1000.0, 2.5);
+    [Reactive] public bool HasUserManuallyZoomed { get; set; } = false;
 
     // --- New: Other Display Controls
     public bool NormalizeImageDimensions => _settings.NormalizeImageDimensions;
@@ -485,10 +483,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         GroupSelectedMugshots = MakeCollapsibleGroup("Selected Mugshots");
         GroupSubmenus = MakeCollapsibleGroup("Submenus");
 
-        NpcsViewZoomLevel =
-            Math.Max(MinZoomPercentage,
-                Math.Min(MaxZoomPercentage, _settings.NpcsViewZoomLevel)); // Clamp initial load
-        NpcsViewIsZoomLocked = _settings.NpcsViewIsZoomLocked;
+        ZoomLevel =
+            ZoomLimits.Clamp(_settings.NpcsViewZoomLevel); // Clamp initial load
+        IsZoomLocked = _settings.NpcsViewIsZoomLocked;
         ShowTemplateStatusInList = _settings.ShowTemplateStatusInList;
         TemplateIconPosition = _settings.TemplateIconPosition;
         NpcSelectionIndicator = _settings.NpcSelectionIndicator;
@@ -496,31 +493,13 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         GroupSameNameNpcsInList = _settings.GroupSameNameNpcsInList;
         HideInheritingTemplatedNpcs = _settings.HideInheritingTemplatedNpcs;
         Debug.WriteLine(
-            $"NpcSelectionBarViewModel.Constructor: Initial ZoomLevel: {NpcsViewZoomLevel:F2}, IsZoomLocked: {NpcsViewIsZoomLocked}");
+            $"NpcSelectionBarViewModel.Constructor: Initial ZoomLevel: {ZoomLevel:F2}, IsZoomLocked: {IsZoomLocked}");
 
         Observable.FromEventPattern(h => _themes.ThemeChanged += h, h => _themes.ThemeChanged -= h)
             .Subscribe(_ => RefreshSelectionIndicatorBrushes())
             .DisposeWith(_disposables);
 
-        ZoomInNpcsCommand = ReactiveCommand.Create(() =>
-        {
-            Debug.WriteLine("NpcSelectionBarViewModel: ZoomInNpcsCommand executed.");
-            NpcsViewHasUserManuallyZoomed = true;
-            NpcsViewZoomLevel = Math.Min(MaxZoomPercentage, NpcsViewZoomLevel + ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-        ZoomOutNpcsCommand = ReactiveCommand.Create(() =>
-        {
-            Debug.WriteLine("NpcSelectionBarViewModel: ZoomOutNpcsCommand executed.");
-            NpcsViewHasUserManuallyZoomed = true;
-            NpcsViewZoomLevel = Math.Max(MinZoomPercentage, NpcsViewZoomLevel - ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-        ResetZoomNpcsCommand = ReactiveCommand.Create(() =>
-        {
-            Debug.WriteLine("NpcSelectionBarViewModel: ResetZoomNpcsCommand executed.");
-            NpcsViewIsZoomLocked = false;
-            NpcsViewHasUserManuallyZoomed = false;
-            _refreshImageSizesSubject.OnNext(Unit.Default);
-        }).DisposeWith(_disposables);
+        (ZoomInCommand, ZoomOutCommand, ResetZoomCommand) = this.CreateZoomCommands(() => _refreshImageSizesSubject.OnNext(Unit.Default));
 
         SetNpcOutfitOverrideCommand = ReactiveCommand.Create<object>(param =>
         {
@@ -665,12 +644,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         NavigateBackNpcCommand.ThrownExceptions.Subscribe(ex => Debug.WriteLine($"Error NavigateBackNpcCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
         NavigateForwardNpcCommand.ThrownExceptions.Subscribe(ex => Debug.WriteLine($"Error NavigateForwardNpcCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables);
 
-        ZoomInNpcsCommand.ThrownExceptions
-            .Subscribe(ex => Debug.WriteLine($"Error ZoomInNpcsCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables).DisposeWith(_disposables);
-        ZoomOutNpcsCommand.ThrownExceptions
-            .Subscribe(ex => Debug.WriteLine($"Error ZoomOutNpcsCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables).DisposeWith(_disposables);
-        ResetZoomNpcsCommand.ThrownExceptions
-            .Subscribe(ex => Debug.WriteLine($"Error ResetZoomNpcsCommand: {ExceptionLogger.GetExceptionStack(ex)}"))
+        ZoomInCommand.ThrownExceptions
+            .Subscribe(ex => Debug.WriteLine($"Error ZoomInCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables).DisposeWith(_disposables);
+        ZoomOutCommand.ThrownExceptions
+            .Subscribe(ex => Debug.WriteLine($"Error ZoomOutCommand: {ExceptionLogger.GetExceptionStack(ex)}")).DisposeWith(_disposables).DisposeWith(_disposables);
+        ResetZoomCommand.ThrownExceptions
+            .Subscribe(ex => Debug.WriteLine($"Error ResetZoomCommand: {ExceptionLogger.GetExceptionStack(ex)}"))
             .DisposeWith(_disposables);
 
         // Mugshot Source Override — command + availability OAPHs. Wired before
@@ -734,9 +713,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     _settings.LastSelectedNpcFormKey = npc.NpcFormKey;
                 }
 
-                if (!NpcsViewIsZoomLocked)
+                if (!IsZoomLocked)
                 {
-                    NpcsViewHasUserManuallyZoomed = false;
+                    HasUserManuallyZoomed = false;
                 }
             })
             .DisposeWith(_disposables);
@@ -1056,9 +1035,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Subscribe(val =>
             {
                 _settings.ShowUninstalledMods = val;
-                if (!NpcsViewIsZoomLocked)
+                if (!IsZoomLocked)
                 {
-                    NpcsViewHasUserManuallyZoomed = false;
+                    HasUserManuallyZoomed = false;
                 }
 
                 ToggleModVisibility();
@@ -1109,9 +1088,9 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(_ =>
             {
-                if (!NpcsViewIsZoomLocked)
+                if (!IsZoomLocked)
                 {
-                    NpcsViewHasUserManuallyZoomed = false;
+                    HasUserManuallyZoomed = false;
                 }
 
                 ToggleModVisibility();
@@ -1191,17 +1170,17 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             AvailableRaces.Add(race);
         }
 
-        this.WhenAnyValue(x => x.NpcsViewZoomLevel)
+        this.WhenAnyValue(x => x.ZoomLevel)
             .Skip(1)
             .Throttle(TimeSpan.FromMilliseconds(100), RxApp.MainThreadScheduler)
             .Subscribe(zoom =>
             {
-                bool isFromPackerUpdate = !NpcsViewIsZoomLocked && !NpcsViewHasUserManuallyZoomed;
+                bool isFromPackerUpdate = !IsZoomLocked && !HasUserManuallyZoomed;
                 Debug.WriteLine(
-                    $"NpcSelectionBarViewModel: NpcsViewZoomLevel RAW input {zoom:F2}. IsFromPacker: {isFromPackerUpdate}, IsLocked: {NpcsViewIsZoomLocked}, ManualZoom: {NpcsViewHasUserManuallyZoomed}");
+                    $"NpcSelectionBarViewModel: ZoomLevel RAW input {zoom:F2}. IsFromPacker: {isFromPackerUpdate}, IsLocked: {IsZoomLocked}, ManualZoom: {HasUserManuallyZoomed}");
 
                 double previousVmZoomLevel = _settings.NpcsViewZoomLevel;
-                double newClampedZoom = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, zoom));
+                double newClampedZoom = ZoomLimits.Clamp(zoom);
 
                 if (Math.Abs(_settings.NpcsViewZoomLevel - newClampedZoom) > 0.001)
                 {
@@ -1214,11 +1193,11 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 {
                     Debug.WriteLine(
                         $"NpcSelectionBarViewModel: ZoomLevel IS being clamped from {zoom:F2} to {newClampedZoom:F2}. Updating property.");
-                    NpcsViewZoomLevel = newClampedZoom;
+                    ZoomLevel = newClampedZoom;
                     return;
                 }
 
-                if (NpcsViewIsZoomLocked || NpcsViewHasUserManuallyZoomed)
+                if (IsZoomLocked || HasUserManuallyZoomed)
                 {
                     Debug.WriteLine(
                         $"NpcSelectionBarViewModel: ZoomLevel processed. IsLocked or ManualZoom. Triggering refresh. Value: {newClampedZoom:F2}");
@@ -1232,12 +1211,12 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             })
             .DisposeWith(_disposables);
 
-        this.WhenAnyValue(x => x.NpcsViewIsZoomLocked)
+        this.WhenAnyValue(x => x.IsZoomLocked)
             .Skip(1)
             .Subscribe(isLocked =>
             {
                 _settings.NpcsViewIsZoomLocked = isLocked;
-                NpcsViewHasUserManuallyZoomed = false;
+                HasUserManuallyZoomed = false;
                 _refreshImageSizesSubject.OnNext(Unit.Default);
             })
             .DisposeWith(_disposables);

@@ -13,7 +13,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public sealed class SplashScreenViewModel : ReactiveObject, IRequestClose, IDisposable
+public sealed class SplashScreenViewModel : DialogViewModelBase, IDisposable
 {
     [Reactive] public string ProgramVersion { get; private set; }
     [Reactive] public double ProgressValue { get; private set; }
@@ -37,8 +37,6 @@ public sealed class SplashScreenViewModel : ReactiveObject, IRequestClose, IDisp
 
     private int _itemsProcessedInStep;
     private int _totalItemsInStep = 1;
-
-    public event Action? RequestClose;
 
     public SplashScreenViewModel(string programVersion, IUiThread uiThread, IDialogService dialogs, IScheduler? scheduler = null)
     {
@@ -111,7 +109,7 @@ public sealed class SplashScreenViewModel : ReactiveObject, IRequestClose, IDisp
     }
 
     /// <summary>
-    /// Shows queued warnings once, then raises <see cref="RequestClose"/> for the shell to close its window.
+    /// Shows queued warnings once, then raises <see cref="DialogViewModelBase.RequestClose"/> for the shell to close its window.
     /// </summary>
     public async Task CloseSplashScreenAsync()
     {
@@ -136,7 +134,7 @@ public sealed class SplashScreenViewModel : ReactiveObject, IRequestClose, IDisp
         finally
         {
             Dispose();
-            RequestClose?.Invoke();
+            Close();
         }
     }
 

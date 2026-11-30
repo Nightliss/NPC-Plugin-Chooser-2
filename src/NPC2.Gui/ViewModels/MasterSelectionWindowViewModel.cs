@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Reactive;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -17,7 +16,7 @@ public sealed class SelectableMasterViewModel : ReactiveObject
     public SelectableMasterViewModel(ModKey modKey) => ModKey = modKey;
 }
 
-public sealed class MasterSelectionWindowViewModel : ReactiveObject, IDialogViewModel
+public sealed class MasterSelectionWindowViewModel : DialogViewModelBase
 {
     public string TargetPluginFileName { get; }
     public ObservableCollection<SelectableMasterViewModel> Masters { get; } = new();
@@ -28,10 +27,6 @@ public sealed class MasterSelectionWindowViewModel : ReactiveObject, IDialogView
     public ReactiveCommand<Unit, Unit> SelectNoneCommand { get; }
     public ReactiveCommand<Unit, Unit> AnalyzeCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelCommand { get; }
-
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
 
     public List<ModKey> SelectedMasters => Masters.Where(m => m.IsSelected).Select(m => m.ModKey).ToList();
 
@@ -58,13 +53,11 @@ public sealed class MasterSelectionWindowViewModel : ReactiveObject, IDialogView
         SelectNoneCommand = ReactiveCommand.Create(() => SetAll(false));
         AnalyzeCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         }, this.WhenAnyValue(x => x.CanAnalyze));
         CancelCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = false;
-            RequestClose?.Invoke();
+            Close(false);
         });
     }
 

@@ -7,10 +7,7 @@
                           x:Class="NPC2.Gui.Views.SettingsView"
                           x:DataType="vm:SettingsViewModel">
     <UserControl.Resources>
-        <local:PathToFolderNameConverter x:Key="FolderName" />
         <local:BooleanToOpacityConverter x:Key="BoolOpacity" />
-        <local:EnumDescriptionConverter x:Key="EnumDescription" />
-        <local:EnumMatchToBooleanConverter x:Key="EnumMatch" />
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Expander.section">
@@ -28,38 +25,17 @@
         <Style Selector="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
-        <Style Selector="TextBlock.missing">
-            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
-        </Style>
         <Style Selector="TextBox.valid /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="{DynamicResource StatusValidForeground}" />
         </Style>
         <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
             <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorForeground}" />
         </Style>
-        <Style Selector="ToolTip">
-            <Setter Property="MaxWidth" Value="{DynamicResource ToolTipMaxWidth}" />
-            <Setter Property="ContentTemplate">
-                <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                </DataTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="TextBlock.label">
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,4,0" />
-        </Style>
-        <Style Selector="TextBlock.label.row">
-            <Setter Property="Margin" Value="0,0,8,0" />
-        </Style>
         <Style Selector="ComboBox.keyed">
             <Setter Property="local:KeyedComboBox.IsEnabled" Value="True" />
         </Style>
         <Style Selector="NumericUpDown.required">
             <Setter Property="local:NumericRestore.IsEnabled" Value="True" />
-        </Style>
-        <Style Selector="TextBlock.hint">
-            <Setter Property="Foreground" Value="{DynamicResource HintForeground}" />
         </Style>
         <Style Selector="TextBlock.diag">
             <Setter Property="FontSize" Value="10" />
@@ -90,13 +66,6 @@
         <Style Selector="TextBlock.diag.maybe">
             <Setter Property="Foreground" Value="{DynamicResource StatusPendingForeground}" />
         </Style>
-        <Style Selector="Border.panel">
-            <Setter Property="Margin" Value="15,5,0,5" />
-            <Setter Property="Padding" Value="10" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="3" />
-        </Style>
         <Style Selector="Border.swatch">
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -104,32 +73,6 @@
             <Setter Property="Height" Value="22" />
             <Setter Property="CornerRadius" Value="2" />
             <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="Button.danger">
-            <Setter Property="Background" Value="{DynamicResource StatusErrorForeground}" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
-            <Setter Property="Padding" Value="10,5" />
-        </Style>
-        <Style Selector="Button.link">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-        </Style>
-        <Style Selector="Button.remove">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="5,0,0,0" />
-        </Style>
-        <Style Selector="Button.flat">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="2,1" />
         </Style>
         <Style Selector="TreeViewItem" x:DataType="vm:RejectedNodeViewModel">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -199,9 +142,9 @@
                     </TextBlock>
 
                     <StackPanel IsVisible="{Binding EnvironmentErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <TextBlock Text="{Binding EnvironmentErrorText}" Foreground="{DynamicResource StatusErrorForeground}"
+                        <TextBlock Classes="error" Text="{Binding EnvironmentErrorText}"
                                    TextWrapping="Wrap" MaxHeight="100" />
-                        <Button Classes="link" Margin="0,2,0,0" Content="Click to display whole error"
+                        <Button Classes="link" FontSize="11" Margin="0,2,0,0" Content="Click to display whole error"
                                 Command="{Binding ShowFullEnvironmentErrorCommand}" />
                     </StackPanel>
 
@@ -449,9 +392,9 @@
                     </Grid>
 
                     <TextBlock Text="Mugshot Source Priority:" Margin="0,0,0,2" ToolTip.Tip="Drag to reorder. Disabled sources are skipped at runtime." />
-                    <ListBox ItemsSource="{Binding MugshotSourcePriority}" local:ReorderDragDrop.IsEnabled="True"
+                    <ListBox Classes="listFrame" ItemsSource="{Binding MugshotSourcePriority}" local:ReorderDragDrop.IsEnabled="True"
                              ToolTip.Tip="Drag to reorder. Disabled sources are skipped at runtime."
-                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,0,10" HorizontalAlignment="Left" MinWidth="220">
+                             Margin="0,0,0,10" HorizontalAlignment="Left" MinWidth="220">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel />
@@ -461,7 +404,7 @@
                             <DataTemplate x:DataType="vm:MugshotSourcePriorityItemViewModel">
                                 <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding DisabledReason}"
                                       Opacity="{Binding IsEnabled, Converter={StaticResource BoolOpacity}}">
-                                    <TextBlock Text="≡  " Foreground="{DynamicResource HintForeground}" />
+                                    <TextBlock Classes="hint" Text="≡  " />
                                     <TextBlock Grid.Column="1" Text="{Binding DisplayName}" />
                                 </Grid>
                             </DataTemplate>
@@ -473,7 +416,7 @@
 
                     <CheckBox Content="Use FaceFinder API for missing mugshots" IsChecked="{Binding UseFaceFinderFallback, Mode=TwoWay}" Margin="0,0,0,5" />
 
-                    <Border Classes="panel" Padding="5" IsVisible="{Binding UseFaceFinderFallback}">
+                    <Border Classes="listFrame" CornerRadius="3" Margin="15,5,0,5" Padding="5" IsVisible="{Binding UseFaceFinderFallback}">
                         <StackPanel>
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,5,0,5">
                                 <TextBlock Classes="label row" Text="FaceFinder Cache Folder:" />
@@ -544,7 +487,7 @@
                                   ToolTip.Tip="When checked, a mugshot whose render reports any missing meshes or textures is skipped - no PNG is written - so the batch only persists complete renders. Uncheck to save the wireframe / placeholder-textured result anyway. Per-tile clicks ignore this toggle and always render." />
                     </WrapPanel>
 
-                    <Border Classes="panel" IsVisible="{Binding UseAutoGeneration}">
+                    <Border Classes="listFrame" CornerRadius="3" Margin="15,5,0,5" Padding="10" IsVisible="{Binding UseAutoGeneration}">
                         <StackPanel>
                             <DockPanel LastChildFill="False" Margin="0,0,0,5">
                                 <TextBlock Text="Internal Renderer (in-process CharacterViewer)" FontWeight="Bold" VerticalAlignment="Center" DockPanel.Dock="Left" />
@@ -716,7 +659,7 @@
                     <CheckBox Content="Enable FaceGen Analysis" IsChecked="{Binding EnableFaceGenAnalysis, Mode=TwoWay}" Margin="0,0,0,5"
                               ToolTip.Tip="Analyze each tile's FaceGen NIF to show polycount / vertex / size info on the mugshot. First view of each FaceGen costs ~10ms; results are cached SHA-keyed across runs.&#10;&#10;Each mugshot's FaceGen NIF is parsed (or just stat'd for size-only) to surface authoring metrics. Useful for spotting absurdly heavy hair / head meshes." />
 
-                    <Border Classes="panel" IsVisible="{Binding EnableFaceGenAnalysis}">
+                    <Border Classes="listFrame" CornerRadius="3" Margin="15,5,0,5" Padding="10" IsVisible="{Binding EnableFaceGenAnalysis}">
                         <StackPanel>
                             <TextBlock Text="Reporting Metrics" FontWeight="SemiBold" Margin="0,0,0,4" />
                             <WrapPanel Margin="0,0,0,8">
@@ -876,7 +819,7 @@
                 <StackPanel>
                     <TextBlock Text="Non-Appearance Mods:" Margin="0,0,0,2"
                                ToolTip.Tip="These mods have been auto-determined to not provide NPC replacers.&#10;Mouse over each entry to see the reason.&#10;Delete a mod if you want to re-scan it." />
-                    <TextBlock Foreground="{DynamicResource StatusErrorForeground}" TextWrapping="Wrap" FontStyle="Italic" FontSize="10" Margin="0,0,0,4"
+                    <TextBlock Classes="error" TextWrapping="Wrap" FontStyle="Italic" FontSize="10" Margin="0,0,0,4"
                                Text="The highlighted mods could not be scanned due to missing masters. Install the listed masters as separate mod folders and click the refresh button to re-scan."
                                IsVisible="{Binding HasMissingMasterMods}" />
                     <TextBox Text="{Binding NonAppearanceModFilterText, Mode=TwoWay}" Margin="0,0,0,3" ToolTip.Tip="Filter the list of non-appearance mods below." />
@@ -885,8 +828,8 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:CachedNonAppearanceModEntry">
                                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="2">
-                                    <TextBlock Text="{Binding Path, Converter={StaticResource FolderName}}" ToolTip.Tip="{Binding TooltipText}" VerticalAlignment="Center"
-                                               Classes.missing="{Binding IsMissingMasters}" />
+                                    <TextBlock Text="{Binding Path, Converter={StaticResource PathToFolderName}}" ToolTip.Tip="{Binding TooltipText}" VerticalAlignment="Center"
+                                               Classes.error="{Binding IsMissingMasters}" />
                                     <Button Grid.Column="1" Classes="flat" Content="🔄" Margin="10,0,0,0" FontWeight="Bold" VerticalAlignment="Center"
                                             Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).RescanCachedModCommand}"
                                             CommandParameter="{Binding Path}"
@@ -909,7 +852,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <Grid ColumnDefinitions="*,Auto" Margin="2">
-                                    <TextBlock Text="{Binding Converter={StaticResource FolderName}}" ToolTip.Tip="{Binding}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Converter={StaticResource PathToFolderName}}" ToolTip.Tip="{Binding}" VerticalAlignment="Center" />
                                     <Button Grid.Column="1" Classes="remove" Content="X"
                                             Command="{Binding $parent[ListBox].((vm:SettingsViewModel)DataContext).RemoveIgnoredModCommand}"
                                             CommandParameter="{Binding}" />
@@ -943,8 +886,8 @@
                                     <ColumnDefinition Width="*" MinWidth="180" />
                                 </Grid.ColumnDefinitions>
 
-                                <TreeView ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
-                                          Background="{DynamicResource TextBoxBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                <TreeView Classes="listFrame" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                                          Background="{DynamicResource TextBoxBackground}"
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <TreeView.DataTemplates>
                                         <TreeDataTemplate DataType="vm:RejectedModGroupViewModel" x:DataType="vm:RejectedModGroupViewModel" ItemsSource="{Binding Entries}">
@@ -958,7 +901,7 @@
 
                                 <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" />
 
-                                <Border Grid.Column="2" Background="{DynamicResource TextBoxBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="8">
+                                <Border Classes="listFrame" Grid.Column="2" Background="{DynamicResource TextBoxBackground}" Padding="8">
                                     <Grid>
                                         <TextBlock Classes="hint" Text="Select a mod or an NPC on the left to see why it was rejected." TextWrapping="Wrap"
                                                    IsVisible="{Binding HasNoSelection}" />

@@ -8,7 +8,6 @@
                           x:DataType="vm:RunViewModel">
     <UserControl.Resources>
         <v:BlankLineToSpaceConverter x:Key="BlankLine" />
-        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="ListBox.log ListBoxItem">
@@ -55,8 +54,8 @@
             <Button Content="Environment Status" Command="{Binding ShowStatusCommand}" Margin="15,0,0,0" VerticalAlignment="Center"
                     ToolTip.Tip="Generates a report detailing the current app environment" />
         </WrapPanel>
-        <ListBox Name="LogListBox" Grid.Row="1" Classes="log" ItemsSource="{Binding LogLines}" SelectionMode="Multiple"
-                 Background="{DynamicResource TextBoxBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+        <ListBox Name="LogListBox" Grid.Row="1" Classes="log listFrame" ItemsSource="{Binding LogLines}" SelectionMode="Multiple"
+                 Background="{DynamicResource TextBoxBackground}"
                  Padding="2" FontFamily="Consolas,Cascadia Mono,monospace"
                  ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ContextMenu>

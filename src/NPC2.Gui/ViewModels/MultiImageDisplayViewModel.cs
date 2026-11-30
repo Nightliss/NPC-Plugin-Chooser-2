@@ -6,24 +6,17 @@ using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using NPC2.Core.Services;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class MultiImageDisplayViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public class MultiImageDisplayViewModel : DialogViewModelBase, IDisposable, IZoomHost
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly Subject<Unit> _refreshImageSizesSubject = new Subject<Unit>();
 
     public ObservableCollection<IHasMugshotImage> ImagesToDisplay { get; }
-
-    public event Action? RequestClose;
-
-    public bool Confirmed => false;
-
-    public void Close() => RequestClose?.Invoke();
 
     [Reactive] public double ZoomLevel { get; set; } = 100.0;
     [Reactive] public bool IsZoomLocked { get; set; } = false;
@@ -41,9 +34,7 @@ public class MultiImageDisplayViewModel : ReactiveObject, IDialogViewModel, IDis
 
     public IObservable<Unit> RefreshImageSizesObservable => _refreshImageSizesSubject.AsObservable();
 
-    private const double MinZoomPercentage = 10.0; // Might want different min/max for compare view
-    private const double MaxZoomPercentage = 500.0;
-    private const double ZoomStepPercentage = 5.0;
+    public ZoomLimits ZoomLimits { get; } = new(10.0, 500.0, 5.0);
 
     // Optional: Inject settings if you want to save/load zoom for this specific view
     // private readonly Settings _settings;
@@ -56,28 +47,10 @@ public class MultiImageDisplayViewModel : ReactiveObject, IDialogViewModel, IDis
         HasMultipleLiveTiles = ImagesToDisplay.OfType<CompareMugshotViewModel>().Count(c => c.IsLiveTile) > 1;
 
         // Initialize zoom from settings if desired, e.g.:
-        // ZoomLevel = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, _settings.CompareViewZoomLevel));
+        // ZoomLevel = ZoomLimits.Clamp(_settings.CompareViewZoomLevel);
         // IsZoomLocked = _settings.CompareViewIsZoomLocked;
 
-        ZoomInCommand = ReactiveCommand.Create(() =>
-        {
-            HasUserManuallyZoomed = true;
-            ZoomLevel = Math.Min(MaxZoomPercentage, ZoomLevel + ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-
-        ZoomOutCommand = ReactiveCommand.Create(() =>
-        {
-            HasUserManuallyZoomed = true;
-            ZoomLevel = Math.Max(MinZoomPercentage, ZoomLevel - ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-
-        ResetZoomCommand = ReactiveCommand.Create(() =>
-        {
-            IsZoomLocked = false;
-            HasUserManuallyZoomed = false;
-            // The View's RefreshImageSizes will recalculate the optimal zoom and set it
-            _refreshImageSizesSubject.OnNext(Unit.Default);
-        }).DisposeWith(_disposables);
+        (ZoomInCommand, ZoomOutCommand, ResetZoomCommand) = this.CreateZoomCommands(() => _refreshImageSizesSubject.OnNext(Unit.Default));
 
         this.WhenAnyValue(x => x.ZoomLevel)
             .Skip(1) // Skip initial value
@@ -85,7 +58,7 @@ public class MultiImageDisplayViewModel : ReactiveObject, IDialogViewModel, IDis
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(zoom =>
             {
-                double newClampedZoom = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, zoom));
+                double newClampedZoom = ZoomLimits.Clamp(zoom);
                 if (Math.Abs(ZoomLevel - newClampedZoom) > 0.001 && ZoomLevel == zoom) // Check if it was clamped
                 {
                     ZoomLevel = newClampedZoom; // Update property if clamped

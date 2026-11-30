@@ -7,9 +7,6 @@
                           x:Class="NPC2.Gui.Views.ModIssuesView"
                           x:DataType="vm:ModIssuesViewModel">
     <UserControl.Resources>
-        <v:PercentageConverter x:Key="Percent" />
-        <v:AreEqualMultiConverter x:Key="AreEqual" />
-        <v:BooleanToOpacityConverter x:Key="MugshotOpacity" TrueOpacity="1.0" FalseOpacity="0.3" />
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="DataGridRow" x:DataType="vm:ModIssuesViewModel+IssueRow">
@@ -44,19 +41,6 @@
         <Style Selector="Button.chip.active /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="DodgerBlue" />
             <Setter Property="TextElement.Foreground" Value="White" />
-        </Style>
-        <Style Selector="Image.spin">
-            <Setter Property="RenderTransform" Value="rotate(0deg)" />
-            <Style.Animations>
-                <Animation Duration="0:0:3" IterationCount="INFINITE">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="RotateTransform.Angle" Value="0" />
-                    </KeyFrame>
-                    <KeyFrame Cue="100%">
-                        <Setter Property="RotateTransform.Angle" Value="360" />
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
         </Style>
     </UserControl.Styles>
     <Grid Margin="5" RowDefinitions="Auto,*,Auto">
@@ -153,7 +137,7 @@
                                                 <Button Classes="chip" Content="{Binding Label}" Click="OnToggleIssueType"
                                                         ToolTip.Tip="Show only this issue type (click again to show all)">
                                                     <Classes.active>
-                                                        <MultiBinding Converter="{StaticResource AreEqual}">
+                                                        <MultiBinding Converter="{StaticResource AreEqualMulti}">
                                                             <Binding Path="Type" />
                                                             <Binding Path="$parent[UserControl].((vm:ModIssuesViewModel)DataContext).SelectedIssueTypeFilter.Value" />
                                                         </MultiBinding>
@@ -200,8 +184,8 @@
                     <Grid>
                         <TextBlock Text="{Binding SelectedEntry.DisplayName, StringFormat='NPCs with issues in: {0}', FallbackValue='Select a mod from the left panel', TargetNullValue='Select a mod from the left panel'}"
                                    FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
-                        <Button Content="Cancel Mugshot Load" Command="{Binding CancelMugshotLoadCommand}" VerticalAlignment="Center"
-                                HorizontalAlignment="Right" Padding="5,2" IsVisible="{Binding IsLoadingMugshots}" />
+                        <Button Classes="compact" Content="Cancel Mugshot Load" Command="{Binding CancelMugshotLoadCommand}" VerticalAlignment="Center"
+                                HorizontalAlignment="Right" IsVisible="{Binding IsLoadingMugshots}" />
                     </Grid>
                 </Border>
                 <ScrollViewer Grid.Row="1" Name="MugshotScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
@@ -229,7 +213,7 @@
                                                Opacity="{Binding HasMugshot, Converter={StaticResource MugshotOpacity}}" />
                                         <Image Classes="spin" Source="avares://npc2/Resources/RedDragon.png" IsVisible="{Binding IsLoading}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="50%,50%"
-                                               Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=50}"
+                                               Width="{Binding #Tile.Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=50}"
                                                Height="{Binding $self.Width}" />
                                         <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Padding="3,1"
                                                 Background="{DynamicResource MugshotCaptionBackground}">
@@ -244,7 +228,7 @@
                                         </Border>
                                         <Grid HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding HasMissingAssets}"
                                               ToolTip.Tip="{Binding MissingAssetNotificationText}"
-                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=20}"
+                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=20}"
                                               Height="{Binding $self.Width}">
                                             <Viewbox Stretch="Uniform">
                                                 <Image Source="avares://npc2/Resources/Missing Asset.png" />
@@ -252,7 +236,7 @@
                                         </Grid>
                                         <Grid HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding HasMissingOutfitAssets}"
                                               ToolTip.Tip="{Binding MissingOutfitAssetsText}"
-                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=20}"
+                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=20}"
                                               Height="{Binding $self.Width}">
                                             <Viewbox Stretch="Uniform">
                                                 <Image Source="avares://npc2/Resources/Missing Outfit Assets.png" />
@@ -260,7 +244,7 @@
                                         </Grid>
                                         <Grid HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasDataFolderAssets}"
                                               ToolTip.Tip="{Binding DataFolderAssetsText}"
-                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=20}"
+                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource PercentageConverter}, ConverterParameter=20}"
                                               Height="{Binding $self.Width}">
                                             <Viewbox Stretch="Uniform">
                                                 <Image Source="avares://npc2/Resources/Data Folder Assets.png" />
@@ -278,11 +262,8 @@
                     <TextBlock Text="{Binding IssueTableHeaderText}" FontStyle="Italic" Margin="2,4,2,2" TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Row="1" Text="{Binding OutfitHintText}" Foreground="{DynamicResource StatusWarningForeground}" Margin="2,0,2,2" TextWrapping="Wrap"
                                IsVisible="{Binding OutfitHintText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <DataGrid Grid.Row="2" Name="IssueGrid" Classes="wrap" ItemsSource="{Binding IssueTableRows}" AutoGenerateColumns="False"
-                              IsReadOnly="True" CanUserResizeColumns="True" CanUserSortColumns="True" GridLinesVisibility="All"
-                              ClipboardCopyMode="ExcludeHeader" SelectionMode="Extended"
-                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                              BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                    <DataGrid Grid.Row="2" Name="IssueGrid" Classes="results" ItemsSource="{Binding IssueTableRows}" SelectionMode="Extended"
+                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                         <DataGrid.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Ignore this file for this mod (all NPCs)" Tag="IgnoreFile" Click="OnIssueMenuClick" />
@@ -327,17 +308,7 @@
         </Grid>
 
         <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,5,0,0" Padding="5">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
-                <TextBlock Text="Zoom:" VerticalAlignment="Center" Margin="0,0,5,0" />
-                <Button Content="-" Width="25" Command="{Binding ZoomOutCommand}" />
-                <TextBox Name="ZoomPercentageTextBox" Width="70" VerticalAlignment="Center" TextAlignment="Center"
-                         Text="{Binding ZoomLevel, StringFormat=F2}" />
-                <TextBlock Text="%" VerticalAlignment="Center" Margin="2,0" />
-                <Button Content="+" Width="25" Margin="0,0,10,0" Command="{Binding ZoomInCommand}" />
-                <CheckBox Content="Lock" VerticalAlignment="Center" Margin="0,0,10,0" IsChecked="{Binding IsZoomLocked}"
-                          ToolTip.Tip="Keep the current zoom level instead of auto-fitting" />
-                <Button Content="Reset" Padding="8,1" Command="{Binding ResetZoomCommand}" ToolTip.Tip="Return to automatic fit" />
-            </StackPanel>
+            <v:ZoomControls HorizontalAlignment="Right" Name="Zoom" />
         </Border>
     </Grid>
 </rxui:ReactiveUserControl>

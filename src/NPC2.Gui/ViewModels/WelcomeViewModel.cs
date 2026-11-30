@@ -1,6 +1,3 @@
-using NPC2.Core.Services.Ui;
-using ReactiveUI;
-
 namespace NPC2.Gui.ViewModels;
 
 public enum WelcomeChoice
@@ -10,18 +7,13 @@ public enum WelcomeChoice
     ImportSettings,
 }
 
-public sealed class WelcomeViewModel : ReactiveObject, IDialogViewModel
+public sealed class WelcomeViewModel : DialogViewModelBase
 {
     public WelcomeChoice Choice { get; private set; } = WelcomeChoice.Manual;
-
-    public bool Confirmed { get; private set; }
-
-    public event Action? RequestClose;
 
     public void Choose(WelcomeChoice choice)
     {
         Choice = choice;
-        Confirmed = true;
-        RequestClose?.Invoke();
+        Close(true);
     }
 }

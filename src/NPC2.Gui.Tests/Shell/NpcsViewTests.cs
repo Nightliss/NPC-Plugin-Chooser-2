@@ -80,13 +80,13 @@ public sealed class NpcsViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
 
         vm.SearchText1.Should().Be("lyd");
-        vm.NpcsViewIsZoomLocked.Should().BeTrue();
+        vm.IsZoomLocked.Should().BeTrue();
 
         var buttons = view.GetVisualDescendants().OfType<Button>().Where(b => b.Command != null).ToList();
         buttons.Single(b => b.Content as string == "Match Load Order").Command.Should().BeSameAs(vm.ImportChoicesFromLoadOrderCommand);
         buttons.Single(b => b.Content as string == "Compare").Command.Should().BeSameAs(vm.CompareSelectedCommand);
-        buttons.Single(b => b.Content as string == "+").Command.Should().BeSameAs(vm.ZoomInNpcsCommand);
-        buttons.Single(b => b.Content as string == "Reset Zoom").Command.Should().BeSameAs(vm.ResetZoomNpcsCommand);
+        buttons.Single(b => b.Content as string == "+").Command.Should().BeSameAs(vm.ZoomInCommand);
+        buttons.Single(b => b.Content as string == "Reset Zoom").Command.Should().BeSameAs(vm.ResetZoomCommand);
     }
 
     [AvaloniaFact]

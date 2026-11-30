@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
@@ -17,15 +16,11 @@ using NPC2.Core.Services;
 using NPC2.Gui.ViewModels;
 using ReactiveUI;
 using ReactiveUI.Avalonia;
-using Splat;
 
 namespace NPC2.Gui.Views;
 
 public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
 {
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5;
     private const int MugshotMargin = 2;
 
     public static readonly ShareStatusFilterType[] ShareStatusFilters = Enum.GetValues<ShareStatusFilterType>();
@@ -33,26 +28,17 @@ public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
     public static readonly GenderFilterType[] GenderFilters = Enum.GetValues<GenderFilterType>();
     public static readonly TemplateFilterType[] TemplateFilters = Enum.GetValues<TemplateFilterType>();
 
-
     public NpcsView()
     {
         InitializeComponent();
 
-        ImageDisplayScrollViewer.AddHandler(PointerWheelChangedEvent, OnImageAreaWheel, RoutingStrategies.Tunnel);
+        Zoom.Attach(ImageDisplayScrollViewer);
         AppearanceModsItemsControl.AddHandler(PointerReleasedEvent, OnTilePointerReleased, RoutingStrategies.Tunnel);
-        ZoomPercentageTextBox.AddHandler(PointerWheelChangedEvent, OnZoomTextBoxWheel, RoutingStrategies.Tunnel);
-        ZoomPercentageTextBox.KeyDown += OnZoomTextBoxKeyDown;
-        ZoomPercentageTextBox.LostFocus += (_, _) => CommitZoomText();
 
         this.WhenActivated(d =>
         {
             NpcSelectionBarViewModel vm = ViewModel!;
 
-            vm.WhenAnyValue(x => x.NpcsViewZoomLevel)
-                .ObserveOn(RxApp.MainThreadScheduler)
-                .Select(FormatZoom)
-                .Subscribe(text => ZoomPercentageTextBox.Text = text)
-                .DisposeWith(d);
 
             vm.RefreshImageSizesObservable
                 .ObserveOn(RxApp.MainThreadScheduler)
@@ -63,9 +49,9 @@ public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
                 .Skip(1)
                 .Subscribe(_ =>
                 {
-                    if (!vm.NpcsViewIsZoomLocked)
+                    if (!vm.IsZoomLocked)
                     {
-                        vm.NpcsViewHasUserManuallyZoomed = false;
+                        vm.HasUserManuallyZoomed = false;
                     }
 
                     RefreshImageSizes();
@@ -115,67 +101,6 @@ public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
     private ColumnDefinition NpcListColumn => MainContentGrid.ColumnDefinitions[0];
 
     private ColumnDefinition NpcDisplayColumn => MainContentGrid.ColumnDefinitions[2];
-
-    private static string FormatZoom(double zoom) => zoom.ToString("F2", CultureInfo.InvariantCulture);
-
-    private void OnZoomTextBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            CommitZoomText();
-            e.Handled = true;
-        }
-    }
-
-    private void CommitZoomText()
-    {
-        if (ViewModel is not { } vm || ZoomPercentageTextBox.Text == FormatZoom(vm.NpcsViewZoomLevel))
-        {
-            return;
-        }
-
-        if (!double.TryParse(ZoomPercentageTextBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
-        {
-            ZoomPercentageTextBox.Text = FormatZoom(vm.NpcsViewZoomLevel);
-            return;
-        }
-
-        double clamped = Math.Clamp(parsed, MinZoomPercentage, MaxZoomPercentage);
-        if (Math.Abs(vm.NpcsViewZoomLevel - clamped) > 0.001)
-        {
-            vm.NpcsViewHasUserManuallyZoomed = true;
-            vm.NpcsViewZoomLevel = clamped;
-        }
-    }
-
-    private void StepZoom(int direction)
-    {
-        if (ViewModel is not { } vm)
-        {
-            return;
-        }
-
-        vm.NpcsViewHasUserManuallyZoomed = true;
-        vm.NpcsViewZoomLevel = Math.Clamp(vm.NpcsViewZoomLevel + direction * ZoomStepPercentage, MinZoomPercentage, MaxZoomPercentage);
-    }
-
-    private void OnImageAreaWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (e.KeyModifiers != KeyModifiers.Control)
-        {
-            return;
-        }
-
-        StepZoom(e.Delta.Y > 0 ? 1 : -1);
-        e.Handled = true;
-    }
-
-    private void OnZoomTextBoxWheel(object? sender, PointerWheelEventArgs e)
-    {
-        StepZoom(e.Delta.Y > 0 ? 1 : -1);
-        ZoomPercentageTextBox.SelectAll();
-        e.Handled = true;
-    }
 
     private void RestoreSplitterPosition()
     {
@@ -284,62 +209,25 @@ public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
             return;
         }
 
-        var visible = tiles.Where(t => t.IsVisible && t.OriginalDipDiagonal > 0).ToList();
-        if (visible.Count == 0)
+        if (vm.IsZoomLocked || vm.HasUserManuallyZoomed || !tiles.Any(ZoomSizing.VisibleWithDiagonal))
         {
-            foreach (NpcsMenuMugshotViewModel tile in tiles)
-            {
-                tile.ImageWidth = 0;
-                tile.ImageHeight = 0;
-            }
-
-            return;
-        }
-
-        if (vm.NpcsViewIsZoomLocked || vm.NpcsViewHasUserManuallyZoomed)
-        {
-            double average = visible.Average(t => t.OriginalDipDiagonal);
-            if (average <= 0)
-            {
-                average = 100.0;
-            }
-
-            double userZoom = vm.NpcsViewZoomLevel / 100.0;
-            foreach (NpcsMenuMugshotViewModel tile in tiles)
-            {
-                if (tile.IsVisible && tile.OriginalDipDiagonal > 0)
-                {
-                    double scale = average / tile.OriginalDipDiagonal * userZoom;
-                    tile.ImageWidth = tile.OriginalDipWidth * scale;
-                    tile.ImageHeight = tile.OriginalDipHeight * scale;
-                }
-                else
-                {
-                    tile.ImageWidth = 0;
-                    tile.ImageHeight = 0;
-                }
-            }
-
+            ZoomSizing.ScaleDirectly(tiles, vm.ZoomLevel);
             return;
         }
 
         Size viewport = ImageDisplayScrollViewer.Viewport;
-        if (viewport.Height <= 0 || viewport.Width <= 0 || Locator.Current.GetService<ImagePacker>() is not { } packer)
+        if (viewport.Height <= 0 || viewport.Width <= 0)
         {
             return;
         }
 
-        double scaleFactor = packer.FitOriginalImagesToContainer(
+        ZoomSizing.Fit(vm, packer => packer.FitOriginalImagesToContainer(
             new ObservableCollection<IHasMugshotImage>(tiles.Cast<IHasMugshotImage>()),
             viewport.Height,
             viewport.Width,
             MugshotMargin,
             vm.NormalizeImageDimensions,
-            vm.MaxMugshotsToFit);
-        if (double.IsFinite(scaleFactor) && scaleFactor > 0)
-        {
-            vm.NpcsViewZoomLevel = Math.Clamp(scaleFactor * 100.0, MinZoomPercentage, MaxZoomPercentage);
-        }
+            vm.MaxMugshotsToFit));
     }
 
     private static NpcsMenuMugshotViewModel? TileOf(object? source) =>

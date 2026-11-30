@@ -10,7 +10,6 @@
                      Width="470" Height="640" MinWidth="380" MinHeight="460"
                      WindowStartupLocation="CenterOwner">
     <Window.Resources>
-        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
     </Window.Resources>
     <DockPanel Margin="12">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -35,7 +34,7 @@
                       ToolTip.Tip="If unchecked, a non-base (modded) appearance is chosen whenever one exists. Base = the appearance from the NPC's own source plugin (Base Game / Creation Club / the mod that adds the NPC). NPCs with only a base option are left unassigned." />
             <CheckBox IsChecked="{Binding AllowSharedAppearance}" Margin="0,0,0,4" Content="Allow shared appearances"
                       ToolTip.Tip="Allow borrowing a face from another NPC (a 'guest'/shared appearance), in addition to the NPC's own faces." />
-            <Border Margin="18,0,0,6" Padding="8,6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+            <Border Classes="listFrame" Margin="18,0,0,6" Padding="8,6" CornerRadius="3"
                     IsVisible="{Binding AllowSharedAppearance}">
                 <StackPanel Spacing="4">
                     <CheckBox IsChecked="{Binding ForceSharedAppearance}" Content="Force shared appearance"
@@ -76,7 +75,7 @@
                 </StackPanel>
             </DockPanel>
             <TextBox Grid.Row="1" Margin="0,0,0,4" Text="{Binding ModFilterText}" ToolTip.Tip="Filter the mod list below." />
-            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="2">
+            <Border Classes="listFrame" Grid.Row="2" CornerRadius="2">
                 <ListBox ItemsSource="{Binding FilteredMods}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:SelectableModSettingViewModel">

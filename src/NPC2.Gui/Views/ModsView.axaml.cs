@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.Reactive;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
@@ -22,9 +21,6 @@ namespace NPC2.Gui.Views;
 
 public partial class ModsView : ReactiveUserControl<ModsViewModel>
 {
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5;
     private const double DefaultLeftPanelFraction = 0.25;
 
     private ColumnDefinition LeftColumn => MainContentGrid.ColumnDefinitions[0];
@@ -37,22 +33,14 @@ public partial class ModsView : ReactiveUserControl<ModsViewModel>
     {
         InitializeComponent();
 
-        MugshotScrollViewer.AddHandler(PointerWheelChangedEvent, OnMugshotWheel, RoutingStrategies.Tunnel);
-        ZoomBox.AddHandler(PointerWheelChangedEvent, OnZoomBoxWheel, RoutingStrategies.Tunnel);
+        Zoom.Attach(MugshotScrollViewer, () => ViewModel is { CurrentModNpcMugshots.Count: > 0 });
         MugshotsItemsControl.AddHandler(PointerPressedEvent, MugshotItem_PointerPressed, RoutingStrategies.Tunnel);
         MugshotsItemsControl.AddHandler(PointerReleasedEvent, MugshotItem_PointerReleased, RoutingStrategies.Tunnel);
-        ZoomBox.KeyDown += OnZoomBoxKeyDown;
-        ZoomBox.LostFocus += (_, _) => CommitZoomText();
         ColumnSplitter.DragCompleted += OnSplitterDragCompleted;
 
         this.WhenActivated(d =>
         {
             ModsViewModel vm = ViewModel!;
-
-            vm.WhenAnyValue(x => x.ModsViewZoomLevel)
-                .ObserveOn(RxApp.MainThreadScheduler)
-                .Subscribe(zoom => ZoomBox.Text = zoom.ToString("F2", CultureInfo.InvariantCulture))
-                .DisposeWith(d);
 
             MugshotScrollViewer.GetObservable(BoundsProperty)
                 .Skip(1)
@@ -60,9 +48,9 @@ public partial class ModsView : ReactiveUserControl<ModsViewModel>
                 .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(_ =>
                 {
-                    if (!vm.ModsViewIsZoomLocked)
+                    if (!vm.IsZoomLocked)
                     {
-                        vm.ModsViewHasUserManuallyZoomed = false;
+                        vm.HasUserManuallyZoomed = false;
                     }
 
                     RefreshMugshotImageSizes();
@@ -137,70 +125,6 @@ public partial class ModsView : ReactiveUserControl<ModsViewModel>
         Dispatcher.UIThread.Post(RefreshMugshotImageSizes, DispatcherPriority.Background);
     }
 
-    private void OnMugshotWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (ViewModel == null || ViewModel.CurrentModNpcMugshots.Count == 0 || e.KeyModifiers != KeyModifiers.Control || e.Delta.Y == 0)
-        {
-            return;
-        }
-
-        StepZoom(e.Delta.Y);
-        e.Handled = true;
-    }
-
-    private void OnZoomBoxWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (ViewModel == null || e.Delta.Y == 0)
-        {
-            return;
-        }
-
-        StepZoom(e.Delta.Y);
-        ZoomBox.SelectAll();
-        e.Handled = true;
-    }
-
-    private void StepZoom(double wheelDelta)
-    {
-        ViewModel!.ModsViewHasUserManuallyZoomed = true;
-        ViewModel.ModsViewZoomLevel = Math.Clamp(ViewModel.ModsViewZoomLevel + Math.Sign(wheelDelta) * ZoomStepPercentage, MinZoomPercentage, MaxZoomPercentage);
-    }
-
-    private void OnZoomBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            CommitZoomText();
-            e.Handled = true;
-        }
-    }
-
-    private void CommitZoomText()
-    {
-        if (ViewModel == null)
-        {
-            return;
-        }
-
-        if (ZoomBox.Text == ViewModel.ModsViewZoomLevel.ToString("F2", CultureInfo.InvariantCulture))
-        {
-            return;
-        }
-
-        if (!double.TryParse(ZoomBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
-        {
-            ZoomBox.Text = ViewModel.ModsViewZoomLevel.ToString("F2", CultureInfo.InvariantCulture);
-            return;
-        }
-
-        double clamped = Math.Clamp(parsed, MinZoomPercentage, MaxZoomPercentage);
-        if (Math.Abs(ViewModel.ModsViewZoomLevel - clamped) > 0.001)
-        {
-            ViewModel.ModsViewHasUserManuallyZoomed = true;
-            ViewModel.ModsViewZoomLevel = clamped;
-        }
-    }
-
     private void MugshotItem_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!IsModifiedRightClick(sender, e, out ModsMenuMugshotViewModel? tile))
@@ -250,9 +174,9 @@ public partial class ModsView : ReactiveUserControl<ModsViewModel>
         }
 
         ObservableCollection<ModsMenuMugshotViewModel> tiles = vm.CurrentModNpcMugshots;
-        if (vm.ModsViewIsZoomLocked || vm.ModsViewHasUserManuallyZoomed)
+        if (vm.IsZoomLocked || vm.HasUserManuallyZoomed)
         {
-            ScaleDirectly(vm, tiles);
+            ZoomSizing.ScaleDirectly(tiles, vm.ZoomLevel);
             return;
         }
 
@@ -267,26 +191,5 @@ public partial class ModsView : ReactiveUserControl<ModsViewModel>
         }
 
         vm.FitMugshotsToContainer(Math.Max(0, width), height);
-    }
-
-    private static void ScaleDirectly(ModsViewModel vm, IReadOnlyCollection<ModsMenuMugshotViewModel> tiles)
-    {
-        var sizable = tiles.Where(t => t.IsVisible && t.OriginalDipDiagonal > 0).ToList();
-        double averageDiagonal = sizable.Count == 0 ? 0 : sizable.Average(t => t.OriginalDipDiagonal);
-        double zoom = vm.ModsViewZoomLevel / 100.0;
-        foreach (ModsMenuMugshotViewModel tile in tiles)
-        {
-            if (tile.IsVisible && tile.OriginalDipDiagonal > 0)
-            {
-                double scale = averageDiagonal / tile.OriginalDipDiagonal * zoom;
-                tile.ImageWidth = tile.OriginalDipWidth * scale;
-                tile.ImageHeight = tile.OriginalDipHeight * scale;
-            }
-            else
-            {
-                tile.ImageWidth = 0;
-                tile.ImageHeight = 0;
-            }
-        }
     }
 }

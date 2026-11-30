@@ -1,11 +1,10 @@
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using NPC2.Core.Services.Ui;
-using ReactiveUI;
 
 namespace NPC2.Gui.ViewModels;
 
-public sealed class ScrollableMessageBoxViewModel : ReactiveObject, IDialogViewModel
+public sealed class ScrollableMessageBoxViewModel : DialogViewModelBase
 {
     public ScrollableMessageBoxViewModel(string message, string title, DialogIcon icon = DialogIcon.None, string? imagePath = null,
         string primaryText = "OK", string? secondaryText = null, bool showCancel = false)
@@ -48,13 +47,11 @@ public sealed class ScrollableMessageBoxViewModel : ReactiveObject, IDialogViewM
 
     public bool? Result { get; private set; }
 
-    public bool Confirmed => Result == true;
-
-    public event Action? RequestClose;
+    public override bool Confirmed => Result == true;
 
     public void Choose(bool? result)
     {
         Result = result;
-        RequestClose?.Invoke();
+        RaiseClose();
     }
 }

@@ -1,6 +1,7 @@
 <rxui:ReactiveWindow x:TypeArguments="vm:MasterAnalysisResultsWindowViewModel"
                      xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:v="using:NPC2.Gui.Views"
                      xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
                      xmlns:vm="using:NPC2.Gui.ViewModels"
                      x:Class="NPC2.Gui.Views.MasterAnalysisResultsWindow"
@@ -10,14 +11,8 @@
                      WindowStartupLocation="CenterOwner">
     <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto">
         <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" />
-        <Grid Grid.Row="1" Margin="0,0,0,8" ColumnDefinitions="Auto,*">
-            <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <TextBox Grid.Column="1" Text="{Binding FilterText, Mode=TwoWay}" VerticalContentAlignment="Center"
-                     ToolTip.Tip="Filter rows by any column" />
-        </Grid>
-        <DataGrid Grid.Row="2" Classes="wrap" ItemsSource="{Binding FilteredRows}" AutoGenerateColumns="False"
-                  IsReadOnly="True" CanUserResizeColumns="True" CanUserSortColumns="True" GridLinesVisibility="All"
-                  ClipboardCopyMode="ExcludeHeader" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+        <v:FilterBar Grid.Row="1" Margin="0,0,0,8" Text="{Binding FilterText, Mode=TwoWay}" />
+        <DataGrid Grid.Row="2" Classes="results" ItemsSource="{Binding FilteredRows}">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Master" Binding="{Binding Master, DataType=vm:MasterAnalysisResultsWindowViewModel+MasterAnalysisRow}" Width="160" />
                 <DataGridTextColumn Header="Record" Binding="{Binding SourceRecord, DataType=vm:MasterAnalysisResultsWindowViewModel+MasterAnalysisRow}" Width="1.2*" />
@@ -26,13 +21,13 @@
             </DataGrid.Columns>
         </DataGrid>
         <Grid Grid.Row="3" Margin="0,12,0,0">
-            <Button Content="Copy Text" Command="{Binding CopyTextCommand}" Height="30" Padding="12,0" HorizontalAlignment="Left"
+            <Button Content="Copy Text" Command="{Binding CopyTextCommand}" Classes="action" HorizontalAlignment="Left"
                     ToolTip.Tip="Copy the classic indented report (grouped by master, then record)." />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                <Button Content="Copy to Clipboard (TSV)" Command="{Binding CopyTsvCommand}" Height="30" Padding="12,0"
+                <Button Content="Copy to Clipboard (TSV)" Command="{Binding CopyTsvCommand}" Classes="action"
                         ToolTip.Tip="Copy the visible rows as tab-separated text; paste directly into Excel." />
-                <Button Content="Save CSV..." Command="{Binding SaveCsvCommand}" Height="30" Padding="12,0" />
-                <Button Content="Close" Click="OnClose" Height="30" Width="100" IsCancel="True" />
+                <Button Content="Save CSV..." Command="{Binding SaveCsvCommand}" Classes="action" />
+                <Button Content="Close" Click="OnClose" Classes="action" Width="100" IsCancel="True" />
             </StackPanel>
         </Grid>
     </Grid>

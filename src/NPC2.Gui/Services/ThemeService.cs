@@ -89,10 +89,7 @@ public sealed class ThemeService : IThemeService
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public SolidColorBrush? FindBrush(string key) =>
-        Application.Current is { } app && app.TryGetResource(key, app.ActualThemeVariant, out object? value)
-            ? value as SolidColorBrush
-            : null;
+    public SolidColorBrush? FindBrush(string key) => ThemeResources.Brush(key) as SolidColorBrush;
 
     private static double PrimaryScreenWidth(Application app)
     {

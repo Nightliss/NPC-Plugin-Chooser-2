@@ -1,6 +1,7 @@
 <rxui:ReactiveWindow x:TypeArguments="vm:KeywordSelectionViewModel"
                      xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:v="using:NPC2.Gui.Views"
                      xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
                      xmlns:vm="using:NPC2.Gui.ViewModels"
                      x:Class="NPC2.Gui.Views.KeywordSelectionWindow"
@@ -47,10 +48,7 @@
 
             <DockPanel Grid.Column="2" Margin="5,0,0,0">
                 <TextBlock DockPanel.Dock="Top" Text="Keywords from Other Mods" FontWeight="SemiBold" Margin="0,0,0,5" />
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="5" Margin="0,0,0,5">
-                    <TextBlock Text="Filter:" VerticalAlignment="Center" />
-                    <TextBox MinWidth="150" Text="{Binding FilterText}" ToolTip.Tip="Filter the list of available keywords" />
-                </StackPanel>
+                <v:FilterBar DockPanel.Dock="Top" Margin="0,0,0,5" Text="{Binding FilterText}" />
                 <ListBox x:Name="OtherKeywordsList" ItemsSource="{Binding FilteredOtherKeywords}"
                          SelectedItem="{Binding SelectedOtherKeyword}">
                     <ListBox.ItemTemplate>

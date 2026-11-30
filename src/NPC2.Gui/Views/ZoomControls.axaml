@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:NPC2.Gui.ViewModels"
+             x:Class="NPC2.Gui.Views.ZoomControls"
+             x:DataType="vm:IZoomHost">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="4">
+        <Button Content="-" Width="25" Height="25" Command="{Binding ZoomOutCommand}"
+                ToolTip.Tip="Zoom Out (Ctrl+Scroll Wheel)" />
+        <TextBox Name="ZoomBox" Width="70" Height="25" TextAlignment="Center" VerticalContentAlignment="Center"
+                 ToolTip.Tip="Current Zoom Level. Editable. Ctrl+Scroll Wheel in image area or Scroll Wheel here to adjust." />
+        <TextBlock Text="%" VerticalAlignment="Center" />
+        <Button Content="+" Width="25" Height="25" Command="{Binding ZoomInCommand}"
+                ToolTip.Tip="Zoom In (Ctrl+Scroll Wheel)" />
+        <CheckBox Content="Lock Zoom" Margin="10,0,0,0" VerticalAlignment="Center" IsChecked="{Binding IsZoomLocked}"
+                  ToolTip.Tip="Lock the current zoom level. If unchecked, zoom adjusts to fit images." />
+        <Button Classes="compact" Content="Reset Zoom" Command="{Binding ResetZoomCommand}"
+                ToolTip.Tip="Reset zoom to automatically fit images." />
+    </StackPanel>
+</UserControl>

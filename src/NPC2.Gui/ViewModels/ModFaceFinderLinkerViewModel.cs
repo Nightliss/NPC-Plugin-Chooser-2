@@ -5,7 +5,6 @@ using DynamicData;
 using DynamicData.Binding;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -86,7 +85,7 @@ public class LocalModItemViewModel : ReactiveObject
     }
 }
 
-public class ModFaceFinderLinkerViewModel : ReactiveObject, IReorderTarget, IDialogViewModel, IDisposable
+public class ModFaceFinderLinkerViewModel : DialogViewModelBase, IReorderTarget, IDisposable
 {
     private readonly Settings _settings;
     private readonly FaceFinderClient _faceFinderClient;
@@ -104,10 +103,6 @@ public class ModFaceFinderLinkerViewModel : ReactiveObject, IReorderTarget, IDia
     public ReactiveCommand<LinkInfo, Unit> UnlinkCommand { get; }
     public ReactiveCommand<Unit, Unit> CloseCommand { get; }
 
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
-
     // Filter Properties
     [Reactive] public string FaceFinderSearchText { get; set; } = string.Empty;
     [Reactive] public FilterMode SelectedFaceFinderFilter { get; set; } = FilterMode.All;
@@ -124,8 +119,7 @@ public class ModFaceFinderLinkerViewModel : ReactiveObject, IReorderTarget, IDia
         UnlinkCommand = ReactiveCommand.Create<LinkInfo>(Unlink);
         CloseCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         });
 
         // --- FaceFinder Filter Pipeline ---

@@ -14,7 +14,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class SummaryViewModel : ReactiveObject, IDisposable, IActivatableViewModel
+public class SummaryViewModel : ReactiveObject, IDisposable, IActivatableViewModel, IZoomHost
 {
     // Dependencies
     private readonly Settings _settings;
@@ -68,20 +68,18 @@ public class SummaryViewModel : ReactiveObject, IDisposable, IActivatableViewMod
     public string PageDisplay => $"Page {CurrentPage} of {TotalPages}";
 
     // --- Zoom Control Properties ---
-    [Reactive] public double SummaryViewZoomLevel { get; set; }
-    [Reactive] public bool SummaryViewIsZoomLocked { get; set; }
+    [Reactive] public double ZoomLevel { get; set; }
+    [Reactive] public bool IsZoomLocked { get; set; }
     public IObservable<Unit> RefreshImageSizesObservable => _refreshImageSizesSubject.AsObservable();
-    [Reactive] public bool SummaryViewHasUserManuallyZoomed { get; set; } = false;
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5;
+    [Reactive] public bool HasUserManuallyZoomed { get; set; } = false;
+    public ZoomLimits ZoomLimits { get; } = new(1.0, 1000.0, 2.5);
 
     // --- Commands ---
     public ReactiveCommand<Unit, Unit> NextPageCommand { get; }
     public ReactiveCommand<Unit, Unit> PreviousPageCommand { get; }
-    public ReactiveCommand<Unit, Unit> ZoomInSummaryCommand { get; }
-    public ReactiveCommand<Unit, Unit> ZoomOutSummaryCommand { get; }
-    public ReactiveCommand<Unit, Unit> ResetZoomSummaryCommand { get; }
+    public ReactiveCommand<Unit, Unit> ZoomInCommand { get; }
+    public ReactiveCommand<Unit, Unit> ZoomOutCommand { get; }
+    public ReactiveCommand<Unit, Unit> ResetZoomCommand { get; }
 
     public delegate SummaryMugshotViewModel SummaryMugshotFactory(
         string imagePath,
@@ -132,53 +130,38 @@ public class SummaryViewModel : ReactiveObject, IDisposable, IActivatableViewMod
         PreviousPageCommand = ReactiveCommand.Create(() => { CurrentPage--; }, canGoPrev).DisposeWith(_disposables); ;
 
         // --- Zoom Commands & Properties ---
-        SummaryViewZoomLevel = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, _settings.SummaryViewZoomLevel));
-        SummaryViewIsZoomLocked = _settings.SummaryViewIsZoomLocked;
+        ZoomLevel = ZoomLimits.Clamp(_settings.SummaryViewZoomLevel);
+        IsZoomLocked = _settings.SummaryViewIsZoomLocked;
 
-        ZoomInSummaryCommand = ReactiveCommand.Create(() =>
-        {
-            SummaryViewHasUserManuallyZoomed = true;
-            SummaryViewZoomLevel = Math.Min(MaxZoomPercentage, SummaryViewZoomLevel + ZoomStepPercentage);
-        }).DisposeWith(_disposables); ;
-        ZoomOutSummaryCommand = ReactiveCommand.Create(() =>
-        {
-            SummaryViewHasUserManuallyZoomed = true;
-            SummaryViewZoomLevel = Math.Max(MinZoomPercentage, SummaryViewZoomLevel - ZoomStepPercentage);
-        }).DisposeWith(_disposables); ;
-        ResetZoomSummaryCommand = ReactiveCommand.Create(() =>
-        {
-            SummaryViewIsZoomLocked = false;
-            SummaryViewHasUserManuallyZoomed = false;
-            _refreshImageSizesSubject.OnNext(Unit.Default);
-        }).DisposeWith(_disposables); ;
+        (ZoomInCommand, ZoomOutCommand, ResetZoomCommand) = this.CreateZoomCommands(() => _refreshImageSizesSubject.OnNext(Unit.Default)); ;
 
-        this.WhenAnyValue(x => x.SummaryViewZoomLevel)
+        this.WhenAnyValue(x => x.ZoomLevel)
             .Skip(1) // Don't fire on initial load
             .Throttle(TimeSpan.FromMilliseconds(100))
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(zoom =>
             {
                 // Clamp the value to prevent invalid zoom levels
-                double clampedZoom = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, zoom));
+                double clampedZoom = ZoomLimits.Clamp(zoom);
                 _settings.SummaryViewZoomLevel = clampedZoom;
 
                 // If the value was clamped, update the ViewModel property to reflect it
-                if (Math.Abs(SummaryViewZoomLevel - clampedZoom) > 0.001)
+                if (Math.Abs(ZoomLevel - clampedZoom) > 0.001)
                 {
-                    SummaryViewZoomLevel = clampedZoom;
+                    ZoomLevel = clampedZoom;
                     return; // The property change will re-trigger this subscription, so we exit
                 }
 
                 // If the user is manually zooming or the zoom is locked,
                 // explicitly signal the view to refresh the image sizes.
-                if (SummaryViewIsZoomLocked || SummaryViewHasUserManuallyZoomed)
+                if (IsZoomLocked || HasUserManuallyZoomed)
                 {
                     _refreshImageSizesSubject.OnNext(Unit.Default);
                 }
             })
             .DisposeWith(_disposables);
 
-        this.WhenAnyValue(x => x.SummaryViewIsZoomLocked)
+        this.WhenAnyValue(x => x.IsZoomLocked)
             .Skip(1)
             .Subscribe(isLocked =>
             {
@@ -357,9 +340,9 @@ public class SummaryViewModel : ReactiveObject, IDisposable, IActivatableViewMod
             }, token);
         }
 
-        if (!SummaryViewIsZoomLocked)
+        if (!IsZoomLocked)
         {
-            SummaryViewHasUserManuallyZoomed = false;
+            HasUserManuallyZoomed = false;
         }
 
         _refreshImageSizesSubject.OnNext(Unit.Default);

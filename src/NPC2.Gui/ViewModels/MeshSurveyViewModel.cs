@@ -1,14 +1,13 @@
 using System.Reactive;
 using System.Reactive.Linq;
 using NPC2.Core.Services;
-using NPC2.Core.Services.Ui;
 using NPC2.Gui.Services.CharacterViewerHost;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public sealed class MeshSurveyViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public sealed class MeshSurveyViewModel : DialogViewModelBase, IDisposable
 {
     private readonly MeshSurveyRunner _runner;
     private readonly CancellationTokenSource _cts = new();
@@ -24,10 +23,6 @@ public sealed class MeshSurveyViewModel : ReactiveObject, IDialogViewModel, IDis
             () => Auxilliary.OpenFolder(Path.GetDirectoryName(_outputPath)!),
             this.WhenAnyValue(x => x.OutputText).Select(text => text.Length > 0));
     }
-
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
 
     [Reactive] public string Title { get; private set; } = "Mesh Survey";
     [Reactive] public double PercentComplete { get; private set; }
@@ -100,8 +95,7 @@ public sealed class MeshSurveyViewModel : ReactiveObject, IDialogViewModel, IDis
     {
         if (IsFinished)
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
             return;
         }
 

@@ -4,7 +4,6 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -17,7 +16,7 @@ public enum ShareReturn
     Cancel
 }
 
-public class NpcShareTargetSelectorViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public class NpcShareTargetSelectorViewModel : DialogViewModelBase, IDisposable
 {
     private readonly List<NpcsMenuSelectionViewModel> _allNpcs;
     private readonly NpcsMenuSelectionViewModel? _excludedNpc;
@@ -38,11 +37,9 @@ public class NpcShareTargetSelectorViewModel : ReactiveObject, IDialogViewModel,
     public ReactiveCommand<Unit, Unit> ShareCommand { get; }
     public ReactiveCommand<Unit, Unit> CancelCommand { get; }
 
-    public event Action? RequestClose;
-
     public ShareReturn ReturnStatus { get; set; } = ShareReturn.Cancel;
 
-    public bool Confirmed => ReturnStatus != ShareReturn.Cancel;
+    public override bool Confirmed => ReturnStatus != ShareReturn.Cancel;
 
     /// <summary>Explains the excluded (source) NPC's absence, but only once the search has
     /// narrowed to it alone — i.e. the user is provably looking for that NPC and would otherwise
@@ -83,19 +80,19 @@ public class NpcShareTargetSelectorViewModel : ReactiveObject, IDialogViewModel,
         ShareAndSelectCommand = ReactiveCommand.Create(() =>
         {
             ReturnStatus = ShareReturn.ShareAndSelect;
-            RequestClose?.Invoke();
+            RaiseClose();
         }, canOk).DisposeWith(_disposables);
 
         ShareCommand = ReactiveCommand.Create(() =>
         {
             ReturnStatus = ShareReturn.Share;
-            RequestClose?.Invoke();
+            RaiseClose();
         }, canOk).DisposeWith(_disposables);
 
         CancelCommand = ReactiveCommand.Create(() =>
         {
             ReturnStatus = ShareReturn.Cancel;
-            RequestClose?.Invoke();
+            RaiseClose();
         }).DisposeWith(_disposables);
 
         ApplyFilter();

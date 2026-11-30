@@ -41,7 +41,7 @@ public sealed record EasyNpcTransferWindowOptions(string Title, string ConfirmVe
 /// thousands of raw FormKeys. Unchanged rows are hidden by default so the table opens on what
 /// actually happens.
 /// </summary>
-public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public sealed class EasyNpcTransferWindowViewModel : DialogViewModelBase, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly IClipboardService _clipboard;
@@ -104,19 +104,9 @@ public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDialogView
         CopySheetCommand = ReactiveCommand.CreateFromTask(CopySheet).DisposeWith(_disposables);
     }
 
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
-
     public void Confirm() => Close(true);
 
     public void Cancel() => Close(false);
-
-    private void Close(bool confirmed)
-    {
-        Confirmed = confirmed;
-        RequestClose?.Invoke();
-    }
 
     private void UpdateCounts()
     {

@@ -6,37 +6,6 @@
         <FluentTheme />
         <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
-        <Style Selector="Window">
-            <Setter Property="Background" Value="{DynamicResource PrimaryBackground}" />
-        </Style>
-        <Style Selector="StackPanel.dialogButtons">
-            <Setter Property="Orientation" Value="Horizontal" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="Spacing" Value="10" />
-            <Setter Property="Margin" Value="0,10,0,0" />
-        </Style>
-        <Style Selector="StackPanel.dialogButtons > Button">
-            <Setter Property="MinWidth" Value="80" />
-            <Setter Property="Padding" Value="15,5" />
-        </Style>
-        <Style Selector="TextBlock.error">
-            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
-        </Style>
-        <Style Selector="Button.error">
-            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
-        </Style>
-        <Style Selector="Border.listFrame">
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-        </Style>
-        <Style Selector="ToolTip">
-            <Setter Property="MaxWidth" Value="{DynamicResource ToolTipMaxWidth}" />
-        </Style>
-        <Style Selector="ToolTip TextBlock">
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style Selector="DataGrid.wrap DataGridCell TextBlock">
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
+        <StyleInclude Source="avares://npc2/Styles/Common.axaml" />
     </Application.Styles>
 </Application>

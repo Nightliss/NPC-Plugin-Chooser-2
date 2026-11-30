@@ -8,12 +8,8 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class KeywordSelectionViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public class KeywordSelectionViewModel : DialogViewModelBase, IDisposable
 {
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
-
     public string ModName { get; }
     public ObservableCollection<string> CurrentKeywords { get; }
     public ObservableCollection<string> FilteredOtherKeywords { get; } = new();
@@ -50,13 +46,12 @@ public class KeywordSelectionViewModel : ReactiveObject, IDialogViewModel, IDisp
         ClearAllCommand = ReactiveCommand.CreateFromTask(ClearAllAsync).DisposeWith(_disposables);
         OKCommand = ReactiveCommand.Create(() =>
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         }).DisposeWith(_disposables);
         CancelCommand = ReactiveCommand.Create(() =>
         {
             HasChanged = false;
-            RequestClose?.Invoke();
+            Close();
         }).DisposeWith(_disposables);
 
         this.WhenAnyValue(x => x.FilterText)

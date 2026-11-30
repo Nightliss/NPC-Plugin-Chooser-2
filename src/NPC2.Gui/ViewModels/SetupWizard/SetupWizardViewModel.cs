@@ -42,7 +42,7 @@ public sealed record SetupWizardDraft
     public RecastMode RecastMode { get; init; } = RecastMode.Hybrid;
 }
 
-public sealed class SetupWizardViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly Func<Task<int>> _testFaceFinder;
@@ -124,16 +124,6 @@ public sealed class SetupWizardViewModel : ReactiveObject, IDialogViewModel, IDi
             .Throttle(TimeSpan.FromMilliseconds(350), RxApp.MainThreadScheduler)
             .Subscribe(change => { _ = CurrentStep.RevalidateAsync(); })
             .DisposeWith(_disposables);
-    }
-
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
-
-    private void Close(bool confirmed)
-    {
-        Confirmed = confirmed;
-        RequestClose?.Invoke();
     }
 
     /// <summary>The mods folder currently applied in the app (null on a fresh install).</summary>

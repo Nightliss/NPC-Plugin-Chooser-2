@@ -16,7 +16,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDialogViewModel, IDisposable, ISearchFilterHost
+public class FavoriteFacesViewModel : DialogViewModelBase, IActivatableViewModel, IDisposable, ISearchFilterHost, IZoomHost
 {
     public delegate FavoriteFacesViewModel Factory(FavoriteFacesMode mode, NpcsMenuSelectionViewModel? targetNpcForApply);
 
@@ -132,9 +132,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
     private readonly Subject<Unit> _refreshImageSizesSubject = new Subject<Unit>();
     public IObservable<Unit> RefreshImageSizesObservable => _refreshImageSizesSubject.AsObservable();
     [Reactive] public bool HasUserManuallyZoomed { get; set; }
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5;
+    public ZoomLimits ZoomLimits { get; } = new(1.0, 1000.0, 2.5);
     public int MaxMugshotsToFit => _settings.MaxMugshotsToFit;
 
     // Commands
@@ -158,10 +156,6 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         bool isGuest, bool isAmbiguous, bool hasIssue, string issueText, bool hasNoData, string noDataText, bool hasMugshot,
         ModSettingViewModel? associatedModSetting
     );
-
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
 
     public FavoriteFacesViewModel(
         Settings settings,
@@ -209,8 +203,8 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
             .DisposeWith(_disposables);
         RemoveFromFavoritesCommand = ReactiveCommand.Create(RemoveSelectedFavorite, canExecuteWithSelection)
             .DisposeWith(_disposables);
-        CancelCommand = ReactiveCommand.Create(() => RequestClose?.Invoke()).DisposeWith(_disposables);
-        CloseCommand = ReactiveCommand.Create(() => RequestClose?.Invoke()).DisposeWith(_disposables);
+        CancelCommand = ReactiveCommand.Create(() => Close()).DisposeWith(_disposables);
+        CloseCommand = ReactiveCommand.Create(() => Close()).DisposeWith(_disposables);
 
         // --- Favorite Group commands ---
         IObservable<bool> canActOnCurrentFavorite = this.WhenAnyValue(
@@ -242,25 +236,10 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
         ClearFiltersCommand = ReactiveCommand.Create(ClearSearchFilters).DisposeWith(_disposables);
 
         // Zoom setup
-        ZoomLevel = Math.Max(MinZoomPercentage, Math.Min(MaxZoomPercentage, _settings.NpcsViewZoomLevel));
+        ZoomLevel = ZoomLimits.Clamp(_settings.NpcsViewZoomLevel);
         IsZoomLocked = _settings.NpcsViewIsZoomLocked;
 
-        ZoomInCommand = ReactiveCommand.Create(() =>
-        {
-            HasUserManuallyZoomed = true;
-            ZoomLevel = Math.Min(MaxZoomPercentage, ZoomLevel + ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-        ZoomOutCommand = ReactiveCommand.Create(() =>
-        {
-            HasUserManuallyZoomed = true;
-            ZoomLevel = Math.Max(MinZoomPercentage, ZoomLevel - ZoomStepPercentage);
-        }).DisposeWith(_disposables);
-        ResetZoomCommand = ReactiveCommand.Create(() =>
-        {
-            IsZoomLocked = false;
-            HasUserManuallyZoomed = false;
-            _refreshImageSizesSubject.OnNext(Unit.Default);
-        }).DisposeWith(_disposables);
+        (ZoomInCommand, ZoomOutCommand, ResetZoomCommand) = this.CreateZoomCommands(() => _refreshImageSizesSubject.OnNext(Unit.Default));
 
         this.WhenAnyValue(x => x.ZoomLevel).Skip(1).Throttle(TimeSpan.FromMilliseconds(100))
             .Subscribe(zoom =>
@@ -1011,8 +990,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
         if (IsApplyMode)
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         }
     }
 
@@ -1045,8 +1023,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDi
 
         if (IsApplyMode)
         {
-            Confirmed = true;
-            RequestClose?.Invoke();
+            Close(true);
         }
     }
 

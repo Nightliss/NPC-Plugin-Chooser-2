@@ -2,21 +2,13 @@ using System.Diagnostics;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using NPC2.Core.Services;
-using NPC2.Core.Services.Ui;
-using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class FullScreenImageViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public class FullScreenImageViewModel : DialogViewModelBase, IDisposable
 {
     private readonly Bitmap? _ownedBitmap;
-
-    public event Action? RequestClose;
-
-    public bool Confirmed => false;
-
-    public void Close() => RequestClose?.Invoke();
 
     [Reactive] public string? ImagePath { get; private set; }
     [Reactive] public IImage? MugshotSource { get; private set; }

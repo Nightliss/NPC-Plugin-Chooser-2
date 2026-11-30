@@ -93,14 +93,14 @@ public sealed class ModsViewTests : IDisposable
     public void ZoomBoxShowsTheZoomLevelAndButtonsStepIt()
     {
         (ModsView view, ModsViewModel vm, Window window) = Open();
-        vm.ModsViewZoomLevel = 50;
+        vm.ZoomLevel = 50;
         Dispatcher.UIThread.RunJobs();
 
         TextBox box = view.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "ZoomBox");
         box.Text.Should().Be("50.00");
 
         Button zoomIn = view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "+");
-        zoomIn.Command.Should().BeSameAs(vm.ZoomInModsCommand);
+        zoomIn.Command.Should().BeSameAs(vm.ZoomInCommand);
         window.Close();
     }
 
@@ -172,13 +172,13 @@ public sealed class ModsViewTests : IDisposable
     {
         (ModsView view, ModsViewModel vm, Window window) = Open();
         TextBox box = view.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "ZoomBox");
-        vm.ModsViewHasUserManuallyZoomed = false;
+        vm.HasUserManuallyZoomed = false;
 
         box.Focus();
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        vm.ModsViewHasUserManuallyZoomed.Should().BeFalse();
+        vm.HasUserManuallyZoomed.Should().BeFalse();
         window.Close();
     }
 

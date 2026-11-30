@@ -4,7 +4,6 @@ using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -33,7 +32,7 @@ public sealed class ValidationScopeItemViewModel : ReactiveObject
 /// Backs the "which NPCs to validate" dialog: either all NPCs with selections, or an
 /// explicit, searchable subset the user checks.
 /// </summary>
-public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDialogViewModel, IDisposable
+public sealed class ValidationScopeWindowViewModel : DialogViewModelBase, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly List<ValidationScopeItemViewModel> _allItems;
@@ -113,21 +112,11 @@ public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDialogView
         }
     }
 
-    /// <summary>The FormKeys the user chose to validate (all, or the checked subset).</summary>
-    public event Action? RequestClose;
-
-    public bool Confirmed { get; private set; }
-
     public void Confirm() => Close(true);
 
     public void Cancel() => Close(false);
 
-    private void Close(bool confirmed)
-    {
-        Confirmed = confirmed;
-        RequestClose?.Invoke();
-    }
-
+    /// <summary>The FormKeys the user chose to validate (all, or the checked subset).</summary>
     public IReadOnlyList<FormKey> GetChosenFormKeys()
     {
         if (ScopeAllSelected)

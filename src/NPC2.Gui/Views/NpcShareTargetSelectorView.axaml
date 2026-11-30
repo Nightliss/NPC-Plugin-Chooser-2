@@ -30,7 +30,7 @@
                     <StackPanel>
                         <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" />
                         <TextBlock Text="{Binding NpcEditorId}" FontStyle="Italic" Margin="10,0,0,0" />
-                        <TextBlock Text="{Binding NpcFormKeyString}" Foreground="{DynamicResource HintForeground}" Margin="10,0,0,0" />
+                        <TextBlock Classes="hint" Text="{Binding NpcFormKeyString}" Margin="10,0,0,0" />
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>

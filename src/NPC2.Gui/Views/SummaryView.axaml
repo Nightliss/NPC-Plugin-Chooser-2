@@ -7,7 +7,6 @@
                           x:Class="NPC2.Gui.Views.SummaryView"
                           x:DataType="vm:SummaryViewModel">
     <UserControl.Resources>
-        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
     </UserControl.Resources>
     <Grid RowDefinitions="Auto,*,Auto">
         <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5">
@@ -43,9 +42,8 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-            <DataGrid Name="ListGrid" ItemsSource="{Binding ListItems}" AutoGenerateColumns="False" IsReadOnly="True"
+            <DataGrid Classes="listFrame" Name="ListGrid" ItemsSource="{Binding ListItems}" AutoGenerateColumns="False" IsReadOnly="True"
                       GridLinesVisibility="All" SelectionMode="Extended"
-                      BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
                       IsVisible="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=List}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="NPC" Binding="{Binding NpcDisplayName, DataType=vm:SummaryListItemViewModel}" Width="2*" />
@@ -62,18 +60,7 @@
                     <TextBlock Text="{Binding PageDisplay}" VerticalAlignment="Center" Margin="5,0" />
                     <Button Content="&gt;" Command="{Binding NextPageCommand}" Width="25" Height="25" ToolTip.Tip="Next Page" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="4">
-                    <Button Content="-" Command="{Binding ZoomOutSummaryCommand}" Width="25" Height="25" ToolTip.Tip="Zoom Out (Ctrl+Scroll Wheel)" />
-                    <TextBox Name="ZoomPercentageTextBox" Width="70" Height="25" TextAlignment="Center" VerticalContentAlignment="Center"
-                             Text="{Binding SummaryViewZoomLevel, StringFormat=F2}"
-                             ToolTip.Tip="Current Zoom Level. Editable. Ctrl+Scroll Wheel in image area or Scroll Wheel here to adjust." />
-                    <TextBlock Text="%" VerticalAlignment="Center" />
-                    <Button Content="+" Command="{Binding ZoomInSummaryCommand}" Width="25" Height="25" ToolTip.Tip="Zoom In (Ctrl+Scroll Wheel)" />
-                    <CheckBox Content="Lock Zoom" IsChecked="{Binding SummaryViewIsZoomLocked}" Margin="10,0,0,0" VerticalAlignment="Center"
-                              ToolTip.Tip="Lock the current zoom level. If unchecked, zoom adjusts to fit images." />
-                    <Button Content="Reset Zoom" Command="{Binding ResetZoomSummaryCommand}" Padding="5,2"
-                            ToolTip.Tip="Reset zoom to automatically fit images." />
-                </StackPanel>
+                <v:ZoomControls Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Name="Zoom" />
             </Grid>
         </Border>
     </Grid>

@@ -117,7 +117,7 @@ public sealed class ResultViewsTests : IDisposable
 
         ButtonNamed(host, "<").Command.Should().BeSameAs(vm.PreviousPageCommand);
         ButtonNamed(host, ">").Command.Should().BeSameAs(vm.NextPageCommand);
-        ButtonNamed(host, "Reset Zoom").Command.Should().BeSameAs(vm.ResetZoomSummaryCommand);
+        ButtonNamed(host, "Reset Zoom").Command.Should().BeSameAs(vm.ResetZoomCommand);
         Find<DataGrid>(host).Single().ItemsSource.Should().BeSameAs(vm.ListItems);
     }
 
@@ -323,7 +323,7 @@ public sealed class ResultViewsTests : IDisposable
 
         Find<Button>(window).Single(b => b.Content as string == "+").Command.Should().BeSameAs(vm.ZoomInCommand);
         Find<Button>(window).Single(b => b.Content as string == "-").Command.Should().BeSameAs(vm.ZoomOutCommand);
-        Find<TextBox>(window).Single().Text.Should().Be("100");
+        Find<TextBox>(window).Single().Text.Should().Be("100.00");
 
         vm.ZoomInCommand.Execute().Subscribe();
         Dispatcher.UIThread.RunJobs();

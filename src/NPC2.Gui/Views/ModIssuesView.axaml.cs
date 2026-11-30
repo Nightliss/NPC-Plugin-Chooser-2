@@ -12,15 +12,11 @@ using NPC2.Core.Services;
 using NPC2.Gui.ViewModels;
 using ReactiveUI;
 using ReactiveUI.Avalonia;
-using Splat;
 
 namespace NPC2.Gui.Views;
 
 public partial class ModIssuesView : ReactiveUserControl<ModIssuesViewModel>
 {
-    private const double MinZoomPercentage = 1.0;
-    private const double MaxZoomPercentage = 1000.0;
-    private const double ZoomStepPercentage = 2.5;
     private const int ItemMargin = 5;
     private const double MinLeftPanelWidth = 150;
 
@@ -31,8 +27,7 @@ public partial class ModIssuesView : ReactiveUserControl<ModIssuesViewModel>
     {
         InitializeComponent();
 
-        MugshotScrollViewer.AddHandler(PointerWheelChangedEvent, OnScrollViewerWheel, RoutingStrategies.Tunnel);
-        ZoomPercentageTextBox.AddHandler(PointerWheelChangedEvent, OnZoomTextWheel, RoutingStrategies.Tunnel);
+        Zoom.Attach(MugshotScrollViewer, () => ViewModel is { CurrentModNpcMugshots.Count: > 0 });
         MugshotsItemsControl.AddHandler(PointerReleasedEvent, OnMugshotReleased, RoutingStrategies.Tunnel);
         IssueGrid.AddHandler(ContextRequestedEvent, OnIssueContextRequested, RoutingStrategies.Tunnel);
         ColumnSplitter.DragCompleted += OnSplitterDragCompleted;
@@ -119,30 +114,6 @@ public partial class ModIssuesView : ReactiveUserControl<ModIssuesViewModel>
         }
 
         Dispatcher.UIThread.Post(RefreshMugshotImageSizes, DispatcherPriority.Background);
-    }
-
-    private void OnScrollViewerWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (ViewModel is { CurrentModNpcMugshots.Count: > 0 } vm && e.KeyModifiers == KeyModifiers.Control)
-        {
-            StepZoom(vm, e.Delta.Y);
-            e.Handled = true;
-        }
-    }
-
-    private void OnZoomTextWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if (ViewModel is { } vm)
-        {
-            StepZoom(vm, e.Delta.Y);
-            e.Handled = true;
-        }
-    }
-
-    private static void StepZoom(ModIssuesViewModel vm, double delta)
-    {
-        vm.HasUserManuallyZoomed = true;
-        vm.ZoomLevel = Math.Clamp(vm.ZoomLevel + (delta > 0 ? ZoomStepPercentage : -ZoomStepPercentage), MinZoomPercentage, MaxZoomPercentage);
     }
 
     private void OnMugshotReleased(object? sender, PointerReleasedEventArgs e)
@@ -248,58 +219,24 @@ public partial class ModIssuesView : ReactiveUserControl<ModIssuesViewModel>
 
         if (vm.IsZoomLocked || vm.HasUserManuallyZoomed)
         {
-            var visible = images.Where(img => img.IsVisible && img.OriginalDipDiagonal > 0).ToList();
-            if (visible.Count == 0)
-            {
-                ZeroSizes(images);
-                return;
-            }
-
-            double averageDiagonal = visible.Average(img => img.OriginalDipDiagonal);
-            double userZoom = vm.ZoomLevel / 100.0;
-            foreach (ModsMenuMugshotViewModel img in images)
-            {
-                if (visible.Contains(img))
-                {
-                    double scale = averageDiagonal / img.OriginalDipDiagonal * userZoom;
-                    img.ImageWidth = img.OriginalDipWidth * scale;
-                    img.ImageHeight = img.OriginalDipHeight * scale;
-                }
-                else
-                {
-                    img.ImageWidth = 0;
-                    img.ImageHeight = 0;
-                }
-            }
-
+            ZoomSizing.ScaleDirectly(images, vm.ZoomLevel);
             return;
         }
 
         if (viewport.Width <= 0 || viewport.Height <= 0)
         {
-            ZeroSizes(images);
+            ZoomSizing.Zero(images);
             return;
         }
 
-        ImagePacker packer = Locator.Current.GetService<ImagePacker>()
-            ?? throw new InvalidOperationException("ImagePacker is not registered.");
         var packed = new ObservableCollection<IHasMugshotImage>(images.Cast<IHasMugshotImage>());
         try
         {
-            vm.ZoomLevel = packer.FitOriginalImagesToContainer(packed, viewport.Height, viewport.Width, ItemMargin,
-                vm.NormalizeImageDimensions, vm.MaxMugshotsToFit, vm.GetCurrentMugshotLoadToken()) * 100.0;
+            ZoomSizing.Fit(vm, packer => packer.FitOriginalImagesToContainer(packed, viewport.Height, viewport.Width, ItemMargin,
+                vm.NormalizeImageDimensions, vm.MaxMugshotsToFit, vm.GetCurrentMugshotLoadToken()));
         }
         catch (OperationCanceledException)
         {
-        }
-    }
-
-    private static void ZeroSizes(IEnumerable<ModsMenuMugshotViewModel> images)
-    {
-        foreach (ModsMenuMugshotViewModel img in images)
-        {
-            img.ImageWidth = 0;
-            img.ImageHeight = 0;
         }
     }
 }

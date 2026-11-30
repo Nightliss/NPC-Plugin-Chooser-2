@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace NPC2.Gui.Views;
+namespace NPC2.Gui.Services;
 
 public static class ThemeResources
 {
