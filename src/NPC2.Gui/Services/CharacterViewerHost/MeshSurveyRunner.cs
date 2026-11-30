@@ -24,7 +24,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// partial CSV is left on disk with an "(aborted)" marker line so the user
 /// can still inspect what completed.</para>
 /// </summary>
-public sealed class MeshSurveyRunner
+public class MeshSurveyRunner
 {
     private readonly Settings _settings;
     private readonly NpcMeshResolver _resolver;
@@ -59,7 +59,7 @@ public sealed class MeshSurveyRunner
 
     /// <summary>Runs the survey. Returns the CSV path on success, or null when
     /// no eligible mods were found / the link cache is unavailable.</summary>
-    public async Task<string?> RunAsync(IProgress<ProgressInfo> progress, CancellationToken ct)
+    public virtual async Task<string?> RunAsync(IProgress<ProgressInfo> progress, CancellationToken ct)
     {
         ILinkCache<ISkyrimMod, ISkyrimModGetter>? linkCache = _env.LinkCache;
         if (linkCache == null)

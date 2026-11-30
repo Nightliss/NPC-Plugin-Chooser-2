@@ -1,0 +1,50 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:ValidationScopeWindowViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.ValidationScopeWindow"
+                     x:DataType="vm:ValidationScopeWindowViewModel"
+                     Title="Validate Output — Choose NPCs"
+                     Width="640" Height="560"
+                     MinWidth="480" MinHeight="400"
+                     WindowStartupLocation="CenterOwner">
+    <Grid Margin="14" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <TextBlock Text="{Binding SummaryText}" Margin="0,0,0,10" FontWeight="SemiBold" />
+
+        <RadioButton Grid.Row="1" GroupName="Scope" Content="Validate ALL NPCs with selections"
+                     IsChecked="{Binding ScopeAllSelected, Mode=TwoWay}" Margin="0,0,0,4" />
+        <RadioButton Grid.Row="2" GroupName="Scope" Content="Validate only the NPCs I pick below"
+                     IsChecked="{Binding ScopeSubset, Mode=TwoWay}" Margin="0,0,0,8" />
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
+            <TextBox Text="{Binding SearchText, Mode=TwoWay}" VerticalContentAlignment="Center"
+                     ToolTip.Tip="Filter by NPC name, FormKey, or selected mod" />
+            <Button Grid.Column="1" Content="Check Visible" Command="{Binding CheckAllVisibleCommand}" Margin="6,0,0,0" Padding="8,2" />
+            <Button Grid.Column="2" Content="Uncheck Visible" Command="{Binding UncheckAllVisibleCommand}" Margin="6,0,0,0" Padding="8,2" />
+        </Grid>
+
+        <Border Grid.Row="4" Classes="listFrame">
+            <ListBox ItemsSource="{Binding FilteredItems}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ValidationScopeItemViewModel">
+                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsCheckedChanged="OnNpcCheckedChanged" Margin="2">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding FormKeyText}" Opacity="0.7" />
+                                <TextBlock Text="→" Opacity="0.7" />
+                                <TextBlock Text="{Binding SelectedMod}" Opacity="0.9" />
+                            </StackPanel>
+                        </CheckBox>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <StackPanel Classes="dialogButtons" Grid.Row="5">
+            <Button Content="Validate" IsDefault="True" Command="{Binding ConfirmCommand}" />
+            <Button Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </Grid>
+</rxui:ReactiveWindow>

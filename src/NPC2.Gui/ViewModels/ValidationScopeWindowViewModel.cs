@@ -47,6 +47,8 @@ public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDialogView
 
     public ReactiveCommand<Unit, Unit> CheckAllVisibleCommand { get; }
     public ReactiveCommand<Unit, Unit> UncheckAllVisibleCommand { get; }
+    public ReactiveCommand<Unit, Unit> ConfirmCommand { get; }
+    public ReactiveCommand<Unit, Unit> CancelCommand { get; }
 
     public ValidationScopeWindowViewModel(IEnumerable<ValidationScopeItemViewModel> items)
     {
@@ -67,6 +69,9 @@ public sealed class ValidationScopeWindowViewModel : ReactiveObject, IDialogView
         this.WhenAnyValue(x => x.ScopeAllSelected)
             .Subscribe(all => { if (all) { ScopeSubset = false; } })
             .DisposeWith(_disposables);
+
+        ConfirmCommand = ReactiveCommand.Create(Confirm).DisposeWith(_disposables);
+        CancelCommand = ReactiveCommand.Create(Cancel).DisposeWith(_disposables);
 
         CheckAllVisibleCommand = ReactiveCommand.Create(() =>
         {

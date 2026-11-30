@@ -1,0 +1,58 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:OverrideRootSelectorViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     xmlns:views="using:NPC2.Gui.Views"
+                     x:Class="NPC2.Gui.Views.OverrideRootSelectorWindow"
+                     x:DataType="vm:OverrideRootSelectorViewModel"
+                     Title="Override Roots"
+                     Width="620" Height="620"
+                     ShowInTaskbar="False"
+                     WindowStartupLocation="CenterOwner">
+    <rxui:ReactiveWindow.Resources>
+        <views:BooleanToOpacityConverter x:Key="DefaultFieldOpacity" TrueOpacity="1" FalseOpacity="0.75" />
+    </rxui:ReactiveWindow.Resources>
+    <Grid Margin="15" RowDefinitions="Auto,*,Auto,Auto">
+        <StackPanel Margin="0,0,0,10">
+            <TextBlock TextWrapping="Wrap"
+                       Text="Which fields of an NPC record the search for this mod's overridden records may START from." />
+            <TextBlock TextWrapping="Wrap" Opacity="0.8" Margin="0,6,0,0">
+                A ticked field is followed as deep as it goes, through any kind of record — this does not
+                limit which record types can be pulled in, only where the search begins. The defaults are the
+                fields that carry appearance. Adding others (AI packages especially) lets the search wander
+                into unrelated records and copy them into the output, so tick them only if this mod needs it.
+            </TextBlock>
+        </StackPanel>
+
+        <Border Grid.Row="1" Classes="listFrame">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Fields}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SelectableRootFieldViewModel">
+                            <CheckBox IsChecked="{Binding IsSelected}" ToolTip.Tip="{Binding ToolTip}"
+                                      Margin="8,3" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DisplayName}"
+                                           Opacity="{Binding IsAppearanceDefault, Converter={StaticResource DefaultFieldOpacity}}" />
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock Grid.Row="2" Text="{Binding SummaryText}" Margin="2,8,0,0" Opacity="0.9" TextWrapping="Wrap" />
+
+        <Grid Grid.Row="3" Margin="0,10,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Spacing="5">
+                <Button Content="Reset to Defaults" Padding="8,2" Command="{Binding ResetToDefaultsCommand}" />
+                <Button Content="Check All" Padding="8,2" Command="{Binding CheckAllCommand}" />
+                <Button Content="Uncheck All" Padding="8,2" Command="{Binding UncheckAllCommand}" />
+            </StackPanel>
+            <StackPanel Classes="dialogButtons">
+                <Button Content="OK" IsDefault="True" Command="{Binding OKCommand}" />
+                <Button Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</rxui:ReactiveWindow>

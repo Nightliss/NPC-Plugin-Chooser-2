@@ -1,0 +1,33 @@
+<rxui:ReactiveUserControl x:TypeArguments="vm:ModSelectorViewModel"
+                          xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                          x:Class="NPC2.Gui.Views.ModSelectorView"
+                          x:DataType="vm:ModSelectorViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <TextBox Text="{Binding FilterText, Mode=TwoWay}" Margin="0,0,3,3" Watermark="Filter"
+                 ToolTip.Tip="Filter the list of mods below." />
+
+        <Border Grid.Row="1" Classes="listFrame" CornerRadius="2">
+            <ListBox ItemsSource="{Binding SelectableMods}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SelectableModViewModel">
+                        <Border Margin="0,1" Padding="3,2" CornerRadius="2"
+                                Background="{DynamicResource PrimaryBackground}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center"
+                                           Classes.error="{Binding IsMissingFromEnvironment}"
+                                           ToolTip.Tip="{Binding DisplayText}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </Grid>
+</rxui:ReactiveUserControl>

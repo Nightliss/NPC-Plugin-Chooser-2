@@ -1,0 +1,26 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:MeshSurveyViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.MeshSurveyDialog"
+                     x:DataType="vm:MeshSurveyViewModel"
+                     Title="{Binding Title}"
+                     Width="560" Height="200"
+                     CanResize="False"
+                     WindowStartupLocation="CenterOwner">
+    <Grid Margin="15" RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <TextBlock Text="Surveying NIFs for one NPC per mod with a non-empty mod-folder list."
+                   TextWrapping="Wrap" Margin="0,0,0,8" />
+        <ProgressBar Grid.Row="1" Height="20" Minimum="0" Maximum="100" Value="{Binding PercentComplete}" />
+        <TextBlock Grid.Row="2" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" Text="{Binding StatusText}" />
+        <TextBlock Grid.Row="3" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" FontSize="11"
+                   Foreground="{DynamicResource SecondaryForeground}" VerticalAlignment="Top"
+                   Text="{Binding OutputText}" />
+        <StackPanel Classes="dialogButtons" Grid.Row="4">
+            <Button Content="Open RenderLogs Folder" Command="{Binding OpenFolderCommand}" />
+            <Button Content="{Binding CancelButtonText}" IsCancel="True" Command="{Binding CancelOrCloseCommand}"
+                    IsEnabled="{Binding CanCancel}" />
+        </StackPanel>
+    </Grid>
+</rxui:ReactiveWindow>

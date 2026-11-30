@@ -17,7 +17,7 @@ public enum ShareReturn
     Cancel
 }
 
-public class NpcShareTargetSelectorViewModel : ReactiveObject, IRequestClose, IDisposable
+public class NpcShareTargetSelectorViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     private readonly List<NpcsMenuSelectionViewModel> _allNpcs;
     private readonly NpcsMenuSelectionViewModel? _excludedNpc;
@@ -41,6 +41,8 @@ public class NpcShareTargetSelectorViewModel : ReactiveObject, IRequestClose, ID
     public event Action? RequestClose;
 
     public ShareReturn ReturnStatus { get; set; } = ShareReturn.Cancel;
+
+    public bool Confirmed => ReturnStatus != ShareReturn.Cancel;
 
     /// <summary>Explains the excluded (source) NPC's absence, but only once the search has
     /// narrowed to it alone — i.e. the user is provably looking for that NPC and would otherwise

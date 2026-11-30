@@ -1,0 +1,40 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:MasterSelectionWindowViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.MasterSelectionWindow"
+                     x:DataType="vm:MasterSelectionWindowViewModel"
+                     Title="Select Masters to Analyze"
+                     Width="500" Height="450"
+                     WindowStartupLocation="CenterOwner">
+    <Grid Margin="15" RowDefinitions="Auto,Auto,*,Auto,Auto">
+        <TextBlock Text="Analyzing Masters For:" FontWeight="SemiBold" Margin="0,0,0,5" />
+        <TextBlock Grid.Row="1" Text="{Binding TargetPluginFileName}" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,15" />
+
+        <Border Grid.Row="2" Classes="listFrame" Margin="0,0,0,10" Padding="5">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Select Masters to Analyze" FontWeight="SemiBold" Margin="0,0,0,5" />
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="5" Margin="0,0,0,5">
+                    <Button Content="Select All" Padding="10,3" Command="{Binding SelectAllCommand}" />
+                    <Button Content="Select None" Padding="10,3" Command="{Binding SelectNoneCommand}" />
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Masters}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SelectableMasterViewModel">
+                            <CheckBox Content="{Binding FileName}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="5,3" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Grid.Row="3" Text="{Binding StatusText}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource DisabledForeground}" Margin="0,0,0,10" />
+
+        <StackPanel Classes="dialogButtons" Grid.Row="4">
+            <Button Content="Analyze" IsDefault="True" Command="{Binding AnalyzeCommand}" />
+            <Button Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </Grid>
+</rxui:ReactiveWindow>

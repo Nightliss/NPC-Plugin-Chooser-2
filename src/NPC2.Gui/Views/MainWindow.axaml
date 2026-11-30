@@ -7,6 +7,9 @@
                      x:DataType="vm:MainWindowViewModel"
                      Title="NPC Plugin Chooser 2"
                      Width="1200" Height="800">
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Alt+Shift+M" Command="{Binding ShowMeshSurveyCommand}" />
+    </Window.KeyBindings>
     <Window.Styles>
         <Style Selector="RadioButton.tab">
             <Setter Property="Padding" Value="14,8" />

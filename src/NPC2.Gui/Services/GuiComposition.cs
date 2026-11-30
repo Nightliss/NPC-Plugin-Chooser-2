@@ -116,6 +116,7 @@ public static class GuiComposition
         builder.RegisterType<ModFaceFinderLinkerViewModel>().AsSelf();
         builder.RegisterType<InternalMugshotPreviewViewModel>().AsSelf();
         builder.RegisterType<FullScreen3DPreviewViewModel>().AsSelf();
+        builder.RegisterType<MeshSurveyViewModel>().AsSelf().ExternallyOwned();
     }
 
     private static void RegisterViews(ContainerBuilder builder)
@@ -125,6 +126,17 @@ public static class GuiComposition
         builder.RegisterType<ScrollableMessageBox>().As<IViewFor<ScrollableMessageBoxViewModel>>();
         builder.RegisterType<ProgressWindow>().As<IViewFor<ProgressWindowViewModel>>();
         builder.RegisterType<WelcomeWindow>().As<IViewFor<WelcomeViewModel>>();
+        builder.RegisterType<FavoriteBatchModSelectorWindow>().As<IViewFor<FavoriteBatchModSelectorViewModel>>();
+        builder.RegisterType<NpcShareTargetSelectorView>().As<IViewFor<NpcShareTargetSelectorViewModel>>();
+        builder.RegisterType<ModSelectorView>().As<IViewFor<ModSelectorViewModel>>();
+        builder.RegisterType<MeshSurveyDialog>().As<IViewFor<MeshSurveyViewModel>>();
+        builder.RegisterType<PluginSwitchSuggestionWindow>().As<IViewFor<PluginSwitchSuggestionsViewModel>>();
+        builder.RegisterType<OverrideRootSelectorWindow>().As<IViewFor<OverrideRootSelectorViewModel>>();
+        builder.RegisterType<ValidationScopeWindow>().As<IViewFor<ValidationScopeWindowViewModel>>();
+        builder.RegisterType<ResourcePluginSelectorWindow>().As<IViewFor<ResourcePluginSelectorViewModel>>();
+        builder.RegisterType<MasterSelectionWindow>().As<IViewFor<MasterSelectionWindowViewModel>>();
+        builder.RegisterType<ModFaceFinderLinkerWindow>().As<IViewFor<ModFaceFinderLinkerViewModel>>();
+        builder.RegisterType<KeywordSelectionWindow>().As<IViewFor<KeywordSelectionViewModel>>();
         builder.RegisterType<PlaceholderView<NpcSelectionBarViewModel>>().As<IViewFor<NpcSelectionBarViewModel>>();
         builder.RegisterType<PlaceholderView<ModsViewModel>>().As<IViewFor<ModsViewModel>>();
         builder.RegisterType<PlaceholderView<ModIssuesViewModel>>().As<IViewFor<ModIssuesViewModel>>();

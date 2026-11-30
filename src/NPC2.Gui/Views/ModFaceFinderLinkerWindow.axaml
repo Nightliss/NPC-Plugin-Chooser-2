@@ -1,0 +1,97 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:ModFaceFinderLinkerViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     xmlns:views="using:NPC2.Gui.Views"
+                     x:Class="NPC2.Gui.Views.ModFaceFinderLinkerWindow"
+                     x:DataType="vm:ModFaceFinderLinkerViewModel"
+                     x:Name="Root"
+                     Title="Link Local Mods to FaceFinder"
+                     Width="800" Height="600"
+                     WindowStartupLocation="CenterOwner">
+    <rxui:ReactiveWindow.Resources>
+        <views:EnumMatchToBooleanConverter x:Key="EnumMatch" />
+    </rxui:ReactiveWindow.Resources>
+    <rxui:ReactiveWindow.Styles>
+        <Style Selector="TextBlock.linked">
+            <Setter Property="Foreground" Value="{DynamicResource LinkUsedColor}" />
+        </Style>
+        <Style Selector="TextBlock.auto">
+            <Setter Property="Foreground" Value="{DynamicResource LinkAutoColor}" />
+        </Style>
+        <Style Selector="TextBlock.manual">
+            <Setter Property="Foreground" Value="{DynamicResource LinkManualColor}" />
+        </Style>
+        <Style Selector="Button.unlink">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </rxui:ReactiveWindow.Styles>
+    <Grid Margin="10" RowDefinitions="Auto,*,Auto">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                   Text="Drag a mod from the FaceFinder list (left) and drop it onto your corresponding local mod (right) to create a link." />
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*">
+            <DockPanel Margin="0,0,5,0">
+                <TextBlock DockPanel.Dock="Top" Text="FaceFinder Mods" FontWeight="SemiBold" Margin="0,0,0,5" />
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,5">
+                    <TextBox Text="{Binding FaceFinderSearchText}" VerticalContentAlignment="Center" Margin="0,0,5,0" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding FilterModes}" SelectedItem="{Binding SelectedFaceFinderFilter}" MinWidth="100" />
+                </Grid>
+                <ListBox x:Name="FaceFinderList" ItemsSource="{Binding FilteredFaceFinderMods}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FaceFinderModItemViewModel">
+                            <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding TooltipText}"
+                                       Classes.linked="{Binding IsLinked}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <DockPanel Grid.Column="1" Margin="5,0,0,0">
+                <TextBlock DockPanel.Dock="Top" Text="Your Local Mods" FontWeight="SemiBold" Margin="0,0,0,5" />
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,5">
+                    <TextBox Text="{Binding LocalModsSearchText}" VerticalContentAlignment="Center" Margin="0,0,5,0" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding FilterModes}" SelectedItem="{Binding SelectedLocalModsFilter}" MinWidth="100" />
+                </Grid>
+                <ListBox x:Name="LocalModsList" ItemsSource="{Binding FilteredLocalMods}" DragDrop.AllowDrop="True">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LocalModItemViewModel">
+                            <Border Classes="listFrame" CornerRadius="3"
+                                    Margin="2" Padding="5" ToolTip.Tip="{Binding TooltipText}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding LocalName}" FontWeight="Bold" />
+                                    <ItemsControl ItemsSource="{Binding Links}" Margin="15,2,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:LinkInfo">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding FaceFinderName}" FontStyle="Italic" VerticalAlignment="Center"
+                                                               Classes.auto="{Binding State, Converter={StaticResource EnumMatch}, ConverterParameter=Automatic}"
+                                                               Classes.manual="{Binding State, Converter={StaticResource EnumMatch}, ConverterParameter=Manual}" />
+                                                    <Button Grid.Column="1" Content="x" Classes="unlink error"
+                                                            Command="{Binding #Root.ViewModel.UnlinkCommand}"
+                                                            CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Grid>
+
+        <ProgressBar Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Center" IsVisible="{Binding IsLoading}" />
+
+        <Button Grid.Row="2" Content="Close" MinWidth="80" HorizontalAlignment="Right" Margin="0,10,0,0"
+                IsDefault="True" IsCancel="True" Command="{Binding CloseCommand}" />
+    </Grid>
+</rxui:ReactiveWindow>

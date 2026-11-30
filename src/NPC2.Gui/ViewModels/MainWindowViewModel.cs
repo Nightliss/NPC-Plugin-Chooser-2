@@ -1,9 +1,11 @@
 using System.Collections.Specialized;
+using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -45,6 +47,8 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
     [Reactive] public bool IsLoadingFolders { get; set; } = false;
     [Reactive] public string TabStyle { get; set; } = "Box";
 
+    public ReactiveCommand<Unit, bool?> ShowMeshSurveyCommand { get; }
+
     public MainWindowViewModel(
         NpcSelectionBarViewModel npcsViewModel,
         ModsViewModel modsViewModel,
@@ -54,8 +58,13 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
         RunViewModel runViewModel,
         ValidateViewModel validateViewModel,
         EnvironmentStateProvider environmentStateProvider,
-        Settings settings)
+        Settings settings,
+        IWindowService windows,
+        Func<MeshSurveyViewModel> meshSurveyFactory)
     {
+        ShowMeshSurveyCommand = ReactiveCommand.CreateFromTask(() => windows.ShowDialogAsync(meshSurveyFactory()))
+            .DisposeWith(_disposables);
+
         _npcsViewModel = npcsViewModel;
         _modsViewModel = modsViewModel;
         _modIssuesViewModel = modIssuesViewModel;
