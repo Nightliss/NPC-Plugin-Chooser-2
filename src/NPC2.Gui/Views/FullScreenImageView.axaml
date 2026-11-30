@@ -1,0 +1,16 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:FullScreenImageViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.FullScreenImageView"
+                     x:DataType="vm:FullScreenImageViewModel"
+                     Title="Image Preview"
+                     SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+                     WindowState="Maximized" ShowInTaskbar="False">
+    <Grid Background="#AA000000" PointerPressed="OnPointerPressed">
+        <Border BorderBrush="White" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Image Name="FullScreenImage" Stretch="Uniform" Source="{Binding MugshotSource}" />
+        </Border>
+    </Grid>
+</rxui:ReactiveWindow>

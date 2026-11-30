@@ -137,12 +137,21 @@ public static class GuiComposition
         builder.RegisterType<MasterSelectionWindow>().As<IViewFor<MasterSelectionWindowViewModel>>();
         builder.RegisterType<ModFaceFinderLinkerWindow>().As<IViewFor<ModFaceFinderLinkerViewModel>>();
         builder.RegisterType<KeywordSelectionWindow>().As<IViewFor<KeywordSelectionViewModel>>();
+        builder.RegisterType<MasterAnalysisResultsWindow>().As<IViewFor<MasterAnalysisResultsWindowViewModel>>();
+        builder.RegisterType<InvalidSelectionsWindow>().As<IViewFor<InvalidSelectionsWindowViewModel>>();
+        builder.RegisterType<EasyNpcTransferWindow>().As<IViewFor<EasyNpcTransferWindowViewModel>>();
+        builder.RegisterType<RandomizeOptionsView>().As<IViewFor<RandomizeOptionsViewModel>>();
+        builder.RegisterType<RandomizeResultsWindow>().As<IViewFor<RandomizeResultsWindowViewModel>>();
+        builder.RegisterType<ValidationResultsWindow>().As<IViewFor<ValidationResultsWindowViewModel>>();
+        builder.RegisterType<FavoriteFacesWindow>().As<IViewFor<FavoriteFacesViewModel>>();
+        builder.RegisterType<MultiImageDisplayView>().As<IViewFor<MultiImageDisplayViewModel>>();
+        builder.RegisterType<FullScreenImageView>().As<IViewFor<FullScreenImageViewModel>>();
         builder.RegisterType<PlaceholderView<NpcSelectionBarViewModel>>().As<IViewFor<NpcSelectionBarViewModel>>();
         builder.RegisterType<ModsView>().As<IViewFor<ModsViewModel>>();
-        builder.RegisterType<PlaceholderView<ModIssuesViewModel>>().As<IViewFor<ModIssuesViewModel>>();
-        builder.RegisterType<PlaceholderView<SummaryViewModel>>().As<IViewFor<SummaryViewModel>>();
+        builder.RegisterType<ModIssuesView>().As<IViewFor<ModIssuesViewModel>>();
+        builder.RegisterType<SummaryView>().As<IViewFor<SummaryViewModel>>();
         builder.RegisterType<PlaceholderView<SettingsViewModel>>().As<IViewFor<SettingsViewModel>>();
-        builder.RegisterType<PlaceholderView<RunViewModel>>().As<IViewFor<RunViewModel>>();
-        builder.RegisterType<PlaceholderView<ValidateViewModel>>().As<IViewFor<ValidateViewModel>>();
+        builder.RegisterType<RunView>().As<IViewFor<RunViewModel>>();
+        builder.RegisterType<ValidateView>().As<IViewFor<ValidateViewModel>>();
     }
 }

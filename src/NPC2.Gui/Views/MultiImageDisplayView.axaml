@@ -1,0 +1,57 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:MultiImageDisplayViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.MultiImageDisplayView"
+                     x:DataType="vm:MultiImageDisplayViewModel"
+                     Title="Compare Selected Mugshots"
+                     SystemDecorations="None" Background="Transparent" TransparencyLevelHint="Transparent"
+                     WindowState="Maximized" ShowInTaskbar="False">
+    <Grid Background="#DD000000" RowDefinitions="*,Auto" PointerPressed="OnBackgroundPressed">
+        <ScrollViewer Name="ImageDisplayScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <ItemsControl Name="ImageItemsControl" ItemsSource="{Binding ImagesToDisplay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Width="{Binding $parent[ScrollViewer].Viewport.Width}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CompareMugshotViewModel">
+                        <Border BorderBrush="DimGray" BorderThickness="1" Margin="5" Background="LightGray"
+                                Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
+                            <Grid>
+                                <Image Stretch="Uniform" Source="{Binding MugshotSource}" ToolTip.Tip="{Binding ModName}" />
+                                <TextBlock Text="{Binding ModName}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                           Background="#AAFFFFFF" Foreground="Black" FontSize="10" Padding="3,1"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding ModName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <Border Grid.Row="1" Background="#55000000" Padding="8">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
+                <Button Name="ZoomOutButton" Content="-" Width="30" Height="30" Command="{Binding ZoomOutCommand}"
+                        ToolTip.Tip="Zoom Out (Ctrl+Scroll Wheel)" />
+                <TextBox Name="ZoomPercentageTextBox" Width="70" Height="30" TextAlignment="Center" VerticalContentAlignment="Center"
+                         Foreground="White" Background="Transparent" BorderBrush="Gray"
+                         ToolTip.Tip="Current Zoom Level. Editable. Ctrl+Scroll Wheel in image area or Scroll Wheel here to adjust." />
+                <TextBlock Text="%" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="White" />
+                <Button Name="ZoomInButton" Content="+" Width="30" Height="30" Command="{Binding ZoomInCommand}"
+                        ToolTip.Tip="Zoom In (Ctrl+Scroll Wheel)" />
+                <CheckBox Name="LockZoomCheckBox" Content="Lock Zoom" Margin="15,0,5,0" VerticalAlignment="Center" Foreground="White"
+                          IsChecked="{Binding IsZoomLocked}" ToolTip.Tip="Lock the current zoom level. If unchecked, zoom adjusts to fit images." />
+                <Button Name="ResetZoomButton" Content="Reset Zoom" Margin="5,0,0,0" Padding="8,4" Foreground="White"
+                        Background="#33FFFFFF" BorderBrush="Gray" Command="{Binding ResetZoomCommand}"
+                        ToolTip.Tip="Reset zoom to automatically fit images." />
+                <Button Content="Close" Margin="20,0,0,0" Padding="10,4" Foreground="White" Background="#33FFFFFF" BorderBrush="Gray"
+                        Click="OnClose" ToolTip.Tip="Close this comparison view (Esc or Click Background)" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</rxui:ReactiveWindow>

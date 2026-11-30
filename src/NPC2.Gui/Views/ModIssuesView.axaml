@@ -1,0 +1,343 @@
+<rxui:ReactiveUserControl x:TypeArguments="vm:ModIssuesViewModel"
+                          xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                          xmlns:vm="using:NPC2.Gui.ViewModels"
+                          xmlns:v="using:NPC2.Gui.Views"
+                          x:Class="NPC2.Gui.Views.ModIssuesView"
+                          x:DataType="vm:ModIssuesViewModel">
+    <UserControl.Resources>
+        <v:PercentageConverter x:Key="Percent" />
+        <v:AreEqualMultiConverter x:Key="AreEqual" />
+        <v:BooleanToOpacityConverter x:Key="MugshotOpacity" TrueOpacity="1.0" FalseOpacity="0.3" />
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="DataGridRow" x:DataType="vm:ModIssuesViewModel+IssueRow">
+            <Setter Property="v:RowClasses.Warning" Value="{Binding IsWarning}" />
+            <Setter Property="v:RowClasses.Note" Value="{Binding IsNote}" />
+            <Setter Property="v:RowClasses.Ignored" Value="{Binding IsIgnored}" />
+        </Style>
+        <Style Selector="DataGridRow.warning">
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarningForeground}" />
+        </Style>
+        <Style Selector="DataGridRow.note">
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="DataGridRow.ignored">
+            <Setter Property="Opacity" Value="0.45" />
+            <Setter Property="FontStyle" Value="Italic" />
+        </Style>
+        <Style Selector="Button.chip">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,1,4,1" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource MugshotCaptionBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource MugshotCaptionForeground}" />
+        </Style>
+        <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MugshotCaptionBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MugshotCaptionForeground}" />
+        </Style>
+        <Style Selector="Button.chip.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="DodgerBlue" />
+            <Setter Property="TextElement.Foreground" Value="White" />
+        </Style>
+        <Style Selector="Image.spin">
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+            <Style.Animations>
+                <Animation Duration="0:0:3" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="5" RowDefinitions="Auto,*,Auto">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,5" Padding="5">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="5">
+                    <TextBlock Text="Scan:" VerticalAlignment="Center" />
+                    <ComboBox Name="ScanTargetComboBox" MinWidth="150" MaxWidth="280" Margin="0,0,3,0" VerticalAlignment="Center"
+                              IsEditable="True" IsTextSearchEnabled="False" ItemsSource="{Binding ScanTargetOptions}"
+                              Text="{Binding ScanTargetText}" DropDownOpened="OnScanTargetDropDownOpened"
+                              ToolTip.Tip="Which mod to scan. ALL scans every eligible appearance mod.&#x0a;Type to search the list — Scan then covers the exact pick, or every mod matching the typed text." />
+                    <Button Content="Scan" Command="{Binding ScanCommand}" Padding="10,3"
+                            ToolTip.Tip="Scan the targeted appearance mods for missing assets (ALL = every installed appearance mod). Mods that haven't changed since the last scan are skipped (cached)." />
+                    <Button Content="Rescan All" Command="{Binding RescanAllCommand}" Padding="10,3"
+                            ToolTip.Tip="Scan the targeted mods from scratch, ignoring cached results." />
+                    <Button Content="Cancel" Command="{Binding CancelScanCommand}" Padding="10,3" IsVisible="{Binding IsScanning}" />
+                    <Button Content="Export CSV" Command="{Binding ExportCsvCommand}" Padding="10,3" Margin="0,0,10,0"
+                            ToolTip.Tip="Export all detected issues to a CSV file." />
+                </StackPanel>
+                <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
+                    <ProgressBar DockPanel.Dock="Left" Width="180" Height="16" VerticalAlignment="Center" Minimum="0"
+                                 Maximum="{Binding ScanProgressMaximum}" Value="{Binding ScanProgressValue, Mode=OneWay}"
+                                 IsVisible="{Binding IsScanning}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ScanEtaText}" VerticalAlignment="Center" Margin="8,0,0,0" FontStyle="Italic" />
+                    <TextBlock Text="{Binding ScanStatusMessage}" VerticalAlignment="Center" Margin="8,0,0,0"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ScanStatusMessage}" />
+                </DockPanel>
+                <TextBlock Grid.Column="2" Text="{Binding LastScanText}" VerticalAlignment="Center" Foreground="Gray" Margin="10,0,0,0" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Name="MainContentGrid" ColumnDefinitions="320,Auto,*">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,5" Padding="5">
+                    <WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,15,2" Spacing="5">
+                            <TextBlock Text="Filter Name:" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding NameFilterText}" MinWidth="120" VerticalAlignment="Center"
+                                     ToolTip.Tip="Filter the list by mod display name&#x0a;Ctrl+Shift+C clears all search filters" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,15,2" Spacing="5">
+                            <TextBlock Text="Filter NPC:" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding NpcSearchText}" MinWidth="120" VerticalAlignment="Center"
+                                     ToolTip.Tip="Show only mods with an affected NPC whose name or FormKey matches&#x0a;Ctrl+Shift+C clears all search filters" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,15,2" Spacing="5">
+                            <TextBlock Text="Issue Type:" VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding AvailableIssueTypeFilters}" SelectedItem="{Binding SelectedIssueTypeFilter}"
+                                      MinWidth="140" VerticalAlignment="Center" ToolTip.Tip="Show only mods (and NPC tiles) with this kind of issue" />
+                        </StackPanel>
+                        <CheckBox IsChecked="{Binding IncludeOutfitOnlyIssues}" Content="Include outfit-only issues" VerticalAlignment="Center"
+                                  Margin="0,2,15,2"
+                                  ToolTip.Tip="If unchecked, mods and NPCs whose only problems are outfit/headgear-related are hidden, leaving just face and body defects." />
+                        <TextBlock Text="Show:" VerticalAlignment="Center" Margin="0,2,6,2" />
+                        <CheckBox IsChecked="{Binding ShowIssues}" Content="{Binding ShowIssuesLabel}" VerticalAlignment="Center" Margin="0,2,10,2"
+                                  ToolTip.Tip="Issues are visibly broken in game right now — dark faces, invisible or untextured meshes, missing required mods." />
+                        <CheckBox IsChecked="{Binding ShowWarnings}" Content="{Binding ShowWarningsLabel}" VerticalAlignment="Center" Margin="0,2,10,2"
+                                  ToolTip.Tip="Warnings render fine today but can break under realistic conditions — assets supplied by another installed mod that must stay activated, defects the ghost effect currently hides, weight-pair files this NPC's weight happens not to need." />
+                        <CheckBox IsChecked="{Binding ShowNotes}" Content="{Binding ShowNotesLabel}" VerticalAlignment="Center" Margin="0,2,10,2"
+                                  ToolTip.Tip="Notes are engine-inert or imperceptible findings — secondary texture maps (specular, environment, subsurface) that even vanilla meshes reference without shipping, or records this mod can never forward into a patch." />
+                        <CheckBox IsChecked="{Binding ShowIgnored}" Content="{Binding ShowIgnoredLabel}" VerticalAlignment="Center" Margin="0,2,15,2"
+                                  ToolTip.Tip="Show issues you have ignored (right-click a results row to ignore/unignore). Ignored issues are excluded from counts, badges and CSV export while hidden." />
+                        <CheckBox IsChecked="{Binding GroupByFile}" Content="Group by file" VerticalAlignment="Center" Margin="0,2,15,2"
+                                  ToolTip.Tip="Collapse the results table to one row per distinct problem with an NPC count — shared body/head meshes repeat the same missing file across many NPCs. Clicking a mugshot still shows that NPC's individual rows." />
+                    </WrapPanel>
+                </Border>
+                <TextBlock Grid.Row="1" Text="{Binding StatusSummaryText}" Margin="5,0,5,5" FontStyle="Italic" TextWrapping="Wrap" />
+                <ListBox Grid.Row="2" Name="ModIssueEntriesListBox" ItemsSource="{Binding FilteredModEntries}"
+                         SelectedItem="{Binding SelectedEntry}" BorderThickness="0" Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModIssueEntryViewModel">
+                            <Border BorderBrush="{DynamicResource StatusErrorForeground}" BorderThickness="1" CornerRadius="3" Margin="0,2" Padding="6,4">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Rescan this mod (ignore cache)" Click="OnRescanMod" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Content="Mods tab" Command="{Binding OpenInModsTabCommand}" Padding="5,1" Margin="5,0,0,0"
+                                                VerticalAlignment="Center" ToolTip.Tip="Show this mod in the Mods tab" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding SummaryText}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding CountsByTypeDisplay}" Margin="0,2,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ModIssueEntryViewModel+IssueTypeCount">
+                                                <Button Classes="chip" Content="{Binding Label}" Click="OnToggleIssueType"
+                                                        ToolTip.Tip="Show only this issue type (click again to show all)">
+                                                    <Classes.active>
+                                                        <MultiBinding Converter="{StaticResource AreEqual}">
+                                                            <Binding Path="Type" />
+                                                            <Binding Path="$parent[UserControl].((vm:ModIssuesViewModel)DataContext).SelectedIssueTypeFilter.Value" />
+                                                        </MultiBinding>
+                                                    </Classes.active>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <TextBlock Text="{Binding ScanTimeText}" FontSize="10" Foreground="Gray" />
+                                        <TextBlock Text="  ⚠ Mod has changed since this scan — results may be outdated" FontSize="10" Foreground="{DynamicResource StatusWarningForeground}"
+                                                   IsVisible="{Binding IsStale}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Expander Grid.Row="3" Margin="0,4,0,0" IsExpanded="False"
+                          IsVisible="{Binding UnscannedModNames.Count, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=0}">
+                    <Expander.Header>
+                        <TextBlock Text="{Binding UnscannedModNames.Count, StringFormat='Not yet scanned ({0})'}" FontStyle="Italic" Foreground="Gray" />
+                    </Expander.Header>
+                    <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding UnscannedModNames}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Grid Margin="4,1" ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding}" Foreground="Gray" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Content="Scan" Padding="6,0" Margin="5,0,0,0" Click="OnScanSingleMod" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Expander>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Name="ColumnSplitter" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                          Background="{DynamicResource BorderBrush}" ResizeDirection="Columns" />
+
+            <Grid Grid.Column="2" MinWidth="300" RowDefinitions="Auto,2*,Auto,*">
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5" MinHeight="30">
+                    <Grid>
+                        <TextBlock Text="{Binding SelectedEntry.DisplayName, StringFormat='NPCs with issues in: {0}', FallbackValue='Select a mod from the left panel', TargetNullValue='Select a mod from the left panel'}"
+                                   FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                        <Button Content="Cancel Mugshot Load" Command="{Binding CancelMugshotLoadCommand}" VerticalAlignment="Center"
+                                HorizontalAlignment="Right" Padding="5,2" IsVisible="{Binding IsLoadingMugshots}" />
+                    </Grid>
+                </Border>
+                <ScrollViewer Grid.Row="1" Name="MugshotScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              MinHeight="120">
+                    <ItemsControl Name="MugshotsItemsControl" ItemsSource="{Binding CurrentModNpcMugshots}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModsMenuMugshotViewModel">
+                                <Border BorderThickness="2" BorderBrush="{Binding BorderColor}" Margin="5" CornerRadius="2"
+                                        Width="{Binding ImageWidth}" Height="{Binding ImageHeight}" Background="Transparent"
+                                        ToolTip.Tip="{Binding ToolTipText}">
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Jump to NPC in List" Command="{Binding JumpToNpcCommand}" />
+                                            <MenuItem Header="View Full Screen (Ctrl+RClick)" Command="{Binding ToggleFullScreenCommand}" />
+                                            <MenuItem Header="Show 3D Preview (Ctrl+Shift+RClick)" Command="{Binding Show3DPreviewCommand}" />
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+                                    <Grid Name="Tile" Background="Black">
+                                        <Image Source="{Binding MugshotSource}" Stretch="UniformToFill"
+                                               Opacity="{Binding HasMugshot, Converter={StaticResource MugshotOpacity}}" />
+                                        <Image Classes="spin" Source="avares://npc2/Resources/RedDragon.png" IsVisible="{Binding IsLoading}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="50%,50%"
+                                               Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=50}"
+                                               Height="{Binding $self.Width}" />
+                                        <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Padding="3,1"
+                                                Background="{DynamicResource MugshotCaptionBackground}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding ScanRecordPluginText}" ToolTip.Tip="{Binding ScanRecordPluginText}"
+                                                           Foreground="{DynamicResource MugshotCaptionForeground}" FontSize="9" FontStyle="Italic"
+                                                           TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                                           IsVisible="{Binding ScanRecordPluginText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                <TextBlock Text="{Binding NpcDisplayName}" Foreground="{DynamicResource MugshotCaptionForeground}"
+                                                           FontSize="10" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Grid HorizontalAlignment="Center" VerticalAlignment="Top" IsVisible="{Binding HasMissingAssets}"
+                                              ToolTip.Tip="{Binding MissingAssetNotificationText}"
+                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=20}"
+                                              Height="{Binding $self.Width}">
+                                            <Viewbox Stretch="Uniform">
+                                                <Image Source="avares://npc2/Resources/Missing Asset.png" />
+                                            </Viewbox>
+                                        </Grid>
+                                        <Grid HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding HasMissingOutfitAssets}"
+                                              ToolTip.Tip="{Binding MissingOutfitAssetsText}"
+                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=20}"
+                                              Height="{Binding $self.Width}">
+                                            <Viewbox Stretch="Uniform">
+                                                <Image Source="avares://npc2/Resources/Missing Outfit Assets.png" />
+                                            </Viewbox>
+                                        </Grid>
+                                        <Grid HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasDataFolderAssets}"
+                                              ToolTip.Tip="{Binding DataFolderAssetsText}"
+                                              Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=20}"
+                                              Height="{Binding $self.Width}">
+                                            <Viewbox Stretch="Uniform">
+                                                <Image Source="avares://npc2/Resources/Data Folder Assets.png" />
+                                            </Viewbox>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                              Background="{DynamicResource BorderBrush}" ResizeDirection="Rows" />
+                <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*" MinHeight="80">
+                    <TextBlock Text="{Binding IssueTableHeaderText}" FontStyle="Italic" Margin="2,4,2,2" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Row="1" Text="{Binding OutfitHintText}" Foreground="{DynamicResource StatusWarningForeground}" Margin="2,0,2,2" TextWrapping="Wrap"
+                               IsVisible="{Binding OutfitHintText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <DataGrid Grid.Row="2" Name="IssueGrid" Classes="wrap" ItemsSource="{Binding IssueTableRows}" AutoGenerateColumns="False"
+                              IsReadOnly="True" CanUserResizeColumns="True" CanUserSortColumns="True" GridLinesVisibility="All"
+                              ClipboardCopyMode="ExcludeHeader" SelectionMode="Extended"
+                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                              BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Ignore this file for this mod (all NPCs)" Tag="IgnoreFile" Click="OnIssueMenuClick" />
+                                <MenuItem Header="Ignore this file in ALL mods" Tag="IgnoreFileAllMods" Click="OnIssueMenuClick" />
+                                <MenuItem Header="Ignore exactly this row's issue(s)" Tag="IgnoreExact" Click="OnIssueMenuClick" />
+                                <MenuItem Header="Unignore" Tag="Unignore" Click="OnIssueMenuClick" />
+                                <Separator />
+                                <MenuItem Header="Copy NPC">
+                                    <MenuItem Header="Name" Tag="CopyNpcName" Click="OnIssueMenuClick" />
+                                    <MenuItem Header="EditorID" Tag="CopyNpcEditorId" Click="OnIssueMenuClick" />
+                                    <MenuItem Header="FormID (load order)" Tag="CopyNpcFormId" Click="OnIssueMenuClick" />
+                                    <MenuItem Header="FormKey" Tag="CopyNpcFormKey" Click="OnIssueMenuClick" />
+                                </MenuItem>
+                                <MenuItem Header="Copy selected cells" InputGesture="Ctrl+C" Tag="CopyCells" Click="OnIssueMenuClick" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="NPC" Binding="{Binding NpcDisplayName, DataType=vm:ModIssuesViewModel+IssueRow}" Width="Auto" />
+                            <DataGridTextColumn Header="NPCs" Binding="{Binding NpcCount, DataType=vm:ModIssuesViewModel+IssueRow}" Width="Auto" />
+                            <DataGridTextColumn Header="Category" Binding="{Binding Category, DataType=vm:ModIssuesViewModel+IssueRow}" Width="Auto" />
+                            <DataGridTextColumn Header="Issue" Binding="{Binding TypeDisplay, DataType=vm:ModIssuesViewModel+IssueRow}" Width="Auto" />
+                            <DataGridTextColumn Header="Plugin" Binding="{Binding Plugin, DataType=vm:ModIssuesViewModel+IssueRow}" Width="Auto" />
+                            <DataGridTextColumn Header="Missing / Affected Path" Binding="{Binding AffectedPath, DataType=vm:ModIssuesViewModel+IssueRow}" Width="2*" />
+                            <DataGridTextColumn Header="Where" Binding="{Binding Location, DataType=vm:ModIssuesViewModel+IssueRow}" Width="*" />
+                            <DataGridTextColumn Header="Referenced By" Binding="{Binding Referencer, DataType=vm:ModIssuesViewModel+IssueRow}" Width="*" />
+                            <DataGridTextColumn Header="Provided By" Binding="{Binding ProvidedBy, DataType=vm:ModIssuesViewModel+IssueRow}" Width="*" />
+                            <DataGridTemplateColumn Header="Details" Width="2*"
+                                                    ClipboardContentBinding="{Binding DetailWithRemedy, DataType=vm:ModIssuesViewModel+IssueRow}"
+                                                    SortMemberPath="Detail">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="vm:ModIssuesViewModel+IssueRow">
+                                        <TextBlock v:IssueDetailFormatter.DetailText="{Binding Detail}"
+                                                   v:IssueDetailFormatter.RemedyText="{Binding RepinRemedy}"
+                                                   TextWrapping="Wrap" Padding="4,2" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,5,0,0" Padding="5">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+                <TextBlock Text="Zoom:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                <Button Content="-" Width="25" Command="{Binding ZoomOutCommand}" />
+                <TextBox Name="ZoomPercentageTextBox" Width="70" VerticalAlignment="Center" TextAlignment="Center"
+                         Text="{Binding ZoomLevel, StringFormat=F2}" />
+                <TextBlock Text="%" VerticalAlignment="Center" Margin="2,0" />
+                <Button Content="+" Width="25" Margin="0,0,10,0" Command="{Binding ZoomInCommand}" />
+                <CheckBox Content="Lock" VerticalAlignment="Center" Margin="0,0,10,0" IsChecked="{Binding IsZoomLocked}"
+                          ToolTip.Tip="Keep the current zoom level instead of auto-fitting" />
+                <Button Content="Reset" Padding="8,1" Command="{Binding ResetZoomCommand}" ToolTip.Tip="Return to automatic fit" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</rxui:ReactiveUserControl>

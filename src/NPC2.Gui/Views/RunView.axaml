@@ -1,0 +1,82 @@
+<rxui:ReactiveUserControl x:TypeArguments="vm:RunViewModel"
+                          xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                          xmlns:vm="using:NPC2.Gui.ViewModels"
+                          xmlns:v="using:NPC2.Gui.Views"
+                          x:Class="NPC2.Gui.Views.RunView"
+                          x:DataType="vm:RunViewModel">
+    <UserControl.Resources>
+        <v:BlankLineToSpaceConverter x:Key="BlankLine" />
+        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="ListBox.log ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="ListBox.log ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.log ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource LogSelectionBackground}" />
+        </Style>
+        <Style Selector="TextBlock.logline">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryForeground}" />
+        </Style>
+        <Style Selector="TextBlock.logline.success">
+            <Setter Property="Foreground" Value="{DynamicResource StatusValidForeground}" />
+        </Style>
+        <Style Selector="TextBlock.logline.warning">
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarningForeground}" />
+        </Style>
+        <Style Selector="TextBlock.logline.error">
+            <Setter Property="Foreground" Value="{DynamicResource StatusErrorForeground}" />
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="10" RowDefinitions="Auto,*,Auto">
+        <WrapPanel Margin="0,0,0,10">
+            <Button Name="RunButton" Content="{Binding RunButtonText}" Command="{Binding RunCommand}" MinWidth="150"
+                    Padding="10,5" VerticalAlignment="Center" />
+            <TextBlock Text="Patch NPCs In Group:" Margin="15,0,5,0" VerticalAlignment="Center" />
+            <ComboBox Name="GroupComboBox" MinWidth="150" ItemsSource="{Binding AvailableNpcGroups}"
+                      SelectedItem="{Binding SelectedNpcGroup}" VerticalAlignment="Center"
+                      ToolTip.Tip="Select an NPC group to process, or 'All NPCs' to process all selected NPCs." />
+            <Button Content="Generate Spawn Bat" Command="{Binding GenerateSpawnBatCommand}" Margin="5,0,0,0" VerticalAlignment="Center"
+                    ToolTip.Tip="Generates a .txt batch file to spawn all NPCs from the selected group." />
+            <CheckBox Name="PerformanceLoggingCheckBox" Content="Performance Logging" IsChecked="{Binding IsPerformanceLoggingEnabled}"
+                      VerticalAlignment="Center" Margin="15,0,0,0"
+                      ToolTip.Tip="Log the per-batch performance report (total NPCs processed, total cycle time, average time per NPC) to the log below. Turn off to keep the log focused on what was patched." />
+            <CheckBox Name="VerboseModeCheckBox" Content="Verbose Logging" IsChecked="{Binding IsVerboseModeEnabled}"
+                      VerticalAlignment="Center" Margin="15,0,0,0" />
+            <Button Content="Environment Status" Command="{Binding ShowStatusCommand}" Margin="15,0,0,0" VerticalAlignment="Center"
+                    ToolTip.Tip="Generates a report detailing the current app environment" />
+        </WrapPanel>
+        <ListBox Name="LogListBox" Grid.Row="1" Classes="log" ItemsSource="{Binding LogLines}" SelectionMode="Multiple"
+                 Background="{DynamicResource TextBoxBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                 Padding="2" FontFamily="Consolas,Cascadia Mono,monospace"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Copy Selected Lines" InputGesture="Ctrl+C" Click="OnCopySelected" />
+                    <MenuItem Header="Copy Entire Log" Click="OnCopyAll" />
+                </ContextMenu>
+            </ListBox.ContextMenu>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RunLogEntry">
+                    <TextBlock Classes="logline" TextWrapping="Wrap" Text="{Binding Text, Converter={StaticResource BlankLine}}"
+                               Classes.success="{Binding Severity, Converter={StaticResource EnumMatch}, ConverterParameter=Success}"
+                               Classes.warning="{Binding Severity, Converter={StaticResource EnumMatch}, ConverterParameter=Warning}"
+                               Classes.error="{Binding Severity, Converter={StaticResource EnumMatch}, ConverterParameter=Error}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,5,0,0" Spacing="10">
+            <ProgressBar Name="ProgressBar" Value="{Binding ProgressValue, Mode=OneWay}" Width="200" Height="18" />
+            <TextBlock Name="ProgressTextBlock" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</rxui:ReactiveUserControl>

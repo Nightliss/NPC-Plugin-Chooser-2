@@ -16,7 +16,7 @@ using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRequestClose, IDisposable, ISearchFilterHost
+public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IDialogViewModel, IDisposable, ISearchFilterHost
 {
     public delegate FavoriteFacesViewModel Factory(FavoriteFacesMode mode, NpcsMenuSelectionViewModel? targetNpcForApply);
 
@@ -95,10 +95,16 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRe
     [ObservableAsProperty] public bool IsRaceSearch1 { get; }
     [ObservableAsProperty] public bool IsRaceSearch2 { get; }
     [ObservableAsProperty] public bool IsRaceSearch3 { get; }
+    [ObservableAsProperty] public bool IsTextSearch1 { get; }
+    [ObservableAsProperty] public bool IsTextSearch2 { get; }
+    [ObservableAsProperty] public bool IsTextSearch3 { get; }
 
     // Distinct race Names + EditorIDs for the Race filter's editable combo, read from
     // Settings.CachedFilterRaces (the NPCs menu populates that cache during init).
     public ObservableCollection<string> AvailableRaces { get; } = new();
+
+    private static bool IsTextType(FavoriteFaceSearchType type) =>
+        type is not (FavoriteFaceSearchType.Gender or FavoriteFaceSearchType.Uniqueness or FavoriteFaceSearchType.Group or FavoriteFaceSearchType.Race);
 
     public ReactiveCommand<Unit, Unit> ClearFiltersCommand { get; }
 
@@ -154,6 +160,8 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRe
     );
 
     public event Action? RequestClose;
+
+    public bool Confirmed { get; private set; }
 
     public FavoriteFacesViewModel(
         Settings settings,
@@ -288,6 +296,12 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRe
             .ToPropertyEx(this, x => x.IsRaceSearch2).DisposeWith(_disposables);
         this.WhenAnyValue(x => x.SearchType3).Select(t => t == FavoriteFaceSearchType.Race)
             .ToPropertyEx(this, x => x.IsRaceSearch3).DisposeWith(_disposables);
+        this.WhenAnyValue(x => x.SearchType1).Select(IsTextType)
+            .ToPropertyEx(this, x => x.IsTextSearch1).DisposeWith(_disposables);
+        this.WhenAnyValue(x => x.SearchType2).Select(IsTextType)
+            .ToPropertyEx(this, x => x.IsTextSearch2).DisposeWith(_disposables);
+        this.WhenAnyValue(x => x.SearchType3).Select(IsTextType)
+            .ToPropertyEx(this, x => x.IsTextSearch3).DisposeWith(_disposables);
 
         // Seed the Race combo from the shared cache the NPCs menu builds during init.
         foreach (string race in _settings.CachedFilterRaces)
@@ -997,6 +1011,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRe
 
         if (IsApplyMode)
         {
+            Confirmed = true;
             RequestClose?.Invoke();
         }
     }
@@ -1030,6 +1045,7 @@ public class FavoriteFacesViewModel : ReactiveObject, IActivatableViewModel, IRe
 
         if (IsApplyMode)
         {
+            Confirmed = true;
             RequestClose?.Invoke();
         }
     }

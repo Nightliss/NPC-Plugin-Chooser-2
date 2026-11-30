@@ -1,0 +1,80 @@
+<rxui:ReactiveUserControl x:TypeArguments="vm:SummaryViewModel"
+                          xmlns="https://github.com/avaloniaui"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                          xmlns:vm="using:NPC2.Gui.ViewModels"
+                          xmlns:v="using:NPC2.Gui.Views"
+                          x:Class="NPC2.Gui.Views.SummaryView"
+                          x:DataType="vm:SummaryViewModel">
+    <UserControl.Resources>
+        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
+    </UserControl.Resources>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="View Mode:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                <RadioButton Content="Gallery" GroupName="ViewMode" VerticalAlignment="Center" Margin="0,0,5,0"
+                             IsChecked="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=Gallery}" />
+                <RadioButton Content="List" GroupName="ViewMode" VerticalAlignment="Center" Margin="0,0,15,0"
+                             IsChecked="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=List}" />
+                <TextBlock Text="NPC Group:" VerticalAlignment="Center" Margin="0,0,5,0" />
+                <ComboBox MinWidth="150" ItemsSource="{Binding AvailableNpcGroups}" SelectedItem="{Binding SelectedNpcGroup}"
+                          VerticalAlignment="Center" Margin="0,0,15,0" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="5"
+                            IsVisible="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=Gallery}">
+                    <TextBlock Text="Max # NPCs per page:" VerticalAlignment="Center" />
+                    <TextBox Text="{Binding MaxNpcsPerPage}" MinWidth="50" VerticalAlignment="Center" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+        <Grid Grid.Row="1">
+            <ScrollViewer Name="MugshotScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=Gallery}">
+                <ItemsControl Name="SummaryItemsControl" ItemsSource="{Binding GalleryItems}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SummaryMugshotViewModel">
+                            <v:SummaryMugshotTile ShowJumpItems="True" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <DataGrid Name="ListGrid" ItemsSource="{Binding ListItems}" AutoGenerateColumns="False" IsReadOnly="True"
+                      GridLinesVisibility="All" SelectionMode="Extended"
+                      BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                      IsVisible="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=List}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="NPC" Binding="{Binding NpcDisplayName, DataType=vm:SummaryListItemViewModel}" Width="2*" />
+                    <DataGridTextColumn Header="Selected Mod" Binding="{Binding SelectedModName, DataType=vm:SummaryListItemViewModel}" Width="2*" />
+                    <DataGridTextColumn Header="Source NPC (if different)" Binding="{Binding SourceNpcForDisplay, DataType=vm:SummaryListItemViewModel}" Width="2*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="5">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="5"
+                            IsVisible="{Binding ViewMode, Converter={StaticResource EnumMatch}, ConverterParameter=Gallery}">
+                    <Button Content="&lt;" Command="{Binding PreviousPageCommand}" Width="25" Height="25" ToolTip.Tip="Previous Page" />
+                    <TextBlock Text="{Binding PageDisplay}" VerticalAlignment="Center" Margin="5,0" />
+                    <Button Content="&gt;" Command="{Binding NextPageCommand}" Width="25" Height="25" ToolTip.Tip="Next Page" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="4">
+                    <Button Content="-" Command="{Binding ZoomOutSummaryCommand}" Width="25" Height="25" ToolTip.Tip="Zoom Out (Ctrl+Scroll Wheel)" />
+                    <TextBox Name="ZoomPercentageTextBox" Width="70" Height="25" TextAlignment="Center" VerticalContentAlignment="Center"
+                             Text="{Binding SummaryViewZoomLevel, StringFormat=F2}"
+                             ToolTip.Tip="Current Zoom Level. Editable. Ctrl+Scroll Wheel in image area or Scroll Wheel here to adjust." />
+                    <TextBlock Text="%" VerticalAlignment="Center" />
+                    <Button Content="+" Command="{Binding ZoomInSummaryCommand}" Width="25" Height="25" ToolTip.Tip="Zoom In (Ctrl+Scroll Wheel)" />
+                    <CheckBox Content="Lock Zoom" IsChecked="{Binding SummaryViewIsZoomLocked}" Margin="10,0,0,0" VerticalAlignment="Center"
+                              ToolTip.Tip="Lock the current zoom level. If unchecked, zoom adjusts to fit images." />
+                    <Button Content="Reset Zoom" Command="{Binding ResetZoomSummaryCommand}" Padding="5,2"
+                            ToolTip.Tip="Reset zoom to automatically fit images." />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</rxui:ReactiveUserControl>

@@ -541,7 +541,8 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
             path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
         ToggleFullScreenCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            await _windowService.ShowDialogAsync(new FullScreenImageViewModel(ImagePath));
+            using var fullScreen = new FullScreenImageViewModel(ImagePath);
+            await _windowService.ShowDialogAsync(fullScreen);
         }, canShowFullImage).DisposeWith(_disposables);
 
         // 3D preview: any non-mugshot-only entry. Base Game ships with empty

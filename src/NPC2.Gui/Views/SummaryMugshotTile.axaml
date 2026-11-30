@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:NPC2.Gui.ViewModels"
+             xmlns:v="using:NPC2.Gui.Views"
+             x:Class="NPC2.Gui.Views.SummaryMugshotTile"
+             x:DataType="vm:SummaryMugshotViewModel">
+    <UserControl.Resources>
+        <v:PercentageConverter x:Key="Percent" />
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.tile">
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        </Style>
+        <Style Selector="Border.tile.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusValidForeground}" />
+        </Style>
+        <Style Selector="Image.spin">
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+            <Style.Animations>
+                <Animation Duration="0:0:3" IterationCount="INFINITE">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="RotateTransform.Angle" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="RotateTransform.Angle" Value="360" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <Border Classes="tile" Classes.selected="{Binding IsSelected}" BorderThickness="2" Margin="5" CornerRadius="2"
+            Width="{Binding ImageWidth}" Height="{Binding ImageHeight}" Background="Transparent">
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="Show Full Image" Command="{Binding ToggleFullScreenCommand}" />
+                <MenuItem Name="JumpToNpcItem" Header="Jump to NPC in List" Command="{Binding JumpToNpcCommand}" />
+                <MenuItem Name="JumpToModItem" Header="Jump to Mod in List" Command="{Binding JumpToModCommand}" />
+                <MenuItem Header="Visit Mod Page" Command="{Binding VisitModPageCommand}"
+                          CommandParameter="{Binding ModPageUrls[0].Url, FallbackValue={x:Null}}">
+                    <MenuItem.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="CanVisitModPage" />
+                            <Binding Path="HasSingleModPage" />
+                        </MultiBinding>
+                    </MenuItem.IsVisible>
+                </MenuItem>
+                <MenuItem Header="Visit Mod Page" ItemsSource="{Binding ModPageUrls}" Click="OnModPageClick">
+                    <MenuItem.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="CanVisitModPage" />
+                            <Binding Path="!HasSingleModPage" />
+                        </MultiBinding>
+                    </MenuItem.IsVisible>
+                    <MenuItem.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SummaryMugshotViewModel+ModPageInfo">
+                            <TextBlock Text="{Binding DisplayName}" />
+                        </DataTemplate>
+                    </MenuItem.ItemTemplate>
+                </MenuItem>
+            </ContextMenu>
+        </Border.ContextMenu>
+        <Grid Name="Tile" Background="Black">
+            <Image Name="MugshotImage" Source="{Binding MugshotSource}" Stretch="UniformToFill" />
+            <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Background="{DynamicResource MugshotCaptionBackground}"
+                    Padding="3,1">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding NpcDisplayName}" Foreground="{DynamicResource MugshotCaptionForeground}" FontSize="10"
+                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="10,0">
+                        <TextBlock Text="{Binding ModDisplayName}" Foreground="{DynamicResource MugshotCaptionSecondaryForeground}"
+                                   FontSize="9" HorizontalAlignment="Center" FontStyle="Italic" TextAlignment="Center"
+                                   TextWrapping="NoWrap" />
+                    </Viewbox>
+                </StackPanel>
+            </Border>
+            <Image Classes="spin" Source="avares://npc2/Resources/RedDragon.png" IsVisible="{Binding IsLoading}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="50%,50%"
+                   Width="{Binding #Tile.Bounds.Width, Converter={StaticResource Percent}, ConverterParameter=50}"
+                   Height="{Binding $self.Width}" />
+        </Grid>
+    </Border>
+</UserControl>

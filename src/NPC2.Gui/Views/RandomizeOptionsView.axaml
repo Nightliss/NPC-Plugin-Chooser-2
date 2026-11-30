@@ -1,0 +1,91 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:RandomizeOptionsViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     xmlns:v="using:NPC2.Gui.Views"
+                     x:Class="NPC2.Gui.Views.RandomizeOptionsView"
+                     x:DataType="vm:RandomizeOptionsViewModel"
+                     Title="Randomize Appearances"
+                     Width="470" Height="640" MinWidth="380" MinHeight="460"
+                     WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <v:EnumMatchToBooleanConverter x:Key="EnumMatch" />
+    </Window.Resources>
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Content="Clear Randomized NPCs" DockPanel.Dock="Left" HorizontalAlignment="Left" Padding="8,3"
+                    Command="{Binding ClearRandomizedNpcsCommand}"
+                    ToolTip.Tip="Deselect every NPC whose appearance was set by randomization and remove any shared appearance options that randomization added. Manual selections and manual shares are preserved." />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Content="Randomize" MinWidth="90" IsDefault="True" Command="{Binding OkCommand}" />
+                <Button Content="Cancel" MinWidth="90" IsCancel="True" Command="{Binding CancelCommand}" />
+            </StackPanel>
+        </DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Apply to:" FontWeight="Bold" Margin="0,0,0,4" />
+            <StackPanel Orientation="Horizontal" Margin="6,0,0,8" Spacing="15">
+                <RadioButton Content="Visible (Filtered) NPCs" GroupName="Scope"
+                             IsChecked="{Binding Scope, Converter={StaticResource EnumMatch}, ConverterParameter=VisibleNpcs}" />
+                <RadioButton Content="All NPCs" GroupName="Scope"
+                             IsChecked="{Binding Scope, Converter={StaticResource EnumMatch}, ConverterParameter=AllNpcs}" />
+            </StackPanel>
+            <Separator Margin="0,2,0,8" />
+            <CheckBox IsChecked="{Binding AllowBaseMod}" Margin="0,0,0,6" Content="Allow base appearance"
+                      ToolTip.Tip="If unchecked, a non-base (modded) appearance is chosen whenever one exists. Base = the appearance from the NPC's own source plugin (Base Game / Creation Club / the mod that adds the NPC). NPCs with only a base option are left unassigned." />
+            <CheckBox IsChecked="{Binding AllowSharedAppearance}" Margin="0,0,0,4" Content="Allow shared appearances"
+                      ToolTip.Tip="Allow borrowing a face from another NPC (a 'guest'/shared appearance), in addition to the NPC's own faces." />
+            <Border Margin="18,0,0,6" Padding="8,6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="3"
+                    IsVisible="{Binding AllowSharedAppearance}">
+                <StackPanel Spacing="4">
+                    <CheckBox IsChecked="{Binding ForceSharedAppearance}" Content="Force shared appearance"
+                              ToolTip.Tip="If checked, only borrowed faces from other NPCs are used (the NPC's own faces are excluded)." />
+                    <CheckBox IsChecked="{Binding ShareFromSameRace}" Content="Match race"
+                              ToolTip.Tip="Only faces from NPCs of the same race as the target are eligible to be shared. If no same-race face exists among the share sources, the NPC is skipped." />
+                    <CheckBox IsChecked="{Binding ShareFromSameGender}" Content="Match gender"
+                              ToolTip.Tip="Only faces from NPCs of the same gender as the target are eligible to be shared." />
+                    <CheckBox IsChecked="{Binding ShareFromSameWeight}" Content="Match weight"
+                              ToolTip.Tip="Only faces from NPCs whose Weight exactly matches the target are eligible to be shared." />
+                    <CheckBox IsChecked="{Binding AllowDuplicateShares}" Content="Allow duplicate shares"
+                              ToolTip.Tip="If unchecked, the same source NPC + appearance is shared to at most one target NPC (no two NPCs get the same borrowed face)." />
+                </StackPanel>
+            </Border>
+            <CheckBox IsChecked="{Binding AllowSingleOptionNpcs}" Margin="0,0,0,6" Content="Allow single-option NPCs"
+                      ToolTip.Tip="If unchecked, an NPC that has exactly one eligible appearance under these options is left out of the run entirely — there is nothing to randomize between, so its current selection is kept as-is. If checked, that single appearance is assigned to it." />
+            <Separator Margin="0,2,0,8" />
+            <TextBlock Text="Appearance source:" FontWeight="Bold" Margin="0,0,0,4" />
+            <ComboBox Margin="6,0,0,8" HorizontalAlignment="Left" MinWidth="200"
+                      ItemsSource="{Binding AvailableAppearanceSources}"
+                      SelectedValueBinding="{Binding Value}"
+                      SelectedValue="{Binding AppearanceSource}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AppearanceSourceOption">
+                        <TextBlock Text="{Binding Display}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+        <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding IsModListVisible}">
+            <DockPanel Margin="0,2,0,4">
+                <TextBlock Text="Eligible mods:" FontWeight="Bold" VerticalAlignment="Center" DockPanel.Dock="Left" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right" Spacing="4">
+                    <Button Content="Select All" Padding="6,1" Command="{Binding SelectAllCommand}" ToolTip.Tip="Check every mod in the list." />
+                    <Button Content="Select Visible" Padding="6,1" Command="{Binding SelectVisibleCommand}"
+                            ToolTip.Tip="Check every mod currently shown by the filter." />
+                    <Button Content="Select None" Padding="6,1" Command="{Binding SelectNoneCommand}" ToolTip.Tip="Uncheck every mod in the list." />
+                </StackPanel>
+            </DockPanel>
+            <TextBox Grid.Row="1" Margin="0,0,0,4" Text="{Binding ModFilterText}" ToolTip.Tip="Filter the mod list below." />
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="2">
+                <ListBox ItemsSource="{Binding FilteredMods}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SelectableModSettingViewModel">
+                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Content="{Binding DisplayName}"
+                                      ToolTip.Tip="{Binding DisplayName}" Margin="2,1" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
+    </DockPanel>
+</rxui:ReactiveWindow>

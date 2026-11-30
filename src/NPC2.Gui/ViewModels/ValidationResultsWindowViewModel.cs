@@ -16,7 +16,7 @@ namespace NPC2.Gui.ViewModels;
 /// Backs the validation results window: a flat, Excel-friendly table of findings with
 /// a text filter and TSV-clipboard / CSV-file export.
 /// </summary>
-public sealed class ValidationResultsWindowViewModel : ReactiveObject, IDisposable
+public sealed class ValidationResultsWindowViewModel : ReactiveObject, IRequestClose, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly IClipboardService _clipboard;
@@ -137,6 +137,10 @@ public sealed class ValidationResultsWindowViewModel : ReactiveObject, IDisposab
 
     private static string[] Row(ValidationIssue i) =>
         new[] { i.SeverityText, i.CheckText, i.NpcDisplayName, i.NpcFormKey, i.NpcFormId, i.SelectedMod, i.Issue, i.WinningSource, i.Details };
+
+    public event Action? RequestClose;
+
+    public void Close() => RequestClose?.Invoke();
 
     public void Dispose() => _disposables.Dispose();
 }

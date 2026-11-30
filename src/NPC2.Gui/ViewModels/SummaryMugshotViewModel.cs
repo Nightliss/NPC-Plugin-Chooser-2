@@ -141,7 +141,8 @@ public class SummaryMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispos
 
         ToggleFullScreenCommand = ReactiveCommand.CreateFromTask(async () =>
         {
-            await _windows.ShowDialogAsync(new FullScreenImageViewModel(ImagePath));
+            using var fullScreen = new FullScreenImageViewModel(ImagePath);
+            await _windows.ShowDialogAsync(fullScreen);
         }, this.WhenAnyValue(x => x.HasMugshot)).DisposeWith(_disposables);
 
         JumpToNpcCommand = ReactiveCommand.CreateFromTask(async () =>

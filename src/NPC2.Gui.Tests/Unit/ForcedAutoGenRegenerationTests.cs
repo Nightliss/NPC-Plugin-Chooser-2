@@ -1,9 +1,9 @@
+using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.ViewModels;
-using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
 
@@ -50,14 +50,14 @@ public class ForcedAutoGenRegenerationTests
     private static void Arm(NpcSelectionBarViewModel bar) =>
         Reflect.SetField(bar, "_forcedAutoGenPending", true);
 
-    [Fact]
+    [AvaloniaFact]
     public void NotPendingUntilArmed()
     {
         NpcSelectionBarViewModel bar = MakeBar();
         bar.IsForcedAutoGenRegenerationPending(MakeTile()).Should().BeFalse();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ArmedIsPendingForEveryTile()
     {
         NpcSelectionBarViewModel bar = MakeBar();
@@ -68,7 +68,7 @@ public class ForcedAutoGenRegenerationTests
         bar.IsForcedAutoGenRegenerationPending(MakeTile()).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ProbingDoesNotConsume()
     {
         NpcSelectionBarViewModel bar = MakeBar();
@@ -81,7 +81,7 @@ public class ForcedAutoGenRegenerationTests
         bar.IsForcedAutoGenRegenerationPending(tile).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ServedTileStopsForcingButOtherTilesStillDo()
     {
         NpcSelectionBarViewModel bar = MakeBar();
@@ -95,7 +95,7 @@ public class ForcedAutoGenRegenerationTests
         bar.IsForcedAutoGenRegenerationPending(other).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void UnservedTileStillForcesAfterACancelledRender()
     {
         NpcSelectionBarViewModel bar = MakeBar();
@@ -108,7 +108,7 @@ public class ForcedAutoGenRegenerationTests
         bar.IsForcedAutoGenRegenerationPending(tile).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ClearingDropsPendingAndServeHistory()
     {
         NpcSelectionBarViewModel bar = MakeBar();
@@ -126,7 +126,7 @@ public class ForcedAutoGenRegenerationTests
         bar.IsForcedAutoGenRegenerationPending(tile).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ServeHistoryIsPerTileIdentityNotValueEquality()
     {
         NpcSelectionBarViewModel bar = MakeBar();
@@ -181,27 +181,27 @@ public class ForcedRegenerationScopeTests
             physicsConfigNotices: physicsNotices,
             missingOutfitAssets: missingOutfitAssets);
 
-    [Fact]
+    [AvaloniaFact]
     public void IntactRenderDoesNotForce()
     {
         InternalMugshotMetadata.RecordsMissingInstallableAssets(Json()).Should().BeFalse();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void MissingMeshesForce()
     {
         string json = Json(missingMeshes: Strings1);
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void MissingTexturesForce()
     {
         string json = Json(missingTextures: Strings2);
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void MissingOutfitAssetsForce()
     {
         // Same user action fixes these — the folder that was never added.
@@ -209,7 +209,7 @@ public class ForcedRegenerationScopeTests
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeTrue();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PhysicsNoticesDoNotForce()
     {
         // The render is correct; nothing the user installs changes it.
@@ -217,7 +217,7 @@ public class ForcedRegenerationScopeTests
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeFalse();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FaceGenMismatchDoesNotForce()
     {
         // A records-vs-FaceGen disagreement, not an absent file.
@@ -225,7 +225,7 @@ public class ForcedRegenerationScopeTests
         InternalMugshotMetadata.RecordsMissingInstallableAssets(json).Should().BeFalse();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void AbsentOrUnreadableMetadataDoesNotForce()
     {
         // Hand-placed PNGs (no Parameters chunk) and unparseable stamps must not

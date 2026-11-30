@@ -75,14 +75,14 @@ public class NpcSelectionBarViewModelPureTests
     // NormalizeMetric
     // ------------------------------------------------------------------
 
-    [Fact]
+    [AvaloniaFact]
     public void NormalizeMetricSpreadValuesScaledToZeroToOneByMinMax()
     {
         double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(0), Tile(5), Tile(10) });
         t.Should().Equal(0.0, 0.5, 1.0);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NormalizeMetricUnsortedInputNormalizesAgainstGlobalMinMax()
     {
         // min=2, max=10, range=8: (6-2)/8 = 0.5, (10-2)/8 = 1, (2-2)/8 = 0.
@@ -90,21 +90,21 @@ public class NpcSelectionBarViewModelPureTests
         t.Should().Equal(0.5, 1.0, 0.0);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NormalizeMetricAllEqualReturnsHalfForEveryZeroRangeGuard()
     {
         double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(7), Tile(7), Tile(7) });
         t.Should().Equal(0.5, 0.5, 0.5);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NormalizeMetricSingleTileReturnsHalf()
     {
         double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel> { Tile(123) });
         t.Should().Equal(0.5);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NormalizeMetricEmptyListReturnsEmptyArray()
     {
         double[] t = NormalizeBySize(new List<NpcsMenuMugshotViewModel>());
@@ -189,13 +189,13 @@ public class NpcSelectionBarViewModelPureTests
         FaceGenHighlightThreshold = sigmas
     };
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersEmptyListReturnsEmptyArray()
     {
         FlagBySize(new List<NpcsMenuMugshotViewModel>(), TopPercent(50)).Should().BeEmpty();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersSingleTileNeverSelfHighlightsTopPercent()
     {
         // n < 2 short-circuits: a lone tile is never flagged regardless of threshold.
@@ -203,7 +203,7 @@ public class NpcSelectionBarViewModelPureTests
             .Should().Equal(false);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersTopPercentFlagsCeilOfPercentTimesNHeaviestTiles()
     {
         // 4 tiles, 50% -> ceil(2) = 2 heaviest flagged: sizes 40 and 30 (indices 3 and 2).
@@ -211,7 +211,7 @@ public class NpcSelectionBarViewModelPureTests
         FlagBySize(tiles, TopPercent(50)).Should().Equal(false, false, true, true);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersTopPercentRoundsUpFractionalCount()
     {
         // 3 tiles, 25% -> ceil(0.75) = 1 heaviest flagged (size 30 at index 2).
@@ -219,14 +219,14 @@ public class NpcSelectionBarViewModelPureTests
         FlagBySize(tiles, TopPercent(25)).Should().Equal(false, false, true);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersTopPercentZeroThresholdFlagsNone()
     {
         var tiles = new List<NpcsMenuMugshotViewModel> { Tile(10), Tile(20), Tile(30) };
         FlagBySize(tiles, TopPercent(0)).Should().AllBeEquivalentTo(false);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersTopPercentFullThresholdFlagsAll()
     {
         var tiles = new List<NpcsMenuMugshotViewModel> { Tile(10), Tile(20), Tile(30) };
@@ -237,7 +237,7 @@ public class NpcSelectionBarViewModelPureTests
     // FlagOutliers — StdDevAbove
     // ------------------------------------------------------------------
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersStdDevZeroSpreadFlagsNone()
     {
         // Identical values -> std == 0 -> early return, nothing flagged.
@@ -245,14 +245,14 @@ public class NpcSelectionBarViewModelPureTests
         FlagBySize(tiles, StdDev(1.0)).Should().AllBeEquivalentTo(false);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersStdDevSingleTileFlagsNone()
     {
         FlagBySize(new List<NpcsMenuMugshotViewModel> { Tile(999) }, StdDev(1.0))
             .Should().Equal(false);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersStdDevFlagsValuesAboveMeanPlusNSigma()
     {
         // values 0,0,0,0,100 -> mean 20, population std = sqrt(8000/5) = 40.
@@ -264,7 +264,7 @@ public class NpcSelectionBarViewModelPureTests
         FlagBySize(tiles, StdDev(1.0)).Should().Equal(false, false, false, false, true);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FlagOutliersStdDevHighSigmaRaisesCutoffAboveEveryValue()
     {
         // Same data, 5 sigma -> cutoff = 20 + 5*40 = 220 > max(100): nothing flagged.
@@ -309,13 +309,13 @@ public class NpcSelectionBarViewModelPureTests
     private static readonly ModKey AvailB = MutagenFixtures.Mk("AvailB.esp");
     private static readonly ModKey Corr = MutagenFixtures.Mk("Corr.esp");
 
-    [Fact]
+    [AvaloniaFact]
     public void GetPluginKeyForNpcNullModSettingReturnsNull()
     {
         GetPluginKey(null, Npc).Should().BeNull();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void GetPluginKeyForNpcDisambiguationEntryWinsOverEverything()
     {
         ModSettingViewModel ms = ModSettingWith(
@@ -326,7 +326,7 @@ public class NpcSelectionBarViewModelPureTests
         GetPluginKey(ms, Npc).Should().Be(Disambig);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void GetPluginKeyForNpcNoDisambiguationUsesFirstAvailablePlugin()
     {
         ModSettingViewModel ms = ModSettingWith(
@@ -336,7 +336,7 @@ public class NpcSelectionBarViewModelPureTests
         GetPluginKey(ms, Npc).Should().Be(AvailA, "the first AvailablePlugins entry is taken before CorrespondingModKeys");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void GetPluginKeyForNpcEmptyAvailableListFallsThroughToCorrespondingModKeys()
     {
         // AvailablePluginsForNpcs has the key but an EMPTY list -> .Any() is false -> fall through.
@@ -347,14 +347,14 @@ public class NpcSelectionBarViewModelPureTests
         GetPluginKey(ms, Npc).Should().Be(Corr);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void GetPluginKeyForNpcNoDisambigNoAvailableUsesFirstCorrespondingModKey()
     {
         ModSettingViewModel ms = ModSettingWith(corresponding: new[] { Corr, AvailB });
         GetPluginKey(ms, Npc).Should().Be(Corr);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void GetPluginKeyForNpcNothingMatchesReturnsNullKeyFromEmptyCorresponding()
     {
         // No disambiguation, no available entry, empty CorrespondingModKeys ->
@@ -367,7 +367,7 @@ public class NpcSelectionBarViewModelPureTests
     // NpcSearchType (NpcSearchType.cs)
     // ------------------------------------------------------------------
 
-    [Fact]
+    [AvaloniaFact]
     public void NpcSearchTypeHasExpectedMembersAndOrdinals()
     {
         Enum.GetValues<NpcSearchType>().Should().HaveCount(13);
@@ -386,7 +386,7 @@ public class NpcSelectionBarViewModelPureTests
         ((int)NpcSearchType.Template).Should().Be(12);
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(NpcSearchType.Name, "Name")]
     [InlineData(NpcSearchType.EditorID, "EditorID")]
     [InlineData(NpcSearchType.InAppearanceMod, "In Appearance Mod")]
@@ -405,7 +405,7 @@ public class NpcSelectionBarViewModelPureTests
         Description(value).Should().Be(label);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NpcSearchTypeRoundTripsThroughEnumParse()
     {
         foreach (NpcSearchType v in Enum.GetValues<NpcSearchType>())
@@ -414,7 +414,7 @@ public class NpcSelectionBarViewModelPureTests
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void UniquenessFilterTypeMembers()
     {
         Enum.GetValues<UniquenessFilterType>().Should().HaveCount(3);
@@ -423,7 +423,7 @@ public class NpcSelectionBarViewModelPureTests
         ((int)UniquenessFilterType.Generic).Should().Be(2);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void GenderFilterTypeMembers()
     {
         Enum.GetValues<GenderFilterType>().Should().HaveCount(3);
@@ -432,7 +432,7 @@ public class NpcSelectionBarViewModelPureTests
         ((int)GenderFilterType.Female).Should().Be(2);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void FilterInversionTypeMembers()
     {
         Enum.GetValues<FilterInversionType>().Should().HaveCount(2);
@@ -443,7 +443,7 @@ public class NpcSelectionBarViewModelPureTests
         default(FilterInversionType).Should().Be(FilterInversionType.Is);
     }
 
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(FilterInversionType.Is, "Is")]
     [InlineData(FilterInversionType.IsNot, "Is Not")]
     public void FilterInversionTypeDescriptionLabels(FilterInversionType value, string label)
@@ -455,7 +455,7 @@ public class NpcSelectionBarViewModelPureTests
     // ModNpcSearchType (ModNpcSearchType.cs)
     // ------------------------------------------------------------------
 
-    [Fact]
+    [AvaloniaFact]
     public void ModNpcSearchTypeMembers()
     {
         Enum.GetValues<ModNpcSearchType>().Should().HaveCount(3);
@@ -466,7 +466,7 @@ public class NpcSelectionBarViewModelPureTests
         Description(ModNpcSearchType.Name).Should().BeNull();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ModNpcSearchTypeRoundTripsThroughEnumParse()
     {
         foreach (ModNpcSearchType v in Enum.GetValues<ModNpcSearchType>())
@@ -479,7 +479,7 @@ public class NpcSelectionBarViewModelPureTests
     // Enums declared in NpcSelectionBarViewModel.cs
     // ------------------------------------------------------------------
 
-    [Fact]
+    [AvaloniaFact]
     public void SearchLogicMembers()
     {
         Enum.GetValues<SearchLogic>().Should().HaveCount(2);
@@ -487,7 +487,7 @@ public class NpcSelectionBarViewModelPureTests
         ((int)SearchLogic.OR).Should().Be(1);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void SelectionStateFilterTypeMembersAndDescriptions()
     {
         Enum.GetValues<SelectionStateFilterType>().Should().HaveCount(2);
@@ -497,7 +497,7 @@ public class NpcSelectionBarViewModelPureTests
         Description(SelectionStateFilterType.Made).Should().Be("Selection Made");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ShareStatusFilterTypeMembersAndDescriptions()
     {
         Enum.GetValues<ShareStatusFilterType>().Should().HaveCount(5);
@@ -513,7 +513,7 @@ public class NpcSelectionBarViewModelPureTests
         Description(ShareStatusFilterType.SharedAndSelected).Should().Be("Shared & Selected");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void NpcSortPropertyMembers()
     {
         Enum.GetValues<NpcSortProperty>().Should().HaveCount(4);
@@ -523,7 +523,7 @@ public class NpcSelectionBarViewModelPureTests
         ((int)NpcSortProperty.FormKey).Should().Be(3);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void TemplateFilterTypeMembersAndDescriptions()
     {
         Enum.GetValues<TemplateFilterType>().Should().HaveCount(6);
@@ -541,7 +541,7 @@ public class NpcSelectionBarViewModelPureTests
         Description(TemplateFilterType.AppModsUseAsTemplate).Should().Be("Appearance Mod(s) Use as Template");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void TemplateFilterTypeRoundTripsThroughEnumParse()
     {
         foreach (TemplateFilterType v in Enum.GetValues<TemplateFilterType>())

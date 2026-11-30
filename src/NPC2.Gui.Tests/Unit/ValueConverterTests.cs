@@ -1,12 +1,12 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Data;
+using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
 using NPC2.Gui.Views;
-using Xunit;
 
 namespace NPC2.Gui.Tests.Unit;
 
@@ -14,7 +14,7 @@ public class ValueConverterTests
 {
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
-    [Fact]
+    [AvaloniaFact]
     public void EnumMatchToBooleanMatchesParameterIgnoringCase()
     {
         var converter = new EnumMatchToBooleanConverter();
@@ -23,7 +23,7 @@ public class ValueConverterTests
         converter.Convert(null, typeof(bool), "Create", Culture).Should().Be(false);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void EnumMatchToBooleanConvertBackParsesOrDoesNothing()
     {
         var converter = new EnumMatchToBooleanConverter();
@@ -34,7 +34,7 @@ public class ValueConverterTests
         converter.ConvertBack(true, typeof(string), "Create", Culture).Should().Be(BindingOperations.DoNothing);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void BooleanToBrushUsesParameterColors()
     {
         var converter = new BooleanToBrushConverter();
@@ -44,7 +44,7 @@ public class ValueConverterTests
         converter.Convert(false, typeof(IBrush), "not a colour", Culture).Should().Be(Brushes.Transparent);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PathToFolderNameReturnsLastSegmentIgnoringTrailingSeparator()
     {
         var converter = new PathToFolderNameConverter();
@@ -53,7 +53,7 @@ public class ValueConverterTests
         converter.Convert(null, typeof(string), null, Culture).Should().Be(string.Empty);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PathExistenceToBrushMissingPathIsRed()
     {
         new PathExistenceToBrushConverter().Convert("/definitely/not/here", typeof(IBrush), null, Culture)
@@ -61,7 +61,7 @@ public class ValueConverterTests
         new PathExistenceToBrushConverter().Convert(null, typeof(IBrush), null, Culture).Should().Be(Brushes.Red);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void PercentageScalesWithOptionalMinimum()
     {
         var converter = new PercentageConverter();
@@ -72,13 +72,13 @@ public class ValueConverterTests
         converter.Convert("x", typeof(double), "50", Culture).Should().Be("x");
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void LineOffsetShiftsHalfPixel()
     {
         new LineOffsetConverter().Convert(10.0, typeof(double), null, Culture).Should().Be(9.5);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void AreEqualTreatsNullAndUnsetAsNotEqual()
     {
         var converter = new AreEqualMultiConverter();
@@ -90,7 +90,7 @@ public class ValueConverterTests
         converter.Convert(new object?[] { AvaloniaProperty.UnsetValue, AvaloniaProperty.UnsetValue }, typeof(bool), null, Culture).Should().Be(false);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void OrbitalRadiusTranslatesByMinDimensionTimesModifier()
     {
         var converter = new OrbitalRadiusConverter();

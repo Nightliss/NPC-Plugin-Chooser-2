@@ -42,7 +42,7 @@ public sealed record RandomizeIssueRow(string Issue, string Npc, string FormKey,
 /// at the user's direction (2026-08-19), matching the pre-run invalid-selections table. Only
 /// shown when issue rows exist — a clean run keeps the plain completion message box.
 /// </summary>
-public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDisposable
+public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly IClipboardService _clipboard;
@@ -75,6 +75,12 @@ public sealed class RandomizeResultsWindowViewModel : ReactiveObject, IDisposabl
     public int MaxCandidateFailures { get; }
 
     public ReactiveCommand<Unit, Unit> CopySheetCommand { get; }
+
+    public event Action? RequestClose;
+
+    public bool Confirmed => false;
+
+    public void Close() => RequestClose?.Invoke();
 
     private static readonly string[] SheetHeaders = { "Issue", "NPC", "FormKey", "Detail" };
 

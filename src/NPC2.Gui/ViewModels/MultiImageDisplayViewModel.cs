@@ -6,17 +6,24 @@ using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using NPC2.Core.Services;
+using NPC2.Core.Services.Ui;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
 namespace NPC2.Gui.ViewModels;
 
-public class MultiImageDisplayViewModel : ReactiveObject, IDisposable
+public class MultiImageDisplayViewModel : ReactiveObject, IDialogViewModel, IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
     private readonly Subject<Unit> _refreshImageSizesSubject = new Subject<Unit>();
 
     public ObservableCollection<IHasMugshotImage> ImagesToDisplay { get; }
+
+    public event Action? RequestClose;
+
+    public bool Confirmed => false;
+
+    public void Close() => RequestClose?.Invoke();
 
     [Reactive] public double ZoomLevel { get; set; } = 100.0;
     [Reactive] public bool IsZoomLocked { get; set; } = false;

@@ -39,6 +39,8 @@
     <SolidColorBrush x:Key="StatusErrorForeground" Color="#FF6B68"/>
     <SolidColorBrush x:Key="StatusPendingForeground" Color="Orange"/>
     <SolidColorBrush x:Key="StatusWarningForeground" Color="#D7A72C"/>
+    <SolidColorBrush x:Key="StatusErrorRowBackground" Color="#44FF6B68"/>
+    <SolidColorBrush x:Key="StatusWarningRowBackground" Color="#44D7A72C"/>
     <SolidColorBrush x:Key="SelectionNoDataBrush" Color="DarkMagenta"/>
     <SolidColorBrush x:Key="SelectedItemBackground" Color="#3F3F46"/>
     <SolidColorBrush x:Key="LogSelectionBackground" Color="#2A5E90"/>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Headless.XUnit;
 using FluentAssertions;
 using NPC2.Gui.Views;
 using Xunit;
@@ -12,7 +13,7 @@ public class ThicknessConverterTests
     /// Collapsing zeroes the GroupBox's BorderThickness and Padding so no empty frame is
     /// left behind — that is what actually reclaims the horizontal space.
     /// </summary>
-    [Theory]
+    [AvaloniaTheory]
     [InlineData(true, 1.0, 2.0)]
     [InlineData(false, 0.0, 0.0)]
     public void ThicknessConverterZeroesChromeWhenCollapsed(bool expanded, double border, double padding)
@@ -26,7 +27,7 @@ public class ThicknessConverterTests
             .Should().Be(new Thickness(padding));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ThicknessConverterNonBoolIsTreatedAsCollapsedAndNeverThrows()
     {
         var converter = new BooleanToThicknessConverter();

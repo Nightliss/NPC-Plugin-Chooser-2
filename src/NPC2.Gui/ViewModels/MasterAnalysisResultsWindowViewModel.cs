@@ -21,7 +21,7 @@ namespace NPC2.Gui.ViewModels;
 /// The old indented text report remains available via Copy Text, so anything a user has
 /// previously pasted into a bug report still looks familiar.
 /// </summary>
-public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisposable
+public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IRequestClose, IDisposable
 {
     /// <summary>One table row. AppearanceMod is only populated for NPC source records with a
     /// selection; the no-references placeholder row carries an empty Record.</summary>
@@ -137,6 +137,10 @@ public sealed class MasterAnalysisResultsWindowViewModel : ReactiveObject, IDisp
 
     private static string[] Row(MasterAnalysisRow r) =>
         new[] { r.Master, r.SourceRecord, r.AppearanceMod, r.Reference };
+
+    public event Action? RequestClose;
+
+    public void Close() => RequestClose?.Invoke();
 
     public void Dispose() => _disposables.Dispose();
 }

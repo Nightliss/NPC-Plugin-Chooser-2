@@ -62,6 +62,7 @@ public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDialogView
     public bool HasNotes { get; }
     public bool HasUnchangedRows { get; }
     public bool HasAmbiguousRows { get; }
+    public string Title { get; }
     public string? CurrentHeader { get; }
     public string NewHeader { get; }
 
@@ -74,6 +75,7 @@ public sealed class EasyNpcTransferWindowViewModel : ReactiveObject, IDialogView
         _rows = rows ?? Array.Empty<EasyNpcTransferRow>();
         _confirmVerb = options.ConfirmVerb;
         _changeLabel = options.ChangeLabel;
+        Title = options.Title;
         CurrentHeader = options.CurrentHeader;
         NewHeader = options.NewHeader;
         NotesText = string.Join(Environment.NewLine + Environment.NewLine, options.Notes);
