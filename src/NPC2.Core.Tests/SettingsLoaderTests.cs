@@ -48,4 +48,31 @@ public sealed class SettingsLoaderTests : IDisposable
         File.ReadAllText(_path).Should().Contain("LegacyPortraitCreator");
         SettingsLoader.Load(_path, out _).OutputPluginName.Should().Be("Out");
     }
+
+    [Fact]
+    public void AutoGenerationKeepsItsOldJsonName()
+    {
+        File.WriteAllText(_path, "{\"UsePortraitCreatorFallback\":true}");
+
+        Settings loaded = SettingsLoader.Load(_path, out _);
+        JSONhandler.SaveJSONFile<Settings>(loaded, _path, out bool ok, out string? error);
+
+        loaded.UseAutoGeneration.Should().BeTrue();
+        ok.Should().BeTrue(error);
+        File.ReadAllText(_path).Should().Contain("\"UsePortraitCreatorFallback\": true");
+    }
+
+    [Fact]
+    public void RemovedCameraKeysLoadAndRoundTrip()
+    {
+        File.WriteAllText(_path, "{\"OutputPluginName\":\"Out\",\"SelectedCameraMode\":\"Fixed\",\"VerticalFOV\":31.5,\"CamYaw\":12.5,\"ImageXRes\":512}");
+
+        Settings loaded = SettingsLoader.Load(_path, out _);
+        JSONhandler.SaveJSONFile<Settings>(loaded, _path, out bool ok, out string? error);
+
+        loaded.OutputPluginName.Should().Be("Out");
+        ok.Should().BeTrue(error);
+        string saved = File.ReadAllText(_path);
+        saved.Should().Contain("\"SelectedCameraMode\"").And.Contain("\"CamYaw\"").And.Contain("\"ImageXRes\"");
+    }
 }

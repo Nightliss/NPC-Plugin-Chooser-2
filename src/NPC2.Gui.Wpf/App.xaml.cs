@@ -295,8 +295,8 @@ public partial class App : Application
         // settings save so the user's persisted value is untouched.
         if (RenderHarnessRunner.ConfigExists)
         {
-            RenderHarnessRunner.SuppressedUsePortraitCreatorFallback = settingsModel.UsePortraitCreatorFallback;
-            settingsModel.UsePortraitCreatorFallback = false;
+            RenderHarnessRunner.SuppressedUseAutoGeneration = settingsModel.UseAutoGeneration;
+            settingsModel.UseAutoGeneration = false;
             StartupLogger.Log("RenderHarness.json detected — startup mugshot auto-generation suppressed for the harness run");
         }
         // Enable startup logging from settings if not already enabled by file trigger

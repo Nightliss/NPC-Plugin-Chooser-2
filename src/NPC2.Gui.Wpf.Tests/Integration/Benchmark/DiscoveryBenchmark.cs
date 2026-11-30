@@ -281,7 +281,7 @@ public class DiscoveryBenchmark
     {
         settings.UseFaceFinderFallback = false;
         settings.CacheFaceFinderImages = false;
-        settings.UsePortraitCreatorFallback = false;
+        settings.UseAutoGeneration = false;
         settings.AutoUpdateOldMugshots = false;
         settings.AutoUpdateStaleMugshots = false;
         settings.AutoUpdateMugshotsWithMissingAssets = false;

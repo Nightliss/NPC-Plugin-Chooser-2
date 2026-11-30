@@ -3,6 +3,8 @@ using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using NPC2.Core.Services.Ui;
+using NPC2.Gui.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -95,7 +97,7 @@ public sealed class RandomizeOptionsViewModel : ReactiveObject, IDisposable
     /// <summary>The shell calls this before showing the dialog so an earlier OK cannot leak.</summary>
     public void PrepareForShow() => Confirmed = false;
 
-    public RandomizeOptionsViewModel(IEnumerable<string> installedAppearanceModNames, Action clearRandomizedNpcs)
+    public RandomizeOptionsViewModel(IEnumerable<string> installedAppearanceModNames, Func<Task> clearRandomizedNpcs, IDialogService dialogs)
     {
         _allMods = (installedAppearanceModNames ?? Enumerable.Empty<string>())
             .Where(n => !string.IsNullOrWhiteSpace(n))
@@ -138,8 +140,10 @@ public sealed class RandomizeOptionsViewModel : ReactiveObject, IDisposable
             }
         }).DisposeWith(_disposables);
 
-        // Delegates to the parent VM (which owns selection state); the dialog stays open.
-        ClearRandomizedNpcsCommand = ReactiveCommand.Create(() => clearRandomizedNpcs?.Invoke())
+        ClearRandomizedNpcsCommand = ReactiveCommand.CreateFromTask(clearRandomizedNpcs)
+            .DisposeWith(_disposables);
+        ClearRandomizedNpcsCommand.ThrownExceptions
+            .SubscribeSerialAsync(async ex => await dialogs.ShowExceptionAsync("Error clearing randomized NPCs: ", ex))
             .DisposeWith(_disposables);
 
         OkCommand = ReactiveCommand.Create(() =>

@@ -89,21 +89,21 @@ public sealed class ConsolePatchHost : IPatchRunHost, IRunLog
 
     public void WaitingForUser() { }
 
-    public bool ConfirmWigOutfitForwarding(string message, string title)
+    public Task<bool> ConfirmWigOutfitForwardingAsync(string message, string title)
     {
         Log($"WARNING: {title}: {message.Replace("\nContinue patching anyway?", string.Empty)}", true);
-        return true;
+        return Task.FromResult(true);
     }
 
-    public RecastOnlyChoice ChooseRecastOnly(string message)
+    public Task<RecastOnlyChoice> ChooseRecastOnlyAsync(string message)
     {
         Log($"WARNING: Recast-only output: {message}", true);
-        return RecastOnlyChoice.ContinueRecastOnly;
+        return Task.FromResult(RecastOnlyChoice.ContinueRecastOnly);
     }
 
     public void SwitchRecastModeToHybrid() { }
 
-    public bool ConfirmInvalidSelections(IReadOnlyList<Validator.InvalidSelection> details)
+    public Task<bool> ConfirmInvalidSelectionsAsync(IReadOnlyList<Validator.InvalidSelection> details)
     {
         Log($"WARNING: screening rejected {details.Count} selection(s); they are skipped.", true);
         foreach (Validator.InvalidSelection d in details)
@@ -114,9 +114,9 @@ public sealed class ConsolePatchHost : IPatchRunHost, IRunLog
         if (_strict)
         {
             Log("ERROR: --strict: aborting because screening rejected selections.", true);
-            return false;
+            return Task.FromResult(false);
         }
-        return true;
+        return Task.FromResult(true);
     }
 
     public void ValidationStarted() { }

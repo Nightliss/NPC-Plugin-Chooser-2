@@ -882,8 +882,8 @@ public class Settings
     public MugshotSearchMode SelectedMugshotSearchModeFF { get; set; } = MugshotSearchMode.Fast;
     public Dictionary<string, List<string>> FaceFinderModNameMappings { get; set; } = new();
 
-    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(false)]
-    public bool UsePortraitCreatorFallback { get; set; } = false;
+    [JsonProperty("UsePortraitCreatorFallback", DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(false)]
+    public bool UseAutoGeneration { get; set; } = false;
 
     // Gates the LiveTile entry in MugshotSourcePriority: when true, selecting an
     // NPC may resolve a tile's display to an embedded live 3D viewport (rendered
@@ -952,9 +952,6 @@ public class Settings
     [DefaultValue(true)]
     public bool AssetValidatedMugshotsOnly { get; set; } = true;
 
-    [JsonConverter(typeof(PortraitCameraModeConverter))]
-    public PortraitCameraMode SelectedCameraMode { get; set; } = PortraitCameraMode.Portrait;
-    // These should match the defaults or CLI options in your C++ app
     public string DefaultLightingJsonString { get; set; } = @"
 {
     ""lights"": [
@@ -1005,28 +1002,6 @@ public class Settings
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(true)]
     public bool UseModdedFallbackTextures { get; set; } = true;
 
-
-    public float VerticalFOV { get; set; } = 25;
-
-    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(0.20f)]
-    public float HeadTopOffset { get; set; } = 0.0f;
-
-    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(-0.05f)]
-    public float HeadBottomOffset { get; set; } = -0.05f;
-
-    // Fixed camera position properties
-    public float CamX { get; set; }
-    public float CamY { get; set; }
-    public float CamZ { get; set; }
-    public float CamPitch { get; set; } = 2.0f;
-    public float CamYaw { get; set; } = 90.0f;
-    public float CamRoll { get; set; }
-
-    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(750)]
-    public int ImageXRes { get; set; } = 750;
-
-    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate), DefaultValue(750)]
-    public int ImageYRes { get; set; } = 750;
     public HashSet<string> GeneratedMugshotPaths { get; set; } = new();
     public MugshotSearchMode SelectedMugshotSearchModePC { get; set; } = MugshotSearchMode.Fast;
 

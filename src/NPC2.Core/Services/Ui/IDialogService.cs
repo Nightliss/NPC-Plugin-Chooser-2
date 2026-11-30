@@ -17,4 +17,7 @@ public static class DialogServiceExtensions
 
     public static Task ShowErrorAsync(this IDialogService dialogs, string message, string title = "Error") =>
         dialogs.ShowMessageAsync(message, title, DialogIcon.Error);
+
+    public static Task ShowExceptionAsync(this IDialogService dialogs, string context, Exception ex, string title = "Error") =>
+        dialogs.ShowErrorAsync(context + ExceptionLogger.GetExceptionStack(ex), title);
 }

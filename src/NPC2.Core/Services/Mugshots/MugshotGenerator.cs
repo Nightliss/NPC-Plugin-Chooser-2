@@ -1,7 +1,9 @@
 using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
+using NPC2.Core.Services.CharacterViewerHost;
 using NPC2.Core.Services.CharacterViewerHost.Adapters;
 using NPC2.Core.Services.ModIssues;
+using NPC2.Core.Services.OutfitDistribution;
 using SkyRender;
 using SkyRender.Character;
 using SkyRender.Character.Offscreen;
@@ -9,7 +11,7 @@ using SkyRender.Offscreen;
 
 namespace NPC2.Core.Services.Mugshots;
 
-/// <summary>Renders one NPC's mugshot for one mod through the offscreen renderer; the host-free core of the WPF app's InternalMugshotGenerator, without its FaceGen-vs-records dark-face check.</summary>
+/// <summary>Renders one NPC's mugshot for one mod through the offscreen renderer; the host-free core of the GUI's InternalMugshotGenerator, without its FaceGen-vs-records dark-face check.</summary>
 public sealed class MugshotGenerator(
     NpcMeshResolver resolver,
     IOffscreenRenderer renderer,
@@ -19,31 +21,53 @@ public sealed class MugshotGenerator(
 {
     public async Task<MugshotResult> RenderAsync(FormKey npc, ModSetting mod, string outputPath, CancellationToken token)
     {
-        if (!DiskSpaceGuard.CheckRenderPreflight(outputPath))
+        PrepareResult result = await PrepareAsync(npc, mod, outputPath, null, null, token).ConfigureAwait(false);
+        if (!result.TryGet(out PreparedMugshot? prepared, out MugshotResult? failure))
         {
-            return new MugshotResult(MugshotOutcome.DiskFull, null, ["Too little free disk space for the render cache or the output drive."], [], []);
+            return failure;
+        }
+
+        RenderedMugshot rendered = await RenderPreparedAsync(prepared).ConfigureAwait(false);
+        if (rendered.Png == null)
+        {
+            return new MugshotResult(MugshotOutcome.DiskFull, null, ["An asset failed to extract for lack of disk space; the render would be partial."], prepared.MissingMeshes, prepared.MissingTextures);
+        }
+
+        // StalePhysicsConfig is the mod's own broken physics link: the image is right, so it is not reported.
+        var warnings = prepared.OverrideWarnings.Where(w => w.Kind != MeshOverrideWarningKind.StalePhysicsConfig).Select(w => w.Message)
+            .Concat(prepared.MissingOutfitTextures.Select(t => $"missing outfit texture {t}")).ToList();
+        return MugshotResult.FromRender(rendered.Png, warnings, prepared.MissingMeshes, prepared.MissingTextures);
+    }
+
+    /// <summary>Resolves the NPC and builds the render request; A null <paramref name="outputPath"/> skips the disk-space preflight (cache warm-up renders nothing).</summary>
+    public async Task<PrepareResult> PrepareAsync(
+        FormKey npc, ModSetting? mod, string? outputPath, FormKey? targetNpc, MugshotRequestHooks? hooks, CancellationToken token)
+    {
+        if (outputPath != null && !DiskSpaceGuard.CheckRenderPreflight(outputPath))
+        {
+            return PrepareResult.Fail(new MugshotResult(MugshotOutcome.DiskFull, null, ["Too little free disk space for the render cache or the output drive."], [], []));
         }
 
         ResolvedNpcMeshPaths? paths = resolver.Resolve(npc, mod);
         if (paths == null)
         {
-            return MugshotResult.NotRendered($"{npc}: mesh paths did not resolve for '{mod.DisplayName}'.");
+            return PrepareResult.Fail(MugshotResult.NotRendered($"{npc}: mesh paths did not resolve for '{mod?.DisplayName}'."));
         }
 
         await Task.Run(() =>
         {
             bsa.EnsureAllArchivesOpened();
             bsa.EnsureArchivesForMod(mod);
-        }, token);
+        }, token).ConfigureAwait(false);
 
         if (!resolver.FaceGenExists(npc, mod))
         {
-            return MugshotResult.NotRendered($"{npc}: '{mod.DisplayName}' has no FaceGen for this NPC.");
+            return PrepareResult.Fail(MugshotResult.NotRendered($"{npc}: '{mod?.DisplayName}' has no FaceGen for this NPC."));
         }
 
         (bool outfit, bool headgear) = settings.GetEffectiveAttireFlags(npc);
         IReadOnlyList<MeshOverride> overrides = resolver.ResolveAttireMeshOverrides(npc, mod, outfit, headgear,
-            null, out _, alwaysRenderOutfitWigsAndAntlers: true);
+            targetNpc, out OutfitDisplayResult outfitDisplay, alwaysRenderOutfitWigsAndAntlers: true);
         var missingMeshes = new List<string>();
         var missingTextures = new List<string>();
         var missingOutfitTextures = new List<string>();
@@ -64,10 +88,14 @@ public sealed class MugshotGenerator(
             EnableNormalMapHack = settings.EnableNormalMapHack,
             UseModdedFallbackTextures = settings.UseModdedFallbackTextures,
             AdditionalScopes = resolver.BuildResolutionScopes(mod, npc),
-            AllowLoadOrderFallback = true,
+            AllowLoadOrderFallback = !RenderResolutionMode.ForceLegacy,
             Cancellation = token,
             MissingMeshPathsOut = missingMeshes,
             MissingTexturePathsOut = missingTextures,
+            DataFolderFallbackPathsOut = hooks?.DataFolderFallbackPaths,
+            PrewarmFallbackPathsOut = hooks?.PrewarmFallbackPaths,
+            DiagnosticLog = hooks?.DiagnosticLog,
+            TimingsOut = hooks?.Timings,
             VanillaLooseOverridesBsa = cfg.VanillaLooseOverridesBsa,
             VanillaLooseOverridesModLoose = cfg.VanillaLooseOverridesModLoose,
             RenderMissingTextureAsWireframe = cfg.RenderMissingTextureAsWireframe,
@@ -98,19 +126,24 @@ public sealed class MugshotGenerator(
             BloomIntensity = cfg.BloomIntensity,
         };
 
-        long diskFullBefore = DiskSpaceGuard.DiskFullEventCount;
-        await renderer.PrewarmAsync(request);
-        byte[] png = await renderer.RenderToPngAsync(request);
-        if (DiskSpaceGuard.DiskFullEventCount != diskFullBefore)
-        {
-            return new MugshotResult(MugshotOutcome.DiskFull, null, ["An asset failed to extract for lack of disk space; the render would be partial."], missingMeshes, missingTextures);
-        }
-
-        // StalePhysicsConfig is the mod's own broken physics link: the image is right, so it is not reported.
-        var warnings = overrideWarnings.Where(w => w.Kind != MeshOverrideWarningKind.StalePhysicsConfig).Select(w => w.Message)
-            .Concat(missingOutfitTextures.Select(t => $"missing outfit texture {t}")).ToList();
-        return MugshotResult.FromRender(png, warnings, missingMeshes, missingTextures);
+        return PrepareResult.Success(new PreparedMugshot(paths, request, missingMeshes, missingTextures, missingOutfitTextures, overrideWarnings,
+            outfitDisplay, outfit, headgear));
     }
+
+    /// <summary>Warms the renderer's caches, then renders. A null <see cref="RenderedMugshot.Png"/> means an asset failed to extract for lack of disk space and the image would be partial.</summary>
+    public async Task<RenderedMugshot> RenderPreparedAsync(PreparedMugshot prepared)
+    {
+        long diskFullBefore = DiskSpaceGuard.DiskFullEventCount;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await renderer.PrewarmAsync(prepared.Request).ConfigureAwait(false);
+        long prewarmMs = sw.ElapsedMilliseconds;
+        byte[] png = await renderer.RenderToPngAsync(prepared.Request).ConfigureAwait(false);
+        long renderMs = sw.ElapsedMilliseconds - prewarmMs;
+        return new RenderedMugshot(DiskSpaceGuard.DiskFullEventCount != diskFullBefore ? null : png, prewarmMs, renderMs);
+    }
+
+    /// <summary>Warms the renderer's caches without rendering.</summary>
+    public Task PrewarmAsync(PreparedMugshot prepared) => renderer.PrewarmAsync(prepared.Request);
 
     private LightingLayout Layout(string? name) => string.IsNullOrWhiteSpace(name)
         ? LightingPresets.DefaultLayout

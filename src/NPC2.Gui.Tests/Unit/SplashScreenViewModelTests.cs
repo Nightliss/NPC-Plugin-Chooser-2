@@ -10,18 +10,6 @@ namespace NPC2.Gui.Tests.Unit;
 
 public class SplashScreenViewModelTests
 {
-    private sealed class ThrowingDialogService : IDialogService
-    {
-        public Task ShowMessageAsync(string message, string title, DialogIcon icon = DialogIcon.None) =>
-            throw new InvalidOperationException("dialog failed");
-
-        public Task<bool> ConfirmAsync(string message, string title, DialogIcon icon = DialogIcon.Question, string? imagePath = null) =>
-            Task.FromResult(false);
-
-        public Task<bool?> ChooseAsync(string message, string title, string firstChoice, string secondChoice, DialogIcon icon = DialogIcon.Question) =>
-            Task.FromResult<bool?>(null);
-    }
-
     private static SplashScreenViewModel Make(InlineUiThread ui, IDialogService dialogs, HistoricalScheduler clock) =>
         new("1.0", ui, dialogs, clock);
 
@@ -69,7 +57,7 @@ public class SplashScreenViewModelTests
     [Fact]
     public async Task RequestCloseIsRaisedOnceEvenWhenDialogThrows()
     {
-        SplashScreenViewModel splash = Make(new InlineUiThread(), new ThrowingDialogService(), new HistoricalScheduler());
+        SplashScreenViewModel splash = Make(new InlineUiThread(), new RecordingDialogService { ThrowOnMessage = true }, new HistoricalScheduler());
         splash.ReportWarning(new GenericWarning("boom"));
         int closes = 0;
         splash.RequestClose += () => closes++;

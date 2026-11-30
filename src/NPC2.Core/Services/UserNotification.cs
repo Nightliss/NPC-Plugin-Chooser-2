@@ -6,7 +6,7 @@ public interface IUserNotifier
     void ShowError(string message, string title);
 }
 
-/// <summary>Where backend code reports a problem the user must see. The WPF app swaps in a dialog implementation at startup.</summary>
+/// <summary>Where backend code reports a problem the user must see. The GUI app swaps in a dialog implementation at startup.</summary>
 public static class UserNotification
 {
     public static IUserNotifier Current { get; set; } = new ConsoleUserNotifier();

@@ -1,5 +1,6 @@
 using System.Reactive.Linq;
 using FluentAssertions;
+using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using Xunit;
 
@@ -7,7 +8,7 @@ namespace NPC2.Gui.Tests.Unit;
 
 public class RandomizeOptionsViewModelTests
 {
-    private static RandomizeOptionsViewModel Make(params string[] mods) => new(mods, () => { });
+    private static RandomizeOptionsViewModel Make(params string[] mods) => new(mods, () => Task.CompletedTask, new RecordingDialogService());
 
     [Fact]
     public void CtorDedupsSortsAndDropsBlankModNames()
@@ -76,7 +77,7 @@ public class RandomizeOptionsViewModelTests
     public async Task ClearRandomizedNpcsCommandInvokesSuppliedAction()
     {
         int calls = 0;
-        using var vm = new RandomizeOptionsViewModel(new List<string> { "A" }, () => calls++);
+        using var vm = new RandomizeOptionsViewModel(new List<string> { "A" }, () => { calls++; return Task.CompletedTask; }, new RecordingDialogService());
 
         await vm.ClearRandomizedNpcsCommand.Execute();
         calls.Should().Be(1);

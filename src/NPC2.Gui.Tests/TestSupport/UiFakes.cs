@@ -31,14 +31,28 @@ internal sealed class RecordingDialogService : IDialogService
 {
     public List<(string Message, string Title)> Messages { get; } = new();
 
+    public bool ThrowOnMessage { get; set; }
+
     public Task ShowMessageAsync(string message, string title, DialogIcon icon = DialogIcon.None)
     {
+        if (ThrowOnMessage)
+        {
+            throw new InvalidOperationException("dialog failed");
+        }
+
         Messages.Add((message, title));
         return Task.CompletedTask;
     }
 
-    public Task<bool> ConfirmAsync(string message, string title, DialogIcon icon = DialogIcon.Question, string? imagePath = null) =>
-        Task.FromResult(true);
+    public bool ConfirmResult { get; set; } = true;
+
+    public List<string> Confirmations { get; } = new();
+
+    public Task<bool> ConfirmAsync(string message, string title, DialogIcon icon = DialogIcon.Question, string? imagePath = null)
+    {
+        Confirmations.Add(message);
+        return Task.FromResult(ConfirmResult);
+    }
 
     public Task<bool?> ChooseAsync(string message, string title, string firstChoice, string secondChoice, DialogIcon icon = DialogIcon.Question) =>
         Task.FromResult<bool?>(null);

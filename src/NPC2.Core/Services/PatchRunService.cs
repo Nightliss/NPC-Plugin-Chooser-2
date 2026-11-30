@@ -31,10 +31,10 @@ public interface IPatchRunHost
 {
     void Log(string message, bool isError = false, bool forceLog = false);
     void WaitingForUser();
-    bool ConfirmWigOutfitForwarding(string message, string title);
-    RecastOnlyChoice ChooseRecastOnly(string message);
+    Task<bool> ConfirmWigOutfitForwardingAsync(string message, string title);
+    Task<RecastOnlyChoice> ChooseRecastOnlyAsync(string message);
     void SwitchRecastModeToHybrid();
-    bool ConfirmInvalidSelections(IReadOnlyList<Validator.InvalidSelection> details);
+    Task<bool> ConfirmInvalidSelectionsAsync(IReadOnlyList<Validator.InvalidSelection> details);
     void ValidationStarted();
     void ValidationFinished(TimeSpan elapsed);
     void PatchingStarted();
@@ -96,12 +96,12 @@ public class PatchRunService
 
             Dictionary<string, ModSetting> modSettingsMap = _patcher.BuildModSettingsMap();
 
-            if (!ConfirmWigOutfitForwarding(modSettingsMap, host))
+            if (!await ConfirmWigOutfitForwardingAsync(modSettingsMap, host))
             {
                 return PatchRunOutcome.DeclinedByUser;
             }
 
-            if (!ConfirmRecastOnly(modSettingsMap, host))
+            if (!await ConfirmRecastOnlyAsync(modSettingsMap, host))
             {
                 return PatchRunOutcome.DeclinedByUser;
             }
@@ -130,7 +130,7 @@ public class PatchRunService
                         .ToList();
                 }
 
-                if (!host.ConfirmInvalidSelections(details))
+                if (!await host.ConfirmInvalidSelectionsAsync(details))
                 {
                     host.Log("Patching cancelled by user due to invalid selections.");
                     return PatchRunOutcome.DeclinedByUser;
@@ -192,7 +192,7 @@ public class PatchRunService
         }
     }
 
-    private bool ConfirmWigOutfitForwarding(Dictionary<string, ModSetting> modSettingsMap, IPatchRunHost host)
+    private async Task<bool> ConfirmWigOutfitForwardingAsync(Dictionary<string, ModSetting> modSettingsMap, IPatchRunHost host)
     {
         if (!_settings.SkyPatcherDirectivesAvailable || _settings.SuppressPopupWarnings)
         {
@@ -221,7 +221,7 @@ public class PatchRunService
         }
         warning.Append("\nContinue patching anyway?");
 
-        if (host.ConfirmWigOutfitForwarding(warning.ToString(), HandlingModeDisplay.SkyPatcherForwardToOutfitWarningTitle))
+        if (await host.ConfirmWigOutfitForwardingAsync(warning.ToString(), HandlingModeDisplay.SkyPatcherForwardToOutfitWarningTitle))
         {
             return true;
         }
@@ -230,7 +230,7 @@ public class PatchRunService
         return false;
     }
 
-    private bool ConfirmRecastOnly(Dictionary<string, ModSetting> modSettingsMap, IPatchRunHost host)
+    private async Task<bool> ConfirmRecastOnlyAsync(Dictionary<string, ModSetting> modSettingsMap, IPatchRunHost host)
     {
         if (!(_settings.UsesRecast && _settings.RecastMode == RecastMode.RecastOnly && !_settings.SuppressPopupWarnings))
         {
@@ -276,7 +276,7 @@ public class PatchRunService
         }
         message.Append("Hybrid keeps the Recast faces and delivers these through SkyPatcher.");
 
-        switch (host.ChooseRecastOnly(message.ToString()))
+        switch (await host.ChooseRecastOnlyAsync(message.ToString()))
         {
             case RecastOnlyChoice.Cancel:
                 host.Log("Patching aborted at the Recast-only warning.", true);

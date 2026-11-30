@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models;
 
@@ -137,27 +136,3 @@ public class ColorJsonConverter : JsonConverter<RgbaColor>
         return RgbaColor.Parse(colorString);
     }
 }
-
-/// <summary>
-/// Custom converter to handle migration from old "Relative" enum value to new "Portrait" value.
-/// </summary>
-public class PortraitCameraModeConverter : StringEnumConverter
-{
-    public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
-    {
-        if (reader.TokenType == JsonToken.String)
-        {
-            string? enumText = reader.Value?.ToString();
-
-            // Handle the migration from old enum name to new
-            if (enumText == "Relative")
-            {
-                return PortraitCameraMode.Portrait;
-            }
-        }
-
-        // For all other cases, use the default StringEnumConverter behavior
-        return base.ReadJson(reader, objectType, existingValue, serializer);
-    }
-}
-
