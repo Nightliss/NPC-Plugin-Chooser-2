@@ -8,7 +8,7 @@
   // example never breaks anyone's build. Comments and trailing commas are allowed.
   //
   // The reference set was generated against specific mod versions (USSEP 4.3.8alpha, AI Overhaul 1.9.5,
-  // Nordic Faces 5.0, The Ordinary Women 3.0, WICO 0.9f, RS Children 1.1.3) - see src/NPC2.Gui.Tests/README.md. USSEP
+  // Nordic Faces 5.0, The Ordinary Women 3.0, WICO 0.9f, RS Children 1.1.3) - see src/NPC2.Gui.Wpf.Tests/README.md. USSEP
   // version-drift is the most likely cause of an asset hash mismatch; match the documented version.
   // ----------------------------------------------------------------------------------------------
 

@@ -2,186 +2,21 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
-        <!-- ReactiveUI.WPF 23.x (pulled in transitively by Mutagen.Bethesda.WPF 0.54.0 via
-             Noggog.WPF) ships its WPF assembly only for net*-windows10.0.19041; the default
-             net10.0-windows (=windows7.0) is too low and silently falls back to the .NET
-             Framework 4.6.2 build, which breaks ReactiveUI/System.Reactive type resolution.
-             Pin the Windows platform version so the real .NET 10 Windows assets resolve. -->
-        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-        <!-- Mark the apphost NOT CET-compatible so Windows doesn't enable the CET hardware shadow
-             stack for the process. The shadow stack fights runtime API-hooking / DLL injection, which
-             is exactly what Mod Organizer 2's USVFS does — with CET on, launching under MO2 crashes
-             at native init (0xc0000005 in an "unknown" module, before any managed code). Harmless for
-             standalone launches; only relaxes a security hardening this dev tool doesn't rely on. -->
-        <CETCompat>false</CETCompat>
-        <RootNamespace>NPC2.Gui</RootNamespace>
         <AssemblyName>npc2</AssemblyName>
-        <UseWPF>true</UseWPF>
-        <ApplicationIcon>Resources\NPC Logo.ico</ApplicationIcon>
+        <RootNamespace>NPC2.Gui</RootNamespace>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
 
     <ItemGroup>
-        <Compile Include="..\NPC2.Core\GlobalUsings.cs" Link="GlobalUsings.cs" />
+        <PackageReference Include="Avalonia" />
+        <PackageReference Include="Avalonia.Desktop" />
+        <PackageReference Include="ReactiveUI.Avalonia" />
+        <PackageReference Include="Avalonia.Fonts.Inter" />
+        <PackageReference Include="Avalonia.Themes.Fluent" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Character\SkyRender.Character.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <PackageReference Include="gong-wpf-dragdrop" />
-      <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" />
-      <PackageReference Include="Mutagen.Bethesda.Synthesis.WPF" />
-      <PackageReference Include="Mutagen.Bethesda.WPF" />
-      <PackageReference Include="ReactiveUI.Fody" />
-      <PackageReference Include="ReactiveUI.WPF" />
-      <PackageReference Include="Splat.Autofac" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Page Update="Views\MainWindow.xaml">
-        <Generator>MSBuild:Compile</Generator>
-        <XamlRuntime>Wpf</XamlRuntime>
-        <SubType>Designer</SubType>
-      </Page>
-      <!-- Exclude theme files from BAML compilation; they are loaded from disk at runtime -->
-      <Page Remove="Themes\Dark.xaml" />
-      <Page Remove="Themes\Light.xaml" />
-      <Page Remove="Themes\Tokyo Night.xaml" />
-      <Page Remove="Themes\GitHub Light.xaml" />
-      <None Remove="Themes\Dark.xaml" />
-      <None Remove="Themes\Light.xaml" />
-      <None Remove="Themes\Tokyo Night.xaml" />
-      <None Remove="Themes\GitHub Light.xaml" />
-      <Content Include="Themes\Dark.xaml">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="Themes\Light.xaml">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="Themes\Tokyo Night.xaml">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="Themes\GitHub Light.xaml">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-    </ItemGroup>
-
-    <ItemGroup>
-      <None Remove="Resources\No Mugshot.png" />
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\glfw3.dll">
-        <Link>NPC Portrait Creator\glfw3.dll</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\libbsarch.dll">
-        <Link>NPC Portrait Creator\libbsarch.dll</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\libcrypto-3-x64.dll">
-        <Link>NPC Portrait Creator\libcrypto-3-x64.dll</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\lighting.json">
-        <Link>NPC Portrait Creator\lighting.json</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\NPCPortraitCreator.exe">
-        <Link>NPC Portrait Creator\NPCPortraitCreator.exe</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\shaders\basic.frag">
-        <Link>NPC Portrait Creator\shaders\basic.frag</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\shaders\basic.vert">
-        <Link>NPC Portrait Creator\shaders\basic.vert</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\shaders\debug_line.frag">
-        <Link>NPC Portrait Creator\shaders\debug_line.frag</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\shaders\debug_line.vert">
-        <Link>NPC Portrait Creator\shaders\debug_line.vert</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\shaders\depth_shader.frag">
-        <Link>NPC Portrait Creator\shaders\depth_shader.frag</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="..\..\..\..\NPC Portrait Creator\out\build\x64-Release\shaders\depth_shader.vert">
-        <Link>NPC Portrait Creator\shaders\depth_shader.vert</Link>
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <Content Include="Resources\No Mugshot.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
-      <None Remove="Resources\Dragon Drop.png" />
-      <Resource Include="Resources\Dragon Drop.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\SplashScreenImage.png" />
-      <Resource Include="Resources\SplashScreenImage.png" />
-      <None Remove="Resources\Face Bug.png" />
-      <Resource Include="Resources\Face Bug.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <Resource Include="Resources\No Associated Data.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Multiple Plugins for NPC.png" />
-      <Resource Include="Resources\Multiple Plugins for NPC.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\No Npc Record.png" />
-      <Resource Include="Resources\No Npc Record.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Missing Asset.png" />
-      <Resource Include="Resources\Missing Asset.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Missing Outfit Assets.png" />
-      <Resource Include="Resources\Missing Outfit Assets.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Data Folder Assets.png" />
-      <Resource Include="Resources\Data Folder Assets.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\No Antlers.png" />
-      <Resource Include="Resources\No Antlers.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Has Wig.png" />
-      <Resource Include="Resources\Has Wig.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\No Wig.png" />
-      <Resource Include="Resources\No Wig.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Contains Overrides.png" />
-      <Resource Include="Resources\Contains Overrides.png">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Resource>
-      <None Remove="Resources\Replace Selected Mod.png" />
-      <Resource Include="Resources\Replace Selected Mod.png" />
-      <None Remove="Resources\Guest Plugin.png" />
-      <Resource Include="Resources\Guest Plugin.png" />
-      <None Remove="Resources\Lock 3D View.png" />
-      <Resource Include="Resources\Lock 3D View.png" />
-      <None Remove="Resources\SourcePlugin.png" />
-      <Resource Include="Resources\SourcePlugin.png" />
-      <None Remove="Resources\SelectedSourcePlugin.png" />
-      <Resource Include="Resources\SelectedSourcePlugin.png" />
-      <None Remove="Resources\RedDragon.png" />
-      <Resource Include="Resources\RedDragon.png" />
-      <None Remove="Resources\CotR_Plugins.txt" />
-      <Content Include="Resources\CotR_Plugins.txt">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </Content>
     </ItemGroup>
 
 </Project>

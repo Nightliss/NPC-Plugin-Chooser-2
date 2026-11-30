@@ -8,6 +8,25 @@
       inherit (pkgs) lib;
       dotnetSdk = pkgs.dotnet-sdk_10;
       dotnetRuntime = pkgs.dotnet-runtime_10;
+      avaloniaLibs = with pkgs; [
+        fontconfig
+        freetype
+        libGL
+        libice
+        libsm
+        libx11
+        libxcursor
+        libxext
+        libxfixes
+        libxi
+        libxkbcommon
+        libxrandr
+        wayland
+      ];
+      npc2-gui-dev = pkgs.writeShellScriptBin "npc2-gui-dev" ''
+        export LD_LIBRARY_PATH=${lib.makeLibraryPath avaloniaLibs}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+        exec dotnet run --project src/NPC2.Gui "$@"
+      '';
       npc2-cli = pkgs.buildDotnetModule {
         pname = "npc2-cli";
         version = "0-unstable";
@@ -52,7 +71,7 @@
         default = npc2-cli;
       };
       devShells.x86_64-linux.default = pkgs.mkShell {
-        packages = [ dotnetSdk ];
+        packages = [ dotnetSdk npc2-gui-dev ];
         DOTNET_CLI_TELEMETRY_OPTOUT = "1";
       };
     };

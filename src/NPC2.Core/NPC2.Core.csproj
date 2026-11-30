@@ -2,7 +2,6 @@
 
     <ItemGroup>
       <InternalsVisibleTo Include="npc2" />
-      <InternalsVisibleTo Include="NPC2.Gui.Tests" />
       <InternalsVisibleTo Include="npc2-cli" />
       <InternalsVisibleTo Include="NPC2.Core.Tests" />
     </ItemGroup>

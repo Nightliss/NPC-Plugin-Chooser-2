@@ -9,7 +9,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 /// Runs the REAL patcher headlessly over a fixed set of eight synthetic specimen NPCs across every
 /// output-mode x template-setting cell, and asserts invariants on what lands on disk. This is the
 /// middle layer between the unit tests of <c>TemplateHandlingMode</c>'s pieces
-/// (<c>src/NPC2.Gui.Tests/Unit/TemplateFlatteningTests.cs</c>, <c>FaceGenLadderTests.cs</c>) and human in-game
+/// (<c>src/NPC2.Gui.Wpf.Tests/Unit/TemplateFlatteningTests.cs</c>, <c>FaceGenLadderTests.cs</c>) and human in-game
 /// verification.
 ///
 /// <para>Sibling of the golden-output suite, not an extension of it: it shares the plumbing

@@ -6,9 +6,9 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build",
-            "program": "${workspaceFolder}/src/NPC2.Gui/bin/Debug/net10.0-windows10.0.19041.0/npc2.exe",
+            "program": "${workspaceFolder}/src/NPC2.Gui/bin/Debug/net10.0/npc2",
             "args": [],
-            "cwd": "${workspaceFolder}/src/NPC2.Gui/bin/Debug/net10.0-windows10.0.19041.0",
+            "cwd": "${workspaceFolder}/src/NPC2.Gui/bin/Debug/net10.0",
             "console": "internalConsole",
             "stopAtEntry": false
         }

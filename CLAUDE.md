@@ -13,17 +13,15 @@ the full end-user feature walkthrough and UI semantics.
 
 ## Build & run
 
-- **IDE/SDK:** .NET 10. Solution: `NPC2.slnx`; WPF app project `src/NPC2.Gui/NPC2.Gui.csproj`
-  (`net10.0-windows10.0.19041.0`, `WinExe`, assembly `npc2`) plus the test project
-  `src/NPC2.Gui.Tests/NPC2.Gui.Tests.csproj`. The fork is Linux-only: the WPF app is frozen and
-  not built or run.
-- **Tests:** `NPC2.Core.Tests` is the live Linux suite; golden tests included (they run when the gitignored
-  `TestData/EnvironmentMap.local.json` exists). `NPC2.Gui.Tests` is frozen (Windows; see `src/NPC2.Gui.Tests/README.md`).
+- **IDE/SDK:** .NET 10. Solution: `NPC2.slnx`. `src/NPC2.Gui` is the Avalonia app (`net10.0`, assembly `npc2`), a scaffold being ported
+  (phase 6 of `docs/LinuxPort-2026-11.md`). `src/NPC2.Gui.Wpf` and `src/NPC2.Gui.Wpf.Tests` are the frozen WPF app and tests: an unbuilt, read-only reference outside the solution.
+- **Tests:** `NPC2.Core.Tests` is the live suite; golden tests run when the gitignored
+  `TestData/EnvironmentMap.local.json` exists.
 
 ### Projects and the Linux CLI
 - **`NPC2.Core`** (`net10.0`, no WPF): `Services/` and `Models/`. Anything
   needing WPF, Windows or `SkyRender.Character` (net8.0-windows only) stays in the app's own
-  `src/NPC2.Gui/Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
+  `Services/` and reaches the library through interfaces (`IUserNotifier`, `IRunLog`,
   `ISettingsSaveRequester`, `IPatchRunHost`). Do not add `System.Windows` types to the library;
   settings use `RgbaColor` and `PersistedWindowState`.
 - **`NPC2.Cli`** (`net10.0`, command `npc2-cli`): `patch`, `scan`, `issues` and `settings show|import` (`--help` lists the options).
@@ -31,9 +29,8 @@ the full end-user feature walkthrough and UI semantics.
   both call them. `scan` and `settings import` save Settings.json atomically and keep the newest 5 timestamped `.bak` copies.
 - **Build, test and format on Linux:** `nix develop -c dotnet build src/NPC2.Cli`,
   `nix develop -c dotnet test src/NPC2.Core.Tests` and
-  `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui src/NPC2.Gui.Tests external`.
-  The WPF app and `src/NPC2.Gui.Tests/` build there too, but their NPC Portrait Creator `Content` items
-  fail with MSB3030 unless that sibling folder exists.
+  `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui.Wpf src/NPC2.Gui.Wpf.Tests external`.
+  Run the GUI with `nix develop -c npc2-gui-dev` (sets the native library path Avalonia needs).
 - **Nix package:** `nix build .#npc2-cli`.
 - **Nix deps lock:** after changing a package reference in the CLI, Core or `external/` projects, run `nix build .#npc2-cli.passthru.fetch-deps --print-out-paths --no-link` and the printed script with `nix/deps.json` as its argument.
 - **Nix footgun:** new files must be `git add`ed (the flake reads only tracked files); `InternalsVisibleTo` in `NPC2.Core` must match the CLI `AssemblyName` (`npc2-cli`).
@@ -45,7 +42,7 @@ the full end-user feature walkthrough and UI semantics.
 ### External dependencies
 - **NPC Portrait Creator** native binaries (`NPCPortraitCreator.exe`, `glfw3`,
   `libbsarch`, shaders, `lighting.json`) are copied from
-  `../../../../NPC Portrait Creator/out/build/x64-Release` by `src/NPC2.Gui/NPC2.Gui.csproj`; the external
+  `../../../../NPC Portrait Creator/out/build/x64-Release` by `src/NPC2.Gui.Wpf/NPC2.Gui.Wpf.csproj`; the external
   portrait renderer won't work without them.
 - **Mutagen.Bethesda** (Skyrim) is the core library for reading/writing
   Bethesda plugins and resolving the load order. Versions are pinned to specific
@@ -54,17 +51,17 @@ the full end-user feature walkthrough and UI semantics.
 
 ## Architecture
 
-MVVM with **ReactiveUI** (+ `ReactiveUI.Fody` `[Reactive]` properties),
-**Autofac** DI, and **Splat** for view location. `src/NPC2.Gui/App.xaml.cs` is the
+The notes below describe the frozen WPF app in `src/NPC2.Gui.Wpf` (`Views/`, `ViewModels/`, `Services/`, `Themes/`, `App.xaml.cs`), the reference the Avalonia port follows. MVVM with **ReactiveUI** (+ `ReactiveUI.Fody` `[Reactive]` properties),
+**Autofac** DI, and **Splat** for view location. `App.xaml.cs` is the
 composition root: it loads `Settings`, runs `UpdateHandler` migrations, registers
 everything, then resolves `SettingsViewModel` and runs the startup pipeline. Backend
 services and the primary VMs are registered `SingleInstance()`; per-item VMs
 (e.g. `ModSettingViewModel`, mugshot tile VMs) are transient and created via injected
-factory delegates. Themes (`src/NPC2.Gui/Themes/*.xaml`) are loaded from disk at runtime by
+factory delegates. Themes (`Themes/*.xaml`) are loaded from disk at runtime by
 `ThemeManager` (deliberately excluded from BAML compilation in the csproj).
 
-Layers: `src/NPC2.Gui/Views/` (XAML) ↔ `src/NPC2.Gui/ViewModels/` (`*ViewModel`) ↔ `src/NPC2.Core/Services/` and
-`src/NPC2.Gui/Services/` ↔ `src/NPC2.Core/Models/` (plain serializable state).
+Layers: `Views/` (XAML) ↔ `ViewModels/` (`*ViewModel`) ↔ `src/NPC2.Core/Services/` and
+`Services/` ↔ `src/NPC2.Core/Models/` (plain serializable state).
 
 ### Central state model
 `src/NPC2.Core/Models/Settings.cs` is the persisted root (serialized to `Settings.json` next to
@@ -153,7 +150,7 @@ Mutagen then refuses to write the plugin at all (`Route5_AntlerRemove_AllThreeSo
 it). Judging the finished output cannot make that mistake. Pinned end-to-end by Routes 4 and 5 in
 `WigRouteTwoModeTests`.
 
-### Mugshot generation (`src/NPC2.Gui/Services/CharacterViewerHost/`)
+### Mugshot generation (WPF: `src/NPC2.Gui.Wpf/Services/CharacterViewerHost/`)
 `InternalMugshotGenerator` / `BatchMugshotGenerator` drive the `IOffscreenRenderer`
 from `SkyRender`. NPC2's services are bound behind the renderer's
 interfaces by the **`Adapters/`** (e.g. `NpcChooserBsaProviderAdapter` →

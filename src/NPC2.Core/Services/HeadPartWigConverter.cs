@@ -18,7 +18,7 @@ namespace NPC2.Core.Services;
 /// instruction (<see cref="NifHandler.BakeWigIntoFaceGen"/>) that merges the wig
 /// scene into the copied FaceGen NIF after the asset copy completes. The record
 /// shape minted here is engine-proven — it ports
-/// <c>src/NPC2.Gui.Tests/Unit/WigHeadPartSpikeGeneratorTests.GenerateSpikeModFolder</c>, the
+/// <c>src/NPC2.Gui.Wpf.Tests/Unit/WigHeadPartSpikeGeneratorTests.GenerateSpikeModFolder</c>, the
 /// spike package the user validated in game (full SMP wig from facegen, tint
 /// correct). The engine invariants that shape every decision here (EDID == baked
 /// shape name, every baked part needs a Model, ExtraParts stripped recursively,
