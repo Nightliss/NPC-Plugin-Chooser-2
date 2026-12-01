@@ -24,7 +24,7 @@ public sealed class HtmlLogWriter : IDisposable
         IReadOnlyList<KeyValuePair<string, string>>? meta = null,
         IReadOnlyList<string>? tableColumns = null)
     {
-        var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+        FileStream stream = AppFiles.OpenStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
         _out = new StreamWriter(stream) { AutoFlush = true };
         _tableMode = tableColumns != null;
         _out.Write(HtmlLog.Prologue(title, meta, tableColumns));

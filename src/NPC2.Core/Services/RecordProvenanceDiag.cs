@@ -93,7 +93,7 @@ public static class RecordProvenanceDiag
         try
         {
             string triggerPath = AppData.Combine(TriggerFileName);
-            if (File.Exists(triggerPath))
+            if (AppFiles.FileExists(triggerPath))
             {
                 _fileTriggerPresent = true;
                 IsEnabled = true;
@@ -371,7 +371,7 @@ public static class RecordProvenanceDiag
             }
 
             string outPath = AppData.Combine(CsvFileName);
-            File.WriteAllText(outPath, sb.ToString());
+            AppFiles.WriteAllText(outPath, sb.ToString());
         }
         catch
         {

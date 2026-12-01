@@ -20,7 +20,7 @@ internal static class CrashLog
         try
         {
             Console.Error.Write(entry);
-            File.AppendAllText(AppData.Combine("CrashLog.txt"), entry);
+            AppFiles.AppendAllText(AppData.Combine("CrashLog.txt"), entry);
         }
         catch (Exception)
         {

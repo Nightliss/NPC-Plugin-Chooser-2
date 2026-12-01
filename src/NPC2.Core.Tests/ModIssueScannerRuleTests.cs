@@ -588,6 +588,38 @@ public class ModIssueScannerRuleTests
     }
 
     [Fact]
+    public void DescribeOutOfScopeHitSuppliedByTheScannedModItselfDoesNotAdviseAddingItsFolder()
+    {
+        using var mods = new TempDir();
+        System.IO.File.WriteAllText(mods.Combine("Own Mod", "textures", "own.dds"), "x");
+        var locator = new ModsFolderAssetLocator(mods.Path);
+
+        (string? providerColumn, string? detail) = ModIssueScanner.DescribeOutOfScopeHit(
+            @"textures\own.dds", FallbackSource(@"textures\own.dds"), locator, ["Own Mod"], copyAssets: false);
+
+        Assert.Equal("Own Mod", providerColumn);
+        Assert.Contains("Copy Assets is off", detail);
+        Assert.DoesNotContain("Corresponding Mod Folders", detail);
+    }
+
+    [Fact]
+    public void DescribeOutOfScopeHitOwnFolderAmongSeveralSuppliersNamesTheOthersAndTheRealCondition()
+    {
+        using var mods = new TempDir();
+        System.IO.File.WriteAllText(mods.Combine("Own Mod", "KS Hairdo's.bsa"), "x");
+        System.IO.File.WriteAllText(mods.Combine("Other Mod", "KS Hairdo's.bsa"), "x");
+        var locator = new ModsFolderAssetLocator(mods.Path);
+
+        (string? providerColumn, string? detail) = ModIssueScanner.DescribeOutOfScopeHit(
+            @"textures\a.dds", FallbackSource(@"textures\a.dds", bsaPath: "/Game/Data/KS Hairdo's.bsa"), locator, ["Own Mod"], copyAssets: true);
+
+        Assert.Contains("Own Mod", providerColumn);
+        Assert.Contains("the archive is not named after one of the mod's plugins", detail);
+        Assert.DoesNotContain("Copy Assets is off", detail);
+        Assert.Contains("\nAlso provided by: Other Mod", detail);
+    }
+
+    [Fact]
     public void DescribeOutOfScopeHitNoProviderDistinguishesDirectInstallFromNoModsFolder()
     {
         using var mods = new TempDir();

@@ -15,7 +15,7 @@ public static class SettingsLoader
         {
             string dir = Path.GetDirectoryName(settingsPath) ?? string.Empty;
             string preserved = Path.Combine(dir, $"Settings.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}.json");
-            File.Copy(settingsPath, preserved, overwrite: false);
+            AppFiles.Copy(settingsPath, preserved, overwrite: false);
             return preserved;
         }
         catch
@@ -28,7 +28,7 @@ public static class SettingsLoader
     {
         isFreshInstall = false;
         Settings loadedSettings;
-        if (File.Exists(settingsPath))
+        if (AppFiles.FileExists(settingsPath))
         {
             Settings? parsedSettings = JSONhandler.LoadJSONFile<Settings>(settingsPath, out bool success, out string exception);
             if (!success || parsedSettings == null)
@@ -47,12 +47,12 @@ public static class SettingsLoader
                     : string.Empty;
 
                 string backupPath = settingsPath + ".bak";
-                if (!File.Exists(backupPath))
+                if (!AppFiles.FileExists(backupPath))
                 {
                     backupPath = SettingsFile.Backups(settingsPath).FirstOrDefault() ?? backupPath;
                 }
 
-                Settings? backup = File.Exists(backupPath)
+                Settings? backup = AppFiles.FileExists(backupPath)
                     ? JSONhandler.LoadJSONFile<Settings>(backupPath, out bool backupOk, out _)
                     : null;
                 if (backup != null)

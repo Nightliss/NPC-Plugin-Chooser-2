@@ -655,7 +655,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IReorderTarget
                     // Check if ANY path in the CorrespondingFolderPaths collection is assigned AND exists.
                     // If any such path exists, the item cannot be deleted.
                     bool anyModPathExists = CorrespondingFolderPaths.Any(path =>
-                        !string.IsNullOrWhiteSpace(path) && System.IO.Directory.Exists(path)
+                        !string.IsNullOrWhiteSpace(path) && UserRoots.DirectoryExists(path)
                     );
                     return mugshotIsEmpty && !anyModPathExists;
                 }
@@ -1102,9 +1102,9 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IReorderTarget
     private async Task AddFolderPathAsync()
     {
         string initialPath = _parentVm.ModsFolderSetting;
-        if (string.IsNullOrWhiteSpace(initialPath) || !Directory.Exists(initialPath))
+        if (string.IsNullOrWhiteSpace(initialPath) || !UserRoots.DirectoryExists(initialPath))
         {
-            initialPath = CorrespondingFolderPaths.FirstOrDefault(p => Directory.Exists(p)) ??
+            initialPath = CorrespondingFolderPaths.FirstOrDefault(p => UserRoots.DirectoryExists(p)) ??
                           Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }
 
@@ -1138,8 +1138,8 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IReorderTarget
             return;
         }
 
-        string initialPath = Directory.Exists(existingPath) ? existingPath : _parentVm.ModsFolderSetting;
-        if (string.IsNullOrWhiteSpace(initialPath) || !Directory.Exists(initialPath))
+        string initialPath = UserRoots.DirectoryExists(existingPath) ? existingPath : _parentVm.ModsFolderSetting;
+        if (string.IsNullOrWhiteSpace(initialPath) || !UserRoots.DirectoryExists(initialPath))
         {
             initialPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }
@@ -1411,7 +1411,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IReorderTarget
     private async Task<string?> SelectMugshotFolderPathAsync(string? existingPath)
     {
         string initialPath = existingPath ?? _parentVm.MugshotsFolderSetting;
-        if (string.IsNullOrWhiteSpace(initialPath) || !Directory.Exists(initialPath))
+        if (string.IsNullOrWhiteSpace(initialPath) || !UserRoots.DirectoryExists(initialPath))
         {
             initialPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }
@@ -1422,7 +1422,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IReorderTarget
             return null;
         }
 
-        if (!Directory.Exists(newPath))
+        if (!UserRoots.DirectoryExists(newPath))
         {
             await _dialogs.ShowWarningAsync($"The selected folder does not exist: '{newPath}'", "Browse Error");
             return null;

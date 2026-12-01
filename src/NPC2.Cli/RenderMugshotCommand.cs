@@ -123,13 +123,13 @@ public static class RenderMugshotCommand
             string temp = output + ".tmp";
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-                await File.WriteAllBytesAsync(temp, result.Png!);
-                File.Move(temp, output, overwrite: true);
+                OutputFiles.CreateDirectory(Path.GetDirectoryName(output)!);
+                await OutputFiles.WriteAllBytesAsync(temp, result.Png!);
+                OutputFiles.Move(temp, output, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                File.Delete(temp);
+                OutputFiles.DeleteFile(temp);
                 host.Log($"ERROR: cannot write {output}: {ex.Message}", true);
                 return Cli.ExitFailure;
             }

@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using NPC2.Core.Services;
 using NPC2.Core.Services.Ui;
 
 namespace NPC2.Gui.ViewModels;
@@ -23,7 +24,7 @@ public sealed class ScrollableMessageBoxViewModel : DialogViewModelBase
             _ => ((string?)null, (IBrush?)null),
         };
 
-        if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
+        if (!string.IsNullOrWhiteSpace(imagePath) && AppFiles.FileExists(imagePath))
         {
             Image = new Bitmap(imagePath);
         }

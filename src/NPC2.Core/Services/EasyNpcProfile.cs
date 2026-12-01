@@ -187,7 +187,7 @@ internal static class EasyNpcProfile
 
     internal static List<string> ReadLines(string path)
     {
-        using FileStream stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using FileStream stream = UserRoots.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);
         var lines = new List<string>();
         while (reader.ReadLine() is { } line)

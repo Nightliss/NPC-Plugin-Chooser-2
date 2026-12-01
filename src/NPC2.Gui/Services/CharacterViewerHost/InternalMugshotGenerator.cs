@@ -210,7 +210,7 @@ public sealed class InternalMugshotGenerator : IDisposable
             try
             {
                 string? headNif = prepared.Paths.HeadMeshPath;
-                if (!string.IsNullOrEmpty(headNif) && Path.IsPathRooted(headNif) && File.Exists(headNif))
+                if (!string.IsNullOrEmpty(headNif) && Path.IsPathRooted(headNif) && AppFiles.FileExists(headNif))
                 {
                     (Mutagen.Bethesda.Skyrim.INpcGetter? npcForCheck, Func<FormKey, Mutagen.Bethesda.Skyrim.IHeadPartGetter?>? resolveHeadPart, Func<FormKey, Mutagen.Bethesda.Skyrim.IRaceGetter?>? resolveRace, bool npcFromModPlugins) =
                         _resolver.ResolveNpcForConsistency(npcFormKey, modSetting);
@@ -234,8 +234,8 @@ public sealed class InternalMugshotGenerator : IDisposable
                     $"InternalMugshotGenerator: FaceGen consistency check failed for {npcFormKey}: {fcEx.Message}");
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-            await File.WriteAllBytesAsync(outputPath, rendered.Png, token).ConfigureAwait(false);
+            AppFiles.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+            await AppFiles.WriteAllBytesAsync(outputPath, rendered.Png, token).ConfigureAwait(false);
 
             try
             {
@@ -275,7 +275,7 @@ public sealed class InternalMugshotGenerator : IDisposable
         }
         catch (Exception ex) when (DiskSpaceGuard.IsDiskFullError(ex))
         {
-            try { File.Delete(outputPath); } catch { /* best-effort */ }
+            try { AppFiles.DeleteFile(outputPath); } catch { /* best-effort */ }
             DiskSpaceGuard.ReportDiskFull(outputPath);
             Trace($"EXIT tid={Environment.CurrentManagedThreadId} npc={npcFormKey} ERROR disk-full totalElapsed={sw.ElapsedMilliseconds}ms err={ex.Message}");
             return false;
@@ -381,7 +381,7 @@ public sealed class InternalMugshotGenerator : IDisposable
     // per-asset trace, whose I/O would otherwise inflate the very numbers being
     // measured.
     internal static readonly bool RenderTimingsEnabled =
-        File.Exists(AppData.Combine(Path.Combine("LogRenderTimings.txt")));
+        AppFiles.FileExists(AppData.Combine(Path.Combine("LogRenderTimings.txt")));
     private static readonly object TimingsCsvLock = new();
     private static readonly string TimingsCsvPath =
         AppData.Combine(Path.Combine("RenderLogs", "RenderTimings.csv"));
@@ -423,23 +423,23 @@ public sealed class InternalMugshotGenerator : IDisposable
                 Q(e.RelativeGamePath));
             lock (TimingsCsvLock)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(DecodeCsvPath)!);
+                AppFiles.CreateDirectory(Path.GetDirectoryName(DecodeCsvPath)!);
                 if (!_decodeCsvHeaderChecked)
                 {
                     _decodeCsvHeaderChecked = true;
-                    if (File.Exists(DecodeCsvPath) &&
-                        File.ReadLines(DecodeCsvPath).FirstOrDefault() != DecodeCsvHeader)
+                    if (AppFiles.FileExists(DecodeCsvPath) &&
+                        AppFiles.ReadLines(DecodeCsvPath).FirstOrDefault() != DecodeCsvHeader)
                     {
-                        File.Move(DecodeCsvPath, Path.Combine(Path.GetDirectoryName(DecodeCsvPath)!,
+                        AppFiles.Move(DecodeCsvPath, Path.Combine(Path.GetDirectoryName(DecodeCsvPath)!,
                             $"DecodeEvents_oldheader_{DateTime.Now:yyyyMMdd-HHmmss}.csv"));
                     }
                 }
-                if (!File.Exists(DecodeCsvPath))
+                if (!AppFiles.FileExists(DecodeCsvPath))
                 {
-                    File.AppendAllText(DecodeCsvPath, DecodeCsvHeader + "\n");
+                    AppFiles.AppendAllText(DecodeCsvPath, DecodeCsvHeader + "\n");
                 }
 
-                File.AppendAllText(DecodeCsvPath, row + "\n");
+                AppFiles.AppendAllText(DecodeCsvPath, row + "\n");
             }
         }
         catch (Exception ex)
@@ -490,25 +490,25 @@ public sealed class InternalMugshotGenerator : IDisposable
 
             lock (TimingsCsvLock)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(TimingsCsvPath)!);
+                AppFiles.CreateDirectory(Path.GetDirectoryName(TimingsCsvPath)!);
                 // Once per session: a file written under an older header would
                 // misalign the appended columns, so archive it and start fresh.
                 if (!_timingsCsvHeaderChecked)
                 {
                     _timingsCsvHeaderChecked = true;
-                    if (File.Exists(TimingsCsvPath) &&
-                        File.ReadLines(TimingsCsvPath).FirstOrDefault() != TimingsCsvHeader)
+                    if (AppFiles.FileExists(TimingsCsvPath) &&
+                        AppFiles.ReadLines(TimingsCsvPath).FirstOrDefault() != TimingsCsvHeader)
                     {
                         string archive = Path.Combine(Path.GetDirectoryName(TimingsCsvPath)!,
                             $"RenderTimings_oldheader_{DateTime.Now:yyyyMMdd-HHmmss}.csv");
-                        File.Move(TimingsCsvPath, archive);
+                        AppFiles.Move(TimingsCsvPath, archive);
                     }
                 }
-                if (!File.Exists(TimingsCsvPath))
+                if (!AppFiles.FileExists(TimingsCsvPath))
                 {
-                    File.AppendAllText(TimingsCsvPath, TimingsCsvHeader + "\n");
+                    AppFiles.AppendAllText(TimingsCsvPath, TimingsCsvHeader + "\n");
                 }
-                File.AppendAllText(TimingsCsvPath, row + "\n");
+                AppFiles.AppendAllText(TimingsCsvPath, row + "\n");
             }
         }
         catch (Exception ex)

@@ -44,7 +44,7 @@ public sealed class ModIssuesCache
             }
 
             _loaded = true;
-            if (!File.Exists(CacheFilePath))
+            if (!AppFiles.FileExists(CacheFilePath))
             {
                 return;
             }
@@ -198,10 +198,8 @@ public sealed class ModIssuesCache
 
             foreach (string? sub in new[] { "meshes", "textures" })
             {
-                string root;
-                try { root = Path.Combine(folder, sub); }
-                catch { continue; }
-                if (!Directory.Exists(root))
+                string? root = CaseInsensitivePath.ResolveDirectory(folder, sub);
+                if (root == null)
                 {
                     continue;
                 }
@@ -211,9 +209,9 @@ public sealed class ModIssuesCache
                 DateTime maxWrite = DateTime.MinValue;
                 try
                 {
-                    foreach (string file in ModFolderScan.EnumerateFiles(root))
+                    foreach (string file in CaseInsensitivePath.EnumerateFiles(root, "", recursive: true))
                     {
-                        var info = new FileInfo(file);
+                        FileInfo info = ResolvedFiles.GetFileInfo(file);
                         count++;
                         bytes += info.Length;
                         if (info.LastWriteTimeUtc > maxWrite)

@@ -57,7 +57,7 @@ public static class RejectedNpcLogParser
         AppData.Combine(LogFolderName);
 
     public static List<RejectedNpcRecord> ParseFile(string filePath) =>
-        ParseLines(File.ReadLines(filePath), Path.GetFileNameWithoutExtension(filePath));
+        ParseLines(AppFiles.ReadLines(filePath), Path.GetFileNameWithoutExtension(filePath));
 
     /// <param name="modNameHint">
     /// The log's file name, which is the path-safe form of the mod's display name. Used to place

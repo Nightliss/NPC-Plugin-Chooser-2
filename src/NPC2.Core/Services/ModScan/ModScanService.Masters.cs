@@ -137,7 +137,7 @@ public sealed partial class ModScanService
                 string? pluginPath = CaseInsensitivePath.ResolveFile(folder, master.FileName.String);
                 if (pluginPath != null)
                 {
-                    candidates.Add((folder, File.GetLastWriteTimeUtc(pluginPath)));
+                    candidates.Add((folder, ResolvedFiles.GetLastWriteTimeUtc(pluginPath)));
                 }
             }
 
@@ -220,7 +220,7 @@ public sealed partial class ModScanService
         {
             return;
         }
-        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder))
+        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !UserRoots.DirectoryExists(_settings.ModsFolder))
         {
             return;
         }
@@ -249,7 +249,7 @@ public sealed partial class ModScanService
         entry.CorrespondingFolderPaths.Add(primary);
         UpdateCorrespondingModKeys(entry);
 
-        var allModDirectories = Directory.EnumerateDirectories(_settings.ModsFolder).ToList();
+        var allModDirectories = UserRoots.EnumerateDirectories(_settings.ModsFolder).ToList();
         ConcurrentBag<InitializationWarning> localWarnings = warnings ?? new ConcurrentBag<InitializationWarning>();
         FindAndAddMissingMasters(entry, allModDirectories, localWarnings, true);
 
@@ -293,7 +293,7 @@ public sealed partial class ModScanService
     private async Task CleanupNewlyCreatedCorrespondingFoldersAsync(List<ModScanEntry> entries, IModScanReporter? reporter,
         HashSet<ModScanEntry> analysisFailedVms)
     {
-        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder))
+        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !UserRoots.DirectoryExists(_settings.ModsFolder))
         {
             return;
         }

@@ -105,9 +105,9 @@ public class RecastInterface : OptionalUIModule
 
         try
         {
-            Directory.CreateDirectory(outputDir);
+            OutputFiles.CreateDirectory(outputDir);
             string text = Render(_entries.Values, _settings.RecastPatchPriority, formKeyRemap);
-            File.WriteAllText(outputPath, text, new UTF8Encoding(false));
+            OutputFiles.WriteAllText(outputPath, text, new UTF8Encoding(false));
             AppendLog("Saved Recast patch to " + outputPath, false, true);
             return true;
         }
@@ -211,16 +211,16 @@ public class RecastInterface : OptionalUIModule
     private void ClearAllGeneratedTomls(string outputRootFolder)
     {
         string outputDir = GetOutputDir(outputRootFolder);
-        if (!Directory.Exists(outputDir))
+        if (!OutputFiles.DirectoryExists(outputDir))
         {
             return;
         }
 
-        foreach (string file in Directory.EnumerateFiles(outputDir, "*.toml"))
+        foreach (string file in OutputFiles.EnumerateFiles(outputDir, "*.toml"))
         {
             try
             {
-                File.Delete(file);
+                OutputFiles.DeleteFile(file);
             }
             catch (Exception e)
             {
@@ -239,14 +239,14 @@ public class RecastInterface : OptionalUIModule
         }
 
         (_, string? outputPath) = GetOutputPath(outputPlugin.Value, outputRootFolder);
-        if (!File.Exists(outputPath))
+        if (!OutputFiles.FileExists(outputPath))
         {
             return true;
         }
 
         try
         {
-            File.Delete(outputPath);
+            OutputFiles.DeleteFile(outputPath);
             return true;
         }
         catch (Exception e)

@@ -48,7 +48,7 @@ public sealed class FaceFinderCacheTracker
             return;
         }
 
-        if (System.IO.File.Exists(path))
+        if (AppFiles.FileExists(path))
         {
             Track(path);
         }

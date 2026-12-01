@@ -162,7 +162,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
     // --- Placeholder Image Configuration --- 
     public static readonly string FullPlaceholderPath = ResourcePaths.Of("No Mugshot.png");
 
-    private static readonly bool PlaceholderExists = File.Exists(FullPlaceholderPath);
+    private static readonly bool PlaceholderExists = AppFiles.FileExists(FullPlaceholderPath);
 
     // --- Commands ---
     public ReactiveCommand<ModSettingViewModel, Unit> ShowMugshotsCommand { get; }
@@ -963,13 +963,13 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
                     .Where(p => !string.IsNullOrWhiteSpace(p))
                     .Select(p => p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Where(Directory.Exists)
+                    .Where(AppFiles.DirectoryExists)
                     .ToList();
 
                 if (validFolders.Count > 0)
                 {
                     IEnumerable<string> imageFiles = validFolders
-                        .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
+                        .SelectMany(folder => AppFiles.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
                         .Where(f => ModScanService.MugshotNameRegex.IsMatch(Path.GetFileName(f)));
 
                     foreach (string? imagePath in imageFiles)
@@ -1259,7 +1259,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
             }
 
             string path = raw.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (!Directory.Exists(path))
+            if (!AppFiles.DirectoryExists(path))
             {
                 continue;
             }
@@ -1267,7 +1267,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
             try
             {
                 // Valid if ANY file matches 8-hex + image extension AND sits in a plugin-like folder
-                bool anyValid = Directory.EnumerateFiles(path, "*.*", SearchOption.AllDirectories)
+                bool anyValid = AppFiles.EnumerateFiles(path, "*.*", SearchOption.AllDirectories)
                     .Any(f =>
                     {
                         string fileName = Path.GetFileName(f);
@@ -1276,7 +1276,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
                             return false;
                         }
 
-                        string parent = new FileInfo(f).Directory?.Name ?? string.Empty;
+                        string parent = AppFiles.GetFileInfo(f).Directory?.Name ?? string.Empty;
 
                         // Prefer strict plugin-like names; keep your old lenient check as fallback
                         return parent.EndsWith(".esp", StringComparison.OrdinalIgnoreCase)
@@ -1406,9 +1406,9 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
         Debug.WriteLine($"{dbgTag} ResourceOnlyModKeys after update ({vmToRefresh.ResourceOnlyModKeys.Count}): {string.Join(", ", vmToRefresh.ResourceOnlyModKeys.Select(k => k.FileName))}");
 
         // Find and add any missing masters before proceeding with analysis.
-        if (!string.IsNullOrWhiteSpace(_settings.ModsFolder) && Directory.Exists(_settings.ModsFolder))
+        if (!string.IsNullOrWhiteSpace(_settings.ModsFolder) && UserRoots.DirectoryExists(_settings.ModsFolder))
         {
-            var allModDirectories = Directory.EnumerateDirectories(_settings.ModsFolder).ToList();
+            var allModDirectories = UserRoots.EnumerateDirectories(_settings.ModsFolder).ToList();
             var warnings = new ConcurrentBag<InitializationWarning>(); // Warnings will be logged to debug output.
             FindAndAddMissingMasters(vmToRefresh, allModDirectories, warnings);
             if (!warnings.IsEmpty)
@@ -1646,7 +1646,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
 
     public async Task<(bool Success, string FailureReason)> RescanSingleModFolderAsync(string modFolderPath)
     {
-        if (string.IsNullOrWhiteSpace(modFolderPath) || !Directory.Exists(modFolderPath))
+        if (string.IsNullOrWhiteSpace(modFolderPath) || !UserRoots.DirectoryExists(modFolderPath))
         {
             return (false, "Path does not exist");
         }
@@ -2438,7 +2438,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
     {
         // Directory.Exists is false for null/blank, so junk keys are pruned by the same test.
         var missing = _settings.CachedNonAppearanceMods.Keys
-            .Where(path => !Directory.Exists(path))
+            .Where(path => !AppFiles.DirectoryExists(path))
             .ToList();
 
         foreach (string? path in missing)
@@ -2767,7 +2767,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
     private async Task ApplyCotRKeyword()
     {
         string baseDirectory = ResourcePaths.Root;
-        string[] pluginListFiles = Directory.GetFiles(baseDirectory, "CotR_Plugins*.txt");
+        string[] pluginListFiles = AppFiles.EnumerateFiles(baseDirectory, "CotR_Plugins*.txt").ToArray();
 
         if (pluginListFiles.Length == 0)
         {
@@ -2791,7 +2791,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
         var cotRPluginFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string filePath in pluginListFiles)
         {
-            foreach (string line in File.ReadLines(filePath))
+            foreach (string line in AppFiles.ReadLines(filePath))
             {
                 string trimmed = line.Trim();
                 if (!string.IsNullOrEmpty(trimmed))

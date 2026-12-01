@@ -223,6 +223,21 @@ public class ModIssuesCacheTests
             .Equals(meshes));
     }
 
+    [Fact]
+    public void BuildLooseAssetTreesFindsDifferentlyCasedTreesAndKeepsTheRealPath()
+    {
+        using var tempDir = new TempDir("ModIssuesTreesCase");
+        string modFolder = tempDir.Dir("MyMod");
+        tempDir.WriteText("MyMod/Meshes/armor/a.nif", "aaaa");
+        tempDir.WriteText("MyMod/Textures/armor/a.dds", "cc");
+
+        List<LooseAssetTreeSnapshot> trees = ModIssuesCache.BuildLooseAssetTrees(new[] { modFolder });
+
+        Assert.Equal(2, trees.Count);
+        Assert.Contains(trees, t => t.Root.EndsWith("/Meshes", StringComparison.Ordinal) && t.FileCount == 1);
+        Assert.Contains(trees, t => t.Root.EndsWith("/Textures", StringComparison.Ordinal) && t.FileCount == 1);
+    }
+
     private static readonly string[] ModFolders = new[] { @"C:\Definitely\Not\A\Real\Folder\XYZ" };
 
     [Fact]

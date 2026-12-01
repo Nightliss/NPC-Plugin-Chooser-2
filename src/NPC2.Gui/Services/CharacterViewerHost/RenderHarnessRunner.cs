@@ -70,7 +70,7 @@ public static class RenderHarnessRunner
 
     public static string TriggerPath => AppData.Combine(TriggerFileName);
 
-    public static bool ConfigExists => File.Exists(TriggerPath);
+    public static bool ConfigExists => AppFiles.FileExists(TriggerPath);
 
     /// <summary>The user's persisted UseAutoGeneration, stashed by
     /// App startup when it suppresses the NPC bar's autogen kick for a harness
@@ -176,13 +176,13 @@ public static class RenderHarnessRunner
 
         try
         {
-            config = JsonConvert.DeserializeObject<HarnessConfig>(File.ReadAllText(TriggerPath))
+            config = JsonConvert.DeserializeObject<HarnessConfig>(AppFiles.ReadAllText(TriggerPath))
                      ?? throw new InvalidOperationException("config deserialized to null");
         }
         catch (Exception ex)
         {
             // No output dir known yet — fall back to a log in the data folder.
-            File.WriteAllText(
+            OutputFiles.WriteAllText(
                 AppData.Combine(Path.Combine("RenderHarness.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");
             return true; // unparseable config: still exit rather than hang a broken sweep
@@ -195,7 +195,7 @@ public static class RenderHarnessRunner
         int userMaxParallel = settings.MaxParallelPortraitRenders;
         try
         {
-            Directory.CreateDirectory(outDir);
+            OutputFiles.CreateDirectory(outDir);
 
             if (config.MaxParallelRenders is { } maxParallel)
             {
@@ -239,13 +239,13 @@ public static class RenderHarnessRunner
             if (config.BurnInRenders > 0 && config.Renders.Count > 0)
             {
                 string burnDir = Path.Combine(outDir, "_burnin");
-                Directory.CreateDirectory(burnDir);
+                OutputFiles.CreateDirectory(burnDir);
                 for (int i = 0; i < config.BurnInRenders; i++)
                 {
                     await RunOneAsync(settings, generator, config.Renders[0],
                         $"burn-in {i + 1}/{config.BurnInRenders}", burnDir, log);
                 }
-                try { Directory.Delete(burnDir, recursive: true); }
+                try { OutputFiles.DeleteDirectory(burnDir, recursive: true); }
                 catch { /* best-effort — leftover burn-in PNGs are harmless */ }
             }
 
@@ -255,7 +255,7 @@ public static class RenderHarnessRunner
                 {
                     string variantName = string.IsNullOrWhiteSpace(variant.Name) ? "unnamed" : variant.Name;
                     string variantDir = Path.Combine(outDir, Sanitize(variantName));
-                    Directory.CreateDirectory(variantDir);
+                    OutputFiles.CreateDirectory(variantDir);
 
                     // Reset to the snapshot, then apply this variant's overrides,
                     // so variants are independent rather than cumulative.
@@ -338,7 +338,7 @@ public static class RenderHarnessRunner
             SuppressedUseAutoGeneration = null;
         }
 
-        try { File.WriteAllText(Path.Combine(outDir, "RenderHarness.log"), log.ToString()); }
+        try { OutputFiles.WriteAllText(Path.Combine(outDir, "RenderHarness.log"), log.ToString()); }
         catch { /* best-effort */ }
 
         return config.ExitWhenDone;
@@ -443,7 +443,7 @@ public static class RenderHarnessRunner
                 }
 
                 string burstDir = Path.Combine(outDir, Sanitize($"{(legacy ? "legacy" : "engine")}_{label}"));
-                Directory.CreateDirectory(burstDir);
+                OutputFiles.CreateDirectory(burstDir);
                 BroadcastLookupStats.Reset();
                 var sw = Stopwatch.StartNew();
 
@@ -588,7 +588,7 @@ public static class RenderHarnessRunner
                            $" materialized+={statsAfter.Materialized - statsBefore.Materialized} " +
                            $"failures+={statsAfter.MaterializeFailures - statsBefore.MaterializeFailures}");
             var dump = results.ToDictionary(r => r.Key, r => r.Value.Issues);
-            File.WriteAllText(Path.Combine(outDir, "ModIssueScan.json"),
+            OutputFiles.WriteAllText(Path.Combine(outDir, "ModIssueScan.json"),
                 JsonConvert.SerializeObject(dump, Formatting.Indented));
         }
         catch (Exception ex)
@@ -599,14 +599,14 @@ public static class RenderHarnessRunner
 
     private static (int Files, long Bytes) CountFiles(string dir)
     {
-        if (!Directory.Exists(dir))
+        if (!AppFiles.DirectoryExists(dir))
         {
             return (0, 0);
         }
 
         int files = 0;
         long bytes = 0;
-        foreach (FileInfo f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories))
+        foreach (FileInfo f in OutputFiles.GetDirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories))
         {
             files++;
             bytes += f.Length;

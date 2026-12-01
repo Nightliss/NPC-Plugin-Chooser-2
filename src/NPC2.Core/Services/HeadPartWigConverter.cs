@@ -750,9 +750,9 @@ public class HeadPartWigConverter
         try
         {
             string dir = GetTempExtractDir();
-            if (Directory.Exists(dir))
+            if (AppFiles.DirectoryExists(dir))
             {
-                Directory.Delete(dir, recursive: true);
+                AppFiles.DeleteDirectory(dir, recursive: true);
             }
         }
         catch
@@ -1275,14 +1275,14 @@ public class HeadPartWigConverter
                 return null;
             }
 
-            if (File.Exists(dest))
+            if (AppFiles.FileExists(dest))
             {
                 return dest; // already extracted this run
             }
 
             (bool ok, _) = _bsaHandler.ExtractFileAsync(bsaPath, dataRelPath, dest)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
-            if (ok && File.Exists(dest))
+            if (ok && AppFiles.FileExists(dest))
             {
                 return dest;
             }

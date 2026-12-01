@@ -16,7 +16,7 @@ public class FullScreenImageViewModel : DialogViewModelBase, IDisposable
     public FullScreenImageViewModel(string imagePath)
     {
         ImagePath = imagePath;
-        if (File.Exists(imagePath))
+        if (AppFiles.FileExists(imagePath))
         {
             try
             {

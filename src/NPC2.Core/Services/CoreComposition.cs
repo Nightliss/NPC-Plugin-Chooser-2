@@ -86,10 +86,12 @@ public static class GameAssetResolverFactory
         IBsaArchiveProvider bsaProvider = c.Resolve<IBsaArchiveProvider>();
         RenderLogGate logGate = c.Resolve<RenderLogGate>();
         IRenderLogger logger = c.Resolve<IRenderLogger>();
-        return mode.BudgetBytes is { } budget
+        GameAssetResolver resolver = mode.BudgetBytes is { } budget
             ? new GameAssetResolver(dataFolder, bsaProvider, logGate, logger)
             { ExtractBsaAssetsToDisk = mode.ExtractToDisk, InMemoryAssetBudgetBytes = budget }
             : new GameAssetResolver(dataFolder, bsaProvider, logGate, logger)
             { ExtractBsaAssetsToDisk = mode.ExtractToDisk };
+        resolver.LooseFileLocator = CaseInsensitivePath.ResolveFile;
+        return resolver;
     }
 }

@@ -2093,7 +2093,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
                         item.IsEnabled = false;
                         item.DisabledReason = "Set a Mugshots Folder above.";
                     }
-                    else if (!Directory.Exists(MugshotsFolder))
+                    else if (!AppFiles.DirectoryExists(MugshotsFolder))
                     {
                         item.IsEnabled = false;
                         item.DisabledReason = "Mugshots Folder does not exist on disk.";
@@ -2152,7 +2152,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
         SaveSettings();
         try
         {
-            File.Copy(SettingsFilePath, target, overwrite: true);
+            AppFiles.Copy(SettingsFilePath, target, overwrite: true);
             await _dialogs.ShowMessageAsync($"Settings backed up to:\n{target}", "Settings Backed Up");
         }
         catch (Exception ex)
@@ -2189,7 +2189,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
         try
         {
             SaveSettings(); // current state → becomes the .bak below
-            JSONhandler.WriteAllTextAtomic(SettingsFilePath, File.ReadAllText(source),
+            JSONhandler.WriteAllTextAtomic(SettingsFilePath, AppFiles.ReadAllText(source),
                 SettingsFilePath + ".bak");
         }
         catch (Exception ex)
@@ -2528,7 +2528,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
             return;
         }
         // Filter on but no usable file: nothing to apply yet (the user may be about to pick one).
-        if (FilterByActiveMods && (string.IsNullOrWhiteSpace(ModlistPath) || !File.Exists(ModlistPath)))
+        if (FilterByActiveMods && (string.IsNullOrWhiteSpace(ModlistPath) || !AppFiles.FileExists(ModlistPath)))
         {
             return;
         }
@@ -2691,12 +2691,12 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
     // Helper to get a valid initial directory for folder pickers
     private static string GetSafeInitialDirectory(string preferredPath, string? fallbackPath = null)
     {
-        if (!string.IsNullOrWhiteSpace(preferredPath) && Directory.Exists(preferredPath))
+        if (!string.IsNullOrWhiteSpace(preferredPath) && AppFiles.DirectoryExists(preferredPath))
         {
             return preferredPath;
         }
 
-        if (!string.IsNullOrWhiteSpace(fallbackPath) && Directory.Exists(fallbackPath))
+        if (!string.IsNullOrWhiteSpace(fallbackPath) && AppFiles.DirectoryExists(fallbackPath))
         {
             return fallbackPath;
         }
@@ -2751,12 +2751,12 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
                 {
                     // Filter cached paths to only existing files
                     cachedFiles = _model.CachedFaceFinderPaths
-                        .Where(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                        .Where(path => !string.IsNullOrWhiteSpace(path) && AppFiles.FileExists(path))
                         .ToList();
 
                     // Remove non-existent files from cache
                     var nonExistentFiles = _model.CachedFaceFinderPaths
-                        .Where(path => !File.Exists(path))
+                        .Where(path => !AppFiles.FileExists(path))
                         .ToList();
 
                     if (nonExistentFiles.Count > 0)
@@ -2795,7 +2795,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
 
                     foreach (string mugshotFolder in modSetting.MugShotFolderPaths)
                     {
-                        if (string.IsNullOrWhiteSpace(mugshotFolder) || !Directory.Exists(mugshotFolder))
+                        if (string.IsNullOrWhiteSpace(mugshotFolder) || !AppFiles.DirectoryExists(mugshotFolder))
                         {
                             continue;
                         }
@@ -2829,7 +2829,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
 
                         try
                         {
-                            IEnumerable<string> imageFiles = Directory.EnumerateFiles(mugshotFolder, "*.*", SearchOption.AllDirectories)
+                            IEnumerable<string> imageFiles = AppFiles.EnumerateFiles(mugshotFolder, "*.*", SearchOption.AllDirectories)
                                 .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
                                            f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
                                            f.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase));
@@ -2843,11 +2843,11 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
 
                                 // Check if this is a FaceFinder cached image
                                 string metadataPath = imageFile + FaceFinderClient.MetadataFileExtension;
-                                if (File.Exists(metadataPath))
+                                if (AppFiles.FileExists(metadataPath))
                                 {
                                     try
                                     {
-                                        string metadataJson = File.ReadAllText(metadataPath);
+                                        string metadataJson = AppFiles.ReadAllText(metadataPath);
                                         FaceFinderClient.FaceFinderMetadata? metadata = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(metadataJson);
 
                                         if (metadata?.Source == "FaceFinder")
@@ -2964,14 +2964,14 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
                             .ms;
 
                         // Delete the image file
-                        File.Delete(imageFile);
+                        AppFiles.DeleteFile(imageFile);
                         deletedCount++;
 
                         // Delete the metadata file
                         string metadataPath = imageFile + FaceFinderClient.MetadataFileExtension;
-                        if (File.Exists(metadataPath))
+                        if (AppFiles.FileExists(metadataPath))
                         {
-                            File.Delete(metadataPath);
+                            AppFiles.DeleteFile(metadataPath);
                         }
 
                         // Remove from cache + immediate throttled save so the
@@ -2994,12 +2994,12 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
                                 string? parentDir = Path.GetDirectoryName(imageFile);
                                 while (parentDir != null &&
                                        !parentDir.Equals(correspondingFolder, StringComparison.OrdinalIgnoreCase) &&
-                                       Directory.Exists(parentDir) &&
-                                       !Directory.EnumerateFileSystemEntries(parentDir).Any())
+                                       AppFiles.DirectoryExists(parentDir) &&
+                                       !AppFiles.EnumerateFileSystemEntries(parentDir).Any())
                                 {
                                     try
                                     {
-                                        Directory.Delete(parentDir);
+                                        AppFiles.DeleteDirectory(parentDir);
                                         Debug.WriteLine($"Deleted empty parent folder: {parentDir}");
                                         parentDir = Path.GetDirectoryName(parentDir);
                                     }
@@ -3011,12 +3011,12 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
                                 }
 
                                 // Check if the root mugshot folder is now empty
-                                if (Directory.Exists(correspondingFolder) &&
-                                    !Directory.EnumerateFileSystemEntries(correspondingFolder).Any())
+                                if (AppFiles.DirectoryExists(correspondingFolder) &&
+                                    !AppFiles.EnumerateFileSystemEntries(correspondingFolder).Any())
                                 {
                                     try
                                     {
-                                        Directory.Delete(correspondingFolder, true);
+                                        AppFiles.DeleteDirectory(correspondingFolder, true);
                                         Debug.WriteLine($"Deleted empty mugshot folder: {correspondingFolder}");
 
                                         if (!emptyFoldersToRemove.TryGetValue(mugshotFolder, out List<string>? foldersForMugshot))
@@ -3873,12 +3873,12 @@ Options:
                 {
                     // Filter cached paths to only existing files
                     autoGenFiles = _model.GeneratedMugshotPaths
-                        .Where(path => !string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                        .Where(path => !string.IsNullOrWhiteSpace(path) && AppFiles.FileExists(path))
                         .ToList();
 
                     // Remove non-existent files from cache
                     var nonExistentFiles = _model.GeneratedMugshotPaths
-                        .Where(path => !File.Exists(path))
+                        .Where(path => !AppFiles.FileExists(path))
                         .ToList();
 
                     if (nonExistentFiles.Count > 0)
@@ -3916,7 +3916,7 @@ Options:
 
                     foreach (string mugshotFolder in modSetting.MugShotFolderPaths)
                     {
-                        if (string.IsNullOrWhiteSpace(mugshotFolder) || !Directory.Exists(mugshotFolder))
+                        if (string.IsNullOrWhiteSpace(mugshotFolder) || !AppFiles.DirectoryExists(mugshotFolder))
                         {
                             continue;
                         }
@@ -3950,7 +3950,7 @@ Options:
 
                         try
                         {
-                            IEnumerable<string> pngFiles = Directory.EnumerateFiles(mugshotFolder, "*.png", SearchOption.AllDirectories);
+                            IEnumerable<string> pngFiles = AppFiles.EnumerateFiles(mugshotFolder, "*.png", SearchOption.AllDirectories);
                             foreach (string pngFile in pngFiles)
                             {
                                 if (progressVM.IsCancellationRequested)
@@ -4065,7 +4065,7 @@ Options:
                             .FirstOrDefault(x => pngFile.StartsWith(x.folder, StringComparison.OrdinalIgnoreCase))
                             .ms;
 
-                        File.Delete(pngFile);
+                        AppFiles.DeleteFile(pngFile);
                         deletedCount++;
 
                         // Remove from cache + immediate throttled save so the
@@ -4088,12 +4088,12 @@ Options:
                                 string? parentDir = Path.GetDirectoryName(pngFile);
                                 while (parentDir != null &&
                                        !parentDir.Equals(correspondingFolder, StringComparison.OrdinalIgnoreCase) &&
-                                       Directory.Exists(parentDir) &&
-                                       !Directory.EnumerateFileSystemEntries(parentDir).Any())
+                                       AppFiles.DirectoryExists(parentDir) &&
+                                       !AppFiles.EnumerateFileSystemEntries(parentDir).Any())
                                 {
                                     try
                                     {
-                                        Directory.Delete(parentDir);
+                                        AppFiles.DeleteDirectory(parentDir);
                                         Debug.WriteLine($"Deleted empty parent folder: {parentDir}");
                                         parentDir = Path.GetDirectoryName(parentDir);
                                     }
@@ -4105,12 +4105,12 @@ Options:
                                 }
 
                                 // Check if the root mugshot folder is now empty
-                                if (Directory.Exists(correspondingFolder) &&
-                                    !Directory.EnumerateFileSystemEntries(correspondingFolder).Any())
+                                if (AppFiles.DirectoryExists(correspondingFolder) &&
+                                    !AppFiles.EnumerateFileSystemEntries(correspondingFolder).Any())
                                 {
                                     try
                                     {
-                                        Directory.Delete(correspondingFolder, true);
+                                        AppFiles.DeleteDirectory(correspondingFolder, true);
                                         Debug.WriteLine($"Deleted empty mugshot folder: {correspondingFolder}");
 
                                         if (!emptyFoldersToRemove.TryGetValue(mugshotFolder, out List<string>? foldersForMugshot))
@@ -4393,7 +4393,7 @@ Options:
 
         foreach (string folderPath in folders)
         {
-            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+            if (string.IsNullOrWhiteSpace(folderPath) || !AppFiles.DirectoryExists(folderPath))
             {
                 continue;
             }
@@ -4458,7 +4458,7 @@ Options:
 
     private async Task RescanCachedModAsync(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+        if (string.IsNullOrWhiteSpace(path) || !AppFiles.DirectoryExists(path))
         {
             await _dialogs.ShowWarningAsync($"The path '{path}' no longer exists and cannot be scanned.",
                 "Path Not Found");

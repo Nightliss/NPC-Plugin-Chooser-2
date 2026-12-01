@@ -431,7 +431,7 @@ public class EasyNpcTranslator
     {
         try
         {
-            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+            OutputFiles.WriteAllLines(path, lines, new UTF8Encoding(false));
             await _dialogs.ShowMessageAsync($"{summary}\n{path}", "EasyNPC Profile Saved");
         }
         catch (Exception ex)

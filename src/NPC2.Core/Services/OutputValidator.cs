@@ -357,14 +357,14 @@ public class OutputValidator
                    "Amethyst profile first. Deploy the generated output (and sort/activate the plugin), then re-run Validate Output.";
         }
 
-        if (_settings.UsesSkyPatcherAppearance && !File.Exists(npc2IniPath))
+        if (_settings.UsesSkyPatcherAppearance && !OutputFiles.FileExists(npc2IniPath))
         {
             return "SkyPatcher mode is selected, but this app's SkyPatcher .ini was not found in the deployed Data folder at:\n" +
                    npc2IniPath + "\n\n" +
                    "Install/activate the generated SkyPatcher output, then re-run Validate Output.";
         }
 
-        if (_settings.UsesRecast && !File.Exists(npc2TomlPath))
+        if (_settings.UsesRecast && !OutputFiles.FileExists(npc2TomlPath))
         {
             return "Recast output is selected, but this app's Recast patch was not found in the deployed Data folder at:\n" +
                    npc2TomlPath + "\n\n" +
@@ -906,7 +906,7 @@ public class OutputValidator
     private static NpcToken? LoadDeployedRunLedger(string dataFolder, StringBuilder log)
     {
         string tokenPath = Path.Combine(dataFolder, "NPC_Token.json");
-        if (!File.Exists(tokenPath))
+        if (!OutputFiles.FileExists(tokenPath))
         {
             log.AppendLine(CultureInfo.InvariantCulture, $"No NPC_Token.json in the data folder ({tokenPath}); last-run coverage unknown.");
             return null;
@@ -2443,7 +2443,7 @@ public class OutputValidator
         (string? donorMeshRel, string _) = Auxilliary.GetFaceGenSubPathStrings(donorFk, regularized: true);
 
         string subjectPath = CaseInsensitivePath.ResolveOrCombine(dataFolder, targetMeshRel);
-        bool subjectExists = File.Exists(subjectPath);
+        bool subjectExists = OutputFiles.FileExists(subjectPath);
 
         // Resolve the expected source: loose first, then the selected mod's BSAs (extract to temp).
         string? sourcePath;
@@ -3114,7 +3114,7 @@ public class OutputValidator
     {
         var matches = new List<string>();
         string modsFolder = _settings.ModsFolder;
-        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder))
+        if (string.IsNullOrWhiteSpace(modsFolder) || !OutputFiles.DirectoryExists(modsFolder))
         {
             return matches;
         }
@@ -3123,7 +3123,7 @@ public class OutputValidator
             .Select(Auxilliary.NormalizeFolderForCompare)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (string modDir in Directory.EnumerateDirectories(modsFolder))
+        foreach (string modDir in OutputFiles.EnumerateDirectories(modsFolder))
         {
             if (selectedFolders.Contains(Auxilliary.NormalizeFolderForCompare(modDir)))
             {
@@ -3297,7 +3297,7 @@ public class OutputValidator
         try
         {
             (bool ok, _) = _bsaHandler.ExtractFileAsync(bsaPath, relPath, temp).GetAwaiter().GetResult();
-            if (ok && File.Exists(temp))
+            if (ok && OutputFiles.FileExists(temp))
             {
                 return temp;
             }
@@ -3323,7 +3323,7 @@ public class OutputValidator
         }
 
         HashSet<string>? index = null;
-        if (File.Exists(bsaPath))
+        if (OutputFiles.FileExists(bsaPath))
         {
             try
             {
@@ -3351,7 +3351,7 @@ public class OutputValidator
     private static string CreateValidationTempDir()
     {
         string dir = Path.Combine(Path.GetTempPath(), "NPC2_ValidateFaceGen_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        OutputFiles.CreateDirectory(dir);
         return dir;
     }
 
@@ -3360,7 +3360,7 @@ public class OutputValidator
 
     private static void TryDelete(string path)
     {
-        try { if (File.Exists(path)) { File.Delete(path); } } catch { /* best effort */ }
+        try { if (OutputFiles.FileExists(path)) { OutputFiles.DeleteFile(path); } } catch { /* best effort */ }
     }
 
     private void CleanupRun(RunContext run, StringBuilder log)
@@ -3382,9 +3382,9 @@ public class OutputValidator
 
         try
         {
-            if (!string.IsNullOrEmpty(run.TempDir) && Directory.Exists(run.TempDir))
+            if (!string.IsNullOrEmpty(run.TempDir) && OutputFiles.DirectoryExists(run.TempDir))
             {
-                Directory.Delete(run.TempDir, recursive: true);
+                OutputFiles.DeleteDirectory(run.TempDir, recursive: true);
             }
         }
         catch (Exception ex)
@@ -3857,13 +3857,13 @@ public class OutputValidator
     private static Dictionary<string, Npc2SkyPatcherLine> ParseNpc2SkyPatcherIni(string npc2IniPath)
     {
         var map = new Dictionary<string, Npc2SkyPatcherLine>(StringComparer.OrdinalIgnoreCase);
-        if (!File.Exists(npc2IniPath))
+        if (!OutputFiles.FileExists(npc2IniPath))
         {
             return map;
         }
 
         string[] lines;
-        try { lines = File.ReadAllLines(npc2IniPath); }
+        try { lines = OutputFiles.ReadAllLines(npc2IniPath); }
         catch { return map; }
 
         foreach (string raw in lines)
@@ -3976,7 +3976,7 @@ public class OutputValidator
             Npc2SortKey = MakeSortKey(skyPatcherNpcRoot, npc2IniPath)
         };
 
-        if (!Directory.Exists(skyPatcherNpcRoot))
+        if (!OutputFiles.DirectoryExists(skyPatcherNpcRoot))
         {
             log.AppendLine("No SkyPatcher npc config folder found.");
             return index;
@@ -3989,7 +3989,7 @@ public class OutputValidator
             bool isNpc2 = string.Equals(Path.GetFullPath(iniPath), Path.GetFullPath(npc2IniPath), StringComparison.OrdinalIgnoreCase);
 
             string[] lines;
-            try { lines = File.ReadAllLines(iniPath); }
+            try { lines = OutputFiles.ReadAllLines(iniPath); }
             catch { continue; }
 
             foreach (string raw in lines)
@@ -4372,8 +4372,8 @@ public class OutputValidator
     {
         try
         {
-            var a = new FileInfo(pathA);
-            var b = new FileInfo(pathB);
+            FileInfo a = OutputFiles.GetFileInfo(pathA);
+            FileInfo b = OutputFiles.GetFileInfo(pathB);
             if (!a.Exists || !b.Exists)
             {
                 return false;
@@ -4421,7 +4421,7 @@ public class OutputValidator
 
     private static long SafeFileLength(string path)
     {
-        try { return new FileInfo(path).Length; }
+        try { return OutputFiles.GetFileInfo(path).Length; }
         catch { return -1; }
     }
 
@@ -4448,7 +4448,7 @@ public class OutputValidator
 
         try
         {
-            File.WriteAllText(
+            OutputFiles.WriteAllText(
                 AppData.Combine("ValidationLog.html"),
                 RenderValidationHtml(log));
         }

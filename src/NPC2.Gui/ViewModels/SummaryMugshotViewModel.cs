@@ -126,7 +126,7 @@ public class SummaryMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispos
             foreach (string modPath in _associatedModSetting.CorrespondingFolderPaths)
             {
                 string metaPath = Path.Combine(modPath, "meta.ini");
-                if (File.Exists(metaPath))
+                if (AppFiles.FileExists(metaPath))
                 {
                     (string? gameName, string? modId) = Auxilliary.ParseMetaIni(metaPath);
                     if (!string.IsNullOrWhiteSpace(gameName) && !string.IsNullOrWhiteSpace(modId))
@@ -172,11 +172,11 @@ public class SummaryMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispos
             return;
         }
 
-        string pathToLoad = (!string.IsNullOrWhiteSpace(ImagePath) && File.Exists(ImagePath))
+        string pathToLoad = (!string.IsNullOrWhiteSpace(ImagePath) && AppFiles.FileExists(ImagePath))
             ? ImagePath
             : FullPlaceholderPath;
 
-        if (!File.Exists(pathToLoad))
+        if (!AppFiles.FileExists(pathToLoad))
         {
             HasMugshot = false; // Cannot display anything
             return;
@@ -259,7 +259,7 @@ public class SummaryMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispos
                         SetImageSource(savePath);
                     }
                 }
-                else if (File.Exists(savePath))
+                else if (AppFiles.FileExists(savePath))
                 {
                     SetImageSource(savePath);
                 }
@@ -281,7 +281,7 @@ public class SummaryMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispos
 
     private void SetImageSource(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path) || !AppFiles.FileExists(path))
         {
             return;
         }

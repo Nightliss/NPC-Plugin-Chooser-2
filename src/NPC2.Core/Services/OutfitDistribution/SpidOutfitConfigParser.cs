@@ -68,13 +68,13 @@ public class SpidOutfitConfigParser
     public static List<string> DiscoverConfigFiles(string dataFolder)
     {
         var results = new List<string>();
-        if (string.IsNullOrWhiteSpace(dataFolder) || !Directory.Exists(dataFolder))
+        if (string.IsNullOrWhiteSpace(dataFolder) || !UserRoots.DirectoryExists(dataFolder))
         {
             return results;
         }
 
         string[] files;
-        try { files = Directory.GetFiles(dataFolder); }
+        try { files = CaseInsensitivePath.EnumerateFiles(dataFolder, "").ToArray(); }
         catch { return results; }
 
         foreach (string file in files)

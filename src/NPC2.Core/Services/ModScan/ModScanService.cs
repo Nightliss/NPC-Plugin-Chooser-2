@@ -50,7 +50,7 @@ public sealed partial class ModScanService
         }
 
         string hex = match.Groups["hex"].Value;
-        string pluginName = new DirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
+        string pluginName = AppFiles.GetDirectoryInfo(Path.GetDirectoryName(imagePath)!).Name;
         return FormKey.TryFactory($"{hex[^6..]}:{pluginName}", out formKey);
     }
 

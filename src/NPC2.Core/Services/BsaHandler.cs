@@ -287,7 +287,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         // session (headless mugshots). Logged loudly because steady-state
         // code should never hit this — it signals a refcount/lifetime bug.
         AppendLog($"BSA-CACHE-MISS: The reader for {bsaPath} was not pre-cached; opening on demand.", false, true);
-        if (!File.Exists(bsaPath))
+        if (!ResolvedFiles.FileExists(bsaPath))
         {
             error = $"BSA-CACHE-MISS: {bsaPath} does not exist on disk; cannot read {relativePath}.";
             AppendLog(error, true, true);
@@ -593,13 +593,13 @@ public class BsaHandler : OptionalUIModule, IDisposable
 
         try
         {
-            Directory.CreateDirectory(dirPath); // Ensure directory exists
+            OutputFiles.CreateDirectory(dirPath); // Ensure directory exists
 
             // Get the stream from the archive file
             using (Stream sourceStream = file.AsStream())
             {
                 // Create the destination file stream
-                using (FileStream destStream = File.Create(destPath))
+                using (FileStream destStream = OutputFiles.Create(destPath))
                 {
                     // Copy the contents from the source stream to the destination stream
                     sourceStream.CopyTo(destStream);
@@ -620,7 +620,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         {
             // File.Create already made destPath; drop the truncated copy so nothing
             // later mistakes it for a complete extraction.
-            try { File.Delete(destPath); } catch { /* best-effort */ }
+            try { OutputFiles.DeleteFile(destPath); } catch { /* best-effort */ }
             string msg = $"{DiskFullPrefix} extracting BSA file: {file.Path} to {destPath}. Error: {ExceptionLogger.GetExceptionStack(ioEx)}";
             AppendLog(msg, true);
             return (false, msg);
@@ -668,7 +668,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
                         readers.Add(bsaPath, existing.Reader);
                         continue;
                     }
-                    if (!File.Exists(bsaPath))
+                    if (!ResolvedFiles.FileExists(bsaPath))
                     {
                         AppendLog($"ERROR opening archive '{bsaPath}': Expected file does not exist", true);
                         continue;
@@ -697,7 +697,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
                         continue;
                     }
                 }
-                if (!File.Exists(bsaPath))
+                if (!ResolvedFiles.FileExists(bsaPath))
                 {
                     AppendLog($"ERROR opening archive '{bsaPath}': Expected file does not exist", true);
                     continue;
@@ -874,7 +874,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         // value at the moment of the call obvious. Otherwise we have to
         // correlate with timestamps in the env trace.
         string dfp = _environmentStateProvider.DataFolderPath.ToString() ?? "";
-        BsaContentsDiag.Log($"PopulateBsaContentPathsAsync ENTER modsToProcess={modSnapshot.Count} reinit={reinitializeCache} envDataFolderPath=[{dfp}] envDataFolderExists={(string.IsNullOrWhiteSpace(dfp) ? "(empty)" : Directory.Exists(dfp).ToString())}");
+        BsaContentsDiag.Log($"PopulateBsaContentPathsAsync ENTER modsToProcess={modSnapshot.Count} reinit={reinitializeCache} envDataFolderPath=[{dfp}] envDataFolderExists={(string.IsNullOrWhiteSpace(dfp) ? "(empty)" : UserRoots.DirectoryExists(dfp).ToString())}");
 
         // Use Task.Run to offload the blocking I/O of reading BSA headers.
         // ConfigureAwait(false) on the closing line, for the same reason as
@@ -1161,7 +1161,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
             }
 
             var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (!string.IsNullOrWhiteSpace(dataFolder) && Directory.Exists(dataFolder))
+            if (!string.IsNullOrWhiteSpace(dataFolder) && UserRoots.DirectoryExists(dataFolder))
             {
                 await Task.Run(() =>
                 {

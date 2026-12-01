@@ -210,4 +210,78 @@ public sealed class LooseFileAccessTests : IDisposable
 
         warnings.Should().ContainSingle().Which.Should().Contain("Same.nif").And.Contain("same.NIF");
     }
+
+    private string MakeAliasData()
+    {
+        string data = Path.Combine(_root, "AliasData");
+        Touch(data, "MESHES", "BosmerAvenger", "f", "BosmerAVBootsf_1.nif");
+        Touch(data, "Textures", "Actors", "Character", "FaceGenData", "FaceTint", "Foo.esp", "0001A2B3.dds");
+        Directory.CreateSymbolicLink(Path.Combine(data, "meshes"), "MESHES");
+        Directory.CreateSymbolicLink(Path.Combine(data, "Meshes"), "MESHES");
+        Directory.CreateSymbolicLink(Path.Combine(data, "textures"), "Textures");
+        Directory.CreateSymbolicLink(Path.Combine(data, "TEXTURES"), "Textures");
+        return data;
+    }
+
+    [Theory]
+    [InlineData(@"meshes\bosmeravenger\f\bosmeravbootsf_1.nif")]
+    [InlineData(@"Meshes\BOSMERAVENGER\F\BosmerAVBootsF_1.NIF")]
+    [InlineData(@"MESHES/BosmerAvenger/f/BosmerAVBootsf_1.nif")]
+    [InlineData(@"textures\actors\character\facegendata\facetint\foo.esp\0001a2b3.dds")]
+    [InlineData(@"TEXTURES\ACTORS\CHARACTER\FACEGENDATA\FACETINT\FOO.ESP\0001A2B3.DDS")]
+    public void AssetBelowASymlinkedTopLevelAliasResolvesWhateverTheCasingAtEveryLevel(string gamePath)
+    {
+        CaseInsensitivePath.ResolveFile(MakeAliasData(), gamePath).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void MissingFileBelowAnAliasIsNull()
+    {
+        CaseInsensitivePath.ResolveFile(MakeAliasData(), @"meshes\bosmeravenger\f\nope.nif").Should().BeNull();
+    }
+
+    [Fact]
+    public void ModFolderLookupIgnoresCaseBelowAnAlias()
+    {
+        string mod = Path.Combine(_root, "mods", "AliasMod");
+        Touch(mod, "Meshes", "A", "B.nif");
+        Directory.CreateSymbolicLink(Path.Combine(mod, "meshes"), "Meshes");
+
+        CaseInsensitivePath.ResolveFile(mod, @"MESHES\a\b.NIF").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void ExistsAndEnumerateGoThroughTheSameLookup()
+    {
+        string data = MakeAliasData();
+
+        CaseInsensitivePath.FileExists(data, @"meshes\bosmeravenger\F\BOSMERAVBOOTSF_1.NIF").Should().BeTrue();
+        CaseInsensitivePath.DirectoryExists(data, @"Meshes\bosmeravenger").Should().BeTrue();
+        CaseInsensitivePath.FileExists(data, @"meshes\bosmeravenger").Should().BeFalse();
+        CaseInsensitivePath.EnumerateFiles(data, @"meshes\bosmeravenger\F", "*.NIF").Should().ContainSingle();
+        CaseInsensitivePath.EnumerateDirectories(data, @"textures\ACTORS\character").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void CaseTwinSymlinksDoNotWarnButTwoRealEntriesDo()
+    {
+        string data = MakeAliasData();
+        List<string> warnings = new();
+        CaseInsensitivePath.Warn = warnings.Add;
+        try
+        {
+            CaseInsensitivePath.ResolveFile(data, @"meshes\bosmeravenger\f\x.nif");
+            CaseInsensitivePath.ResolveFile(data, @"zzz\none.nif");
+            warnings.Should().BeEmpty();
+            Touch(data, "Dup", "A.nif");
+            Touch(data, "dup", "B.nif");
+            CaseInsensitivePath.ResolveFile(data, @"DUP\a.nif");
+        }
+        finally
+        {
+            CaseInsensitivePath.Warn = null;
+        }
+
+        warnings.Should().ContainSingle().Which.Should().Contain("Dup").And.Contain("dup");
+    }
 }

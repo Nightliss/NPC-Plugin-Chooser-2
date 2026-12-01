@@ -36,7 +36,7 @@ public static class PatchVerifyRunner
 
     public static string TriggerPath => AppData.Combine(TriggerFileName);
 
-    public static bool ConfigExists => File.Exists(TriggerPath);
+    public static bool ConfigExists => AppFiles.FileExists(TriggerPath);
 
     public class PatchVerifyConfig
     {
@@ -91,12 +91,12 @@ public static class PatchVerifyRunner
         PatchVerifyConfig config;
         try
         {
-            config = JsonConvert.DeserializeObject<PatchVerifyConfig>(File.ReadAllText(TriggerPath))
+            config = JsonConvert.DeserializeObject<PatchVerifyConfig>(AppFiles.ReadAllText(TriggerPath))
                      ?? new PatchVerifyConfig();
         }
         catch (Exception ex)
         {
-            File.WriteAllText(AppData.Combine(Path.Combine("PatchVerify.log")),
+            AppFiles.WriteAllText(AppData.Combine(Path.Combine("PatchVerify.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");
             return true;
         }
@@ -180,7 +180,7 @@ public static class PatchVerifyRunner
             log.AppendLine(CultureInfo.InvariantCulture, $"Ladder decisions captured: {decisions.Count}");
 
             string reportDir = Path.Combine(outDir, "_PatchVerify");
-            Directory.CreateDirectory(reportDir);
+            OutputFiles.CreateDirectory(reportDir);
 
             string? csv = FaceGenLadderDiag.Flush(reportDir);
             log.AppendLine(CultureInfo.InvariantCulture, $"CSV: {csv ?? "(not written)"}");
@@ -214,8 +214,8 @@ public static class PatchVerifyRunner
             settings.RecastMode = origRecastMode;
             settings.TemplateHandlingMode = origTemplateHandling;
 
-            try { File.WriteAllText(Path.Combine(outDir, "_PatchVerify", "PatchVerify.log"), log.ToString()); }
-            catch { File.WriteAllText(AppData.Combine(Path.Combine("PatchVerify.log")), log.ToString()); }
+            try { OutputFiles.WriteAllText(Path.Combine(outDir, "_PatchVerify", "PatchVerify.log"), log.ToString()); }
+            catch { AppFiles.WriteAllText(AppData.Combine(Path.Combine("PatchVerify.log")), log.ToString()); }
         }
 
         return config.ExitWhenDone;
@@ -337,7 +337,7 @@ public static class PatchVerifyRunner
         EnvironmentStateProvider env, string outDir, List<FaceGenLadderDecision> sample, StringBuilder log)
     {
         string pluginPath = Path.Combine(outDir, env.OutputPluginFileName);
-        if (!File.Exists(pluginPath))
+        if (!AppFiles.FileExists(pluginPath))
         {
             log.AppendLine(CultureInfo.InvariantCulture, $"Rename: output plugin not found at {pluginPath}; skipped.");
             return;
@@ -465,7 +465,7 @@ public static class PatchVerifyRunner
 
                 string savePath = CharacterViewerHost.BatchMugshotGenerator.GetAutoGenSavePath(
                     settings, i.ModName, i.DonorFormKey);
-                Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
+                OutputFiles.CreateDirectory(Path.GetDirectoryName(savePath)!);
 
                 // targetNpcFormKey matters for shared appearances: the renderer must build the
                 // donor's face as it will be applied to the recipient, not the donor in isolation.
@@ -613,16 +613,16 @@ public static class PatchVerifyRunner
             chunkSize = 6;
         }
 
-        Directory.CreateDirectory(outDir);
+        OutputFiles.CreateDirectory(outDir);
 
         // Sweep this harness's own bats from previous runs first. The patch run's output clear
         // spares loose files at the mod root, so they accumulate — and a stale bat is worse than a
         // missing one: an earlier abort list still names NPCs that later stopped aborting, so
         // spawning it shows them correctly patched and reads as a failure that isn't one.
         int swept = 0;
-        foreach (string old in Directory.EnumerateFiles(outDir, "verify_*.txt"))
+        foreach (string old in AppFiles.EnumerateFiles(outDir, "verify_*.txt"))
         {
-            try { File.Delete(old); swept++; }
+            try { OutputFiles.DeleteFile(old); swept++; }
             catch (Exception ex) { log.AppendLine(CultureInfo.InvariantCulture, $"  (could not remove stale bat {Path.GetFileName(old)}: {ex.Message})"); }
         }
         if (swept > 0)
@@ -642,7 +642,7 @@ public static class PatchVerifyRunner
                 lines.AddRange(slice.Select(e => $"player.placeatme {e.RuntimeFormId}"));
 
                 string name = $"verify_{group.Key}_{chunk + 1:00}.txt";
-                File.WriteAllLines(Path.Combine(outDir, name), lines);
+                OutputFiles.WriteAllLines(Path.Combine(outDir, name), lines);
                 log.AppendLine(CultureInfo.InvariantCulture, $"  bat {name}: {slice.Count} NPC(s)");
             }
         }
@@ -731,7 +731,7 @@ public static class PatchVerifyRunner
         sb.AppendLine("</body></html>");
 
         string path = Path.Combine(reportDir, "VerifyManifest.html");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+        OutputFiles.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
         log.AppendLine(CultureInfo.InvariantCulture, $"Manifest: {path}");
     }
 
@@ -789,7 +789,7 @@ public static class PatchVerifyRunner
                 try
                 {
                     string candidate = Path.Combine(root, donorFormKey.ModKey.ToString(), leaf + ext);
-                    if (File.Exists(candidate))
+                    if (AppFiles.FileExists(candidate))
                     {
                         return candidate;
                     }

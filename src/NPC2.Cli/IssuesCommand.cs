@@ -67,11 +67,11 @@ public static class IssuesCommand
                     ModIssueCsvWriter.Write(writer, results, IsIgnored, includeIgnored: false);
                 }
 
-                File.Move(temp, output, overwrite: true);
+                OutputFiles.Move(temp, output, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                File.Delete(temp);
+                OutputFiles.DeleteFile(temp);
                 host.Log($"ERROR: cannot write {output}: {ex.Message}", true);
                 return Cli.ExitFailure;
             }
@@ -90,7 +90,7 @@ public static class IssuesCommand
         }
         finally
         {
-            File.Delete(cachePath);
+            OutputFiles.DeleteFile(cachePath);
         }
     }
 }

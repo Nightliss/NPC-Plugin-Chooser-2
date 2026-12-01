@@ -290,12 +290,12 @@ public class Auxilliary : IDisposable
     /// </summary>
     public static string GetSafeInitialDirectory(string? preferredPath, string? fallbackPath = null)
     {
-        if (!string.IsNullOrWhiteSpace(preferredPath) && Directory.Exists(preferredPath))
+        if (!string.IsNullOrWhiteSpace(preferredPath) && UserRoots.DirectoryExists(preferredPath))
         {
             return preferredPath;
         }
 
-        if (!string.IsNullOrWhiteSpace(fallbackPath) && Directory.Exists(fallbackPath))
+        if (!string.IsNullOrWhiteSpace(fallbackPath) && UserRoots.DirectoryExists(fallbackPath))
         {
             return fallbackPath;
         }
@@ -568,9 +568,9 @@ public class Auxilliary : IDisposable
         string cachePath = AppData.Combine(RaceValidityCacheFileName);
         try
         {
-            if (File.Exists(cachePath))
+            if (AppFiles.FileExists(cachePath))
             {
-                File.Delete(cachePath);
+                AppFiles.DeleteFile(cachePath);
             }
         }
         catch (Exception e)
@@ -584,12 +584,18 @@ public class Auxilliary : IDisposable
     {
         List<ModKey> foundEnabledKeysInFolder = new();
         string modFolderName = Path.GetFileName(modFolderPath);
+        if (!UserRoots.DirectoryExists(modFolderPath))
+        {
+            warnings.Add($"Error scanning Mod folder '{modFolderName}': the folder does not exist.");
+            return foundEnabledKeysInFolder;
+        }
+
         try
         {
             HashSet<ModKey> enabledKeys = _environmentStateProvider.Status == EnvironmentStateProvider.EnvironmentStatus.Valid ? _environmentStateProvider.LoadOrder.Keys.ToHashSet() : new HashSet<ModKey>();
             DiscoveryMetrics.Add(DiscoveryMetrics.Counter.PluginDirectoryListings);
 
-            foreach (string filePath in Directory.EnumerateFiles(modFolderPath, "*.es*", SearchOption.TopDirectoryOnly))
+            foreach (string filePath in CaseInsensitivePath.EnumerateFiles(modFolderPath, "", "*.es*"))
             {
                 string fileNameWithExt = Path.GetFileName(filePath);
                 if (fileNameWithExt.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) || fileNameWithExt.EndsWith(".esm", StringComparison.OrdinalIgnoreCase) || fileNameWithExt.EndsWith(".esl", StringComparison.OrdinalIgnoreCase))
@@ -1781,13 +1787,13 @@ public class Auxilliary : IDisposable
     {
         if (type == PathType.File)
         {
-            var file = new FileInfo(path);
+            FileInfo file = ResolvedFiles.GetFileInfo(path);
             (file.Directory ?? throw new InvalidOperationException($"'{path}' has no parent directory.")).Create();
             return file;
         }
         else
         {
-            var directory = new DirectoryInfo(path);
+            DirectoryInfo directory = ResolvedFiles.GetDirectoryInfo(path);
             directory.Create();
             return directory;
         }
@@ -1940,7 +1946,7 @@ public class Auxilliary : IDisposable
 
     public static void OpenFolder(string folderPath)
     {
-        if (!string.IsNullOrEmpty(folderPath) && Directory.Exists(folderPath))
+        if (!string.IsNullOrEmpty(folderPath) && UserRoots.DirectoryExists(folderPath))
         {
             try
             {
@@ -2004,7 +2010,7 @@ public class Auxilliary : IDisposable
         string? modId = null;
         try
         {
-            string[] lines = File.ReadAllLines(filePath);
+            string[] lines = AppFiles.ReadAllLines(filePath);
             foreach (string line in lines)
             {
                 if (line.StartsWith("gameName=", StringComparison.OrdinalIgnoreCase))
@@ -2040,7 +2046,7 @@ public class Auxilliary : IDisposable
         foreach (string? ext in extensionsToTry)
         {
             string fullPath = baseFilePath + ext;
-            if (File.Exists(fullPath))
+            if (AppFiles.FileExists(fullPath))
             {
                 return fullPath;
             }
@@ -2172,7 +2178,7 @@ public class Auxilliary : IDisposable
     {
         ArgumentNullException.ThrowIfNull(filePath);
 
-        var info = new FileInfo(filePath);
+        FileInfo info = ResolvedFiles.GetFileInfo(filePath);
         if (!info.Exists)
         {
             throw new FileNotFoundException("File not found.", filePath);
@@ -2195,7 +2201,7 @@ public class Auxilliary : IDisposable
 
         ArgumentNullException.ThrowIfNull(targetFileCheapHash);
 
-        var info = new FileInfo(candidateFilePath);
+        FileInfo info = ResolvedFiles.GetFileInfo(candidateFilePath);
         if (!info.Exists)
         {
             return false;

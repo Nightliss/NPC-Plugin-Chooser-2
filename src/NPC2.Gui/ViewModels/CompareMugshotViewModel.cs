@@ -47,7 +47,7 @@ public sealed class CompareMugshotViewModel : ReactiveObject, IHasMugshotImage, 
     public static async Task<CompareMugshotViewModel> CreateAsync(NpcsMenuMugshotViewModel source)
     {
         string path = source.ImagePath;
-        Bitmap? bitmap = !string.IsNullOrEmpty(path) && File.Exists(path)
+        Bitmap? bitmap = !string.IsNullOrEmpty(path) && AppFiles.FileExists(path)
             ? await Task.Run(() => new Bitmap(path))
             : null;
         return new CompareMugshotViewModel(source, bitmap);
@@ -84,7 +84,7 @@ public sealed class CompareMugshotViewModel : ReactiveObject, IHasMugshotImage, 
         HasMugshot = source.HasMugshot || IsLiveTile;
     }
 
-    public SKBitmap? GetSourceBitmap() => File.Exists(ImagePath) ? SKBitmap.Decode(ImagePath) : null;
+    public SKBitmap? GetSourceBitmap() => AppFiles.FileExists(ImagePath) ? SKBitmap.Decode(ImagePath) : null;
 
     public void ApplyNormalizedMugshot(SKBitmap bitmap)
     {

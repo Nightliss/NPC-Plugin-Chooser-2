@@ -35,7 +35,7 @@ public static partial class SteamLibraryLocator
             }
 
             string gameFolder = Path.Combine(steamApps, "common", installDir);
-            if (Directory.Exists(gameFolder))
+            if (UserRoots.DirectoryExists(gameFolder))
             {
                 return gameFolder;
             }
@@ -49,7 +49,7 @@ public static partial class SteamLibraryLocator
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string root in SteamRootsUnderHome.Select(r => Path.Combine(homeDirectory, r)))
         {
-            if (!Directory.Exists(root))
+            if (!UserRoots.DirectoryExists(root))
             {
                 continue;
             }
@@ -61,7 +61,7 @@ public static partial class SteamLibraryLocator
 
             foreach (string library in ReadValues(Path.Combine(root, "steamapps", "libraryfolders.vdf"), "path"))
             {
-                if (Directory.Exists(library) && seen.Add(RealPath(library)))
+                if (UserRoots.DirectoryExists(library) && seen.Add(RealPath(library)))
                 {
                     yield return library;
                 }
@@ -70,18 +70,18 @@ public static partial class SteamLibraryLocator
     }
 
     private static string RealPath(string path)
-        => Path.GetFullPath(new DirectoryInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path);
+        => Path.GetFullPath(UserRoots.GetDirectoryInfo(path).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path);
 
     private static string? ReadValue(string vdfPath, string key) => ReadValues(vdfPath, key).FirstOrDefault();
 
     private static IEnumerable<string> ReadValues(string vdfPath, string key)
     {
-        if (!File.Exists(vdfPath))
+        if (!UserRoots.FileExists(vdfPath))
         {
             yield break;
         }
 
-        foreach (string line in File.ReadLines(vdfPath))
+        foreach (string line in UserRoots.ReadLines(vdfPath))
         {
             Match match = KeyValueLine().Match(line);
             if (match.Success && string.Equals(match.Groups["key"].Value, key, StringComparison.OrdinalIgnoreCase))

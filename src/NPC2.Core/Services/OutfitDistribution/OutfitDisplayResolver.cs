@@ -1574,7 +1574,7 @@ public class OutfitDisplayResolver
             sb.Append(path).Append(';');
             try
             {
-                var fi = new FileInfo(path);
+                FileInfo fi = ResolvedFiles.GetFileInfo(path);
                 sb.Append(fi.LastWriteTimeUtc.Ticks).Append(';').Append(fi.Length).Append('|');
             }
             catch
@@ -1607,7 +1607,7 @@ public class OutfitDisplayResolver
             }
 
             List<string> lines;
-            try { lines = File.ReadAllLines(file.AbsolutePath).ToList(); }
+            try { lines = ResolvedFiles.ReadAllLines(file.AbsolutePath).ToList(); }
             catch (Exception ex)
             {
                 Debug.WriteLine($"OutfitDisplayResolver: failed reading '{file.AbsolutePath}': {ex.Message}");
@@ -1633,7 +1633,7 @@ public class OutfitDisplayResolver
         foreach (string file in spidFiles)
         {
             List<string> lines;
-            try { lines = File.ReadAllLines(file).ToList(); }
+            try { lines = ResolvedFiles.ReadAllLines(file).ToList(); }
             catch (Exception ex)
             {
                 Debug.WriteLine($"OutfitDisplayResolver: failed reading '{file}': {ex.Message}");

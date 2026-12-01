@@ -44,7 +44,7 @@ public sealed class ModsFolderAssetLocator
     {
         get
         {
-            try { return _modsFolder != null && Directory.Exists(_modsFolder); }
+            try { return _modsFolder != null && UserRoots.DirectoryExists(_modsFolder); }
             catch { return false; }
         }
     }
@@ -59,7 +59,7 @@ public sealed class ModsFolderAssetLocator
             }
             // Sorted so provider lists are deterministic across runs (raw enumeration
             // order is filesystem-dependent).
-            return Directory.EnumerateDirectories(_modsFolder!)
+            return UserRoots.EnumerateDirectories(_modsFolder!)
                 .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }

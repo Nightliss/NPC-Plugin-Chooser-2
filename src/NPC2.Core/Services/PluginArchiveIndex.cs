@@ -23,7 +23,7 @@ public static class PluginArchiveIndex
 
     public static HashSet<string> GetOwnedBsaFiles(Mutagen.Bethesda.Plugins.ModKey modKey, string directory)
     {
-        if (modKey.IsNull || directory.IsNullOrWhitespace() || !Directory.Exists(directory))
+        if (modKey.IsNull || directory.IsNullOrWhitespace() || !UserRoots.DirectoryExists(directory))
         {
             return new HashSet<string>();
         }
@@ -46,13 +46,13 @@ public static class PluginArchiveIndex
     private static DirectoryIndex BuildIndex(string directory)
     {
         // Add a guard clause to protect against empty or null paths
-        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+        if (string.IsNullOrEmpty(directory) || !UserRoots.DirectoryExists(directory))
         {
             return new DirectoryIndex(new List<string>(), new Dictionary<string, string[]>());
         }
 
         var allPluginBases = Auxilliary.ValidPluginExtensions
-            .SelectMany(ext => Directory.EnumerateFiles(directory, $"*{ext}", SearchOption.TopDirectoryOnly))
+            .SelectMany(ext => CaseInsensitivePath.EnumerateFiles(directory, "", $"*{ext}"))
             .Select(Path.GetFileNameWithoutExtension)
             .OfType<string>()
             .Where(n => n.Length > 0)
@@ -62,7 +62,7 @@ public static class PluginArchiveIndex
 
         var ownerToBsas = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (string bsaPath in Directory.EnumerateFiles(directory, "*.bsa", SearchOption.TopDirectoryOnly))
+        foreach (string bsaPath in CaseInsensitivePath.EnumerateFiles(directory, "", "*.bsa"))
         {
             string bsaBase = Path.GetFileNameWithoutExtension(bsaPath);
 

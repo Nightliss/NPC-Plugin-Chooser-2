@@ -218,7 +218,7 @@ public sealed class BatchMugshotGenerator
         }
 
         string metadataPath = existing + FaceFinderClient.MetadataFileExtension;
-        if (!File.Exists(metadataPath))
+        if (!AppFiles.FileExists(metadataPath))
         {
             path = existing;
             return true;
@@ -226,7 +226,7 @@ public sealed class BatchMugshotGenerator
 
         try
         {
-            string json = File.ReadAllText(metadataPath);
+            string json = AppFiles.ReadAllText(metadataPath);
             FaceFinderClient.FaceFinderMetadata? metadata = JsonConvert.DeserializeObject<FaceFinderClient.FaceFinderMetadata>(json);
             if (metadata != null && metadata.Source == "FaceFinder")
             {
@@ -322,10 +322,10 @@ public sealed class BatchMugshotGenerator
                                 ?? throw new NotSupportedException("Downloaded FaceFinder data is not a recognized image format.");
                 finalSavePath = $"{baseSavePath}.{extension}";
 
-                Directory.CreateDirectory(Path.GetDirectoryName(finalSavePath)!);
+                AppFiles.CreateDirectory(Path.GetDirectoryName(finalSavePath)!);
                 try
                 {
-                    await File.WriteAllBytesAsync(finalSavePath, imageData, token);
+                    await AppFiles.WriteAllBytesAsync(finalSavePath, imageData, token);
                     await _faceFinderClient.WriteMetadataAsync(finalSavePath, faceData);
                     _faceFinderTracker.Track(finalSavePath);
                 }
@@ -436,10 +436,10 @@ public sealed class BatchMugshotGenerator
                                 ?? throw new NotSupportedException("Downloaded FaceFinder data is not a recognized image format.");
                 finalSavePath = $"{baseSavePath}.{extension}";
 
-                Directory.CreateDirectory(Path.GetDirectoryName(finalSavePath)!);
+                AppFiles.CreateDirectory(Path.GetDirectoryName(finalSavePath)!);
                 try
                 {
-                    await File.WriteAllBytesAsync(finalSavePath, imageData, token);
+                    await AppFiles.WriteAllBytesAsync(finalSavePath, imageData, token);
                     await _faceFinderClient.WriteMetadataAsync(finalSavePath, new FaceFinderResult
                     {
                         ImageUrl = imageUrl,
@@ -491,7 +491,7 @@ public sealed class BatchMugshotGenerator
         }
 
         string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
-        if (!File.Exists(savePath))
+        if (!AppFiles.FileExists(savePath))
         {
             return false;
         }
@@ -557,7 +557,7 @@ public sealed class BatchMugshotGenerator
         }
 
         string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
-        if (!File.Exists(savePath))
+        if (!AppFiles.FileExists(savePath))
         {
             return false;
         }
@@ -578,7 +578,7 @@ public sealed class BatchMugshotGenerator
         }
 
         string savePath = GetAutoGenSavePath(_settings, modSetting.DisplayName, npcFormKey);
-        if (!File.Exists(savePath))
+        if (!AppFiles.FileExists(savePath))
         {
             return false;
         }

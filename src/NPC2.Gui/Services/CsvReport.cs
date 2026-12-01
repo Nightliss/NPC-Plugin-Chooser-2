@@ -1,4 +1,5 @@
 using System.Text;
+using NPC2.Core.Services;
 using NPC2.Core.Services.Logging;
 using NPC2.Core.Services.Ui;
 
@@ -27,7 +28,7 @@ internal static class CsvReport
 
         try
         {
-            await File.WriteAllTextAsync(path, sb.ToString(), new UTF8Encoding(true));
+            await OutputFiles.WriteAllTextAsync(path, sb.ToString(), new UTF8Encoding(true));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

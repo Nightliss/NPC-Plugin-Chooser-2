@@ -53,7 +53,7 @@ public class SkyPatcherOutfitConfigParser
         Func<string, bool>? excludeRelativePath = null)
     {
         var results = new List<DiscoveredConfig>();
-        if (string.IsNullOrWhiteSpace(npcRootFolder) || !Directory.Exists(npcRootFolder))
+        if (string.IsNullOrWhiteSpace(npcRootFolder) || !ResolvedFiles.DirectoryExists(npcRootFolder))
         {
             return results;
         }
@@ -65,7 +65,7 @@ public class SkyPatcherOutfitConfigParser
         {
             string currentFolder = pending.Dequeue();
             string[] entries;
-            try { entries = Directory.GetFileSystemEntries(currentFolder); }
+            try { entries = ResolvedFiles.EnumerateFileSystemEntries(currentFolder).ToArray(); }
             catch { continue; }
 
             // NTFS hands readdir entries back in case-insensitive lexical
@@ -76,7 +76,7 @@ public class SkyPatcherOutfitConfigParser
             foreach (string entry in entries)
             {
                 bool isDir;
-                try { isDir = Directory.Exists(entry); }
+                try { isDir = ResolvedFiles.DirectoryExists(entry); }
                 catch { continue; }
 
                 if (isDir)

@@ -191,16 +191,16 @@ public sealed class NpcMugshotPrewarmer : IDisposable
                 Q(outcome), ms.ToString(ci));
             lock (LogLock)
             {
-                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath)!);
+                AppFiles.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath)!);
                 if (!_logStarted)
                 {
                     _logStarted = true;
-                    if (!System.IO.File.Exists(LogPath))
+                    if (!AppFiles.FileExists(LogPath))
                     {
-                        System.IO.File.AppendAllText(LogPath, "at,targetNpc,sourceNpc,mod,outcome,ms\n");
+                        AppFiles.AppendAllText(LogPath, "at,targetNpc,sourceNpc,mod,outcome,ms\n");
                     }
                 }
-                System.IO.File.AppendAllText(LogPath, row + "\n");
+                AppFiles.AppendAllText(LogPath, row + "\n");
             }
         }
         catch (Exception ex) { Debug.WriteLine($"PrewarmEvents log failed: {ex.Message}"); }

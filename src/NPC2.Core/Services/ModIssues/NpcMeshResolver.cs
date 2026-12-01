@@ -520,7 +520,7 @@ public class NpcMeshResolver
         // Loose-file probe under any preferred mod folder rebases to absolute;
         // if that absolute path lands on disk, we're done.
         string? rebased = RebaseToAbsoluteIfPresent(facegenPath, context);
-        if (rebased != null && Path.IsPathRooted(rebased) && File.Exists(rebased))
+        if (rebased != null && Path.IsPathRooted(rebased) && ResolvedFiles.FileExists(rebased))
         {
             return true;
         }
@@ -1506,7 +1506,7 @@ public class NpcMeshResolver
             if (meshPath != null)
             {
                 string? absolute = RebaseToAbsoluteIfPresent(meshPath, context);
-                if (absolute != null && File.Exists(absolute))
+                if (absolute != null && ResolvedFiles.FileExists(absolute))
                 {
                     try { shapeNames = NifHandler.GetRenderShapeNames(absolute); }
                     catch { /* unreadable NIF — row stays toggleable without a glow */ }
@@ -2922,7 +2922,7 @@ public class NpcMeshResolver
         // to confirm the file is on disk where we said it is.
         if (Path.IsPathRooted(path))
         {
-            if (File.Exists(path))
+            if (ResolvedFiles.FileExists(path))
             {
                 WriteTrace($"[AssetResolution]   [{label}] OK (mod folder): {path}");
                 return false;

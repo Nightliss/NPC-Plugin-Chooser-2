@@ -52,7 +52,7 @@ public sealed class EnvironmentProbe
             // Skyrim install as Enderal. Enderal's master is the only marker that tells the two apart, so a
             // folder only counts with it — and the standalone Steam release (976620) is looked up as well.
             return new[] { mutagenFolder, gameRelease == GameRelease.EnderalSE ? SteamLibraryLocator.FindGameFolder(EnderalSESteamAppId) : null }
-                .FirstOrDefault(f => f != null && File.Exists(Path.Combine(f, "Data", EnderalMasterFileName)));
+                .FirstOrDefault(f => f != null && CaseInsensitivePath.FileExists(f, @"Data\" + EnderalMasterFileName));
         }
         catch
         {
@@ -68,7 +68,7 @@ public sealed class EnvironmentProbe
         try
         {
             GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(release.ToGameRelease());
-            if (!dataFolder.IsNullOrWhitespace() && Directory.Exists(dataFolder))
+            if (!dataFolder.IsNullOrWhitespace() && UserRoots.DirectoryExists(dataFolder))
             {
                 builder = builder.WithTargetDataFolder(dataFolder);
             }
@@ -112,17 +112,17 @@ public sealed class EnvironmentProbe
             PluginCount = listed.Count,
             ActivePluginCount = active.Count,
             ActivePluginFileNames = active.Select(k => k.FileName.String).ToList(),
-            IsValid = Directory.Exists(dataFolder) && listed.Count > 0 &&
+            IsValid = UserRoots.DirectoryExists(dataFolder) && listed.Count > 0 &&
                       listed.Any(l => l.ModKey == SkyrimEsm) &&
-                      !string.IsNullOrEmpty(loadOrderFile) && File.Exists(loadOrderFile),
+                      !string.IsNullOrEmpty(loadOrderFile) && UserRoots.FileExists(loadOrderFile),
         };
 
-        if (!Directory.Exists(dataFolder))
+        if (!UserRoots.DirectoryExists(dataFolder))
         {
             probe.Findings.Add(SetupFinding.Error($"The Data folder {dataFolder} does not exist."));
             return probe;
         }
-        if (string.IsNullOrEmpty(loadOrderFile) || !File.Exists(loadOrderFile))
+        if (string.IsNullOrEmpty(loadOrderFile) || !UserRoots.FileExists(loadOrderFile))
         {
             probe.Findings.Add(SetupFinding.Error(
                 $"Your load order file (plugins.txt) was not found{(string.IsNullOrEmpty(loadOrderFile) ? "" : $" at {loadOrderFile}")}. " +
@@ -149,7 +149,7 @@ public sealed class EnvironmentProbe
                 "(A genuinely unmodded load order is fine to continue with.)"));
         }
 
-        if (string.IsNullOrEmpty(cccFile) || !File.Exists(cccFile))
+        if (string.IsNullOrEmpty(cccFile) || !UserRoots.FileExists(cccFile))
         {
             probe.Findings.Add(SetupFinding.Info("Skyrim.ccc (the Creation Club list) was not found; Creation Club plugins will be treated as ordinary plugins."));
         }
@@ -172,14 +172,14 @@ public sealed class EnvironmentProbe
     private static HashSet<ModKey> ReadCreationClubPlugins(string? cccFile)
     {
         var set = new HashSet<ModKey>();
-        if (string.IsNullOrEmpty(cccFile) || !File.Exists(cccFile))
+        if (string.IsNullOrEmpty(cccFile) || !UserRoots.FileExists(cccFile))
         {
             return set;
         }
 
         try
         {
-            foreach (string line in File.ReadLines(cccFile))
+            foreach (string line in UserRoots.ReadLines(cccFile))
             {
                 if (ModKey.TryFromFileName(line.Trim(), out ModKey key))
                 {

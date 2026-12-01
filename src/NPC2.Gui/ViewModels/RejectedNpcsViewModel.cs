@@ -293,13 +293,13 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
 
     private static IReadOnlyList<RejectedModGroupViewModel> ReadGroups(string directory)
     {
-        if (!Directory.Exists(directory))
+        if (!AppFiles.DirectoryExists(directory))
         {
             return NoGroups;
         }
 
         var groups = new List<RejectedModGroupViewModel>();
-        foreach (string file in Directory.EnumerateFiles(directory, "*.txt"))
+        foreach (string file in AppFiles.EnumerateFiles(directory, "*.txt"))
         {
             List<RejectedNpcRecord> records;
             try
@@ -375,7 +375,7 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
         long totalEntries = _allGroups.Sum(g => (long)g.AllEntries.Count);
         if (_allGroups.Count == 0)
         {
-            StatusText = Directory.Exists(_logDirectory)
+            StatusText = AppFiles.DirectoryExists(_logDirectory)
                 ? "No rejection logs found — no NPCs were discarded during mod analysis."
                 : "No 'Rejected NPCs' folder yet. It is written in the data folder when your mods are analyzed.";
         }

@@ -27,7 +27,7 @@ public static class StartupLogger
         string baseDir = AppData.Directory;
         string triggerPath = Path.Combine(baseDir, TriggerFileName);
 
-        if (File.Exists(triggerPath))
+        if (AppFiles.FileExists(triggerPath))
         {
             Enable();
         }

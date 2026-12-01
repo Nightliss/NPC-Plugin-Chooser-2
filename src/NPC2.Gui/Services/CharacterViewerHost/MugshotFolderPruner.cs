@@ -1,3 +1,4 @@
+using NPC2.Core.Services;
 namespace NPC2.Gui.Services.CharacterViewerHost;
 
 /// <summary>
@@ -61,17 +62,17 @@ public static class MugshotFolderPruner
 
             try
             {
-                if (!Directory.Exists(normalized))
+                if (!AppFiles.DirectoryExists(normalized))
                 {
                     return deleted;
                 }
 
-                if (Directory.EnumerateFileSystemEntries(normalized).Any())
+                if (AppFiles.EnumerateFileSystemEntries(normalized).Any())
                 {
                     return deleted;
                 }
 
-                Directory.Delete(normalized);
+                AppFiles.DeleteDirectory(normalized);
             }
             catch
             {

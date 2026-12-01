@@ -208,7 +208,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         foreach (KeyValuePair<string, string> failure in _potentialCopyFailures)
         {
             // Check if the file STILL doesn't exist. If so, it's a real failure.
-            if (!File.Exists(failure.Key))
+            if (!OutputFiles.FileExists(failure.Key))
             {
                 AppendLog(failure.Value, true, true); // Log the cached error message.
                 loggedErrors++;
@@ -260,14 +260,14 @@ public class AssetHandler : OptionalUIModule, IDisposable
 
                 foreach (string? dataFolder in mod.Folders)
                 {
-                    if (!Directory.Exists(dataFolder))
+                    if (!UserRoots.DirectoryExists(dataFolder))
                     {
                         continue;
                     }
 
                     try
                     {
-                        subDict.Add(dataFolder, new HashSet<string>(ModFolderScan.EnumerateFiles(dataFolder), StringComparer.OrdinalIgnoreCase));
+                        subDict.Add(dataFolder, new HashSet<string>(CaseInsensitivePath.EnumerateFiles(dataFolder, "", recursive: true), StringComparer.OrdinalIgnoreCase));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
@@ -280,7 +280,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             if (!_modContentPaths.ContainsKey(GameDataKey))
             {
                 var gameDatasubDict = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-                var gameFileSet = new HashSet<string>(ModFolderScan.EnumerateFiles(_environmentStateProvider.DataFolderPath), StringComparer.OrdinalIgnoreCase);
+                var gameFileSet = new HashSet<string>(CaseInsensitivePath.EnumerateFiles(_environmentStateProvider.DataFolderPath, "", recursive: true), StringComparer.OrdinalIgnoreCase);
                 gameDatasubDict.Add(_environmentStateProvider.DataFolderPath, gameFileSet);
                 _modContentPaths.Add(GameDataKey, gameDatasubDict);
             }
@@ -458,7 +458,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             case AssetSourceType.BsaFile:
                 try
                 {
-                    Directory.CreateDirectory(tempDir);
+                    OutputFiles.CreateDirectory(tempDir);
                     string dest = Path.Combine(tempDir,
                         Guid.NewGuid().ToString("N") + Path.GetExtension(relativePath));
                     (bool ok, string? _) = await _bsaHandler.ExtractFileAsync(bsaPath, relativePath, dest);
@@ -511,7 +511,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             {
                 try
                 {
-                    Directory.CreateDirectory(tempDir);
+                    OutputFiles.CreateDirectory(tempDir);
                     string dest = Path.Combine(tempDir,
                         Guid.NewGuid().ToString("N") + Path.GetExtension(rel));
                     (bool ok, string? _) = await _bsaHandler.ExtractFileAsync(bsaPath, rel, dest);
@@ -554,19 +554,19 @@ public class AssetHandler : OptionalUIModule, IDisposable
         try
         {
             string? ourCopy = GamePath.Combine(outputFolder, relativePath);
-            if (ourCopy == null || !File.Exists(ourCopy))
+            if (ourCopy == null || !OutputFiles.FileExists(ourCopy))
             {
                 return false;
             }
 
-            var a = new FileInfo(ourCopy);
-            var b = new FileInfo(winningPath);
+            FileInfo a = OutputFiles.GetFileInfo(ourCopy);
+            FileInfo b = OutputFiles.GetFileInfo(winningPath);
             if (a.Length != b.Length)
             {
                 return false;
             }
 
-            return File.ReadAllBytes(ourCopy).AsSpan().SequenceEqual(File.ReadAllBytes(winningPath));
+            return OutputFiles.ReadAllBytes(ourCopy).AsSpan().SequenceEqual(OutputFiles.ReadAllBytes(winningPath));
         }
         catch
         {
@@ -836,7 +836,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
                         scanTempDir ??= Path.Combine(Path.GetTempPath(), "NPC2", "DepScan-" + Guid.NewGuid().ToString("N"));
                         try
                         {
-                            Directory.CreateDirectory(scanTempDir);
+                            OutputFiles.CreateDirectory(scanTempDir);
                             string dest = Path.Combine(scanTempDir,
                                 Guid.NewGuid().ToString("N") + ".nif");
                             (bool ok, string? _) = await _bsaHandler.ExtractFileAsync(winner.Value.BsaPath, rel, dest);
@@ -871,7 +871,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         {
             if (scanTempDir != null)
             {
-                try { Directory.Delete(scanTempDir, recursive: true); }
+                try { OutputFiles.DeleteDirectory(scanTempDir, recursive: true); }
                 catch { /* best-effort temp cleanup */ }
             }
         }
@@ -888,7 +888,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
     {
         try
         {
-            if (!File.Exists(nifDiskPath))
+            if (!ResolvedFiles.FileExists(nifDiskPath))
             {
                 return;
             }
@@ -925,14 +925,14 @@ public class AssetHandler : OptionalUIModule, IDisposable
     private string? DescribeLooseProvider(string relativePath)
     {
         string modsFolder = _settings.ModsFolder;
-        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder))
+        if (string.IsNullOrWhiteSpace(modsFolder) || !UserRoots.DirectoryExists(modsFolder))
         {
             return null;
         }
 
         try
         {
-            foreach (string dir in Directory.EnumerateDirectories(modsFolder))
+            foreach (string dir in UserRoots.EnumerateDirectories(modsFolder))
             {
                 if (CaseInsensitivePath.ResolveFile(dir, relativePath) != null)
                 {
@@ -1028,7 +1028,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
                 }
 
                 (AssetSourceType sourceType, string? sourcePath, string? bsaPath) =
-                    explicitSourceAbsolutePath != null && File.Exists(explicitSourceAbsolutePath)
+                    explicitSourceAbsolutePath != null && ResolvedFiles.FileExists(explicitSourceAbsolutePath)
                         ? (AssetSourceType.LooseFile, explicitSourceAbsolutePath, string.Empty)
                         : FindAssetSource(relativePath, modSetting);
                 string? destPath = CombineOrFlag(outputBasePath, destRel);
@@ -1244,7 +1244,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
             await Task.Run(() =>
             {
                 FileInfo fileInfo = Auxilliary.CreateDirectoryIfNeeded(destPath, Auxilliary.PathType.File);
-                File.Copy(sourcePath, destPath, true);
+                OutputFiles.Copy(sourcePath, destPath, true);
             });
 
             // If this copy succeeded, we can safely remove any error message
@@ -1807,12 +1807,12 @@ public class AssetHandler : OptionalUIModule, IDisposable
     {
         try
         {
-            if (!File.Exists(xmlPathToAnalyze))
+            if (!ResolvedFiles.FileExists(xmlPathToAnalyze))
             {
                 return;
             }
 
-            string content = File.ReadAllText(xmlPathToAnalyze);
+            string content = ResolvedFiles.ReadAllText(xmlPathToAnalyze);
 
             // Match quoted/element values that look like real relative paths (contain a separator) ending in .xml.
             MatchCollection matches = System.Text.RegularExpressions.Regex.Matches(
@@ -2596,8 +2596,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         ArgumentNullException.ThrowIfNull(rootDir);
         ArgumentNullException.ThrowIfNull(relativeFilePath);
 
-        return Directory // 1️⃣  list immediate sub-folders
-            .EnumerateDirectories(rootDir, "*", SearchOption.TopDirectoryOnly)
+        return UserRoots.EnumerateDirectories(rootDir, "*") // 1️⃣  list immediate sub-folders
             .Where(subDir => // 2️⃣  keep those that contain the file
                 CaseInsensitivePath.ResolveFile(subDir, relativeFilePath) != null)
             .ToArray(); // 3️⃣  materialise as string[]
@@ -2615,7 +2614,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         Dictionary<string, bool> result = new();
 
         string outputBase = Path.Combine(outputBaseDirPath, assetType);
-        Directory.CreateDirectory(outputBase);
+        OutputFiles.CreateDirectory(outputBase);
 
         HashSet<string> warningsToSuppressSet = _warningsToSuppress_Global;
         string pluginKeyLower = sourcePluginName.ToLowerInvariant();
@@ -2691,7 +2690,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
                 try
                 {
                     FileInfo fileInfo = Auxilliary.CreateDirectoryIfNeeded(destPath, Auxilliary.PathType.File);
-                    File.Copy(foundSourcePath, destPath, true);
+                    OutputFiles.Copy(foundSourcePath, destPath, true);
                     result[relativePath] = true;
                 }
                 catch (Exception ex)
@@ -2752,7 +2751,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         // Load Ignored Paths
         _pathsToIgnore.Clear();
         string ignorePathFile = Path.Combine(resourcesPath, "Paths To Ignore.json"); // Corrected path
-        if (File.Exists(ignorePathFile))
+        if (AppFiles.FileExists(ignorePathFile))
         {
             try
             {
@@ -2787,7 +2786,7 @@ public class AssetHandler : OptionalUIModule, IDisposable
         _warningsToSuppress.Clear();
         _warningsToSuppress_Global.Clear();
         string suppressWarningsFile = Path.Combine(resourcesPath, "Warnings To Suppress.json"); // Corrected path
-        if (File.Exists(suppressWarningsFile))
+        if (AppFiles.FileExists(suppressWarningsFile))
         {
             try
             {

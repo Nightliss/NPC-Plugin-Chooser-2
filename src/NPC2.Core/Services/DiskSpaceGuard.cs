@@ -141,7 +141,7 @@ public static class DiskSpaceGuard
         }
 
         bool legacyCacheExists = false;
-        try { legacyCacheExists = Directory.Exists(LegacyCacheFolder); } catch { /* best-effort hint */ }
+        try { legacyCacheExists = AppFiles.DirectoryExists(LegacyCacheFolder); } catch { /* best-effort hint */ }
         string message = BuildWarningMessage(driveRoot, freeBytes, legacyCacheExists);
 
         Action<string>? sink = WarningSinkForTests;

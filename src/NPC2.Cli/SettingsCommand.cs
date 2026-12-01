@@ -106,13 +106,13 @@ public static class SettingsCommand
 
     private static int Import(string settingsPath, Settings settings, string choicesPath)
     {
-        if (!File.Exists(choicesPath))
+        if (!UserRoots.FileExists(choicesPath))
         {
             Console.Error.WriteLine($"ERROR: choices file not found: {choicesPath}");
             return Cli.ExitFailure;
         }
 
-        if (!NpcChoiceImport.TryParse(File.ReadAllText(choicesPath), out Dictionary<string, NpcChoiceDto?> choices, out string error))
+        if (!NpcChoiceImport.TryParse(UserRoots.ReadAllText(choicesPath), out Dictionary<string, NpcChoiceDto?> choices, out string error))
         {
             Console.Error.WriteLine($"ERROR: {error}");
             return Cli.ExitFailure;

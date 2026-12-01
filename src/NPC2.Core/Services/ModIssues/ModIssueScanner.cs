@@ -134,7 +134,7 @@ public sealed class ModIssueScanner
     public static bool HasInstalledContent(ModSetting mod)
         => mod.CorrespondingFolderPaths.Any(f =>
         {
-            try { return Directory.Exists(f) && Directory.EnumerateFileSystemEntries(f).Any(); }
+            try { return UserRoots.DirectoryExists(f) && UserRoots.EnumerateFileSystemEntries(f).Any(); }
             catch { return false; }
         });
 
@@ -360,7 +360,7 @@ public sealed class ModIssueScanner
         // empty. One mod-level issue instead of one per NPC asset.
         bool anyContent = mod.CorrespondingFolderPaths.Any(f =>
         {
-            try { return Directory.Exists(f) && Directory.EnumerateFileSystemEntries(f).Any(); }
+            try { return UserRoots.DirectoryExists(f) && UserRoots.EnumerateFileSystemEntries(f).Any(); }
             catch { return false; }
         });
         if (!anyContent)
@@ -810,6 +810,9 @@ public sealed class ModIssueScanner
             // renders correctly while the supplying mod stays activated — these
             // are keep-activated dependencies, the scan-time twin of the mugshot
             // tiles' data-folder badge.
+            var ownFolderNames = mod.CorrespondingFolderPaths
+                .Select(f => Path.GetFileName(Path.TrimEndingDirectorySeparator(f)))
+                .ToList();
             foreach ((string? rel, (AssetSource Source, string Referencer, bool IsOutfit) hit) in outOfScope)
             {
                 if (IsVanillaPath(rel, _vanillaAssetPaths))
@@ -817,7 +820,7 @@ public sealed class ModIssueScanner
                     continue;
                 }
 
-                (string? providerColumn, string? detail) = DescribeOutOfScopeHit(rel, hit.Source, _modsLocator);
+                (string? providerColumn, string? detail) = DescribeOutOfScopeHit(rel, hit.Source, _modsLocator, ownFolderNames, mod.CopyAssets);
                 AddIssue(ModIssueType.OutOfScopeAsset, rel,
                     referencer: hit.Referencer,
                     detail: detail,
@@ -1325,13 +1328,25 @@ public sealed class ModIssueScanner
     /// consequence + remedy sentence — not inline clause-prose. Internal for
     /// tests.</summary>
     internal static (string ProviderColumn, string Detail) DescribeOutOfScopeHit(
-        string regularizedRel, AssetSource source, ModsFolderAssetLocator locator)
+        string regularizedRel, AssetSource source, ModsFolderAssetLocator locator,
+        IReadOnlyCollection<string>? ownFolderNames = null, bool copyAssets = true)
     {
         bool fromArchive = !string.IsNullOrEmpty(source.BsaPath);
         string archiveName = fromArchive ? Path.GetFileName(source.BsaPath!) : string.Empty;
         IReadOnlyList<string> providers = fromArchive
             ? locator.FindArchiveProviders(archiveName)
             : locator.FindLooseProviders(regularizedRel);
+
+        if (ownFolderNames != null && providers.Any(p => ownFolderNames.Contains(p, StringComparer.OrdinalIgnoreCase)))
+        {
+            string reason = !copyAssets
+                ? " (Copy Assets is off)"
+                : fromArchive ? " (the archive is not named after one of the mod's plugins)" : string.Empty;
+            string others = string.Join(", ", providers.Where(p => !ownFolderNames.Contains(p, StringComparer.OrdinalIgnoreCase)).Take(3));
+            return (string.Join(", ", providers.Take(3)) + (providers.Count > 3 ? ", …" : string.Empty),
+                $"This mod's own asset is not copied to the NPC2 output{reason}, so the game uses it from your data folder; it will fail to load in-game if you deactivate this mod."
+                + (others.Length > 0 ? $"\nAlso provided by: {others}" : string.Empty));
+        }
 
         var sb = new System.Text.StringBuilder();
         sb.Append("This asset is not in this mod's Corresponding Mod Folders. The game finds it ")
@@ -1404,7 +1419,7 @@ public sealed class ModIssueScanner
         {
             if (Path.IsPathRooted(path))
             {
-                return File.Exists(path)
+                return ResolvedFiles.FileExists(path)
                     ? new AssetSource(AssetOriginKind.Loose, path, path, path, null, null)
                     : null;
             }

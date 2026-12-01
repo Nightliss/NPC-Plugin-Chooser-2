@@ -163,7 +163,7 @@ public static class RenderLogCapture
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            AppFiles.CreateDirectory(Path.GetDirectoryName(filePath)!);
             var w = new StreamWriter(filePath, append: false) { AutoFlush = true };
             w.WriteLine(headerLine);
             w.WriteLine("Started: " + DateTime.Now.ToString("o"));

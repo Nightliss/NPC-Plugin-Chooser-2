@@ -78,9 +78,9 @@ public class FaceFinderClient
         {
             try
             {
-                if (File.Exists(LogFilePath))
+                if (AppFiles.FileExists(LogFilePath))
                 {
-                    File.Delete(LogFilePath);
+                    AppFiles.DeleteFile(LogFilePath);
                 }
             }
             catch (Exception ex)
@@ -174,7 +174,7 @@ public class FaceFinderClient
                 {
                     if (!_logPrologueWritten)
                     {
-                        File.WriteAllText(LogFilePath, HtmlLog.Prologue(
+                        AppFiles.WriteAllText(LogFilePath, HtmlLog.Prologue(
                             "NPC Plugin Chooser 2 — FaceFinder Request Log", new[]
                             {
                                 new KeyValuePair<string, string>("Started",
@@ -183,7 +183,7 @@ public class FaceFinderClient
                             }));
                         _logPrologueWritten = true;
                     }
-                    File.AppendAllText(LogFilePath, sb.ToString());
+                    AppFiles.AppendAllText(LogFilePath, sb.ToString());
                 }
             }
             catch (Exception ex)
@@ -715,7 +715,7 @@ public class FaceFinderClient
     {
         string metadataPath = imagePath + MetadataFileExtension;
 
-        if (!File.Exists(metadataPath))
+        if (!AppFiles.FileExists(metadataPath))
         {
             // CASE 1: Image exists but metadata is missing.
             // This is a manually downloaded image. It is NOT stale and must be preserved.
@@ -725,7 +725,7 @@ public class FaceFinderClient
         // CASE 3: Both image and metadata exist. Check for updates from the API.
         try
         {
-            string metadataJson = await File.ReadAllTextAsync(metadataPath);
+            string metadataJson = await AppFiles.ReadAllTextAsync(metadataPath);
             FaceFinderMetadata? metadata = JsonConvert.DeserializeObject<FaceFinderMetadata>(metadataJson);
 
             if (metadata == null || metadata.Source != "FaceFinder")
@@ -768,7 +768,7 @@ public class FaceFinderClient
         try
         {
             string metadataJson = JsonConvert.SerializeObject(metadata, Formatting.Indented);
-            await File.WriteAllTextAsync(metadataPath, metadataJson);
+            await AppFiles.WriteAllTextAsync(metadataPath, metadataJson);
             _settings.CachedFaceFinderPaths.Add(imagePath);
         }
         catch (Exception ex)
@@ -780,14 +780,14 @@ public class FaceFinderClient
     public static async Task<FaceFinderMetadata?> ReadMetadataAsync(string imagePath)
     {
         string metadataPath = imagePath + MetadataFileExtension;
-        if (!File.Exists(metadataPath))
+        if (!AppFiles.FileExists(metadataPath))
         {
             return null;
         }
 
         try
         {
-            string metadataJson = await File.ReadAllTextAsync(metadataPath);
+            string metadataJson = await AppFiles.ReadAllTextAsync(metadataPath);
             return JsonConvert.DeserializeObject<FaceFinderMetadata>(metadataJson);
         }
         catch (Exception ex)
@@ -1022,7 +1022,7 @@ public class FaceFinderClient
     public const string SearchFallbackTriggerFileName = "FaceFinderSearchFallback.txt";
 
     private static bool UseSearchFallback() =>
-        File.Exists(AppData.Combine(SearchFallbackTriggerFileName));
+        AppFiles.FileExists(AppData.Combine(SearchFallbackTriggerFileName));
 
     /// <summary>
     /// Entry point for the per-NPC face search. Uses the v2 endpoint

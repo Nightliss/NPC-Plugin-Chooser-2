@@ -165,7 +165,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
         Status = EnvironmentStatus.Pending;
 
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
-        if (!_targetDataFolderPath.IsNullOrWhitespace() && Directory.Exists(_targetDataFolderPath))
+        if (!_targetDataFolderPath.IsNullOrWhitespace() && UserRoots.DirectoryExists(_targetDataFolderPath))
         {
             builder = builder.WithTargetDataFolder(_targetDataFolderPath);
         }
@@ -198,7 +198,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
                     .WithOutputMod(OutputMod, OutputModTrimming.Self)
                 .Build();
 
-            if (!Directory.Exists(_environment.DataFolderPath))
+            if (!UserRoots.DirectoryExists(_environment.DataFolderPath))
             {
                 Status = EnvironmentStatus.Invalid;
                 return;
@@ -220,7 +220,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
             // longer exposes .Exists/.Path directly. Resolve it to its string path (the same
             // implicit conversion the field assignment below already relies on) and validate that.
             string? loadOrderFilePath = _environment.LoadOrderFilePath;
-            if (string.IsNullOrEmpty(loadOrderFilePath) || !File.Exists(loadOrderFilePath))
+            if (string.IsNullOrEmpty(loadOrderFilePath) || !UserRoots.FileExists(loadOrderFilePath))
             {
                 EnvironmentBuilderError = "Load order file path at " + loadOrderFilePath + " does not exist"; // prevent successful initialization in the wrong mode.
                 Status = EnvironmentStatus.Invalid;
@@ -228,7 +228,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
             }
 
             LoadOrderFilePath = loadOrderFilePath;
-            LoadOrderFileExists = !string.IsNullOrEmpty(LoadOrderFilePath) && File.Exists(LoadOrderFilePath);
+            LoadOrderFileExists = !string.IsNullOrEmpty(LoadOrderFilePath) && UserRoots.FileExists(LoadOrderFilePath);
             DataFolderPath = _environment.DataFolderPath; // If a custom data folder path was provided it will not change. If no custom data folder path was provided, this will set it to the default path.
 
             ResolveCreationClubListingsPath();
@@ -264,14 +264,14 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     {
         var result = new HashSet<ModKey>();
         string? dir = OutputModFolderPath;
-        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        if (string.IsNullOrWhiteSpace(dir) || !OutputFiles.DirectoryExists(dir))
         {
             return result;
         }
 
         try
         {
-            foreach (string file in Directory.EnumerateFiles(dir))
+            foreach (string file in CaseInsensitivePath.EnumerateFiles(dir, ""))
             {
                 string ext = Path.GetExtension(file);
                 if (!ext.Equals(".esp", StringComparison.OrdinalIgnoreCase)
@@ -410,14 +410,13 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
 
         try
         {
-            string? parent = Directory.GetParent(dataFolderPath.TrimEnd('\\', '/'))?.FullName;
+            string? parent = UserRoots.GetParent(dataFolderPath.TrimEnd('\\', '/'))?.FullName;
             if (string.IsNullOrEmpty(parent))
             {
                 return null;
             }
 
-            string candidate = Path.Combine(parent, "Skyrim.ccc");
-            return File.Exists(candidate) ? candidate : null;
+            return CaseInsensitivePath.ResolveFile(parent, "Skyrim.ccc");
         }
         catch
         {
@@ -433,7 +432,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     {
         IGameEnvironment<ISkyrimMod, ISkyrimModGetter> environment = _environment ?? throw new InvalidOperationException("Environment is not built.");
         FilePath mutagenPath = environment.CreationClubListingsFilePath ?? string.Empty;
-        if (!string.IsNullOrEmpty(mutagenPath) && File.Exists(mutagenPath))
+        if (!string.IsNullOrEmpty(mutagenPath) && ResolvedFiles.FileExists(mutagenPath))
         {
             CreationClubListingsFilePath = mutagenPath;
             CreationClubListingsFileExists = true;
@@ -447,11 +446,11 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
 
         try
         {
-            string? parent = Directory.GetParent(environment.DataFolderPath)?.FullName;
+            string? parent = UserRoots.GetParent(environment.DataFolderPath)?.FullName;
             if (!string.IsNullOrEmpty(parent))
             {
-                string fallback = Path.Combine(parent, "Skyrim.ccc");
-                if (File.Exists(fallback))
+                string? fallback = CaseInsensitivePath.ResolveFile(parent, "Skyrim.ccc");
+                if (fallback != null)
                 {
                     CreationClubListingsFilePath = fallback;
                     CreationClubListingsFileExists = true;
@@ -477,11 +476,11 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
 
         try // currently Implicits.Get doesn't seem to include creation club plugins
         {
-            if (File.Exists(CreationClubListingsFilePath))
+            if (ResolvedFiles.FileExists(CreationClubListingsFilePath))
             {
                 // ReadAllLines splits on \r\n and bare \n alike (as Mutagen's own reader does);
                 // splitting on Environment.NewLine turned an LF-only file into one unparseable line.
-                foreach (string line in File.ReadAllLines(CreationClubListingsFilePath))
+                foreach (string line in ResolvedFiles.ReadAllLines(CreationClubListingsFilePath))
                 {
                     ModKey? plugin = ModKey.TryFromFileName(line.Trim());
                     if (plugin != null && !creationClubModKeys.Contains(plugin.Value))
@@ -545,7 +544,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
         try
         {
             GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
-            if (!_targetDataFolderPath.IsNullOrWhitespace() && Directory.Exists(_targetDataFolderPath))
+            if (!_targetDataFolderPath.IsNullOrWhitespace() && UserRoots.DirectoryExists(_targetDataFolderPath))
             {
                 builder = builder.WithTargetDataFolder(_targetDataFolderPath);
             }
@@ -558,7 +557,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
                 .TransformModListings(x => x.OnlyEnabledAndExisting())
                 .Build();
 
-            if (!Directory.Exists(env.DataFolderPath) ||
+            if (!UserRoots.DirectoryExists(env.DataFolderPath) ||
                 env.LoadOrder?.ListedOrder == null ||
                 !env.LoadOrder.ListedOrder.Any())
             {

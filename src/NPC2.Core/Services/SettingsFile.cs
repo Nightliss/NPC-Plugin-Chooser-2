@@ -11,14 +11,14 @@ public static class SettingsFile
     public static void Save(Settings settings, string path, out bool success, out string error)
     {
         string? backup = null;
-        if (File.Exists(path))
+        if (AppFiles.FileExists(path))
         {
             backup = $"{path}.{DateTime.Now.ToString(BackupTimestampFormat, System.Globalization.CultureInfo.InvariantCulture)}.bak";
             try
             {
-                if (!File.Exists(backup))
+                if (!AppFiles.FileExists(backup))
                 {
-                    File.Copy(path, backup);
+                    AppFiles.Copy(path, backup);
                 }
             }
             catch (Exception ex)
@@ -34,7 +34,7 @@ public static class SettingsFile
         {
             foreach (string stale in Backups(path).Skip(KeptBackups))
             {
-                File.Delete(stale);
+                AppFiles.DeleteFile(stale);
             }
         }
     }
@@ -44,7 +44,7 @@ public static class SettingsFile
     {
         string dir = Path.GetDirectoryName(path) ?? string.Empty;
         string pattern = Path.GetFileName(path) + ".*.bak";
-        return Directory.EnumerateFiles(dir.Length == 0 ? "." : dir, pattern)
+        return AppFiles.EnumerateFiles(dir.Length == 0 ? "." : dir, pattern)
             .OrderByDescending(f => f, StringComparer.Ordinal);
     }
 }

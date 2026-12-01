@@ -25,7 +25,7 @@ public class NifHandler
         try
         {
             int length;
-            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (FileStream file = ResolvedFiles.OpenStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 length = (int)file.Length;
                 buffer = ArrayPool<byte>.Shared.Rent(length);
@@ -148,7 +148,7 @@ public class NifHandler
         DateTime lastWriteUtc;
         try
         {
-            var info = new FileInfo(path);
+            FileInfo info = ResolvedFiles.GetFileInfo(path);
             if (!info.Exists)
             {
                 return new NifReadSummary(null);
@@ -938,7 +938,7 @@ public class NifHandler
     /// </summary>
     public static (float R, float G, float B)? GetFaceGenHairTint(string faceGenNifPath)
     {
-        if (string.IsNullOrWhiteSpace(faceGenNifPath) || !File.Exists(faceGenNifPath))
+        if (string.IsNullOrWhiteSpace(faceGenNifPath) || !ResolvedFiles.FileExists(faceGenNifPath))
         {
             return null;
         }

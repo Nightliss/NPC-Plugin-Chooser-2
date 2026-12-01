@@ -1373,10 +1373,10 @@ public class ModIssuesViewModel : ReactiveObject, ISearchFilterHost, IDisposable
                     .Where(p => !string.IsNullOrWhiteSpace(p))
                     .Select(p => p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Where(Directory.Exists);
+                    .Where(AppFiles.DirectoryExists);
 
                 foreach (string? imagePath in candidateFolders
-                             .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
+                             .SelectMany(folder => AppFiles.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
                              .Where(f => ModScanService.MugshotNameRegex.IsMatch(Path.GetFileName(f))))
                 {
                     if (token.IsCancellationRequested)

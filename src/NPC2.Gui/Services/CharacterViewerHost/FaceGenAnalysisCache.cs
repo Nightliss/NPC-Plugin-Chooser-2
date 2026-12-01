@@ -71,7 +71,7 @@ public sealed class FaceGenAnalysisCache
                 return null;
             }
 
-            if (nifPath == null || !File.Exists(nifPath))
+            if (nifPath == null || !ResolvedFiles.FileExists(nifPath))
             {
                 return null;
             }
@@ -117,7 +117,7 @@ public sealed class FaceGenAnalysisCache
         {
             if (extractDir != null)
             {
-                try { Directory.Delete(extractDir, recursive: true); }
+                try { AppFiles.DeleteDirectory(extractDir, recursive: true); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
         }
@@ -163,7 +163,7 @@ public sealed class FaceGenAnalysisCache
 
         extractDir = Path.Combine(Path.GetTempPath(), "NPC2", Guid.NewGuid().ToString("N"));
         string dest = Path.Combine(extractDir, Path.GetFileName(relPath));
-        Directory.CreateDirectory(extractDir);
+        AppFiles.CreateDirectory(extractDir);
         (bool ok, _) = Task.Run(() => _bsaHandler.ExtractFileAsync(bsaPath, relPath, dest)).GetAwaiter().GetResult();
         return ok ? dest : null;
     }
@@ -189,7 +189,7 @@ public sealed class FaceGenAnalysisCache
     private static string ComputeSha256(string filePath)
     {
         using var sha256 = SHA256.Create();
-        using FileStream stream = File.OpenRead(filePath);
+        using FileStream stream = ResolvedFiles.OpenRead(filePath);
         byte[] hash = sha256.ComputeHash(stream);
         return Convert.ToHexStringLower(hash);
     }

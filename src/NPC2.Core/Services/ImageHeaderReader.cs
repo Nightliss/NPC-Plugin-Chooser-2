@@ -11,7 +11,7 @@ public static class ImageHeaderReader
         width = height = 0;
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
+            using FileStream fs = AppFiles.OpenStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
             return TryGetDimensions(fs, out width, out height);
         }
         catch (Exception)

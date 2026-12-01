@@ -86,7 +86,7 @@ public static class RecastPatchReader
         string text;
         try
         {
-            text = File.ReadAllText(path);
+            text = OutputFiles.ReadAllText(path);
         }
         catch (Exception e)
         {

@@ -19,13 +19,13 @@ public static class AmethystLayout
         string modlist = Path.Combine(profileDirectory, "modlist.txt");
         string plugins = Path.Combine(profileDirectory, "plugins.txt");
         string mods = Path.Combine(profileDirectory, "mods");
-        if (!File.Exists(modlist) || !File.Exists(plugins) || !Directory.Exists(mods))
+        if (!UserRoots.FileExists(modlist) || !UserRoots.FileExists(plugins) || !UserRoots.DirectoryExists(mods))
         {
             return null;
         }
 
         string viewData = Path.Combine(profileDirectory, VfsViewRelativePath, "Data");
-        bool viewPublished = File.Exists(Path.Combine(profileDirectory, VfsManifestRelativePath)) && Directory.Exists(viewData);
+        bool viewPublished = UserRoots.FileExists(Path.Combine(profileDirectory, VfsManifestRelativePath)) && UserRoots.DirectoryExists(viewData);
         return new AmethystProfile(profileDirectory, modlist, plugins, mods,
             viewPublished && VfsEnabled(profileDirectory) ? viewData : null);
     }
@@ -65,7 +65,7 @@ public static class AmethystLayout
     {
         try
         {
-            return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null;
+            return UserRoots.FileExists(path) ? JsonNode.Parse(UserRoots.ReadAllText(path)) as JsonObject : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -74,19 +74,19 @@ public static class AmethystLayout
     }
 
     public static bool IsInstance(string directory) =>
-        Directory.Exists(Path.Combine(directory, "profiles")) &&
-        Directory.Exists(Path.Combine(directory, "mods")) &&
-        Directory.Exists(Path.Combine(directory, "overwrite"));
+        UserRoots.DirectoryExists(Path.Combine(directory, "profiles")) &&
+        UserRoots.DirectoryExists(Path.Combine(directory, "mods")) &&
+        UserRoots.DirectoryExists(Path.Combine(directory, "overwrite"));
 
     public static List<AmethystProfile> FindProfiles(string instanceDirectory)
     {
         string profiles = Path.Combine(instanceDirectory, "profiles");
-        if (!Directory.Exists(profiles))
+        if (!UserRoots.DirectoryExists(profiles))
         {
             return new();
         }
 
-        return Directory.EnumerateDirectories(profiles)
+        return UserRoots.EnumerateDirectories(profiles)
             .Select(TryReadProfile)
             .OfType<AmethystProfile>()
             .OrderBy(p => p.Directory, StringComparer.OrdinalIgnoreCase)

@@ -424,7 +424,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
         {
             initialDirectory = outputDirSetting;
         }
-        else if (!string.IsNullOrWhiteSpace(_settings.ModsFolder) && Directory.Exists(_settings.ModsFolder))
+        else if (!string.IsNullOrWhiteSpace(_settings.ModsFolder) && UserRoots.DirectoryExists(_settings.ModsFolder))
         {
             initialDirectory = Path.Combine(_settings.ModsFolder, outputDirSetting);
         }
@@ -479,7 +479,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
                     : $"Warning: No NPCs found in group '{SelectedNpcGroup}'. File will be empty.";
 
                 AppendLog(warningMessage, isError: true);
-                await File.WriteAllTextAsync(savePath, string.Empty);
+                await OutputFiles.WriteAllTextAsync(savePath, string.Empty);
                 return;
             }
 
@@ -492,7 +492,7 @@ public class RunViewModel : ReactiveObject, IDisposable, IRunLog
                     isError: true);
             }
 
-            await File.WriteAllTextAsync(savePath, content);
+            await OutputFiles.WriteAllTextAsync(savePath, content);
             AppendLog($"Successfully generated spawn bat file with {successCount} NPC(s) at: {savePath}",
                 forceLog: true);
         }

@@ -36,7 +36,7 @@ public class EventLogger
         {
             try
             {
-                File.WriteAllText(_logPath, HtmlLog.Prologue("NPC Plugin Chooser 2 — Event Log", new[]
+                AppFiles.WriteAllText(_logPath, HtmlLog.Prologue("NPC Plugin Chooser 2 — Event Log", new[]
                 {
                     new KeyValuePair<string, string>("Initialized", DateTime.Now.ToString(CultureInfo.InvariantCulture)),
                     new KeyValuePair<string, string>("Version", AppInfo.ProgramVersion.ToString()),
@@ -66,7 +66,7 @@ public class EventLogger
 
             try
             {
-                File.AppendAllText(_logPath, HtmlLog.Row(
+                AppFiles.AppendAllText(_logPath, HtmlLog.Row(
                     HtmlLog.SeverityFromCategory(category),
                     message,
                     time: LogClock.Time(),
@@ -97,7 +97,7 @@ public class EventLogger
             {
                 string markup = (_sectionOpen ? HtmlLog.SectionClose : string.Empty)
                                 + HtmlLog.SectionOpen(title.ToUpperInvariant());
-                File.AppendAllText(_logPath, markup);
+                AppFiles.AppendAllText(_logPath, markup);
                 _sectionOpen = true;
             }
             catch { /* Ignore logging errors */ }

@@ -15,7 +15,7 @@ internal static class BsaAssetHashDiag
     private static StreamWriter? _writer;
 
     public static readonly bool IsEnabled =
-        File.Exists(AppData.Combine("LogBsaAssetHashes.txt"));
+        ResolvedFiles.FileExists(AppData.Combine("LogBsaAssetHashes.txt"));
 
     public static void LogFile(string mode, string bsaPath, string subpath, string filePath)
     {
@@ -26,7 +26,7 @@ internal static class BsaAssetHashDiag
 
         try
         {
-            using FileStream stream = File.OpenRead(filePath);
+            using FileStream stream = ResolvedFiles.OpenRead(filePath);
             Write(mode, bsaPath, subpath, stream.Length, SHA256.HashData(stream));
         }
         catch (Exception ex)

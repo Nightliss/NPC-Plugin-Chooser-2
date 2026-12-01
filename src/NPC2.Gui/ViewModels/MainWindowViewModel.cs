@@ -89,7 +89,7 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
                 (status, _, isLoading) =>
                     status == EnvironmentStateProvider.EnvironmentStatus.Valid &&
                     !string.IsNullOrWhiteSpace(_settings.ModsFolder) &&
-                    Directory.Exists(_settings.ModsFolder) &&
+                    UserRoots.DirectoryExists(_settings.ModsFolder) &&
                     !isLoading
             )
             .Skip(1)
@@ -215,7 +215,7 @@ public class MainWindowViewModel : ReactiveObject, IDisposable
         bool gameEnvironmentCanBeCreated =
             _environmentStateProvider.Status == EnvironmentStateProvider.EnvironmentStatus.Valid;
         bool modsFolderIsValid =
-            !string.IsNullOrWhiteSpace(_settings.ModsFolder) && Directory.Exists(_settings.ModsFolder);
+            !string.IsNullOrWhiteSpace(_settings.ModsFolder) && UserRoots.DirectoryExists(_settings.ModsFolder);
         bool conditionsMet = gameEnvironmentCanBeCreated && modsFolderIsValid;
 
         AreOtherTabsEnabled = conditionsMet;

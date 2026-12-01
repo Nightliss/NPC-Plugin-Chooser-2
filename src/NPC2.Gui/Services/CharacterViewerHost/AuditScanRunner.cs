@@ -53,7 +53,7 @@ public static class AuditScanRunner
 
     public static string TriggerPath => AppData.Combine(TriggerFileName);
 
-    public static bool ConfigExists => File.Exists(TriggerPath);
+    public static bool ConfigExists => AppFiles.FileExists(TriggerPath);
 
     public class AuditScanConfig
     {
@@ -101,12 +101,12 @@ public static class AuditScanRunner
         AuditScanConfig config;
         try
         {
-            config = JsonConvert.DeserializeObject<AuditScanConfig>(File.ReadAllText(TriggerPath))
+            config = JsonConvert.DeserializeObject<AuditScanConfig>(AppFiles.ReadAllText(TriggerPath))
                      ?? new AuditScanConfig();
         }
         catch (Exception ex)
         {
-            File.WriteAllText(AppData.Combine(Path.Combine("AuditScan.log")),
+            AppFiles.WriteAllText(AppData.Combine(Path.Combine("AuditScan.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");
             return true;
         }
@@ -120,7 +120,7 @@ public static class AuditScanRunner
 
         try
         {
-            Directory.CreateDirectory(outDir);
+            OutputFiles.CreateDirectory(outDir);
             EnvironmentStateProvider env = container.Resolve<EnvironmentStateProvider>();
             CharacterPreviewCache previewCache = container.Resolve<CharacterPreviewCache>();
             GameAssetResolver assetResolver = container.Resolve<GameAssetResolver>();
@@ -134,8 +134,8 @@ public static class AuditScanRunner
         }
         finally
         {
-            try { File.WriteAllText(Path.Combine(outDir, "AuditScan.log"), log.ToString()); }
-            catch { File.WriteAllText(AppData.Combine(Path.Combine("AuditScan.log")), log.ToString()); }
+            try { OutputFiles.WriteAllText(Path.Combine(outDir, "AuditScan.log"), log.ToString()); }
+            catch { AppFiles.WriteAllText(AppData.Combine(Path.Combine("AuditScan.log")), log.ToString()); }
         }
 
         return config.ExitWhenDone;

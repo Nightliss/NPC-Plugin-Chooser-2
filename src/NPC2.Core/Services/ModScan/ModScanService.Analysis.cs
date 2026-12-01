@@ -694,14 +694,14 @@ public sealed partial class ModScanService
             {
                 foreach (string folder in entry.MugShotFolderPaths)
                 {
-                    if (!Directory.Exists(folder))
+                    if (!UserRoots.DirectoryExists(folder))
                     {
                         continue;
                     }
 
                     try
                     {
-                        IEnumerable<string> imageFiles = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
+                        IEnumerable<string> imageFiles = CaseInsensitivePath.EnumerateFiles(folder, "", "*.*", recursive: true)
                             .Where(f => MugshotNameRegex.IsMatch(Path.GetFileName(f)));
 
                         foreach (string? file in imageFiles)
@@ -1121,7 +1121,7 @@ public sealed partial class ModScanService
             {
                 if (_pluginProvider.TryGetPlugin(modKey, allPaths, out _, out string? path) && path != null)
                 {
-                    var info = new FileInfo(path);
+                    FileInfo info = ResolvedFiles.GetFileInfo(path);
                     snapshot.PluginSnapshots.Add(new FileSnapshot
                     { FileName = info.Name, FileSize = info.Length, LastWriteTimeUtc = info.LastWriteTimeUtc });
                 }
@@ -1132,7 +1132,7 @@ public sealed partial class ModScanService
                     _settings.SkyrimRelease.ToGameRelease()).Values.SelectMany(p => p).Distinct();
             foreach (string? bsaPath in bsaPaths)
             {
-                var info = new FileInfo(bsaPath);
+                FileInfo info = ResolvedFiles.GetFileInfo(bsaPath);
                 if (info.Exists)
                 {
                     snapshot.BsaSnapshots.Add(new FileSnapshot
@@ -1147,13 +1147,13 @@ public sealed partial class ModScanService
 
                 foreach (string? dirPath in new[] { faceGeomPath, faceTintPath })
                 {
-                    var dirInfo = new DirectoryInfo(dirPath);
+                    DirectoryInfo dirInfo = ResolvedFiles.GetDirectoryInfo(dirPath);
                     if (dirInfo.Exists)
                     {
                         snapshot.DirectorySnapshots.Add(new DirectorySnapshot
                         {
                             Path = dirInfo.FullName,
-                            FileCount = Directory.EnumerateFiles(dirInfo.FullName, "*", SearchOption.AllDirectories)
+                            FileCount = CaseInsensitivePath.EnumerateFiles(dirInfo.FullName, "", "*", recursive: true)
                                 .Count(),
                             LastWriteTimeUtc = dirInfo.LastWriteTimeUtc
                         });
@@ -1269,7 +1269,7 @@ public sealed partial class ModScanService
             string? skyPatcherNpcDir = CaseInsensitivePath.ResolveDirectory(modPath, @"SKSE\Plugins\SkyPatcher\npc");
             if (skyPatcherNpcDir != null)
             {
-                iniFiles.AddRange(Directory.EnumerateFiles(skyPatcherNpcDir, "*.ini", SearchOption.AllDirectories));
+                iniFiles.AddRange(CaseInsensitivePath.EnumerateFiles(skyPatcherNpcDir, "", "*.ini", recursive: true));
             }
         }
 
@@ -1280,7 +1280,7 @@ public sealed partial class ModScanService
 
         foreach (string iniFile in iniFiles)
         {
-            string[] lines = await File.ReadAllLinesAsync(iniFile);
+            string[] lines = await ResolvedFiles.ReadAllLinesAsync(iniFile);
             foreach (string line in lines)
             {
                 string trimmedLine = line.Trim();
@@ -1380,13 +1380,13 @@ public sealed partial class ModScanService
             string? skyPatcherNpcDir = CaseInsensitivePath.ResolveDirectory(modPath, @"SKSE\Plugins\SkyPatcher\npc");
             if (skyPatcherNpcDir != null)
             {
-                iniFiles.AddRange(Directory.EnumerateFiles(skyPatcherNpcDir, "*.ini", SearchOption.AllDirectories));
+                iniFiles.AddRange(CaseInsensitivePath.EnumerateFiles(skyPatcherNpcDir, "", "*.ini", recursive: true));
             }
         }
 
         foreach (string iniFile in iniFiles)
         {
-            string[] lines = await File.ReadAllLinesAsync(iniFile);
+            string[] lines = await ResolvedFiles.ReadAllLinesAsync(iniFile);
             foreach (string line in lines)
             {
                 string trimmedLine = line.Trim();
@@ -1491,9 +1491,9 @@ public sealed partial class ModScanService
             var modKeys = entry.CorrespondingModKeys.ToList();
             await Task.Run(() =>
             {
-                foreach (string? folder in folderPaths.Where(Directory.Exists))
+                foreach (string? folder in folderPaths.Where(UserRoots.DirectoryExists))
                 {
-                    IEnumerable<string> relPaths = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                    IEnumerable<string> relPaths = CaseInsensitivePath.EnumerateFiles(folder, "", "*", recursive: true)
                         .Select(f => Path.GetRelativePath(folder, f));
                     CollectBaseGameAssetOverlaps(relPaths, vanillaAssetPaths, overlaps);
                 }
@@ -1692,12 +1692,12 @@ public sealed partial class ModScanService
     {
         try
         {
-            Directory.CreateDirectory(logDirectory);
+            AppFiles.CreateDirectory(logDirectory);
             string logFilePath = Path.Combine(logDirectory, fileName);
-            string text = File.Exists(logFilePath)
+            string text = AppFiles.FileExists(logFilePath)
                 ? Environment.NewLine + Environment.NewLine + "---" + Environment.NewLine + Environment.NewLine + errorMessage
                 : errorMessage;
-            File.AppendAllText(logFilePath, text);
+            AppFiles.AppendAllText(logFilePath, text);
         }
         catch (Exception logEx) when (logEx is IOException or UnauthorizedAccessException)
         {

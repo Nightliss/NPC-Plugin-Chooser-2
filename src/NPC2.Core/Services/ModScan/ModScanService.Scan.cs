@@ -11,7 +11,7 @@ public sealed partial class ModScanService
     public static bool FolderPathsContainOwnOutputToken(IEnumerable<string> folderPaths)
     {
         return folderPaths.Any(p =>
-            !string.IsNullOrWhiteSpace(p) && File.Exists(Path.Combine(p, TokenFileName)));
+            !string.IsNullOrWhiteSpace(p) && UserRoots.FileExists(Path.Combine(p, TokenFileName)));
     }
 
 
@@ -97,7 +97,7 @@ public sealed partial class ModScanService
                 bool hasMugShots = false;
                 foreach (string mugShotFolderPath in entry.MugShotFolderPaths)
                 {
-                    if (!string.IsNullOrWhiteSpace(mugShotFolderPath) && Directory.Exists(mugShotFolderPath))
+                    if (!string.IsNullOrWhiteSpace(mugShotFolderPath) && UserRoots.DirectoryExists(mugShotFolderPath))
                     {
                         claimedMugshotPaths.Add(mugShotFolderPath);
                         hasMugShots = true;
@@ -107,10 +107,10 @@ public sealed partial class ModScanService
                 if (!hasMugShots)
                 {
                     if (!string.IsNullOrWhiteSpace(_settings.MugshotsFolder) &&
-                        Directory.Exists(_settings.MugshotsFolder))
+                        UserRoots.DirectoryExists(_settings.MugshotsFolder))
                     {
                         string potentialPathByName = Path.Combine(_settings.MugshotsFolder, entry.DisplayName);
-                        if (Directory.Exists(potentialPathByName) && !claimedMugshotPaths.Contains(potentialPathByName))
+                        if (UserRoots.DirectoryExists(potentialPathByName) && !claimedMugshotPaths.Contains(potentialPathByName))
                         {
                             entry.MugShotFolderPaths.Add(potentialPathByName);
                             claimedMugshotPaths.Add(potentialPathByName);
@@ -130,11 +130,11 @@ public sealed partial class ModScanService
         var vmsFromMugshotsOnly = new List<ModScanEntry>();
         using (ContextualPerformanceTracer.Trace("PopulateMods.ScanMugshots"))
         {
-            if (!string.IsNullOrWhiteSpace(_settings.MugshotsFolder) && Directory.Exists(_settings.MugshotsFolder))
+            if (!string.IsNullOrWhiteSpace(_settings.MugshotsFolder) && UserRoots.DirectoryExists(_settings.MugshotsFolder))
             {
                 try
                 {
-                    foreach (string? dirPath in Directory.EnumerateDirectories(_settings.MugshotsFolder).ToList())
+                    foreach (string? dirPath in UserRoots.EnumerateDirectories(_settings.MugshotsFolder).ToList())
                     {
                         if (!claimedMugshotPaths.Contains(dirPath))
                         {
@@ -194,14 +194,14 @@ public sealed partial class ModScanService
     {
         if (!_settings.FilterByActiveModsMO2 ||
             string.IsNullOrWhiteSpace(_settings.MO2ModlistPath) ||
-            !File.Exists(_settings.MO2ModlistPath))
+            !UserRoots.FileExists(_settings.MO2ModlistPath))
         {
             return null;
         }
 
         try
         {
-            HashSet<string> enabledMods = ModlistParser.ParseEnabledModNames(File.ReadLines(_settings.MO2ModlistPath));
+            HashSet<string> enabledMods = ModlistParser.ParseEnabledModNames(UserRoots.ReadLines(_settings.MO2ModlistPath));
             StartupLogger.Log($"modlist filter: {enabledMods.Count} enabled mods loaded from {_settings.MO2ModlistPath}");
             return enabledMods;
         }
@@ -215,12 +215,12 @@ public sealed partial class ModScanService
 
     public List<string> GetModDirectories()
     {
-        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder))
+        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !UserRoots.DirectoryExists(_settings.ModsFolder))
         {
             return new List<string>();
         }
 
-        var allDirs = Directory.EnumerateDirectories(_settings.ModsFolder).ToList();
+        var allDirs = UserRoots.EnumerateDirectories(_settings.ModsFolder).ToList();
         HashSet<string>? enabledMods = GetEnabledModNamesFromModlist();
         if (enabledMods == null)
         {
@@ -238,7 +238,7 @@ public sealed partial class ModScanService
         HashSet<string> claimedMugshotPaths, IModScanReporter? reporter, List<string> warnings,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !Directory.Exists(_settings.ModsFolder))
+        if (string.IsNullOrWhiteSpace(_settings.ModsFolder) || !UserRoots.DirectoryExists(_settings.ModsFolder))
         {
             return;
         }
@@ -266,7 +266,7 @@ public sealed partial class ModScanService
 
             double currentProgress = (double)Interlocked.Increment(ref scannedModFolders) / modDirectories.Count * 100.0;
 
-            if (File.Exists(Path.Combine(modFolderPath, TokenFileName)) ||
+            if (UserRoots.FileExists(Path.Combine(modFolderPath, TokenFileName)) ||
                 cachedNonAppearanceDirs.Contains(modFolderPath) ||
                 ignoredMods.Contains(modFolderPath))
             {
@@ -396,7 +396,7 @@ public sealed partial class ModScanService
                     }
 
                     string potentialMugshotPath = Path.Combine(_settings.MugshotsFolder, newVm.DisplayName);
-                    if (Directory.Exists(potentialMugshotPath) && !claimedMugshotPaths.Contains(potentialMugshotPath))
+                    if (UserRoots.DirectoryExists(potentialMugshotPath) && !claimedMugshotPaths.Contains(potentialMugshotPath))
                     {
                         newVm.MugShotFolderPaths.Add(potentialMugshotPath);
                         claimedMugshotPaths.Add(potentialMugshotPath);
@@ -598,14 +598,14 @@ public sealed partial class ModScanService
 
                 foreach (string folderPath in entry.CorrespondingFolderPaths)
                 {
-                    if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+                    if (string.IsNullOrWhiteSpace(folderPath) || !UserRoots.DirectoryExists(folderPath))
                     {
                         continue;
                     }
 
                     if (CaseInsensitivePath.ResolveFile(folderPath, modKey.FileName.String) != null)
                     {
-                        if (!File.Exists(Path.Combine(folderPath, TokenFileName)))
+                        if (!UserRoots.FileExists(Path.Combine(folderPath, TokenFileName)))
                         {
                             return true;
                         }

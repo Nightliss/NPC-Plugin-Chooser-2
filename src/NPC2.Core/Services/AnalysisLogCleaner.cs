@@ -83,12 +83,12 @@ public static class AnalysisLogCleaner
         {
             if (rejectionMessages.Count > 0)
             {
-                Directory.CreateDirectory(directory); // No-op when it already exists.
-                File.WriteAllLines(path, rejectionMessages);
+                AppFiles.CreateDirectory(directory); // No-op when it already exists.
+                AppFiles.WriteAllLines(path, rejectionMessages);
             }
-            else if (File.Exists(path))
+            else if (AppFiles.FileExists(path))
             {
-                File.Delete(path);
+                AppFiles.DeleteFile(path);
             }
         }
         catch (Exception ex)
@@ -131,7 +131,7 @@ public static class AnalysisLogCleaner
     /// </summary>
     private static void ClearFolder(string directory)
     {
-        if (!Directory.Exists(directory))
+        if (!AppFiles.DirectoryExists(directory))
         {
             return;
         }
@@ -139,7 +139,7 @@ public static class AnalysisLogCleaner
         string[] files;
         try
         {
-            files = Directory.GetFiles(directory, "*.txt", SearchOption.TopDirectoryOnly);
+            files = AppFiles.EnumerateFiles(directory, "*.txt", SearchOption.TopDirectoryOnly).ToArray();
         }
         catch (Exception ex)
         {
@@ -157,7 +157,7 @@ public static class AnalysisLogCleaner
     {
         try
         {
-            File.Delete(path); // No-op when absent; no need to probe first.
+            AppFiles.DeleteFile(path); // No-op when absent; no need to probe first.
         }
         catch (Exception ex)
         {

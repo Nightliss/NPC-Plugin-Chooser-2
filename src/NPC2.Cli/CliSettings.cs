@@ -10,7 +10,7 @@ internal static class CliSettings
     {
         fullPath = Path.GetFullPath(path ?? DefaultSettingsPath());
         AppData.Directory = Path.GetDirectoryName(fullPath)!;
-        if (!File.Exists(fullPath))
+        if (!AppFiles.FileExists(fullPath))
         {
             Console.Error.WriteLine($"ERROR: settings file not found: {fullPath}");
             return null;
@@ -46,7 +46,7 @@ internal static class CliSettings
 
     public static bool Save(Settings settings, string path)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        AppFiles.CreateDirectory(Path.GetDirectoryName(path)!);
         SettingsFile.Save(settings, path, out bool saved, out string error);
         if (!saved)
         {

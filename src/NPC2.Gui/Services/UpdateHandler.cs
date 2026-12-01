@@ -645,7 +645,7 @@ public class UpdateHandler
                     $"AutoGen destination: {autogenRoot}",
                     new string('-', 72),
                 };
-                File.WriteAllLines(failureLogPath, header.Concat(failureLines));
+                AppFiles.WriteAllLines(failureLogPath, header.Concat(failureLines));
             }
             catch (Exception ex)
             {
@@ -708,12 +708,12 @@ public class UpdateHandler
 
         try
         {
-            if (!Directory.Exists(path))
+            if (!AppFiles.DirectoryExists(path))
             {
                 return true;
             }
 
-            return !Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).Any();
+            return !AppFiles.EnumerateFiles(path, "*", SearchOption.AllDirectories).Any();
         }
         catch
         {
@@ -734,19 +734,19 @@ public class UpdateHandler
 
         try
         {
-            if (!Directory.Exists(dir))
+            if (!AppFiles.DirectoryExists(dir))
             {
                 return;
             }
 
-            foreach (string sub in Directory.GetDirectories(dir))
+            foreach (string sub in AppFiles.EnumerateDirectories(dir).ToList())
             {
                 DeleteEmptyDirectoryTree(sub);
             }
 
-            if (!Directory.EnumerateFileSystemEntries(dir).Any())
+            if (!AppFiles.EnumerateFileSystemEntries(dir).Any())
             {
-                Directory.Delete(dir);
+                AppFiles.DeleteDirectory(dir);
             }
         }
         catch
@@ -803,7 +803,7 @@ public class UpdateHandler
                 continue;
             }
 
-            if (!File.Exists(oldPath))
+            if (!AppFiles.FileExists(oldPath))
             {
                 // Stale tracker entry — drop it so subsequent "Delete All" sweeps don't
                 // chase phantoms.
@@ -822,7 +822,7 @@ public class UpdateHandler
             try
             {
                 Auxilliary.CreateDirectoryIfNeeded(newPath, Auxilliary.PathType.File);
-                File.Move(oldPath, newPath, overwrite: false);
+                AppFiles.Move(oldPath, newPath, overwrite: false);
 
                 trackerSet.Remove(oldPath);
                 trackerSet.Add(newPath);
@@ -833,11 +833,11 @@ public class UpdateHandler
                 {
                     string oldSidecar = oldPath + sidecarSuffix;
                     string newSidecar = newPath + sidecarSuffix;
-                    if (File.Exists(oldSidecar))
+                    if (AppFiles.FileExists(oldSidecar))
                     {
                         try
                         {
-                            File.Move(oldSidecar, newSidecar, overwrite: false);
+                            AppFiles.Move(oldSidecar, newSidecar, overwrite: false);
                         }
                         catch (Exception sidecarEx) when (sidecarEx is IOException || sidecarEx is UnauthorizedAccessException)
                         {
@@ -1067,7 +1067,7 @@ public class UpdateHandler
             var failed = new List<string>();
             foreach ((string Folder, int Files, long Bytes) p in present)
             {
-                try { Directory.Delete(p.Folder, recursive: true); }
+                try { AppFiles.DeleteDirectory(p.Folder, recursive: true); }
                 catch (Exception ex) { failed.Add($"{p.Folder}: {ex.Message}"); }
             }
             return failed;
@@ -1087,14 +1087,14 @@ public class UpdateHandler
     {
         try
         {
-            if (!Directory.Exists(folder))
+            if (!AppFiles.DirectoryExists(folder))
             {
                 return (0, 0);
             }
 
             int files = 0;
             long bytes = 0;
-            foreach (FileInfo f in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
+            foreach (FileInfo f in AppFiles.GetDirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
             {
                 files++;
                 bytes += f.Length;

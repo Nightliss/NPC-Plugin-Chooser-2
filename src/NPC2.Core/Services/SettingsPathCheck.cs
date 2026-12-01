@@ -39,7 +39,7 @@ public static partial class SettingsPathCheck
         var found = new List<UnusablePath>();
         void Check(string setting, string? value)
         {
-            if (value == null || File.Exists(value) || Directory.Exists(value) || Classify(value) is not { } reason)
+            if (value == null || AppFiles.FileExists(value) || AppFiles.DirectoryExists(value) || Classify(value) is not { } reason)
             {
                 return;
             }

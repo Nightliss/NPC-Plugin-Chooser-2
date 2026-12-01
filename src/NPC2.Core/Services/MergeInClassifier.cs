@@ -132,7 +132,7 @@ public static class MergeInClassifier
         {
             string? iniDir = CaseInsensitivePath.ResolveDirectory(folder, @"SKSE\Plugins\SkyPatcher\npc");
             IEnumerable<string> iniFiles = iniDir != null
-                ? ModFolderScan.EnumerateFiles(iniDir, "*.ini")
+                ? CaseInsensitivePath.EnumerateFiles(iniDir, "", "*.ini", recursive: true)
                 : Enumerable.Empty<string>();
 
             foreach (string iniFile in iniFiles)
@@ -140,7 +140,7 @@ public static class MergeInClassifier
                 string[] lines;
                 try
                 {
-                    lines = File.ReadAllLines(iniFile);
+                    lines = ResolvedFiles.ReadAllLines(iniFile);
                 }
                 catch (IOException)
                 {

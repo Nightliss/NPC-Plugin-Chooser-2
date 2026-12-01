@@ -776,7 +776,7 @@ public class Patcher : OptionalUIModule
             AppendLog($"Using output asset directory: {_currentRunOutputAssetPath}", false, true);
             try
             {
-                Directory.CreateDirectory(_currentRunOutputAssetPath);
+                OutputFiles.CreateDirectory(_currentRunOutputAssetPath);
                 AppendLog("Ensured output asset directory exists.");
             }
             catch (Exception ex)
@@ -2746,7 +2746,7 @@ public class Patcher : OptionalUIModule
 
     private void ClearDirectory(string path)
     {
-        var di = new DirectoryInfo(path);
+        DirectoryInfo di = OutputFiles.GetDirectoryInfo(path);
         if (!di.Exists)
         {
             return;
@@ -2762,7 +2762,7 @@ public class Patcher : OptionalUIModule
                 {
                     // Efficiently check if any line in the file contains the command,
                     // without loading the entire file into memory.
-                    if (File.ReadLines(file.FullName).Any(line =>
+                    if (OutputFiles.ReadLines(file.FullName).Any(line =>
                             line.Contains("player.placeatme", StringComparison.OrdinalIgnoreCase)))
                     {
                         preserveFile = true;
@@ -2833,7 +2833,7 @@ public class Patcher : OptionalUIModule
             UpdateProgress(Interlocked.Increment(ref stripDone), stripTotal, "Stripping baked hair/antler shapes...");
             try
             {
-                if (!File.Exists(nifPath))
+                if (!OutputFiles.FileExists(nifPath))
                 {
                     AppendLog($"  WARNING: {npcIdentifier}: FaceGen NIF not found for baked-hair strip: {nifPath}",
                         false, true);
@@ -3039,7 +3039,7 @@ public class Patcher : OptionalUIModule
             (string? nifPath, Dictionary<string, string>? renames, string? npcIdentifier) = item;
             try
             {
-                if (!File.Exists(nifPath))
+                if (!OutputFiles.FileExists(nifPath))
                 {
                     // No FaceGen of our own for this NPC. The renamed head parts then apply to
                     // whatever mesh the load order supplies, which this run cannot edit.
@@ -3119,7 +3119,7 @@ public class Patcher : OptionalUIModule
             (string? nifPath, HeadPartWigConverter.Result? convert, string? npcIdentifier) = item;
             try
             {
-                if (!File.Exists(nifPath))
+                if (!OutputFiles.FileExists(nifPath))
                 {
                     AppendLog($"  ERROR: {npcIdentifier}: FaceGen NIF not found for wig bake: {nifPath}. " +
                               $"The minted head parts ('{convert.ParentEditorId}' + extras) expect baked shapes — " +
@@ -4811,7 +4811,7 @@ public class Patcher : OptionalUIModule
             // Only delete what we extracted; a loose winner path is the deployed file itself.
             if (materialized != null && materialized.StartsWith(tempDir, StringComparison.OrdinalIgnoreCase))
             {
-                try { File.Delete(materialized); } catch { /* temp cleanup is best-effort */ }
+                try { OutputFiles.DeleteFile(materialized); } catch { /* temp cleanup is best-effort */ }
             }
         }
     }
@@ -4831,7 +4831,7 @@ public class Patcher : OptionalUIModule
             // Only delete what we extracted; a loose source path is the mod's own file.
             if (materialized != null && materialized.StartsWith(tempDir, StringComparison.OrdinalIgnoreCase))
             {
-                try { File.Delete(materialized); } catch { /* temp cleanup is best-effort */ }
+                try { OutputFiles.DeleteFile(materialized); } catch { /* temp cleanup is best-effort */ }
             }
         }
     }
@@ -4857,7 +4857,7 @@ public class Patcher : OptionalUIModule
             // Only delete what we extracted; a loose source path is the mod's own file.
             if (materialized != null && materialized.StartsWith(tempDir, StringComparison.OrdinalIgnoreCase))
             {
-                try { File.Delete(materialized); } catch { /* temp cleanup is best-effort */ }
+                try { OutputFiles.DeleteFile(materialized); } catch { /* temp cleanup is best-effort */ }
             }
         }
     }
@@ -4905,7 +4905,7 @@ public class Patcher : OptionalUIModule
     private (bool? Compatible, string? Mismatch) EvaluateNifCompatibility(INpcGetter recordToMatch, string? nifPath,
         Func<FormKey, IHeadPartGetter?>? headPartResolver = null)
     {
-        if (string.IsNullOrEmpty(nifPath) || !File.Exists(nifPath))
+        if (string.IsNullOrEmpty(nifPath) || !OutputFiles.FileExists(nifPath))
         {
             return (null, null);
         }

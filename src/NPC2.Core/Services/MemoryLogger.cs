@@ -43,7 +43,7 @@ public static class MemoryLogger
         try
         {
             string triggerPath = AppData.Combine(TriggerFileName);
-            if (File.Exists(triggerPath))
+            if (AppFiles.FileExists(triggerPath))
             {
                 Enable();
             }

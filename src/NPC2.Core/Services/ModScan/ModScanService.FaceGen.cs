@@ -188,7 +188,7 @@ public sealed partial class ModScanService
         foreach (string modPath in allPathsToScanForLooseFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!Directory.Exists(modPath))
+            if (!UserRoots.DirectoryExists(modPath))
             {
                 continue;
             }
@@ -202,7 +202,7 @@ public sealed partial class ModScanService
             if (texturesPath != null)
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
-                foreach (string file in Directory.EnumerateFiles(texturesPath, "*.dds", CaseInsensitivePath.RecursiveIgnoreCase))
+                foreach (string file in CaseInsensitivePath.EnumerateFiles(texturesPath, "", "*.dds", recursive: true))
                 {
                     candidatePaths++;
                     looseFilesInMod.Add(Path.GetRelativePath(modPath, file).Replace('\\', '/'));
@@ -213,7 +213,7 @@ public sealed partial class ModScanService
             if (meshesPath != null)
             {
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
-                foreach (string file in Directory.EnumerateFiles(meshesPath, "*.nif", CaseInsensitivePath.RecursiveIgnoreCase))
+                foreach (string file in CaseInsensitivePath.EnumerateFiles(meshesPath, "", "*.nif", recursive: true))
                 {
                     candidatePaths++;
                     looseFilesInMod.Add(Path.GetRelativePath(modPath, file).Replace('\\', '/'));

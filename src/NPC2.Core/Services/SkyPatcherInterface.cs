@@ -84,16 +84,16 @@ public class SkyPatcherInterface : OptionalUIModule
     private void ClearAllGeneratedInis(string outputRootFolder)
     {
         string outputDir = GetOutputDir(outputRootFolder);
-        if (!Directory.Exists(outputDir))
+        if (!OutputFiles.DirectoryExists(outputDir))
         {
             return;
         }
 
-        foreach (string file in Directory.EnumerateFiles(outputDir, "*.ini"))
+        foreach (string file in OutputFiles.EnumerateFiles(outputDir, "*.ini"))
         {
             try
             {
-                File.Delete(file);
+                OutputFiles.DeleteFile(file);
             }
             catch (Exception e)
             {
@@ -321,9 +321,9 @@ public class SkyPatcherInterface : OptionalUIModule
 
         try
         {
-            if (!Directory.Exists(outputDir))
+            if (!OutputFiles.DirectoryExists(outputDir))
             {
-                Directory.CreateDirectory(outputDir);
+                OutputFiles.CreateDirectory(outputDir);
             }
 
             StringBuilder sb = new();
@@ -349,7 +349,7 @@ public class SkyPatcherInterface : OptionalUIModule
                 sb.Append(Environment.NewLine);
             }
 
-            File.WriteAllText(outputPath, sb.ToString(), new UTF8Encoding(false));
+            OutputFiles.WriteAllText(outputPath, sb.ToString(), new UTF8Encoding(false));
             AppendLog("Saved SkyPatcher Ini File to " + outputPath, false, true);
             return true;
         }
@@ -382,11 +382,11 @@ public class SkyPatcherInterface : OptionalUIModule
             return true;
         }
         (string? outputDir, string? outputPath) = GetOutputPath(outputPlugin.Value, outputRootFolder);
-        if (File.Exists(outputPath))
+        if (OutputFiles.FileExists(outputPath))
         {
             try
             {
-                File.Delete(outputPath);
+                OutputFiles.DeleteFile(outputPath);
                 return true;
             }
             catch (Exception e)

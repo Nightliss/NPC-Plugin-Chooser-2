@@ -74,8 +74,8 @@ public class ImagePacker
                     try
                     {
                         SKBitmap? source = img.GetSourceBitmap();
-                        using SKBitmap? decoded = source == null && File.Exists(img.ImagePath)
-                            ? SKBitmap.Decode(File.ReadAllBytes(img.ImagePath))
+                        using SKBitmap? decoded = source == null && AppFiles.FileExists(img.ImagePath)
+                            ? SKBitmap.Decode(AppFiles.ReadAllBytes(img.ImagePath))
                             : null;
                         source ??= decoded;
                         if (source != null)
@@ -258,7 +258,7 @@ public class ImagePacker
 
     public static (int PixelWidth, int PixelHeight, double DipWidth, double DipHeight) GetImageDimensions(string imagePath)
     {
-        if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath) || new FileInfo(imagePath).Length == 0)
+        if (string.IsNullOrEmpty(imagePath) || !AppFiles.FileExists(imagePath) || AppFiles.GetFileInfo(imagePath).Length == 0)
         {
             return (0, 0, 0, 0);
         }

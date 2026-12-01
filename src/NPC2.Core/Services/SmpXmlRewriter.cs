@@ -61,7 +61,7 @@ public static class SmpXmlRewriter
         string? destDir = Path.GetDirectoryName(destXmlPath);
         if (!string.IsNullOrEmpty(destDir))
         {
-            Directory.CreateDirectory(destDir);
+            OutputFiles.CreateDirectory(destDir);
         }
 
         doc.Save(destXmlPath);

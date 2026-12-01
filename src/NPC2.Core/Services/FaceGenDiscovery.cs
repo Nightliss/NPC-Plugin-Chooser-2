@@ -101,7 +101,7 @@ internal static class FaceGenDiscovery
                 continue;
             }
 
-            if (!Directory.Exists(folder))
+            if (!UserRoots.DirectoryExists(folder))
             {
                 continue;
             }
@@ -157,7 +157,7 @@ internal static class FaceGenDiscovery
                 DiscoveryMetrics.Add(DiscoveryMetrics.Counter.LooseRootsEnumerated);
                 // Recursive below the FaceGen root, like the original: nested layouts (backup folders inside a
                 // plugin folder, files directly in facegeom) are kept here and judged by the consumers.
-                foreach (string file in ModFolderScan.EnumerateFiles(root, pattern, ignoreCase: true))
+                foreach (string file in CaseInsensitivePath.EnumerateFiles(root, "", pattern, recursive: true))
                 {
                     candidates++;
                     files.Add(Path.GetRelativePath(folder, file).Replace('\\', '/'));
@@ -180,21 +180,21 @@ internal static class FaceGenDiscovery
     {
         foreach (string? folder in folderPaths.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            if (string.IsNullOrEmpty(folder) || !UserRoots.DirectoryExists(folder))
             {
                 continue;
             }
 
             string? textures = CaseInsensitivePath.ResolveDirectory(folder, "Textures");
             if (textures != null &&
-                ModFolderScan.EnumerateFiles(textures, "*.dds", ignoreCase: true).Any())
+                CaseInsensitivePath.EnumerateFiles(textures, "", "*.dds", recursive: true).Any())
             {
                 return true;
             }
 
             string? meshes = CaseInsensitivePath.ResolveDirectory(folder, "Meshes");
             if (meshes != null &&
-                ModFolderScan.EnumerateFiles(meshes, "*.nif", ignoreCase: true).Any())
+                CaseInsensitivePath.EnumerateFiles(meshes, "", "*.nif", recursive: true).Any())
             {
                 return true;
             }
@@ -216,7 +216,7 @@ internal static class FaceGenDiscovery
             var next = new List<string>();
             foreach (string dir in current)
             {
-                next.AddRange(Directory.EnumerateDirectories(dir, segment, CaseInsensitivePath.TopLevelIgnoreCase));
+                next.AddRange(CaseInsensitivePath.EnumerateDirectories(dir, "", segment));
             }
             if (next.Count == 0)
             {
@@ -261,7 +261,7 @@ internal static class FaceGenDiscovery
         FileInfo info;
         try
         {
-            info = new FileInfo(bsaPath);
+            info = ResolvedFiles.GetFileInfo(bsaPath);
         }
         catch
         {
@@ -415,7 +415,7 @@ internal static class FaceGenDiscovery
         byte[]? rented = null;
         try
         {
-            using SafeFileHandle handle = File.OpenHandle(bsaPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using SafeFileHandle handle = ResolvedFiles.OpenHandle(bsaPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             long fileLength = RandomAccess.GetLength(handle);
             Span<byte> header = stackalloc byte[BsaHeaderLength];
             if (fileLength < BsaHeaderLength || RandomAccess.Read(handle, header, 0) != BsaHeaderLength)

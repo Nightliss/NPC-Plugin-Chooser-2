@@ -53,7 +53,7 @@ public static class SetupValidators
     public static List<SetupFinding> GameVersion(SkyrimRelease release, string? gameFolder)
     {
         var findings = new List<SetupFinding>();
-        if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
+        if (string.IsNullOrWhiteSpace(gameFolder) || !UserRoots.DirectoryExists(gameFolder))
         {
             findings.Add(SetupFinding.Info(
                 "No install of this version was found in its default location. That is normal for modlist installs. " +
@@ -62,9 +62,9 @@ public static class SetupValidators
         }
 
         string expected = ExpectedExecutable(release);
-        bool hasExpected = File.Exists(Path.Combine(gameFolder, expected));
-        bool hasVr = File.Exists(Path.Combine(gameFolder, "SkyrimVR.exe"));
-        bool hasSe = File.Exists(Path.Combine(gameFolder, "SkyrimSE.exe"));
+        bool hasExpected = CaseInsensitivePath.FileExists(gameFolder, expected);
+        bool hasVr = CaseInsensitivePath.FileExists(gameFolder, "SkyrimVR.exe");
+        bool hasSe = CaseInsensitivePath.FileExists(gameFolder, "SkyrimSE.exe");
 
         if (hasVr && expected != "SkyrimVR.exe")
         {
@@ -96,18 +96,18 @@ public static class SetupValidators
             findings.Add(SetupFinding.Info("Left blank: N.P.C.2 will use the Data folder of the standard install for the selected version."));
             return findings;
         }
-        if (!Directory.Exists(dataFolder))
+        if (!UserRoots.DirectoryExists(dataFolder))
         {
             findings.Add(SetupFinding.Error($"The folder {dataFolder} does not exist."));
             return findings;
         }
-        if (File.Exists(Path.Combine(dataFolder, "Data", "Skyrim.esm")))
+        if (CaseInsensitivePath.FileExists(dataFolder, @"Data\Skyrim.esm"))
         {
             findings.Add(SetupFinding.Error(
                 $"This is the game folder, not its Data folder. Select {Path.Combine(dataFolder, "Data")} instead."));
             return findings;
         }
-        if (!File.Exists(Path.Combine(dataFolder, "Skyrim.esm")))
+        if (!CaseInsensitivePath.FileExists(dataFolder, "Skyrim.esm"))
         {
             findings.Add(SetupFinding.Error("Skyrim.esm is not in this folder, so it is not a Skyrim Data folder."));
         }
@@ -124,7 +124,7 @@ public static class SetupValidators
             return new() { SetupFinding.Info("Left blank: N.P.C.2 reads the load order the way Mutagen finds it, which a native process cannot do for an Amethyst profile.") };
         }
 
-        return File.Exists(pluginsFile)
+        return UserRoots.FileExists(pluginsFile)
             ? new() { SetupFinding.Info($"Load order file: {pluginsFile}") }
             : new() { SetupFinding.Error($"The file {pluginsFile} does not exist.") };
     }
@@ -139,7 +139,7 @@ public static class SetupValidators
             findings.Add(SetupFinding.Error("Select the folder your appearance mods are installed in."));
             return findings;
         }
-        if (!Directory.Exists(modsFolder))
+        if (!UserRoots.DirectoryExists(modsFolder))
         {
             findings.Add(SetupFinding.Error($"The folder {modsFolder} does not exist."));
             return findings;
@@ -152,7 +152,7 @@ public static class SetupValidators
                 "This is the game's Data folder. Select the 'mods' folder of your Amethyst profile or instance instead."));
             return findings;
         }
-        if (File.Exists(Path.Combine(modsFolder, "Data", "Skyrim.esm")) || File.Exists(Path.Combine(modsFolder, "Skyrim.esm")))
+        if (CaseInsensitivePath.FileExists(modsFolder, @"Data\Skyrim.esm") || CaseInsensitivePath.FileExists(modsFolder, "Skyrim.esm"))
         {
             findings.Add(SetupFinding.Error("This is a game folder, not a mods folder."));
             return findings;
@@ -167,7 +167,7 @@ public static class SetupValidators
         }
 
         List<string> subfolders;
-        try { subfolders = Directory.EnumerateDirectories(modsFolder).ToList(); }
+        try { subfolders = UserRoots.EnumerateDirectories(modsFolder).ToList(); }
         catch (Exception ex)
         {
             findings.Add(SetupFinding.Error($"The folder could not be read: {ex.Message}"));
@@ -229,9 +229,9 @@ public static class SetupValidators
     {
         try
         {
-            return Directory.EnumerateFiles(folder).Any(f => PluginExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)) ||
-                   Directory.Exists(Path.Combine(folder, "meshes")) ||
-                   Directory.Exists(Path.Combine(folder, "textures"));
+            return CaseInsensitivePath.EnumerateFiles(folder, "").Any(f => PluginExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)) ||
+                   CaseInsensitivePath.DirectoryExists(folder, "meshes") ||
+                   CaseInsensitivePath.DirectoryExists(folder, "textures");
         }
         catch
         {
@@ -271,27 +271,27 @@ public static class SetupValidators
     public static List<SetupFinding> ModlistFilter(string? modlistPath, string? modsFolder)
     {
         var findings = new List<SetupFinding>();
-        if (string.IsNullOrWhiteSpace(modlistPath) || !File.Exists(modlistPath))
+        if (string.IsNullOrWhiteSpace(modlistPath) || !UserRoots.FileExists(modlistPath))
         {
             findings.Add(SetupFinding.Error("Select a modlist.txt, or turn the filter off."));
             return findings;
         }
 
         HashSet<string> enabled;
-        try { enabled = ModlistParser.ParseEnabledModNames(File.ReadLines(modlistPath)); }
+        try { enabled = ModlistParser.ParseEnabledModNames(UserRoots.ReadLines(modlistPath)); }
         catch (Exception ex)
         {
             findings.Add(SetupFinding.Error($"modlist.txt could not be read: {ex.Message}"));
             return findings;
         }
 
-        if (string.IsNullOrWhiteSpace(modsFolder) || !Directory.Exists(modsFolder))
+        if (string.IsNullOrWhiteSpace(modsFolder) || !UserRoots.DirectoryExists(modsFolder))
         {
             findings.Add(SetupFinding.Info($"{enabled.Count} mods are enabled in this profile."));
             return findings;
         }
 
-        var folderNames = Directory.EnumerateDirectories(modsFolder).Select(Path.GetFileName).ToList();
+        var folderNames = UserRoots.EnumerateDirectories(modsFolder).Select(Path.GetFileName).ToList();
         int matched = folderNames.Count(n => n != null && enabled.Contains(n));
         if (enabled.Count > 0 && matched == 0)
         {
@@ -315,7 +315,7 @@ public static class SetupValidators
             findings.Add(SetupFinding.Error("Select the folder you extracted your mugshot downloads into."));
             return findings;
         }
-        if (!Directory.Exists(mugshotsFolder))
+        if (!UserRoots.DirectoryExists(mugshotsFolder))
         {
             findings.Add(SetupFinding.Error($"The folder {mugshotsFolder} does not exist."));
             return findings;
@@ -325,8 +325,8 @@ public static class SetupValidators
         List<string> archives;
         try
         {
-            topFolders = Directory.EnumerateDirectories(mugshotsFolder).ToList();
-            archives = Directory.EnumerateFiles(mugshotsFolder, "*", SearchOption.AllDirectories)
+            topFolders = UserRoots.EnumerateDirectories(mugshotsFolder).ToList();
+            archives = UserRoots.EnumerateFiles(mugshotsFolder, "*", SearchOption.AllDirectories)
                 .Where(f => ArchiveExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
                 .ToList();
         }
@@ -403,7 +403,7 @@ public static class SetupValidators
                 "(or link it later in the NPCs tab by dragging one of its mugshots onto a Base Game tile)."));
         }
 
-        if (good.Count > 0 && !string.IsNullOrWhiteSpace(modsFolder) && Directory.Exists(modsFolder))
+        if (good.Count > 0 && !string.IsNullOrWhiteSpace(modsFolder) && UserRoots.DirectoryExists(modsFolder))
         {
             var modNames = new HashSet<string>(SafeDirectories(modsFolder).Select(Path.GetFileName).OfType<string>(),
                 StringComparer.OrdinalIgnoreCase);
@@ -587,14 +587,14 @@ public static class SetupValidators
     {
         try
         {
-            if (!Directory.Exists(directory))
+            if (!UserRoots.DirectoryExists(directory))
             {
                 return false;
             }
 
             string probe = Path.Combine(directory, $".npc2-write-test-{Guid.NewGuid():N}.tmp");
-            File.WriteAllText(probe, string.Empty);
-            File.Delete(probe);
+            OutputFiles.WriteAllText(probe, string.Empty);
+            OutputFiles.DeleteFile(probe);
             return true;
         }
         catch
@@ -607,7 +607,7 @@ public static class SetupValidators
     {
         try
         {
-            var dir = new DirectoryInfo(path);
+            DirectoryInfo? dir = UserRoots.GetDirectoryInfo(path);
             while (dir != null && !dir.Exists)
             {
                 dir = dir.Parent;
@@ -623,7 +623,7 @@ public static class SetupValidators
 
     private static List<string> SafeDirectories(string folder)
     {
-        try { return Directory.EnumerateDirectories(folder).ToList(); }
+        try { return UserRoots.EnumerateDirectories(folder).ToList(); }
         catch { return new(); }
     }
 }

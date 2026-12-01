@@ -42,7 +42,7 @@ public static class JSONhandler
 
     public static T? LoadJSONFile<T>(string loadLoc, out bool success, out string exception, bool canBeNull = false)
     {
-        if (!File.Exists(loadLoc))
+        if (!AppFiles.FileExists(loadLoc))
         {
             success = false;
             exception = "File " + loadLoc + " does not exist.";
@@ -53,7 +53,7 @@ public static class JSONhandler
 
         try
         {
-            contents = File.ReadAllText(loadLoc);
+            contents = AppFiles.ReadAllText(loadLoc);
         }
         catch (Exception ex)
         {
@@ -115,7 +115,7 @@ public static class JSONhandler
     public static void WriteAllTextAtomic(string path, string contents, string? backupPath = null)
     {
         string tempPath = path + ".tmp";
-        using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (FileStream fs = AppFiles.OpenStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
         using (var writer = new StreamWriter(fs))
         {
             writer.Write(contents);
@@ -123,11 +123,11 @@ public static class JSONhandler
             fs.Flush(flushToDisk: true);
         }
 
-        if (File.Exists(path))
+        if (AppFiles.FileExists(path))
         {
             try
             {
-                File.Replace(tempPath, path, backupPath, ignoreMetadataErrors: true);
+                AppFiles.Replace(tempPath, path, backupPath, ignoreMetadataErrors: true);
                 return;
             }
             catch (IOException) { }
@@ -139,10 +139,10 @@ public static class JSONhandler
             // left half-written: the move either happens or it doesn't.
             if (backupPath != null)
             {
-                File.Copy(path, backupPath, overwrite: true);
+                AppFiles.Copy(path, backupPath, overwrite: true);
             }
         }
-        File.Move(tempPath, path, overwrite: true);
+        AppFiles.Move(tempPath, path, overwrite: true);
     }
 
     public static T? CloneViaJSON<T>(T input, bool canBeNull = false)

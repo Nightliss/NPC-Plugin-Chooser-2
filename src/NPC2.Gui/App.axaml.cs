@@ -300,7 +300,7 @@ public class App : Application
     {
         const string VariableName = "CVR_DDS_MAX_FINAL_MIP_DIMENSION";
         string triggerPath = AppData.Combine("DdsMaxFinalMip.txt");
-        if (!File.Exists(triggerPath))
+        if (!AppFiles.FileExists(triggerPath))
         {
             return;
         }
@@ -311,7 +311,7 @@ public class App : Application
             return;
         }
 
-        string value = File.ReadAllText(triggerPath).Trim();
+        string value = AppFiles.ReadAllText(triggerPath).Trim();
         Environment.SetEnvironmentVariable(VariableName, value);
         StartupLogger.Log($"DdsMaxFinalMip.txt: {VariableName}='{value}'");
     }

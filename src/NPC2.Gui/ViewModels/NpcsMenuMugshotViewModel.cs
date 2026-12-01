@@ -353,7 +353,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
     private static readonly string FullPlaceholderPath = ResourcePaths.Of("No Mugshot.png");
 
-    private static readonly bool PlaceholderExists = File.Exists(FullPlaceholderPath);
+    private static readonly bool PlaceholderExists = AppFiles.FileExists(FullPlaceholderPath);
 
     public record ModPageInfo(string DisplayName, string Url);
 
@@ -520,7 +520,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
             foreach (string modPath in AssociatedModSetting.CorrespondingFolderPaths)
             {
                 string metaPath = Path.Combine(modPath, "meta.ini");
-                if (File.Exists(metaPath))
+                if (AppFiles.FileExists(metaPath))
                 {
                     (string? gameName, string? modId) = ParseMetaIni(metaPath);
                     if (!string.IsNullOrWhiteSpace(gameName) && !string.IsNullOrWhiteSpace(modId))
@@ -538,7 +538,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
         SelectCommand = ReactiveCommand.CreateFromTask(SelectThisModAsync).DisposeWith(_disposables);
         IObservable<bool> canShowFullImage = this.WhenAnyValue(x => x.ImagePath,
-            path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
+            path => !string.IsNullOrWhiteSpace(path) && AppFiles.FileExists(path));
         ToggleFullScreenCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             using var fullScreen = new FullScreenImageViewModel(ImagePath);
@@ -756,7 +756,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
     private bool TryLoadCuratedMugshot()
     {
         if (string.IsNullOrWhiteSpace(ImagePath)
-            || !File.Exists(ImagePath)
+            || !AppFiles.FileExists(ImagePath)
             || string.Equals(ImagePath, FullPlaceholderPath, StringComparison.OrdinalIgnoreCase)
             || MugshotPngMetadata.TryRead(ImagePath) != null)
         {
@@ -797,7 +797,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         string pathToLoad;
         bool realMugshotExists = !placeholderOnly
                                  && !string.IsNullOrWhiteSpace(ImagePath)
-                                 && File.Exists(ImagePath);
+                                 && AppFiles.FileExists(ImagePath);
         // An image is only considered a "real" mugshot if it exists on disk AND was not auto-generated.
         // Auto-generated images are treated as placeholders that need staleness checks.
         HasMugshot = realMugshotExists && MugshotPngMetadata.TryRead(ImagePath) == null;
@@ -1322,7 +1322,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         string? modId = null;
         try
         {
-            string[] lines = File.ReadAllLines(filePath);
+            string[] lines = AppFiles.ReadAllLines(filePath);
             foreach (string line in lines)
             {
                 if (line.StartsWith("gameName=", StringComparison.OrdinalIgnoreCase))
@@ -2259,7 +2259,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         // to delete in either case.
         if (string.IsNullOrWhiteSpace(ImagePath)
             || string.Equals(ImagePath, FullPlaceholderPath, StringComparison.OrdinalIgnoreCase)
-            || !File.Exists(ImagePath))
+            || !AppFiles.FileExists(ImagePath))
         {
             return MugshotSourceType.None;
         }
@@ -2350,7 +2350,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
     {
         MugshotSourceType source = VisibleMugshotSource;
         string path = ImagePath;
-        if (source == MugshotSourceType.None || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (source == MugshotSourceType.None || string.IsNullOrWhiteSpace(path) || !AppFiles.FileExists(path))
         {
             RefreshVisibleMugshotSource();
             return;
@@ -2388,7 +2388,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
         try
         {
-            File.Delete(path);
+            AppFiles.DeleteFile(path);
         }
         catch (Exception ex)
         {
@@ -2404,9 +2404,9 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
             string sidecar = path + FaceFinderClient.MetadataFileExtension;
             try
             {
-                if (File.Exists(sidecar))
+                if (AppFiles.FileExists(sidecar))
                 {
-                    File.Delete(sidecar);
+                    AppFiles.DeleteFile(sidecar);
                 }
             }
             catch (Exception ex)
@@ -2959,7 +2959,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
     private void SetImageSource(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path) || !AppFiles.FileExists(path))
         {
             return;
         }
@@ -3047,7 +3047,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
     /// shows a valid image" with "tile shows a real curated mugshot".</summary>
     private bool IsImageAutoGen() =>
         !string.IsNullOrWhiteSpace(ImagePath)
-        && File.Exists(ImagePath)
+        && AppFiles.FileExists(ImagePath)
         && MugshotPngMetadata.TryRead(ImagePath) != null;
 
     /// <summary>True when this tile's currently-displayed image is a
@@ -3082,7 +3082,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
     /// instead of the folder-link path.</summary>
     private bool IsImageRealCurated() =>
         !string.IsNullOrWhiteSpace(ImagePath)
-        && File.Exists(ImagePath)
+        && AppFiles.FileExists(ImagePath)
         && !string.Equals(ImagePath, FullPlaceholderPath, StringComparison.OrdinalIgnoreCase)
         && !IsImageAutoGen()
         && !IsImageFaceFinderCache();
@@ -3101,7 +3101,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         }
 
         string candidate = Path.Combine(_settings.MugshotsFolder, ModName);
-        return Directory.Exists(candidate) ? candidate : string.Empty;
+        return AppFiles.DirectoryExists(candidate) ? candidate : string.Empty;
     }
 
     /// <summary>For each PNG in <paramref name="realMugshotFolders"/>, deletes
@@ -3117,8 +3117,8 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         // the per-mod autogen save path the BatchMugshotGenerator uses.
         string? autoGenImageModFolder = localModSetting.MugShotFolderPaths
             .FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)
-                                 && Directory.Exists(p)
-                                 && Directory.EnumerateFiles(p, "*.png", SearchOption.AllDirectories)
+                                 && AppFiles.DirectoryExists(p)
+                                 && AppFiles.EnumerateFiles(p, "*.png", SearchOption.AllDirectories)
                                      .Any(f => MugshotPngMetadata.TryRead(f) != null));
 
         if (string.IsNullOrWhiteSpace(autoGenImageModFolder))
@@ -3128,35 +3128,35 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
         foreach (string realMugshotModFolder in realMugshotFolders)
         {
-            if (string.IsNullOrWhiteSpace(realMugshotModFolder) || !Directory.Exists(realMugshotModFolder))
+            if (string.IsNullOrWhiteSpace(realMugshotModFolder) || !AppFiles.DirectoryExists(realMugshotModFolder))
             {
                 continue;
             }
 
             try
             {
-                foreach (string realFilePath in Directory.EnumerateFiles(realMugshotModFolder, "*.*", SearchOption.AllDirectories))
+                foreach (string realFilePath in AppFiles.EnumerateFiles(realMugshotModFolder, "*.*", SearchOption.AllDirectories))
                 {
                     string relativePath = Path.GetRelativePath(realMugshotModFolder, realFilePath);
                     string correspondingAutoGenPath = Path.Combine(autoGenImageModFolder, relativePath);
-                    if (!File.Exists(correspondingAutoGenPath) || MugshotPngMetadata.TryRead(correspondingAutoGenPath) == null)
+                    if (!AppFiles.FileExists(correspondingAutoGenPath) || MugshotPngMetadata.TryRead(correspondingAutoGenPath) == null)
                     {
                         continue;
                     }
 
                     try
                     {
-                        File.Delete(correspondingAutoGenPath);
+                        AppFiles.DeleteFile(correspondingAutoGenPath);
                         Debug.WriteLine($"Deleted auto-generated mugshot '{correspondingAutoGenPath}' which is superseded by a real one.");
 
                         string? parentDir = Path.GetDirectoryName(correspondingAutoGenPath);
                         while (parentDir != null
                                && !parentDir.Equals(autoGenImageModFolder, StringComparison.OrdinalIgnoreCase)
-                               && !Directory.EnumerateFileSystemEntries(parentDir).Any())
+                               && !AppFiles.EnumerateFileSystemEntries(parentDir).Any())
                         {
                             try
                             {
-                                Directory.Delete(parentDir);
+                                AppFiles.DeleteDirectory(parentDir);
                                 Debug.WriteLine($"Deleted empty parent folder '{parentDir}'.");
                                 parentDir = Path.GetDirectoryName(parentDir);
                             }
@@ -3180,7 +3180,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         }
 
         bool isDistinctFolder = realMugshotFolders.All(p => !string.Equals(p, autoGenImageModFolder, StringComparison.OrdinalIgnoreCase));
-        bool autoGenDirIsEmpty = !Directory.EnumerateFileSystemEntries(autoGenImageModFolder).Any();
+        bool autoGenDirIsEmpty = !AppFiles.EnumerateFileSystemEntries(autoGenImageModFolder).Any();
         if (autoGenDirIsEmpty && isDistinctFolder)
         {
             if (localModSetting.MugShotFolderPaths.Remove(autoGenImageModFolder))
@@ -3189,7 +3189,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
             }
             try
             {
-                Directory.Delete(autoGenImageModFolder, true);
+                AppFiles.DeleteDirectory(autoGenImageModFolder, true);
                 Debug.WriteLine($"Deleted empty auto-gen folder '{autoGenImageModFolder}' from disk.");
             }
             catch (Exception ex)
@@ -3281,7 +3281,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
         bool mugshotPathValid = mugshotModSetting != null &&
                                 !string.IsNullOrWhiteSpace(mugshotVmApp.ImagePath) &&
-                                File.Exists(mugshotVmApp.ImagePath);
+                                AppFiles.FileExists(mugshotVmApp.ImagePath);
         bool placeholderPathsValid = placeholderModSetting != null &&
                                      (placeholderModSetting.CorrespondingFolderPaths.Any() ||
                                       placeholderModSetting.IsAutoGenerated);
@@ -3471,7 +3471,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
         if (mugshotSourceModSetting == null || placeholderTargetModSetting == null ||
             string.IsNullOrWhiteSpace(sourceItem.ImagePath) ||
-            !File.Exists(sourceItem.ImagePath) ||
+            !AppFiles.FileExists(sourceItem.ImagePath) ||
             (!placeholderTargetModSetting.CorrespondingFolderPaths.Any() &&
              !placeholderTargetModSetting.IsAutoGenerated))
         {
@@ -3517,7 +3517,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
         {
             // Check if the drop target is an auto-generated mugshot.
             bool isTargetAutoGenerated = !string.IsNullOrWhiteSpace(placeholderVmApp.ImagePath) &&
-                                         File.Exists(placeholderVmApp.ImagePath) &&
+                                         AppFiles.FileExists(placeholderVmApp.ImagePath) &&
                                          MugshotPngMetadata.TryRead(placeholderVmApp.ImagePath) != null;
 
             if (isTargetAutoGenerated)
@@ -3539,12 +3539,12 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
                 string? autoGenImageModFolder = placeholderTargetModSetting.MugShotFolderPaths
                     .FirstOrDefault(p => placeholderVmApp.ImagePath.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
-                if (!string.IsNullOrWhiteSpace(autoGenImageModFolder) && Directory.Exists(autoGenImageModFolder))
+                if (!string.IsNullOrWhiteSpace(autoGenImageModFolder) && AppFiles.DirectoryExists(autoGenImageModFolder))
                 {
                     // Iterate through all "real" folders from the source.
                     foreach (string realMugshotModFolder in mugshotSourceModSetting.MugShotFolderPaths)
                     {
-                        if (string.IsNullOrWhiteSpace(realMugshotModFolder) || !Directory.Exists(realMugshotModFolder))
+                        if (string.IsNullOrWhiteSpace(realMugshotModFolder) || !AppFiles.DirectoryExists(realMugshotModFolder))
                         {
                             continue;
                         }
@@ -3552,19 +3552,19 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
                         // Delete any auto-generated files that are now superseded by real files.
                         try
                         {
-                            IEnumerable<string> realMugshotFiles = Directory.EnumerateFiles(realMugshotModFolder, "*.*",
+                            IEnumerable<string> realMugshotFiles = AppFiles.EnumerateFiles(realMugshotModFolder, "*.*",
                                 SearchOption.AllDirectories);
                             foreach (string realFilePath in realMugshotFiles)
                             {
                                 string relativePath = Path.GetRelativePath(realMugshotModFolder, realFilePath);
                                 string correspondingAutoGenPath = Path.Combine(autoGenImageModFolder, relativePath);
 
-                                if (File.Exists(correspondingAutoGenPath) &&
+                                if (AppFiles.FileExists(correspondingAutoGenPath) &&
                                     MugshotPngMetadata.TryRead(correspondingAutoGenPath) != null)
                                 {
                                     try
                                     {
-                                        File.Delete(correspondingAutoGenPath);
+                                        AppFiles.DeleteFile(correspondingAutoGenPath);
                                         Debug.WriteLine(
                                             $"Deleted auto-generated mugshot '{correspondingAutoGenPath}' which is superseded by a real one.");
 
@@ -3573,11 +3573,11 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
                                         while (parentDir != null &&
                                                !parentDir.Equals(autoGenImageModFolder,
                                                    StringComparison.OrdinalIgnoreCase) &&
-                                               !Directory.EnumerateFileSystemEntries(parentDir).Any())
+                                               !AppFiles.EnumerateFileSystemEntries(parentDir).Any())
                                         {
                                             try
                                             {
-                                                Directory.Delete(parentDir);
+                                                AppFiles.DeleteDirectory(parentDir);
                                                 Debug.WriteLine($"Deleted empty parent folder '{parentDir}'.");
                                                 parentDir = Path.GetDirectoryName(
                                                     parentDir); // Move up to the next parent.
@@ -3608,7 +3608,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
                     bool isDistinctFolder = mugshotSourceModSetting.MugShotFolderPaths.All(p => !p.Equals(autoGenImageModFolder, StringComparison.OrdinalIgnoreCase));
 
                     // Use EnumerateFileSystemEntries to check for remaining files OR directories.
-                    bool autoGenDirIsEmpty = !Directory.EnumerateFileSystemEntries(autoGenImageModFolder).Any();
+                    bool autoGenDirIsEmpty = !AppFiles.EnumerateFileSystemEntries(autoGenImageModFolder).Any();
 
                     if (autoGenDirIsEmpty && isDistinctFolder)
                     {
@@ -3619,7 +3619,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
 
                         try
                         {
-                            Directory.Delete(autoGenImageModFolder, true);
+                            AppFiles.DeleteDirectory(autoGenImageModFolder, true);
                             Debug.WriteLine($"Deleted empty auto-gen folder '{autoGenImageModFolder}' from disk.");
                         }
                         catch (Exception ex)

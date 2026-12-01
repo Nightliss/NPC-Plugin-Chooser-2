@@ -269,7 +269,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         // Determine if the provided imagePath is a real mugshot or the placeholder
         // Compare against the static FullPlaceholderPath
         bool isActualMugshotFile = !string.IsNullOrWhiteSpace(imagePath) &&
-                                   File.Exists(imagePath) &&
+                                   AppFiles.FileExists(imagePath) &&
                                    !imagePath.Equals(FullPlaceholderPath, StringComparison.OrdinalIgnoreCase);
         HasMugshot = isActualMugshotFile; // Set HasMugshot based on this check
 
@@ -302,7 +302,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         foreach (string modPath in _parentVMModSetting.CorrespondingFolderPaths)
         {
             string metaPath = Path.Combine(modPath, "meta.ini");
-            if (File.Exists(metaPath))
+            if (AppFiles.FileExists(metaPath))
             {
                 (string? gameName, string? modId) = ParseMetaIni(metaPath);
                 if (!string.IsNullOrWhiteSpace(gameName) && !string.IsNullOrWhiteSpace(modId))
@@ -321,7 +321,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         IObservable<bool> canToggleFullScreen =
             this.WhenAnyValue(x => x.ImagePath, x => x.MugshotSource,
                 (path, src) => src != null
-                    || (!string.IsNullOrWhiteSpace(path) && File.Exists(path)));
+                    || (!string.IsNullOrWhiteSpace(path) && AppFiles.FileExists(path)));
         ToggleFullScreenCommand =
             ReactiveCommand.CreateFromTask(ToggleFullScreenAsync, canToggleFullScreen).DisposeWith(_disposables);
 
@@ -406,11 +406,11 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         }
 
         string pathToLoad =
-            (!placeholderOnly && !string.IsNullOrWhiteSpace(ImagePath) && File.Exists(ImagePath))
+            (!placeholderOnly && !string.IsNullOrWhiteSpace(ImagePath) && AppFiles.FileExists(ImagePath))
                 ? ImagePath
                 : FullPlaceholderPath;
 
-        if (!File.Exists(pathToLoad))
+        if (!AppFiles.FileExists(pathToLoad))
         {
             HasMugshot = false;
             return;
@@ -568,7 +568,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     private async Task ToggleFullScreenAsync()
     {
         FullScreenImageViewModel? fullScreenVM = null;
-        if (File.Exists(ImagePath))
+        if (AppFiles.FileExists(ImagePath))
         {
             fullScreenVM = new FullScreenImageViewModel(ImagePath);
         }
@@ -766,10 +766,10 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
                             ?? throw new NotSupportedException("Downloaded FaceFinder data is not a recognized image format.");
             finalImagePath = $"{baseSavePath}.{extension}";
 
-            Directory.CreateDirectory(Path.GetDirectoryName(finalImagePath)!);
+            AppFiles.CreateDirectory(Path.GetDirectoryName(finalImagePath)!);
             try
             {
-                await File.WriteAllBytesAsync(finalImagePath, imageData, token);
+                await AppFiles.WriteAllBytesAsync(finalImagePath, imageData, token);
                 // WriteMetadataAsync also adds the path to CachedFaceFinderPaths
                 // on its own, but goes via a bare HashSet.Add — wrap with the
                 // FaceFinder tracker afterwards so the addition fires
@@ -876,7 +876,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
     private bool IsDownloadedMugshotAvailable()
     {
         return !string.IsNullOrWhiteSpace(ImagePath)
-               && File.Exists(ImagePath)
+               && AppFiles.FileExists(ImagePath)
                && !ImagePath.Equals(FullPlaceholderPath, StringComparison.OrdinalIgnoreCase)
                && MugshotPngMetadata.TryRead(ImagePath) == null;
     }
@@ -1003,7 +1003,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         string saveFolder = Path.Combine(baseAutoGenFolder, ParentVMModSetting.DisplayName);
         string pngSavePath = Path.Combine(saveFolder, NpcFormKey.ModKey.ToString(), $"{NpcFormKey.ID:X8}.png");
 
-        if (File.Exists(pngSavePath) &&
+        if (AppFiles.FileExists(pngSavePath) &&
             !_stalenessChecker.NeedsRegeneration(pngSavePath, NpcFormKey,
                 effectiveOutfitIdentityProvider: ComputeOutfitIdentityStamp))
         {
@@ -1473,7 +1473,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
 
     private async Task SetImageSourceAsync(string path, bool isPlaceholder)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path) || !AppFiles.FileExists(path))
         {
             return;
         }
@@ -1562,7 +1562,7 @@ public class ModsMenuMugshotViewModel : ReactiveObject, IHasMugshotImage, IDispo
         string? modId = null;
         try
         {
-            string[] lines = File.ReadAllLines(filePath);
+            string[] lines = AppFiles.ReadAllLines(filePath);
             foreach (string line in lines)
             {
                 if (line.StartsWith("gameName=", StringComparison.OrdinalIgnoreCase))

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json.Linq;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
 using SkyRender;
 
 namespace NPC2.Gui.Services.CharacterViewerHost;
@@ -61,7 +62,7 @@ public sealed class MugshotStalenessChecker
         Trace($"ENTER tid={tid} npc={npcFormKey} png={fileLabel}");
 
         // Missing file = always stale (caller should treat as "generate fresh").
-        if (string.IsNullOrWhiteSpace(pngPath) || !File.Exists(pngPath))
+        if (string.IsNullOrWhiteSpace(pngPath) || !AppFiles.FileExists(pngPath))
         {
             Trace($"EXIT tid={tid} png={fileLabel} result=STALE(missing) elapsed={sw.ElapsedMilliseconds}ms");
             return true;

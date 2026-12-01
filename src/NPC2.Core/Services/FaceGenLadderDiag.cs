@@ -39,7 +39,7 @@ public static class FaceGenLadderDiag
     {
         try
         {
-            if (File.Exists(AppData.Combine(TriggerFileName)))
+            if (AppFiles.FileExists(AppData.Combine(TriggerFileName)))
             {
                 _fileTriggerPresent = true;
                 IsEnabled = true;
@@ -115,9 +115,9 @@ public static class FaceGenLadderDiag
         string dir = outputDirectory ?? AppData.Directory;
         try
         {
-            Directory.CreateDirectory(dir);
+            AppFiles.CreateDirectory(dir);
             string path = Path.Combine(dir, CsvFileName);
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            AppFiles.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
             return path;
         }
         catch

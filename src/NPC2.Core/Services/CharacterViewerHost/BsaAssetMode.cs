@@ -42,9 +42,9 @@ public static class BsaAssetMode
         try
         {
             string triggerPath = AppData.Combine(TriggerFileName);
-            if (File.Exists(triggerPath))
+            if (AppFiles.FileExists(triggerPath))
             {
-                foreach (string rawLine in File.ReadAllLines(triggerPath))
+                foreach (string rawLine in AppFiles.ReadAllLines(triggerPath))
                 {
                     string[] parts = rawLine.Split('=', 2, StringSplitOptions.TrimEntries);
                     if (parts.Length != 2)

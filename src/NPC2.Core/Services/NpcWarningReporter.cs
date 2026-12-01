@@ -117,7 +117,7 @@ public static class NpcWarningReporter
 
         if (entries.Count == 0)
         {
-            try { File.Delete(DetailedLogPath); } catch { /* best-effort; a stale file is cosmetic */ }
+            try { OutputFiles.DeleteFile(DetailedLogPath); } catch { /* best-effort; a stale file is cosmetic */ }
             return;
         }
 
@@ -621,7 +621,7 @@ public static class NpcWarningReporter
                 }
             }
 
-            File.WriteAllText(DetailedLogPath, doc.Render());
+            OutputFiles.WriteAllText(DetailedLogPath, doc.Render());
             return true;
         }
         catch

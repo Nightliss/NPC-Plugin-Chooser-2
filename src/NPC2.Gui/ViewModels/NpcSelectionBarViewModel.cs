@@ -683,7 +683,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // constructed lazily — the OAPHs subscribe on first read (UI binding),
         // by which time SettingsViewModel is up.
         Observable.Defer(() => _lazyVmSettings.Value.WhenAnyValue(x => x.MugshotsFolder)
-                .Select(folder => !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder)))
+                .Select(folder => !string.IsNullOrWhiteSpace(folder) && ResolvedFiles.DirectoryExists(folder)))
             .ToPropertyEx(this, x => x.IsManualDownloadSourceAvailable)
             .DisposeWith(_disposables);
         Observable.Defer(() => _lazyVmSettings.Value.WhenAnyValue(x => x.UseFaceFinderFallback))
@@ -1426,7 +1426,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             .Where(m => m.IsCheckedForCompare &&
                         (m.IsLiveTile || (m.HasMugshot &&
                              (m.MugshotSource != null ||
-                              (!string.IsNullOrEmpty(m.ImagePath) && File.Exists(m.ImagePath))))))
+                              (!string.IsNullOrEmpty(m.ImagePath) && AppFiles.FileExists(m.ImagePath))))))
             .ToList();
 
         if (selectedMugshotVMs.Count < 2)
@@ -2663,14 +2663,14 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
     private ModSettingViewModel? DisambiguateModsByFaceGen(List<ModSettingViewModel> candidateMods, FormKey npcFormKey)
     {
         (string? meshSubPath, string? texSubPath) = Auxilliary.GetFaceGenSubPathStrings(npcFormKey);
-        string meshToMatchPath = Path.Combine(_environmentStateProvider.DataFolderPath, "meshes", meshSubPath);
-        string texToMatchPath = Path.Combine(_environmentStateProvider.DataFolderPath, "textures", texSubPath);
+        string? meshToMatchPath = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, Path.Combine("meshes", meshSubPath));
+        string? texToMatchPath = CaseInsensitivePath.ResolveFile(_environmentStateProvider.DataFolderPath, Path.Combine("textures", texSubPath));
 
-        bool mustMatchMesh = File.Exists(meshToMatchPath);
-        (int meshRefSize, string meshRefHash) = mustMatchMesh ? Auxilliary.GetCheapFileEqualityIdentifiers(meshToMatchPath) : (0, string.Empty);
+        bool mustMatchMesh = meshToMatchPath != null;
+        (int meshRefSize, string meshRefHash) = mustMatchMesh ? Auxilliary.GetCheapFileEqualityIdentifiers(meshToMatchPath!) : (0, string.Empty);
 
-        bool mustMatchTex = File.Exists(texToMatchPath);
-        (int texRefSize, string texRefHash) = mustMatchTex ? Auxilliary.GetCheapFileEqualityIdentifiers(texToMatchPath) : (0, string.Empty);
+        bool mustMatchTex = texToMatchPath != null;
+        (int texRefSize, string texRefHash) = mustMatchTex ? Auxilliary.GetCheapFileEqualityIdentifiers(texToMatchPath!) : (0, string.Empty);
 
         if (!mustMatchMesh && !mustMatchTex)
         {
@@ -2686,8 +2686,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
                 if (mustMatchMesh)
                 {
-                    string candidateMeshPath = Path.Combine(modFolder, "meshes", meshSubPath);
-                    if (File.Exists(candidateMeshPath) && Auxilliary.FastFilesAreIdentical(candidateMeshPath, meshRefSize, meshRefHash))
+                    string? candidateMeshPath = CaseInsensitivePath.ResolveFile(modFolder, Path.Combine("meshes", meshSubPath));
+                    if (candidateMeshPath != null && Auxilliary.FastFilesAreIdentical(candidateMeshPath, meshRefSize, meshRefHash))
                     {
                         matchedMesh = true;
                     }
@@ -2695,8 +2695,8 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
                 if (mustMatchTex)
                 {
-                    string candidateTexPath = Path.Combine(modFolder, "textures", texSubPath);
-                    if (File.Exists(candidateTexPath) && Auxilliary.FastFilesAreIdentical(candidateTexPath, texRefSize, texRefHash))
+                    string? candidateTexPath = CaseInsensitivePath.ResolveFile(modFolder, Path.Combine("textures", texSubPath));
+                    if (candidateTexPath != null && Auxilliary.FastFilesAreIdentical(candidateTexPath, texRefSize, texRefHash))
                     {
                         matchedTex = true;
                     }
@@ -2739,7 +2739,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                 await Task.Run<(Dictionary<string, NpcChoiceDto?>?, string?, ImportValidationReport?)>(() =>
                 {
                     // 1. Detect the JSON format silently and normalize it to choices.
-                    if (!NpcChoiceImport.TryParse(File.ReadAllText(fileName),
+                    if (!NpcChoiceImport.TryParse(UserRoots.ReadAllText(fileName),
                             out Dictionary<string, NpcChoiceDto?>? parsed, out string? parseError))
                     {
                         return (null, parseError, null);
@@ -3094,7 +3094,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
         // that already had a curated mugshot — the curated entry got displaced,
         // and the Downloaded priority branch then couldn't find it.
         if (string.IsNullOrWhiteSpace(_settings.MugshotsFolder)
-            || !Directory.Exists(_settings.MugshotsFolder))
+            || !AppFiles.DirectoryExists(_settings.MugshotsFolder))
         {
             return results;
         }
@@ -3116,8 +3116,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         try
         {
-            IEnumerable<string> potentialFiles = Directory
-                .EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+            IEnumerable<string> potentialFiles = AppFiles.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
                 .Where(f => HexFileRegex.IsMatch(Path.GetFileName(f)));
 
             int fileCount = potentialFiles.Count();
@@ -3135,7 +3134,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
                     try
                     {
-                        var fileInfo = new FileInfo(filePath);
+                        FileInfo fileInfo = AppFiles.GetFileInfo(filePath);
                         string hexFileName = fileInfo.Name;
                         DirectoryInfo? pluginDir = fileInfo.Directory;
                         if (pluginDir == null || !PluginRegex.IsMatch(pluginDir.Name))
@@ -4610,7 +4609,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
 
         foreach (string path in modSetting.MugShotFolderPaths)
         {
-            if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            if (string.IsNullOrWhiteSpace(path) || !AppFiles.DirectoryExists(path))
             {
                 continue;
             }
@@ -4618,7 +4617,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             string mugshotDirName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             (string ModName, string ImagePath) mugshotInfo = availableMugshotsForNpc.FirstOrDefault(m => m.ModName.Equals(mugshotDirName, StringComparison.OrdinalIgnoreCase));
 
-            if (mugshotInfo != default && !string.IsNullOrWhiteSpace(mugshotInfo.ImagePath) && File.Exists(mugshotInfo.ImagePath))
+            if (mugshotInfo != default && !string.IsNullOrWhiteSpace(mugshotInfo.ImagePath) && AppFiles.FileExists(mugshotInfo.ImagePath))
             {
                 return mugshotInfo.ImagePath;
             }

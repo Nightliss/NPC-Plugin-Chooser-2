@@ -51,14 +51,14 @@ public class NpcDescriptionProvider
             string overridesDir = AppData.Combine("DescriptionOverrides");
 
             bool newDir = false;
-            if (!Directory.Exists(overridesDir))
+            if (!AppFiles.DirectoryExists(overridesDir))
             {
-                Directory.CreateDirectory(overridesDir);
+                AppFiles.CreateDirectory(overridesDir);
                 newDir = true;
             }
 
             // If newly created or empty, seed with example file
-            if (newDir || Directory.GetFiles(overridesDir).Length == 0)
+            if (newDir || !AppFiles.EnumerateFiles(overridesDir).Any())
             {
                 string samplePath = Path.Combine(overridesDir, "ExampleOverride.json");
                 var sampleDict = new Dictionary<FormKey, string>
@@ -70,7 +70,7 @@ public class NpcDescriptionProvider
 
             // Load all override files into master dictionary
             _overrideDescriptions.Clear();
-            foreach (string jsonPath in Directory.EnumerateFiles(overridesDir, "*.json"))
+            foreach (string jsonPath in AppFiles.EnumerateFiles(overridesDir, "*.json"))
             {
                 Dictionary<FormKey, string>? currentDictionary = JSONhandler.LoadJSONFile<Dictionary<FormKey, string>>(jsonPath, out _, out _);
                 if (currentDictionary != null)

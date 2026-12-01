@@ -98,7 +98,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
                     doc.AddRow(Logging.HtmlLogSeverity.Info, npcLogString);
                 }
             }
-            File.WriteAllText(logPath, doc.Render());
+            OutputFiles.WriteAllText(logPath, doc.Render());
 
             // Build the summary message with affected NPCs
             var summaryBuilder = new System.Text.StringBuilder();

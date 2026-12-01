@@ -11,7 +11,7 @@ public static class Program
     public static void Main(string[] args)
     {
         AppData.Directory = AppData.DefaultDirectory;
-        Directory.CreateDirectory(AppData.Directory);
+        AppFiles.CreateDirectory(AppData.Directory);
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
@@ -22,7 +22,7 @@ public static class Program
             .UsePlatformDetect()
             .WithInterFont()
             // Mesa-only machines (llvmpipe) are on the GLX blacklist; the 3D views need GL there too.
-            .With(new X11PlatformOptions { GlProfiles = gl33, GlxRendererBlacklist = [] })
+            .With(new X11PlatformOptions { GlProfiles = gl33, GlxRendererBlacklist = [], UseDBusMenu = false })
             .UseReactiveUI(_ => { });
     }
 }

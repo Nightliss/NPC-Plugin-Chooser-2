@@ -253,7 +253,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         }
 
         string? current = property.GetValue(this) as string;
-        string? initialDirectory = !string.IsNullOrWhiteSpace(current) && Directory.Exists(current) ? current : null;
+        string? initialDirectory = !string.IsNullOrWhiteSpace(current) && UserRoots.DirectoryExists(current) ? current : null;
 
         string? picked = await _filePicker.PickFolderAsync("Select Folder", initialDirectory);
         if (picked != null)

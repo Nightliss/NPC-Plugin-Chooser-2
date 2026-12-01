@@ -290,7 +290,7 @@ public static class NpcDiagnosticLogger
 
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                AppFiles.CreateDirectory(Path.GetDirectoryName(_path)!);
                 _writer = new Logging.HtmlLogWriter(_path,
                     $"NPC2 per-NPC diagnostic — {_displayString}",
                     new[]
