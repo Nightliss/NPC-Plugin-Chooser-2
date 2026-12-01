@@ -1,6 +1,4 @@
 using FluentAssertions;
-using NiflySharp;
-using NiflySharp.Enums;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
 using Xunit;
@@ -14,14 +12,6 @@ namespace NPC2.Core.Tests.Unit;
 /// </summary>
 public class NifHandlerWigHairTintTests
 {
-    private static readonly (float R, float G, float B) FaceGenHairTint = (0.5176f, 0.4157f, 0.3529f);
-    private static readonly (float R, float G, float B) PlaceholderTint = (0.1333f, 0.1333f, 0.1333f);
-    private static readonly (float R, float G, float B) NeutralTint = (1f, 1f, 1f);
-    private static readonly (float R, float G, float B) RecordHairColor = (0.75f, 0.25f, 0.10f);
-
-    private static bool Approximately((float R, float G, float B) a, (float R, float G, float B) b) =>
-        Math.Abs(a.R - b.R) < 0.002f && Math.Abs(a.G - b.G) < 0.002f && Math.Abs(a.B - b.B) < 0.002f;
-
     private static string BrowsFaceGen(TempDir tmp) => BuildFaceGenNif(tmp, "facegen.nif",
         new ShapeSpec("Head"), new ShapeSpec("Brows", HairTint: FaceGenHairTint));
 
@@ -36,18 +26,6 @@ public class NifHandlerWigHairTintTests
             SynthesizeHairPartitionIfNoDonor: true, HairTintMode: mode, HairTintRgb: record));
         baked.Should().BeGreaterThan(0);
         return ReadHairTints(faceGen, n => n == "NPC2Wig_Hair");
-    }
-
-    private static List<(float R, float G, float B)> ReadHairTints(string path, Func<string, bool> nameFilter)
-    {
-        var nif = new NifFile();
-        nif.Load(path).Should().Be(0);
-        return nif.GetShapes()
-            .Where(s => nameFilter(s.Name!.String))
-            .Select(s => nif.GetBlock<NiflySharp.Blocks.BSLightingShaderProperty>(s.ShaderPropertyRef))
-            .Where(p => p is { ShaderType_SK_FO4: BSLightingShaderType.HairTint })
-            .Select(p => (p!.HairTintColor.R, p.HairTintColor.G, p.HairTintColor.B))
-            .ToList();
     }
 
     [Theory]

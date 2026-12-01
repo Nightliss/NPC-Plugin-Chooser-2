@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -34,6 +35,16 @@ internal sealed class GoldenOutputConfig
     /// <summary>The appearance source mods the patcher reads from disk (by folder), keyed by ModSetting DisplayName.</summary>
     public Dictionary<string, AppearanceModEntry> AppearanceMods { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Mod folders of the NIF specimens (installed mods read by <c>NifHandlerSpecimenTests</c>); independent of the golden reference set.</summary>
+    public SpecimenPaths? Specimens { get; set; }
+
+    internal sealed class SpecimenPaths
+    {
+        public string FoxGloveAuri { get; set; } = string.Empty;
+        public string HphResources { get; set; } = string.Empty;
+        public string Hpno { get; set; } = string.Empty;
+    }
+
     internal sealed class EnvironmentPluginEntry
     {
         public string Plugin { get; set; } = string.Empty;
@@ -64,30 +75,8 @@ internal sealed class GoldenOutputConfig
     public static bool TryLoad(out GoldenOutputConfig? config, out string skipReason)
     {
         config = null;
-        skipReason = string.Empty;
-
-        string? mapPath = GoldenPaths.LocalMapPath;
-        if (mapPath == null)
+        if (!TryReadMap(out GoldenOutputConfig? parsed, out skipReason))
         {
-            skipReason = "Could not locate the src/NPC2.Core.Tests/TestData directory.";
-            return false;
-        }
-        if (!File.Exists(mapPath))
-        {
-            skipReason = $"Local environment map not found at '{mapPath}'. " +
-                         "Copy EnvironmentMap.example.json to EnvironmentMap.local.json and fill in your paths to run this test.";
-            return false;
-        }
-
-        GoldenOutputConfig parsed;
-        try
-        {
-            parsed = JsonSerializer.Deserialize<GoldenOutputConfig>(File.ReadAllText(mapPath), JsonOptions)
-                     ?? throw new JsonException("Deserialized to null.");
-        }
-        catch (Exception ex)
-        {
-            skipReason = $"Failed to parse '{mapPath}': {ex.Message}";
             return false;
         }
 
@@ -99,7 +88,7 @@ internal sealed class GoldenOutputConfig
 
         if (string.IsNullOrWhiteSpace(parsed.GameDataFolder))
         {
-            skipReason = $"'{mapPath}' has no GameDataFolder key.";
+            skipReason = $"'{GoldenPaths.LocalMapPath}' has no GameDataFolder key.";
             return false;
         }
         if (!Directory.Exists(parsed.GameDataFolder))
@@ -125,6 +114,56 @@ internal sealed class GoldenOutputConfig
 
         config = parsed;
         return true;
+    }
+
+    /// <summary>Loads only the <c>Specimens</c> section; unlike <see cref="TryLoad"/> it needs no golden reference set and leaves each root's existence to the caller.</summary>
+    public static bool TryLoadSpecimens(out SpecimenPaths? specimens, out string skipReason)
+    {
+        specimens = null;
+        if (!TryReadMap(out GoldenOutputConfig? parsed, out skipReason))
+        {
+            return false;
+        }
+
+        if (parsed.Specimens == null)
+        {
+            skipReason = $"'{GoldenPaths.LocalMapPath}' has no Specimens section.";
+            return false;
+        }
+
+        specimens = parsed.Specimens;
+        return true;
+    }
+
+    private static bool TryReadMap([NotNullWhen(true)] out GoldenOutputConfig? parsed, out string skipReason)
+    {
+        parsed = null;
+        skipReason = string.Empty;
+        string? mapPath = GoldenPaths.LocalMapPath;
+        if (mapPath == null)
+        {
+            skipReason = "Could not locate the src/NPC2.Core.Tests/TestData directory.";
+            return false;
+        }
+
+        if (!File.Exists(mapPath))
+        {
+            skipReason = $"Local environment map not found at '{mapPath}'. " +
+                         "Copy EnvironmentMap.example.json to EnvironmentMap.local.json and fill in your paths to run this test.";
+            return false;
+        }
+
+        try
+        {
+            parsed = JsonSerializer.Deserialize<GoldenOutputConfig>(File.ReadAllText(mapPath), JsonOptions)
+                     ?? throw new JsonException("Deserialized to null.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            skipReason = $"Failed to parse '{mapPath}': {ex.Message}";
+            return false;
+        }
     }
 
     /// <summary>Appearance mods the golden selections use whose folder is absent on this machine.</summary>

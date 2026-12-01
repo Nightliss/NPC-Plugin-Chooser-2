@@ -5,6 +5,7 @@ using NiflySharp.Blocks;
 using NiflySharp.Enums;
 using NiflySharp.Structs;
 using NPC2.Core.Services;
+using SkyRender;
 
 namespace NPC2.Core.Tests;
 
@@ -102,5 +103,32 @@ internal static class NifFixtures
 
         nif.Save(path).Should().Be(0, "the fixture NIF should save cleanly");
         return path;
+    }
+
+    internal static readonly (float R, float G, float B) FaceGenHairTint = (0.5176f, 0.4157f, 0.3529f);
+    internal static readonly (float R, float G, float B) PlaceholderTint = (0.1333f, 0.1333f, 0.1333f);
+    internal static readonly (float R, float G, float B) NeutralTint = (1f, 1f, 1f);
+    internal static readonly (float R, float G, float B) RecordHairColor = (0.75f, 0.25f, 0.10f);
+
+    internal static bool Approximately((float R, float G, float B) a, (float R, float G, float B) b) =>
+        Math.Abs(a.R - b.R) < 0.002f && Math.Abs(a.G - b.G) < 0.002f && Math.Abs(a.B - b.B) < 0.002f;
+
+    internal static List<(float R, float G, float B)> ReadHairTints(string path, Func<string, bool> nameFilter)
+    {
+        var nif = new NifFile();
+        nif.Load(path).Should().Be(0);
+        return nif.GetShapes()
+            .Where(s => !string.IsNullOrEmpty(s.Name?.String) && nameFilter(s.Name!.String))
+            .Select(s => nif.GetBlock<BSLightingShaderProperty>(s.ShaderPropertyRef))
+            .Where(p => p is { ShaderType_SK_FO4: BSLightingShaderType.HairTint })
+            .Select(p => (p!.HairTintColor.R, p.HairTintColor.G, p.HairTintColor.B))
+            .ToList();
+    }
+
+    internal sealed class NullRenderLogger : IRenderLogger
+    {
+        public void LogMessage(string message) { }
+        public void LogError(string message) { }
+        public void LogError(string message, Exception ex) { }
     }
 }

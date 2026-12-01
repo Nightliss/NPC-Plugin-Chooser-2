@@ -45,7 +45,7 @@ public class DataFolderFallbackReportingTests : IDisposable
 
         _resolver = new GameAssetResolver(
             new FakeDataFolder(_dataDir), new FakeBsaProvider(),
-            new RenderLogGate(), new FakeLogger());
+            new RenderLogGate(), new NifFixtures.NullRenderLogger());
     }
 
     public void Dispose()
@@ -149,12 +149,5 @@ public class DataFolderFallbackReportingTests : IDisposable
         { containingBsaPath = null; return false; }
         public bool TryExtractToDisk(string containingBsaPath, string subpath, string destPath, out string? error)
         { error = "fake"; return false; }
-    }
-
-    private sealed class FakeLogger : IRenderLogger
-    {
-        public void LogMessage(string message) { }
-        public void LogError(string message) { }
-        public void LogError(string message, Exception ex) { }
     }
 }

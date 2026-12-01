@@ -56,5 +56,12 @@
       "Plugins": [ "WICO - Immersive People.esp", "WICO - USSEP Compatible Patch.esp" ],
       "IsFaceGenOnly": false
     }
+  },
+
+  // Mod folders for NifHandlerSpecimenTests: FoxGlove Auri - Visual Overhaul, High Poly NPC Overhaul - Resources and High Poly NPC Overhaul.
+  "Specimens": {
+    "FoxGloveAuri": "C:\\Path\\To\\mods\\FoxGlove Auri - Visual Overhaul",
+    "HphResources": "C:\\Path\\To\\mods\\High Poly NPC Overhaul - Resources",
+    "Hpno": "C:\\Path\\To\\mods\\High Poly NPC Overhaul"
   }
 }
