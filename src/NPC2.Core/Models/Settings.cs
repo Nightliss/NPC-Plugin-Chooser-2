@@ -1035,11 +1035,8 @@ public class Settings
     /// FaceGen geometry auto-invalidates the cached numbers on next view.</summary>
     public Dictionary<string, CachedFaceGenStats> FaceGenAnalysisCache { get; set; } = new();
 
-    // --- Window State Properties ---
-    public double MainWindowTop { get; set; } = 100; // Default a reasonable position
-    public double MainWindowLeft { get; set; } = 100;
-    public double MainWindowHeight { get; set; } = 700; // Default to your design height
-    public double MainWindowWidth { get; set; } = 1000; // Default to your design width
+    public double MainWindowHeight { get; set; } = 700;
+    public double MainWindowWidth { get; set; } = 1000;
     public PersistedWindowState MainWindowState { get; set; } = PersistedWindowState.Normal;
 
     // --- Update migration bookkeeping ---

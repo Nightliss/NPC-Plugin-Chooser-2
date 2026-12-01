@@ -10,12 +10,13 @@ internal static class MainWindowPlacement
     {
         window.Width = settings.MainWindowWidth;
         window.Height = settings.MainWindowHeight;
-        var position = new PixelPoint((int)settings.MainWindowLeft, (int)settings.MainWindowTop);
-        var bounds = new PixelRect(position, new PixelSize((int)window.Width, (int)window.Height));
-        if (window.Screens.All.Any(screen => screen.WorkingArea.Intersects(bounds)))
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        if ((window.Screens.Primary ?? (window.Screens.All.Count > 0 ? window.Screens.All[0] : null)) is { } primary)
         {
-            window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.Position = position;
+            PixelRect area = primary.WorkingArea;
+            window.Position = new PixelPoint(
+                area.X + Math.Max(0, (area.Width - (int)window.Width) / 2),
+                area.Y + Math.Max(0, (area.Height - (int)window.Height) / 2));
         }
         else
         {
@@ -31,8 +32,6 @@ internal static class MainWindowPlacement
     {
         if (window.WindowState == WindowState.Normal)
         {
-            settings.MainWindowLeft = window.Position.X;
-            settings.MainWindowTop = window.Position.Y;
             settings.MainWindowWidth = window.Width;
             settings.MainWindowHeight = window.Height;
         }
