@@ -1,0 +1,12 @@
+<ContentControl xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:vm="using:NPC2.Gui.ViewModels"
+                xmlns:v="using:NPC2.Gui.Views"
+                x:Class="NPC2.Gui.Views.LiveTileHost"
+                Content="{ReflectionBinding LiveTilePreview}">
+    <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:InternalMugshotPreviewViewModel">
+            <v:LiveTileViewportView />
+        </DataTemplate>
+    </ContentControl.ContentTemplate>
+</ContentControl>

@@ -1,0 +1,23 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:NamePromptViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     x:Class="NPC2.Gui.Views.NamePromptWindow"
+                     x:DataType="vm:NamePromptViewModel"
+                     Title="{Binding Title}"
+                     Width="380" SizeToContent="Height" CanResize="False"
+                     WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="15" Spacing="8">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        <TextBox Name="NameBox" Text="{Binding Text}">
+            <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding OKCommand}" />
+            </TextBox.KeyBindings>
+        </TextBox>
+        <StackPanel Classes="dialogButtons">
+            <Button Content="OK" IsDefault="True" Command="{Binding OKCommand}" />
+            <Button Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </StackPanel>
+</rxui:ReactiveWindow>

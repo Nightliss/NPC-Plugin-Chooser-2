@@ -1,5 +1,6 @@
 using System.Reactive.Disposables.Fluent;
 using System.Reactive.Linq;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -63,6 +64,14 @@ public partial class MultiImageDisplayView : ReactiveWindow<MultiImageDisplayVie
         if (ReferenceEquals(e.Source, sender))
         {
             ViewModel?.Close();
+        }
+    }
+
+    private void OnTileContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (sender is not ContextMenu { DataContext: CompareMugshotViewModel { IsLiveTile: true } })
+        {
+            e.Cancel = true;
         }
     }
 

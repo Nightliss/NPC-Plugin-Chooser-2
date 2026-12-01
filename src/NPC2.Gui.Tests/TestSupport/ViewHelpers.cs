@@ -47,4 +47,18 @@ internal static class ViewHelpers
         Reflect.SetField(npc, "NpcFormKey", MutagenFixtures.Fk(formKey));
         return npc;
     }
+
+    public static void AnswerWhenShown<TVm>(RecordingWindowService windows, Action<TVm> answer) where TVm : class
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+        timer.Tick += (_, _) =>
+        {
+            if (windows.Shown.OfType<TVm>().FirstOrDefault() is { } vm)
+            {
+                timer.Stop();
+                answer(vm);
+            }
+        };
+        timer.Start();
+    }
 }

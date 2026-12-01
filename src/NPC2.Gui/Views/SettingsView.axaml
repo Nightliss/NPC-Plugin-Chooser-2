@@ -475,6 +475,21 @@
                                 <TextBlock Text="Internal Renderer (in-process CharacterViewer)" FontWeight="Bold" VerticalAlignment="Center" DockPanel.Dock="Left" />
                                 <CheckBox Content="Log Render Logic" IsChecked="{Binding InternalLogRenderLogic, Mode=TwoWay}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"
                                           ToolTip.Tip="When checked, every Internal-renderer load writes its full asset-resolution + renderer trace to &lt;ExeDir&gt;/RenderLogs/: live previews go to Preview_&lt;ModName&gt;_&lt;FormKey&gt;.txt, mugshot tile generations go to Mugshot_&lt;ModName&gt;_&lt;FormKey&gt;.txt. Use to diff a working preview against a tile that fails to render. Forces verbose logging on for the duration of the captured render." />
+                                <ContentControl Content="{Binding InternalMugshotPreviewVM}" DockPanel.Dock="Right" Margin="6,0,0,0">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate x:DataType="vm:InternalMugshotPreviewViewModel">
+                                            <Button Content="Reset Settings" Command="{Binding ResetCommand}" Padding="10,3"
+                                                    ToolTip.Tip="Restore Internal-renderer settings to defaults. Preserves your saved lighting layouts / color schemes." />
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
+                                <Button Command="{Binding ToggleInternalShowPreviewCommand}" Padding="10,3" DockPanel.Dock="Right"
+                                        ToolTip.Tip="Toggle the live preview viewport's visibility. Hide it to claw back vertical space when you're tweaking framing / asset-resolution settings without needing to see the rendered output.">
+                                    <Panel>
+                                        <TextBlock Text="Show Preview" IsVisible="{Binding !InternalShowPreview}" />
+                                        <TextBlock Text="Hide Preview" IsVisible="{Binding InternalShowPreview}" />
+                                    </Panel>
+                                </Button>
                             </DockPanel>
 
                             <WrapPanel>
@@ -597,6 +612,16 @@
                                 <CheckBox Content="Include headgear" IsChecked="{Binding InternalIncludeHeadgear, Mode=TwoWay}" IsVisible="{Binding InternalIncludeDefaultOutfit}" VerticalAlignment="Center"
                                           ToolTip.Tip="When on, render worn/outfit head gear (helmets/hoods/circlets); hair is hidden under headgear, as in game. Off by default - the sensible choice for a face-picking tool." />
                             </WrapPanel>
+
+                            <Grid Margin="0,12,0,0" IsVisible="{Binding InternalShowPreview}">
+                                <ContentControl Content="{Binding InternalMugshotPreviewVM}">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate x:DataType="vm:InternalMugshotPreviewViewModel">
+                                            <local:InternalMugshotPreviewView ShowAttireToggles="False" Height="540" />
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
+                            </Grid>
 
                             <Grid ColumnDefinitions="Auto,*" Margin="0,10,0,5">
                                 <TextBlock Classes="label row" Text="Mugshot Background Color:" />

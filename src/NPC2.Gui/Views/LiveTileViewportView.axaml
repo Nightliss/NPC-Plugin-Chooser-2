@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:NPC2.Gui.ViewModels"
+             xmlns:vp="using:NPC2.Gui.Views.Viewport"
+             x:Class="NPC2.Gui.Views.LiveTileViewportView"
+             x:DataType="vm:InternalMugshotPreviewViewModel">
+    <vp:CharacterViewportSurface x:Name="Surface" LoadingFontSize="13" />
+</UserControl>

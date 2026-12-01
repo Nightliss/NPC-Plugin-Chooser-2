@@ -1,0 +1,12 @@
+<ToggleButton xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              x:Class="NPC2.Gui.Views.Lock3DViewToggle"
+              IsChecked="{ReflectionBinding LiveTileCameraSync.IsLocked, Mode=TwoWay}"
+              IsVisible="{ReflectionBinding HasMultipleLiveTiles}"
+              VerticalAlignment="Stretch"
+              ToolTip.Tip="Keep the live 3D tiles' cameras in step: moving one moves the others.">
+    <StackPanel Orientation="Horizontal" Spacing="4">
+        <Image Source="avares://npc2/Resources/Lock 3D View.png" Height="16" />
+        <TextBlock Text="Lock 3D View" VerticalAlignment="Center" />
+    </StackPanel>
+</ToggleButton>

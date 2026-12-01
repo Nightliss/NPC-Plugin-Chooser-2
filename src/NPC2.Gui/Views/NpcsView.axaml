@@ -229,7 +229,7 @@
 
         <Grid Grid.Row="1" x:Name="MainContentGrid">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250" MinWidth="200" />
+                <ColumnDefinition Width="340" MinWidth="320" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" MinWidth="250" />
             </Grid.ColumnDefinitions>
@@ -512,7 +512,8 @@
 
             <ScrollViewer Grid.Column="2" x:Name="ImageDisplayScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                <ItemsControl x:Name="AppearanceModsItemsControl" ItemsSource="{Binding CurrentNpcAppearanceMods}" local:ReorderDragDrop.IsEnabled="True">
+                <ItemsControl x:Name="AppearanceModsItemsControl" ItemsSource="{Binding CurrentNpcAppearanceMods}" local:ReorderDragDrop.IsEnabled="True"
+                              local:LiveTileViewportView.SyncGroup="{Binding LiveTileCameraSync}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal" />
@@ -525,6 +526,8 @@
                                 <Grid Background="{DynamicResource NavBarBackground}">
                                     <Image Source="{Binding MugshotSource}" Stretch="UniformToFill" ToolTip.Tip="{Binding ToolTipString}"
                                            Classes.noMugshot="{Binding MugshotSource, Converter={x:Static ObjectConverters.IsNull}}" />
+
+                                    <local:LiveTileHost />
 
                                     <Panel Classes.spin="{Binding IsLoading}" IsVisible="{Binding IsLoading}" IsHitTestVisible="False">
                                         <Image Source="avares://npc2/Resources/RedDragon.png" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -723,9 +726,7 @@
                                                 </Panel>
                                             </MenuItem.Header>
                                         </MenuItem>
-                                        <MenuItem Header="{Binding $parent[local:NpcsView].ViewModel.LiveTileCameraSync.TogglePivotHeader}"
-                                                  Command="{Binding $parent[local:NpcsView].ViewModel.LiveTileCameraSync.TogglePivotCommand}" IsVisible="{Binding IsLiveTile}"
-                                                  ToolTip.Tip="How Lock 3D View moves the other live tiles. Own center: each tile turns around the center of its own mugshot framing, so every face stays in frame. Shared pivot: all tiles use the moved tile's exact camera, showing true relative heights." />
+                                        <local:LiveTilePivotMenuItem Group="{Binding $parent[local:NpcsView].ViewModel.LiveTileCameraSync}" IsVisible="{Binding IsLiveTile}" />
                                         <Separator />
                                         <MenuItem Header="Generate Mugshot" Command="{Binding GenerateMugshotCommand}" IsVisible="{Binding CanGenerateMugshot}"
                                                   ToolTip.Tip="Render this appearance now with the built-in 3D renderer, replacing any auto-generated mugshot it already has. Works whether or not Auto-Generate missing mugshots is switched on." />
@@ -800,13 +801,7 @@
                     </Grid>
                 </Border>
 
-                <ToggleButton Grid.Column="1" Margin="10,0,0,0" IsChecked="{Binding LiveTileCameraSync.IsLocked, Mode=TwoWay}" IsVisible="{Binding HasMultipleLiveTiles}"
-                              VerticalAlignment="Stretch" ToolTip.Tip="Keep the live 3D tiles' cameras in step: moving one moves the others.">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Image Source="avares://npc2/Resources/Lock 3D View.png" Height="16" />
-                        <TextBlock Text="Lock 3D View" VerticalAlignment="Center" />
-                    </StackPanel>
-                </ToggleButton>
+                <local:Lock3DViewToggle Grid.Column="1" Margin="10,0,0,0" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0"
                             IsVisible="{Binding SelectedNpc, Converter={x:Static ObjectConverters.IsNotNull}}">

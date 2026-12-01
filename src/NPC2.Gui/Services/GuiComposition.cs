@@ -78,7 +78,9 @@ public static class GuiComposition
     {
         builder.RegisterType<NpcChooserViewerLoggerAdapter>().As<IRenderLogger>().SingleInstance();
         builder.RegisterType<NpcChooserSettingsAdapter>().As<ICharacterViewerSettings>().SingleInstance();
+        builder.RegisterType<AvaloniaCharacterViewerDialogs>().As<ICharacterViewerDialogs>().SingleInstance();
         builder.RegisterType<VM_CharacterViewer>().AsSelf();
+        builder.RegisterType<GlViewportFailsafe>().AsSelf().SingleInstance();
         builder.RegisterType<InternalMugshotGenerator>().AsSelf().SingleInstance();
         builder.RegisterType<BatchMugshotGenerator>().AsSelf().SingleInstance();
         builder.RegisterType<NpcMugshotPrewarmer>().AsSelf().SingleInstance();
@@ -139,6 +141,7 @@ public static class GuiComposition
         builder.RegisterType<MasterSelectionWindow>().As<IViewFor<MasterSelectionWindowViewModel>>();
         builder.RegisterType<ModFaceFinderLinkerWindow>().As<IViewFor<ModFaceFinderLinkerViewModel>>();
         builder.RegisterType<KeywordSelectionWindow>().As<IViewFor<KeywordSelectionViewModel>>();
+        builder.RegisterType<NamePromptWindow>().As<IViewFor<NamePromptViewModel>>();
         builder.RegisterType<MasterAnalysisResultsWindow>().As<IViewFor<MasterAnalysisResultsWindowViewModel>>();
         builder.RegisterType<InvalidSelectionsWindow>().As<IViewFor<InvalidSelectionsWindowViewModel>>();
         builder.RegisterType<EasyNpcTransferWindow>().As<IViewFor<EasyNpcTransferWindowViewModel>>();
@@ -148,6 +151,7 @@ public static class GuiComposition
         builder.RegisterType<FavoriteFacesWindow>().As<IViewFor<FavoriteFacesViewModel>>();
         builder.RegisterType<MultiImageDisplayView>().As<IViewFor<MultiImageDisplayViewModel>>();
         builder.RegisterType<FullScreenImageView>().As<IViewFor<FullScreenImageViewModel>>();
+        builder.RegisterType<FullScreen3DPreviewView>().As<IViewFor<FullScreen3DPreviewViewModel>>();
         builder.RegisterType<NpcsView>().As<IViewFor<NpcSelectionBarViewModel>>();
         builder.RegisterType<ModsView>().As<IViewFor<ModsViewModel>>();
         builder.RegisterType<ModIssuesView>().As<IViewFor<ModIssuesViewModel>>();

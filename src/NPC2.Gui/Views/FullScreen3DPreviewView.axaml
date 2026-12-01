@@ -1,0 +1,14 @@
+<rxui:ReactiveWindow x:TypeArguments="vm:FullScreen3DPreviewViewModel"
+                     xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:rxui="clr-namespace:ReactiveUI.Avalonia;assembly=ReactiveUI.Avalonia"
+                     xmlns:vm="using:NPC2.Gui.ViewModels"
+                     xmlns:v="using:NPC2.Gui.Views"
+                     x:Class="NPC2.Gui.Views.FullScreen3DPreviewView"
+                     x:DataType="vm:FullScreen3DPreviewViewModel"
+                     Title="{Binding Title, FallbackValue='3D Preview'}"
+                     Width="1000" Height="800" MinWidth="640" MinHeight="480"
+                     WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
+                     KeyDown="OnKeyDown">
+    <v:InternalMugshotPreviewView x:Name="PreviewControl" DataContext="{Binding Inner}" ShowSettingsControls="False" IsFullBodyOrbitMode="True" />
+</rxui:ReactiveWindow>

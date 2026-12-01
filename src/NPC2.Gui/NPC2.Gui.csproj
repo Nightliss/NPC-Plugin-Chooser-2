@@ -29,6 +29,7 @@
         <Compile Include="..\NPC2.Core\GlobalUsings.cs" Link="GlobalUsings.cs" />
         <InternalsVisibleTo Include="NPC2.Gui.Tests" />
         <ProjectReference Include="..\NPC2.Core\NPC2.Core.csproj" />
+        <ProjectReference Include="..\..\external\SkyRender\src\SkyRender.Avalonia\SkyRender.Avalonia.csproj" />
     </ItemGroup>
 
 </Project>

@@ -151,7 +151,7 @@ public partial class ModsView : ReactiveUserControl<ModsViewModel>
 
     private static bool IsModifiedRightClick(object? sender, PointerPressedEventArgs e, out ModsMenuMugshotViewModel? tile)
     {
-        tile = (e.Source as StyledElement)?.DataContext as ModsMenuMugshotViewModel;
+        tile = DataContextLookup.FindDataContext<ModsMenuMugshotViewModel>(e.Source);
         return tile != null
                && e.GetCurrentPoint(sender as Visual).Properties.IsRightButtonPressed
                && IsZoomGesture(e.KeyModifiers);

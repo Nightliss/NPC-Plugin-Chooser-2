@@ -12,7 +12,8 @@
     <Grid Background="#DD000000" RowDefinitions="*,Auto" PointerPressed="OnBackgroundPressed">
         <ScrollViewer Name="ImageDisplayScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <ItemsControl Name="ImageItemsControl" ItemsSource="{Binding ImagesToDisplay}">
+            <ItemsControl Name="ImageItemsControl" ItemsSource="{Binding ImagesToDisplay}"
+                          v:LiveTileViewportView.SyncGroup="{Binding LiveTileCameraSync}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -23,8 +24,14 @@
                     <DataTemplate x:DataType="vm:CompareMugshotViewModel">
                         <Border BorderBrush="DimGray" BorderThickness="1" Margin="5" Background="LightGray"
                                 Width="{Binding ImageWidth}" Height="{Binding ImageHeight}">
+                            <Border.ContextMenu>
+                                <ContextMenu Opening="OnTileContextMenuOpening">
+                                    <v:LiveTilePivotMenuItem Group="{Binding $parent[v:MultiImageDisplayView].ViewModel.LiveTileCameraSync}" />
+                                </ContextMenu>
+                            </Border.ContextMenu>
                             <Grid>
                                 <Image Stretch="Uniform" Source="{Binding MugshotSource}" ToolTip.Tip="{Binding ModName}" />
+                                <v:LiveTileHost />
                                 <TextBlock Text="{Binding ModName}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
                                            Background="#AAFFFFFF" Foreground="Black" FontSize="10" Padding="3,1"
                                            TextTrimming="CharacterEllipsis"
@@ -37,6 +44,7 @@
         </ScrollViewer>
         <Border Grid.Row="1" Classes="overlay" Background="#55000000" Padding="8">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
+                <v:Lock3DViewToggle Margin="2,0,10,0" />
                 <v:ZoomControls Name="Zoom" />
                 <Button Content="Close" Margin="20,0,0,0" Padding="10,4"
                         Click="OnClose" ToolTip.Tip="Close this comparison view (Esc or Click Background)" />

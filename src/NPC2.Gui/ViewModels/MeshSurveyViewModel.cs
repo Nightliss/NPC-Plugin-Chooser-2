@@ -12,7 +12,7 @@ public sealed class MeshSurveyViewModel : DialogViewModelBase, IDisposable
     private readonly MeshSurveyRunner _runner;
     private readonly CancellationTokenSource _cts = new();
     private string? _outputPath;
-    private bool _started;
+    private Task? _run;
     private bool _disposed;
 
     public MeshSurveyViewModel(MeshSurveyRunner runner)
@@ -35,14 +35,10 @@ public sealed class MeshSurveyViewModel : DialogViewModelBase, IDisposable
     public ReactiveCommand<Unit, Unit> CancelOrCloseCommand { get; }
     public ReactiveCommand<Unit, Unit> OpenFolderCommand { get; }
 
-    public async Task RunAsync()
-    {
-        if (_started)
-        {
-            return;
-        }
+    public Task RunAsync() => _run ??= RunCoreAsync();
 
-        _started = true;
+    private async Task RunCoreAsync()
+    {
         var progress = new Progress<MeshSurveyRunner.ProgressInfo>(info =>
         {
             if (info.Total > 0)

@@ -231,7 +231,7 @@ public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
     }
 
     private static NpcsMenuMugshotViewModel? TileOf(object? source) =>
-        (source as StyledElement)?.DataContext as NpcsMenuMugshotViewModel;
+        DataContextLookup.FindDataContext<NpcsMenuMugshotViewModel>(source);
 
     private static bool IsInsideCheckBox(object? source) =>
         source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<CheckBox>().Any();
@@ -239,7 +239,7 @@ public partial class NpcsView : ReactiveUserControl<NpcSelectionBarViewModel>
     // Tunnelled so a handled Ctrl+RClick or Ctrl/Shift+LClick never reaches the tile's context menu or select action.
     private void OnTilePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (TileOf(e.Source) is not { } tile || IsInsideCheckBox(e.Source))
+        if (TileOf(e.Source) is not { } tile || IsInsideCheckBox(e.Source) || LiveTileViewportView.IsDragRelease(e.Source))
         {
             return;
         }

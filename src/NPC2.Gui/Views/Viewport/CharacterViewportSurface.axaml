@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:NPC2.Gui.ViewModels"
+             xmlns:vp="using:NPC2.Gui.Views.Viewport"
+             x:Class="NPC2.Gui.Views.Viewport.CharacterViewportSurface"
+             x:DataType="vm:InternalMugshotPreviewViewModel">
+    <Grid ClipToBounds="True" Background="{DynamicResource NavBarBackground}">
+        <vp:CharacterViewport x:Name="Viewport" Preview="{Binding}" />
+        <Border x:Name="InputLayer" Background="Transparent" />
+
+        <Border Background="#80000000" IsHitTestVisible="False" IsVisible="{Binding Viewer.IsLoading}">
+            <TextBlock Text="Loading…" Foreground="White" FontSize="{Binding $parent[vp:CharacterViewportSurface].LoadingFontSize}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+
+        <Border x:Name="FailureOverlay" Background="{DynamicResource NavBarBackground}" Padding="8"
+                IsVisible="{Binding GlFailure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock x:Name="FailureText" Foreground="{DynamicResource StatusWarningForeground}" TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{Binding $parent[vp:CharacterViewportSurface].LoadingFontSize}"
+                       Text="{Binding GlFailure, StringFormat='3D view unavailable: {0}'}" />
+        </Border>
+    </Grid>
+</UserControl>

@@ -3,6 +3,7 @@ using Mutagen.Bethesda.Plugins;
 using Newtonsoft.Json;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.Mugshots;
 using NPC2.Core.Services.Ui;
 using NPC2.Gui.ViewModels;
 
@@ -94,6 +95,7 @@ public sealed record GenerationResult(
 /// </summary>
 public sealed class BatchMugshotGenerator
 {
+    private volatile bool _rendererUnavailable;
     private readonly Settings _settings;
     private readonly InternalMugshotGenerator _internalGenerator;
     private readonly FaceFinderClient _faceFinderClient;
@@ -650,6 +652,11 @@ public sealed class BatchMugshotGenerator
                 { FaceGenMismatch = existingFaceGenMismatch, PhysicsConfigNotices = existingPhysicsNotices, MissingOutfitAssets = existingOutfitAssets, DataFolderAssets = existingDataFolderAssets };
             }
 
+            if (_rendererUnavailable)
+            {
+                return GenerationResult.None;
+            }
+
             var missingMeshes = new List<string>();
             var missingTextures = new List<string>();
             var faceGenMismatch = new List<string>();
@@ -674,6 +681,12 @@ public sealed class BatchMugshotGenerator
         catch (OperationCanceledException)
         {
             throw;
+        }
+        catch (RendererUnavailableException ex)
+        {
+            _rendererUnavailable = true;
+            _eventLogger.Log("BATCH_GEN " + ex.Message, "BATCH_GEN_ERROR");
+            return GenerationResult.None;
         }
         catch (Exception ex)
         {

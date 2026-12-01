@@ -84,7 +84,7 @@ public sealed class MugshotGenerator(
             BackgroundRgb = (cfg.BackgroundR, cfg.BackgroundG, cfg.BackgroundB),
             Lighting = Layout(cfg.LightingLayoutName),
             Colors = Colors(cfg.LightingColorSchemeName),
-            Camera = cfg.CameraMode == InternalMugshotCameraMode.Manual ? ManualCamera(cfg) : AutoCamera(cfg),
+            Camera = cfg.CameraMode == InternalMugshotCameraMode.Manual ? cfg.ManualOrbit() : cfg.AutoFraming(),
             EnableNormalMapHack = settings.EnableNormalMapHack,
             UseModdedFallbackTextures = settings.UseModdedFallbackTextures,
             AdditionalScopes = resolver.BuildResolutionScopes(mod, npc),
@@ -152,25 +152,4 @@ public sealed class MugshotGenerator(
     private LightingColorScheme Colors(string? name) => string.IsNullOrWhiteSpace(name)
         ? LightingPresets.DefaultColorScheme
         : LightingPresets.FindColorSchemeOrDefault(name, viewerSettings.UserLightingColorSchemes);
-
-    private static CameraFraming.MeshAware AutoCamera(InternalMugshotSettings cfg)
-    {
-        var shapes = new List<FramingShape> { new() { Selector = FramingShapeSelector.PrimaryHead.Instance } };
-        if (cfg.IncludeAccessories)
-        {
-            shapes.Add(new FramingShape
-            {
-                Selector = FramingShapeSelector.HeadAccessories.Instance,
-                Filter = FramingShapeFilter.AboveLowerYOfPrimaryHead.Instance,
-                Padding = cfg.HairAbovePadding,
-            });
-        }
-
-        return new CameraFraming.MeshAware(shapes, FrameTopFraction: cfg.HeadTopFraction,
-            FrameBottomFraction: cfg.HeadBottomFraction, Yaw: cfg.Yaw, Pitch: cfg.Pitch);
-    }
-
-    private static CameraFraming.OrbitState ManualCamera(InternalMugshotSettings cfg) =>
-        new CameraFraming.OrbitState(cfg.ManualDistance, cfg.ManualAzimuth, cfg.ManualElevation,
-            cfg.ManualTargetX, cfg.ManualTargetY, cfg.ManualTargetZ);
 }

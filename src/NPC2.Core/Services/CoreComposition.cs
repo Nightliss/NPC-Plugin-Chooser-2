@@ -58,9 +58,20 @@ public static class CoreComposition
         builder.RegisterType<NpcChooserReadOnlySettingsAdapter>().As<ICharacterViewerSettings>().SingleInstance();
         builder.RegisterType<CharacterPreviewCache>().AsSelf().SingleInstance();
         builder.RegisterType<MugshotGenerator>().AsSelf().SingleInstance();
-        builder.Register(c => NpcOffscreenRendererFactory.Create(c.Resolve<CharacterPreviewCache>(), c.Resolve<GameAssetResolver>(),
-                c.Resolve<ICharacterViewerSettings>(), c.Resolve<RenderLogGate>(), c.Resolve<IRenderLogger>()))
-            .As<IOffscreenRenderer>().SingleInstance();
+        builder.Register<IOffscreenRenderer>(c =>
+            {
+                try
+                {
+                    return NpcOffscreenRendererFactory.Create(c.Resolve<CharacterPreviewCache>(), c.Resolve<GameAssetResolver>(),
+                        c.Resolve<ICharacterViewerSettings>(), c.Resolve<RenderLogGate>(), c.Resolve<IRenderLogger>());
+                }
+                catch (InvalidOperationException ex)
+                {
+                    StartupLogger.Log("Offscreen renderer unavailable: " + ex.Message, "WARN");
+                    return new UnavailableOffscreenRenderer(ex.Message);
+                }
+            })
+            .SingleInstance();
     }
 }
 

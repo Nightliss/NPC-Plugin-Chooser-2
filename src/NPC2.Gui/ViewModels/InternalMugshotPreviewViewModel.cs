@@ -37,9 +37,61 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     public VM_CharacterViewer Viewer { get; }
 
+    private volatile TaskCompletionSource<bool> _glReady = NewGlGate();
+    private Func<Task>? _lastRequestedLoad;
+
+    /// <summary>Why the 3D view cannot draw, or null; the view shows it in place of the viewport.</summary>
+    [Reactive] public string? GlFailure { get; private set; }
+
+    public bool IsDisposed { get; private set; }
+
+    private static TaskCompletionSource<bool> NewGlGate() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>The viewport's GL context exists and the viewer is initialised: loads queued by <see cref="LoadAsync(FormKey)"/> may start.</summary>
+    public void NotifyGlReady()
+    {
+        GlFailure = null;
+        TaskCompletionSource<bool> current = _glReady;
+        bool recovering = current.Task is { IsCompleted: true, Result: false } && !IsDisposed;
+        if (recovering)
+        {
+            current = NewGlGate();
+            Interlocked.Exchange(ref _glReady, current);
+        }
+
+        current.TrySetResult(true);
+        if (recovering && _lastRequestedLoad is { } reload)
+        {
+            _ = reload();
+        }
+    }
+
+    /// <summary>The viewport cannot create a usable context; pending and later loads end without touching GL.</summary>
+    public void NotifyGlFailed(string reason)
+    {
+        GlFailure = reason;
+        StatusText = "3D view unavailable: " + reason;
+        _glReady.TrySetResult(false);
+    }
+
+    /// <summary>The context is going away (viewport detached); loads wait for the next <see cref="NotifyGlReady"/>.</summary>
+    public void NotifyGlLost()
+    {
+        TaskCompletionSource<bool> current = _glReady;
+        if (current.Task.IsCompleted)
+        {
+            Interlocked.CompareExchange(ref _glReady, NewGlGate(), current);
+        }
+    }
+
+    private async Task<bool> WaitForGlAsync()
+    {
+        bool ready = await _glReady.Task;
+        return ready && !IsDisposed;
+    }
+
     /// <summary>The currently-loaded preview NPC's FormKey (or Null if nothing loaded yet).</summary>
     [Reactive] public FormKey CurrentNpcFormKey { get; private set; } = FormKey.Null;
-    [Reactive] public string CurrentNpcDisplayLabel { get; private set; } = "(no NPC loaded)";
     [Reactive] public string StatusText { get; private set; } = "";
 
     /// <summary>Attire mesh-override warning surface, mirroring the mugshot
@@ -332,11 +384,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         ToggleWigSelectorCommand = ReactiveCommand.Create(() => { ShowWigSelector = !ShowWigSelector; })
             .DisposeWith(_disposables);
 
-        // When the host UC's GL context is reset (the host control was recreated; see
-        // InternalMugshotPreviewView.GlControl_OnRender), the renderer drops all
-        // GL IDs and the previously-loaded scene with them. Re-fire the last
-        // load so the user sees their NPC instead of an empty viewport — they
-        // shouldn't need to click Reload after every tab switch.
+        // A detached viewport loses its GL context and the loaded scene with it; re-fire the last load on re-attach.
         Viewer.GlContextReset += OnViewerGlContextReset;
 
         // Refresh the attire mesh-override warning surface once the scene commits:
@@ -352,7 +400,7 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
         Viewer.MeshOverridesApplied += OnViewerMeshOverridesApplied;
 
         // Push saved render-pipeline params into the lib viewer once so the
-        // shared UC_CharacterViewerRenderPanel (bound to Viewer) shows the
+        // RenderPanel (bound to Viewer) shows the
         // user's persisted values from app start, not the lib defaults.
         SyncSettingsToViewer();
 
@@ -685,6 +733,12 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             return;
         }
 
+        _lastRequestedLoad = () => LoadAsync(formKey);
+        if (!await WaitForGlAsync())
+        {
+            return;
+        }
+
         if (_env.LinkCache == null)
         {
             StatusText = "Environment not ready yet.";
@@ -724,7 +778,6 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             await Viewer.LoadAsync(identity, paths);
 
             CurrentNpcFormKey = formKey;
-            CurrentNpcDisplayLabel = formKey.ToString();
             StatusText = $"Loaded {formKey}";
 
             // Attire / headgear (Include Default Outfit / Include headgear). Scoped
@@ -772,6 +825,12 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             return;
         }
 
+        _lastRequestedLoad = () => LoadAsync(formKey, modSetting, targetNpcFormKey);
+        if (!await WaitForGlAsync())
+        {
+            return;
+        }
+
         if (_env.LinkCache == null)
         {
             StatusText = "Environment not ready yet.";
@@ -800,7 +859,6 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
             await Viewer.LoadAsync(identity, paths);
 
             CurrentNpcFormKey = formKey;
-            CurrentNpcDisplayLabel = formKey.ToString();
             StatusText = $"Loaded {formKey}";
 
             // Attire / headgear (Include Default Outfit / Include headgear),
@@ -1317,6 +1375,13 @@ public class InternalMugshotPreviewViewModel : ReactiveObject, IDisposable
 
     public void Dispose()
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        IsDisposed = true;
+        _glReady.TrySetResult(false);
         Viewer.GlContextReset -= OnViewerGlContextReset;
         Viewer.SceneCommitted -= OnViewerSceneCommitted;
         Viewer.MeshOverridesApplied -= OnViewerMeshOverridesApplied;

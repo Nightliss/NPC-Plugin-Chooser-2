@@ -23,7 +23,7 @@ using NPC2.Gui.ViewModels.SetupWizard;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using SkyRender;
-using SkyRender.Character;
+using SkyRender.Avalonia;
 using Splat;
 
 namespace NPC2.Gui.ViewModels;
@@ -195,15 +195,6 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
     /// <summary>Toggles <see cref="InternalShowPreview"/>. Bound to the
     /// Show/Hide Preview button in the Internal renderer panel.</summary>
     public ReactiveCommand<Unit, Unit> ToggleInternalShowPreviewCommand { get; }
-
-    // Render-pipeline params (RenderMissingTextureAsWireframe, EnableToneMapping,
-    // EnableShadows, EnableAmbientOcclusion + SSAO tunables, EnableEyeCatchlight,
-    // SubsurfaceStrength, VignetteRadius, VignetteIntensity) used to be flat
-    // [Reactive] props on this VM. They're now bound directly to VM_CharacterViewer
-    // via the lib's UC_CharacterViewerRenderPanel embedded in the live-preview
-    // toolbar - InternalMugshotPreviewViewModel owns the persistence bridge. The model
-    // fields on InternalMugshotSettings stay (consumed by the staleness hash and
-    // the offscreen render request) but the host-side VM mirrors are gone.
 
     /// <summary>Live preview view-model, created lazily: it needs a real GL surface, so building it before the Settings panel is shown is wasted work.</summary>
     [Reactive] public InternalMugshotPreviewViewModel? InternalMugshotPreviewVM { get; private set; }
@@ -1230,7 +1221,7 @@ public class SettingsViewModel : ReactiveObject, IReorderTarget, IDisposable, IA
                 // BackgroundColor pushes it through to Renderer.ClearColor.
                 if (InternalMugshotPreviewVM != null)
                 {
-                    InternalMugshotPreviewVM.Viewer.BackgroundColor = new RgbColor(brush.Color.R, brush.Color.G, brush.Color.B);
+                    InternalMugshotPreviewVM.Viewer.BackgroundColor = brush.Color.ToRgbColor();
                 }
                 RequestThrottledSave();
             }).DisposeWith(_disposables);

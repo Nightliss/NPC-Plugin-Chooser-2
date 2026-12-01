@@ -502,7 +502,8 @@
 
                 <ScrollViewer Grid.Row="1" Name="MugshotScrollViewer" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl Name="MugshotsItemsControl" ItemsSource="{Binding CurrentModNpcMugshots}">
+                    <ItemsControl Name="MugshotsItemsControl" ItemsSource="{Binding CurrentModNpcMugshots}"
+                              local:LiveTileViewportView.SyncGroup="{Binding LiveTileCameraSync}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel Orientation="Horizontal" />
@@ -516,6 +517,8 @@
                                     <Grid Name="Tile" Background="Black">
                                         <Image Source="{Binding MugshotSource}" Stretch="UniformToFill"
                                                Opacity="{Binding HasMugshot, Converter={StaticResource MugshotOpacity}}" />
+
+                                        <local:LiveTileHost />
 
                                         <Grid Classes.spin="{Binding IsLoading}" IsVisible="{Binding IsLoading}"
                                               IsHitTestVisible="False" RenderTransformOrigin="50%,50%">
@@ -594,6 +597,16 @@
                                                       Command="{Binding ToggleFullScreenCommand}" />
                                             <MenuItem Header="Show 3D Preview (Ctrl+Shift+RClick)"
                                                       Command="{Binding Show3DPreviewCommand}" />
+                                            <MenuItem Command="{Binding ToggleLiveTileCommand}"
+                                                      ToolTip.Tip="Live Tile turns this mugshot into a miniature 3D viewport (left-drag to rotate, middle-drag to move, wheel to zoom), framed like the auto-generated mugshot. Make Mugshot turns it back into a static image.">
+                                                <MenuItem.Header>
+                                                    <Panel>
+                                                        <TextBlock Text="Make Live Tile" IsVisible="{Binding !IsLiveTile}" />
+                                                        <TextBlock Text="Make Mugshot" IsVisible="{Binding IsLiveTile}" />
+                                                    </Panel>
+                                                </MenuItem.Header>
+                                            </MenuItem>
+                                            <local:LiveTilePivotMenuItem Group="{Binding $parent[local:ModsView].ViewModel.LiveTileCameraSync}" IsVisible="{Binding IsLiveTile}" />
                                             <Separator />
                                             <MenuItem Header="{Binding IsFavorite, Converter={x:Static local:ModsViewConverters.Favorite}}"
                                                       Command="{Binding AddToFavoritesCommand}" />
@@ -689,7 +702,10 @@
             <DockPanel LastChildFill="True">
                 <HeaderedContentControl DockPanel.Dock="Right" Classes="group" Header="Zoom Controls"
                                         Margin="10,2,0,2">
-                    <local:ZoomControls Name="Zoom" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <local:Lock3DViewToggle Margin="2,0,8,0" />
+                        <local:ZoomControls Name="Zoom" />
+                    </StackPanel>
                 </HeaderedContentControl>
 
                 <WrapPanel VerticalAlignment="Center">

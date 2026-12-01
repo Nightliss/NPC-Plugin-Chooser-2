@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:NPC2.Gui.ViewModels"
+             xmlns:vp="using:NPC2.Gui.Views.Viewport"
+             xmlns:cv="using:SkyRender.Avalonia.Character"
+             x:Class="NPC2.Gui.Views.InternalMugshotPreviewView"
+             x:DataType="vm:InternalMugshotPreviewViewModel">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <Border x:Name="SettingsToolbar" Grid.Row="0" Padding="6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Load Selected NPC" Command="{Binding LoadSelectedNpcCommand}" Padding="6,2" Margin="0,0,12,0" />
+            </StackPanel>
+        </Border>
+
+        <cv:LightingPanel Grid.Row="1" DataContext="{Binding Viewer}" />
+        <cv:RenderPanel Grid.Row="2" DataContext="{Binding Viewer}" />
+
+        <Grid Grid.Row="3" x:Name="ViewportRoot" ClipToBounds="True">
+            <vp:CharacterViewportSurface x:Name="Surface" LoadingFontSize="20" />
+
+            <Canvas x:Name="OverlayCanvas" IsHitTestVisible="False">
+                <Rectangle x:Name="CropRect" Stroke="#FFFF00" StrokeThickness="2" StrokeDashArray="4,4" IsVisible="False" />
+            </Canvas>
+
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Orientation="Vertical">
+                <Border x:Name="AttireTogglePanel" Background="#A0000000" CornerRadius="4" Padding="8,6">
+                    <StackPanel Orientation="Vertical">
+                        <CheckBox Content="Include Default Outfit" Foreground="White" IsChecked="{Binding IncludeDefaultOutfit}"
+                                  ToolTip.Tip="Render the NPC's default outfit. Body-covering armor hides the nude body." />
+                        <CheckBox Content="Include headgear" Foreground="White" Margin="0,4,0,0" IsChecked="{Binding IncludeHeadgear}"
+                                  IsVisible="{Binding IncludeDefaultOutfit}"
+                                  ToolTip.Tip="Render worn/outfit head gear (helmets/hoods/circlets). Hair is hidden under headgear." />
+                    </StackPanel>
+                </Border>
+
+                <Button Content="Set Wig Meshes" Margin="0,6,0,0" HorizontalAlignment="Left" Padding="6,2"
+                        Command="{Binding ToggleWigSelectorCommand}" IsVisible="{Binding IsWigSelectorAvailable}" />
+
+                <Border Margin="0,6,0,0" Width="300" MaxHeight="380" Background="#E0202020" CornerRadius="4" Padding="8"
+                        IsVisible="{Binding ShowWigSelector}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Skin-carried wig meshes" Foreground="White" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#CCCCCC" FontSize="11" Margin="0,0,0,6"
+                                   Text="Hair meshes carried in this NPC's skin (worn armor). Hover a row to highlight it in the preview. Checked rows are treated as wigs — with this mod's Wig Handling Mode set to Convert To Head Parts they become real hair on the patched NPC. Uncheck an auto-detected row if it is not actually a wig." />
+                        <ListBox ItemsSource="{Binding WigArmatureCandidates}" Background="Transparent" BorderThickness="0" MaxHeight="300">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:WigArmatureCandidateViewModel">
+                                    <Border Background="Transparent" Padding="2,1" PointerEntered="OnCandidatePointerEntered" PointerExited="OnCandidatePointerExited">
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center"
+                                                      ToolTip.Tip="Checked = this skin-carried hair mesh is a wig (converted to head parts when the mod's Wig Handling Mode is Convert To Head Parts)." />
+                                            <TextBlock Text="{Binding DisplayName}" Foreground="White" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="(auto)" Foreground="#66CCFF" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                       ToolTip.Tip="Detected by the scan (hair biped slot in the worn armor). Uncheck to mark it as NOT a wig."
+                                                       IsVisible="{Binding IsAutoDetected}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+
+                <ToggleButton Content="Show This Mod's Outfit" Margin="0,6,0,0" HorizontalAlignment="Left" Padding="6,2"
+                              IsChecked="{Binding ShowModOutfit}" IsVisible="{Binding IsModOutfitToggleAvailable}"
+                              ToolTip.Tip="This appearance ships the NPC with a different outfit than the one worn in game. Check to show the mod's own outfit instead." />
+
+                <Button Content="Set Antler Head Parts" Margin="0,6,0,0" HorizontalAlignment="Left" Padding="6,2"
+                        Command="{Binding ToggleAntlerSelectorCommand}" IsVisible="{Binding IsAntlerSelectorAvailable}" />
+
+                <Border Margin="0,6,0,0" Width="300" MaxHeight="380" Background="#E0202020" CornerRadius="4" Padding="8"
+                        IsVisible="{Binding ShowAntlerSelector}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Antler head parts" Foreground="White" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#CCCCCC" FontSize="11" Margin="0,0,0,6"
+                                   Text="Hover a head part or shape to highlight it in the preview. Check a shape to strip it from the output; check a whole head part to remove all of its shapes. This mod's Antler Handling Mode must be Remove for the removal to apply." />
+                        <ListBox ItemsSource="{Binding AntlerHeadPartCandidates}" Background="Transparent" BorderThickness="0" MaxHeight="300">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AntlerHeadPartGroupViewModel">
+                                    <StackPanel Orientation="Vertical">
+                                        <Border Background="Transparent" Padding="2,1" PointerEntered="OnCandidatePointerEntered" PointerExited="OnCandidatePointerExited">
+                                            <StackPanel Orientation="Horizontal">
+                                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsThreeState="False" IsEnabled="{Binding CanToggle}" VerticalAlignment="Center"
+                                                          ToolTip.Tip="Remove the entire head part (its record reference and all baked shapes)." />
+                                                <TextBlock Text="{Binding DisplayName}" Foreground="White" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding TypeLabel}" Foreground="#999999" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="(auto)" Foreground="#66CCFF" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                           ToolTip.Tip="Keyword-detected antler — always removed when the mode is Remove."
+                                                           IsVisible="{Binding IsAutoDetected}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <ItemsControl ItemsSource="{Binding ExtraShapes}" Margin="20,0,0,0" IsVisible="{Binding HasExtras}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AntlerShapeCandidateViewModel">
+                                                    <Border Background="Transparent" Padding="2,1" PointerEntered="OnCandidatePointerEntered" PointerExited="OnCandidatePointerExited">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <CheckBox IsChecked="{Binding IsDesignated, Mode=TwoWay}"
+                                                                      IsEnabled="{Binding $parent[ItemsControl].((vm:AntlerHeadPartGroupViewModel)DataContext).ExtrasEnabled}"
+                                                                      VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding DisplayName}" Foreground="#DDDDDD" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="(auto)" Foreground="#66CCFF" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                       ToolTip.Tip="Keyword-detected antler — always removed when the mode is Remove."
+                                                                       IsVisible="{Binding IsAutoDetected}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6">
+                <Border HorizontalAlignment="Right" Background="#C0703000" CornerRadius="4" Padding="6,3"
+                        ToolTip.Tip="{Binding MissingOutfitAssetsText}" IsVisible="{Binding HasMissingOutfitAssets}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="avares://npc2/Resources/Missing Outfit Assets.png" Height="16" Margin="0,0,4,0" />
+                        <TextBlock Text="Some outfit assets couldn't be found" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Border HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="320" Background="#C0305870" CornerRadius="4" Padding="6,3"
+                        ToolTip.Tip="{Binding ModOutfitNoticeText}" IsVisible="{Binding HasModOutfitNotice}">
+                    <TextBlock Text="{Binding ModOutfitNoticeText}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+                <Border HorizontalAlignment="Right" Margin="0,4,0,0" Background="#C0305870" CornerRadius="4" Padding="6,3"
+                        ToolTip.Tip="{Binding AntlerRemovalNoticeText}" IsVisible="{Binding HasAntlerRemovalNotice}">
+                    <TextBlock Text="Antlers removed (hidden to match output)" Foreground="White" FontWeight="SemiBold" />
+                </Border>
+                <Border HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="320" Background="#C0703000" CornerRadius="4" Padding="6,3"
+                        ToolTip.Tip="{Binding AntlerLostNoticeText}" IsVisible="{Binding HasAntlerLostNotice}">
+                    <TextBlock Text="Antlers lost in game: a runtime outfit replaces the one carrying them" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+                <Border HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="320" Background="#C0703000" CornerRadius="4" Padding="6,3"
+                        ToolTip.Tip="{Binding WigNotPersistedNoticeTooltip}" IsVisible="{Binding HasWigNotPersistedNotice}">
+                    <TextBlock Text="{Binding WigNotPersistedNoticeText}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+
+            <Border HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="6" Background="#C0703000" CornerRadius="4" Padding="6,3"
+                    IsVisible="{Binding HasOutfitNotice}">
+                <TextBlock Text="{Binding OutfitNoticeText}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="4" Padding="6,4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <TextBlock Text="{Binding StatusText}" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+        </Border>
+    </Grid>
+</UserControl>

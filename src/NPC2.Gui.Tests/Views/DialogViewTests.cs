@@ -1,3 +1,4 @@
+using Autofac;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -9,6 +10,7 @@ using NPC2.Core.Services.Ui;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using NPC2.Gui.Views;
+using SkyRender.Character;
 using Xunit;
 using static NPC2.Gui.Tests.TestSupport.ViewHelpers;
 
@@ -339,5 +341,54 @@ public sealed class DialogViewTests : IDisposable
         vm.Confirmed.Should().BeFalse(name);
         closes.Should().Be(1, name);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void NamePromptOkConfirmsWithText()
+    {
+        var vm = new NamePromptViewModel("Save", "Name:", "Default");
+        NamePromptWindow window = Show(new NamePromptWindow { ViewModel = vm });
+
+        Find<TextBox>(window).Single().Text.Should().Be("Default");
+        Find<TextBox>(window).Single().Text = "Mine";
+        Press(window, "OK");
+
+        vm.Confirmed.Should().BeTrue();
+        vm.Text.Should().Be("Mine");
+    }
+
+    [AvaloniaFact]
+    public void NamePromptCancelDoesNotConfirm()
+    {
+        var vm = new NamePromptViewModel("Save", "Name:", "Default");
+        NamePromptWindow window = Show(new NamePromptWindow { ViewModel = vm });
+
+        Press(window, "Cancel");
+
+        vm.Confirmed.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void CharacterViewerDialogsPromptReturnsTextOnOk()
+    {
+        using var harness = new GuiHarness();
+        ICharacterViewerDialogs dialogs = harness.Build().Resolve<ICharacterViewerDialogs>();
+        AnswerWhenShown<NamePromptViewModel>(harness.Windows, vm =>
+        {
+            vm.Text = "Mine";
+            vm.OKCommand.Execute().Subscribe();
+        });
+
+        dialogs.PromptForName("Save", "Name:", "Default").Should().Be("Mine");
+    }
+
+    [AvaloniaFact]
+    public void CharacterViewerDialogsPromptReturnsNullOnCancel()
+    {
+        using var harness = new GuiHarness();
+        ICharacterViewerDialogs dialogs = harness.Build().Resolve<ICharacterViewerDialogs>();
+        AnswerWhenShown<NamePromptViewModel>(harness.Windows, vm => vm.CancelCommand.Execute().Subscribe());
+
+        dialogs.PromptForName("Save", "Name:", "Default").Should().BeNull();
     }
 }
