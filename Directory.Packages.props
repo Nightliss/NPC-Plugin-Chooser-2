@@ -12,23 +12,18 @@
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="11.3.23" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <PackageVersion Include="FluentAssertions" Version="7.0.0-alpha.3" />
-    <PackageVersion Include="gong-wpf-dragdrop" Version="4.0.0" />
     <PackageVersion Include="Hjg.Pngcs" Version="1.1.4" />
     <PackageVersion Include="HtmlAgilityPack" Version="1.12.0" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="9.0.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.9.0" />
-    <PackageVersion Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.135" />
     <PackageVersion Include="Mutagen.Bethesda.FormKeys.SkyrimSE" Version="3.4.0" />
     <PackageVersion Include="Mutagen.Bethesda.Json" Version="0.54.0" />
     <PackageVersion Include="Mutagen.Bethesda.Serialization.SourceGenerator" Version="1.38.3" />
     <PackageVersion Include="Mutagen.Bethesda.Serialization.Yaml" Version="1.38.3" />
     <PackageVersion Include="Mutagen.Bethesda.Skyrim" Version="0.54.0" />
-    <PackageVersion Include="Mutagen.Bethesda.Synthesis.WPF" Version="0.36.0" />
-    <PackageVersion Include="Mutagen.Bethesda.WPF" Version="0.54.0" />
     <PackageVersion Include="ReactiveUI" Version="23.2.28" />
     <PackageVersion Include="ReactiveUI.Avalonia" Version="11.4.13" />
     <PackageVersion Include="ReactiveUI.Fody" Version="19.5.41" />
-    <PackageVersion Include="ReactiveUI.WPF" Version="23.2.28" />
     <PackageVersion Include="SkiaSharp" Version="2.88.9" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
     <PackageVersion Include="Splat.Autofac" Version="19.4.1" />

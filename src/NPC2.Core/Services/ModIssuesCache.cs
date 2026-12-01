@@ -4,7 +4,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// Disk-persisted cache of Mod Issues scan results, one entry per mod keyed
-/// by DisplayName, written to ModIssuesCache.json next to the exe (the
+/// by DisplayName, written to ModIssuesCache.json in the data folder (the
 /// RaceEvalCache.json convention — deliberately NOT Settings.json, which is
 /// large and saved on a different cadence). An entry is a valid hit only
 /// when the file-format version matches, the mod's

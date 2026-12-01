@@ -12,7 +12,7 @@ namespace NPC2.Core.Services.CharacterViewerHost;
 /// <see cref="InternalMugshotSettings.ArchiveMemoryBudgetMB"/> (Settings > renderer options). For
 /// A/B runs, an environment variable (<c>NPC2_BSA_ASSET_MODE</c> = memory|extract,
 /// <c>NPC2_BSA_MEMORY_BUDGET_MB</c>) or
-/// a <c>BsaAssetMode.txt</c> next to the exe holding <c>mode=memory</c> / <c>budgetMB=64</c> lines
+/// a <c>BsaAssetMode.txt</c> in the data folder holding <c>mode=memory</c> / <c>budgetMB=64</c> lines
 /// overrides it; an environment variable wins over the file, as with <c>DdsMaxFinalMip.txt</c>.
 /// Read once: the resolver fixes its mode at construction.</para>
 /// </summary>

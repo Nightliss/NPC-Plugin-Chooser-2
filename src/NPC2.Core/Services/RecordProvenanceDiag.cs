@@ -35,12 +35,12 @@ namespace NPC2.Core.Services;
 /// <para>Disabled by default. End users enable it with the <b>"Log Record Provenance"</b>
 /// checkbox in Settings &gt; Logging (persisted, applied at runtime — it takes effect on the
 /// next patch run, no restart needed). For a quick dev repro it can also be forced on by
-/// dropping a file named <c>LogRecordProvenance.txt</c> next to the exe (mirrors
+/// dropping a file named <c>LogRecordProvenance.txt</c> in the data folder (mirrors
 /// <see cref="AssetProvenanceDiag"/>); when that file is present the log stays on regardless of
 /// the checkbox. When disabled, every call site is a single early-return on a static bool, so
 /// the record-keeping is skipped entirely.</para>
 ///
-/// <para>Writes to <c>&lt;exe-dir&gt;\RecordProvenance.csv</c>, overwritten each run (it is a
+/// <para>Writes to <c>&lt;data-folder&gt;/RecordProvenance.csv</c>, overwritten each run (it is a
 /// snapshot of the latest run, not a rolling trace). NOT thread-hardened beyond a coarse lock:
 /// the patcher processes NPCs sequentially, and only patcher code calls in.</para>
 /// </summary>
@@ -86,7 +86,7 @@ public static class RecordProvenanceDiag
     private static readonly Dictionary<FormKey, List<string>> PendingOverrideChains = new();
 
     /// <summary>Call once during app startup, before <see cref="SetEnabled"/>. Presence of
-    /// <c>LogRecordProvenance.txt</c> next to the exe force-enables the log (a dev fallback).
+    /// <c>LogRecordProvenance.txt</c> in the data folder force-enables the log (a dev fallback).
     /// Safe to call multiple times.</summary>
     public static void InitializeFromFileTrigger()
     {

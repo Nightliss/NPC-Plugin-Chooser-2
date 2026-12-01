@@ -3582,7 +3582,7 @@ Options:
                 try
                 {
                     // v2 endpoint by default; reverts to the v1 amalgamation walk when
-                    // FaceFinderSearchFallback.txt is present next to the exe.
+                    // FaceFinderSearchFallback.txt is present in the data folder.
                     serverMods = await _faceFinderClient.SearchAllModsAsync();
                 }
                 catch (Exception ex)

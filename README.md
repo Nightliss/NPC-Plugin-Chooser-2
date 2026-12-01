@@ -6,6 +6,8 @@
 
 # Description
 
+This is an unofficial Linux fork of the original [NPC Plugin Chooser 2](https://github.com/Piranha91/NPC-Plugin-Chooser-2) ([Nexus](https://www.nexusmods.com/skyrimspecialedition/mods/157055)) by Piranha91 and the Synthesis Collective; upstream does not support it. Windows users stay on upstream.
+
 This utility allows you to manage which mod provides the appearance of each NPC in the game. You can use it to easily mix-and-match appearance mods, avoiding face conflicts / dark face bugs.
 
 
@@ -58,27 +60,26 @@ If you’re already using EasyNPC and you’re happy with it, there’s not real
 
 # Installation
 
-N.P.C.2 is Linux-only and set up for Amethyst Mod Manager profiles.
+N.P.C.2 runs on Linux x64 only and is set up for Amethyst Mod Manager profiles.
 
-Install like you would any other similar utility such as EasyNPC. Extract the contents of the zip file to the location of your choice. Add the .exe as an executable in your mod manager, and run it from your mod manager.
+GUI: `nix run github:Nightliss/NPC-Plugin-Chooser-2/headless-cli#npc2`
 
+Headless CLI: `nix run github:Nightliss/NPC-Plugin-Chooser-2/headless-cli#npc2-cli -- --help`
 
-## Linux (headless CLI)
-
-`nix run github:Nightliss/NPC-Plugin-Chooser-2/headless-cli#npc2-cli -- --help`
+The data folder is `$XDG_DATA_HOME/npc2`, default `~/.local/share/npc2`.
 
 Needs Nix 2.27 or newer (`inputs.self.submodules`). Do not override the flake's `nixpkgs` input with `follows`; the build needs dotnet 10.
 
 ## Setup Wizard
 
-The first time you launch N.P.C.2 (when there is no `Settings.json` next to the exe yet), a welcome window offers three choices: **Launch Setup Wizard**, **Enter settings manually**, or **Import an existing Settings.json** (for example from a previous N.P.C.2 folder). You can run the wizard again at any time with the **Setup Wizard...** button at the top of the Settings tab.
+The first time you launch N.P.C.2 (when there is no `Settings.json` in the data folder yet), a welcome window offers three choices: **Launch Setup Wizard**, **Enter settings manually**, or **Import an existing Settings.json** (for example from a previous N.P.C.2 folder). You can run the wizard again at any time with the **Setup Wizard...** button at the top of the Settings tab.
 
 The wizard asks for one setting per page and checks each answer for the problems users most often run into before going on:
 
 1. **Install location**: warns if N.P.C.2 sits inside the game or Mods folder or can't write to its own folder.
 2. **Skyrim version**: lists the installs found and checks the game exe matches the version you picked (e.g. a VR folder with SE selected).
 3. **Profile plugins.txt**: your Amethyst profile's `plugins.txt`, which a native process cannot see otherwise; a missing file blocks the page.
-4. **Game Data folder**: suggests Stock Game / Root Builder copies found near N.P.C.2, then test-loads your load order and shows the result before anything is saved: plugin count, where `plugins.txt` and `Skyrim.ccc` were found, the "only base-game plugins" sign of a missing profile `plugins.txt`, inactive Creation Club plugins, and the name of the plugin that broke the load if one did.
+4. **Game Data folder**: suggests Data folders found near N.P.C.2, then test-loads your load order and shows the result before anything is saved: plugin count, where `plugins.txt` and `Skyrim.ccc` were found, the "only base-game plugins" sign of a missing profile `plugins.txt`, inactive Creation Club plugins, and the name of the plugin that broke the load if one did.
 5. **Mods folder**: recognizes an Amethyst profile's mods folder, and stops you picking the Data folder, a game folder or a single mod.
 6. **Active mods filter**: offers your Amethyst profiles' `modlist.txt` files and shows how many mods each one enables, so the filter is in place before the first scan.
 7. **Mugshot sources**: downloaded packs (with links to the packs listed in the [FAQ](#faq)), FaceFinder, auto-generation and live tiles.
@@ -94,22 +95,22 @@ A red **X** finding blocks **Next**; a yellow **!** warning needs you to tick "I
 
 > **First launch:** A splash screen appears while N.P.C.2 starts up. The **first** time you select a mods folder, N.P.C.2 analyzes every mod and builds a cache — this can take a while, so be patient. Every launch after that reuses the cache and is much faster.
 
-1. Launch the .exe (through your mod manager).
+1. Launch N.P.C.2 (`npc2`).
 2. In the **Settings** tab, set the Skyrim version that you’re patching from the dropdown.
-3. If you’re using a non-standard data directory (e.g. RootBuilder or Stock Game), set its data folder as the Game Data Path.
+3. If your game's `Data` folder is not the standard one, set it as the Game Data Path.
 4. Select your **Mods Folder** and wait for analysis to complete (this takes longer the first time you select the mods folder than in subsequent launches).
     * This is your Amethyst profile's `mods` folder; it can also be any other folder your appearance mods are installed in.
 5. Select your **Mugshots Folder** and wait for the mugshots to be linked to your mods. (If you don’t have mugshots for some mods, N.P.C.2 can generate them — see [Mugshot Settings](#mugshot-settings).)
 6. Select your **Output Directory**.
     * If you just type in a name, you’ll get that folder created as a subfolder within the mods folder from step 4.
-    * If you want to specify a folder in a different mod manager, type in the full path (or browse & select it).
+    * If you want to specify a folder elsewhere, type in the full path (or browse & select it).
 7. Switch to the **NPCs** tab and make your selections.
     * To select from an existing option, just click the Mugshot or Placeholder for your desired appearance mod. The border will turn green if the selection is valid.
     * To apply the appearance from a different NPC, right-click the mugshot you want and use **Share with NPC** (see [Sharing an Appearance Between NPCs](#sharing-an-appearance-between-npcs)).
 8. Switch to the **Run** tab & run the patcher.
-9. Enable the resulting plugin and assets in your mod manager. Make sure the assets overwrite all conflicts.
+9. Enable the resulting plugin and assets in Amethyst. Make sure the assets overwrite all conflicts.
 
-> **Recommended setup:** you can leave your appearance-overhaul mods **disabled** in your mod manager. N.P.C.2 reads the data and assets it needs straight out of disabled mods, and keeping them disabled stops their records from sneaking into your output as master dependencies. (See [Analyze Masters](#analyze-masters) for an example of what happens when an overhaul is left active.)
+> **Recommended setup:** you can leave your appearance-overhaul mods **disabled** in Amethyst. N.P.C.2 reads the data and assets it needs straight out of disabled mods, and keeping them disabled stops their records from sneaking into your output as master dependencies. (See [Analyze Masters](#analyze-masters) for an example of what happens when an overhaul is left active.)
 
 
 # Detailed Usage
@@ -130,7 +131,7 @@ Every section on this page is collapsible — click a section's header to fold i
 
 These settings tell the program how your Skyrim installation is set up.
 
-* **Skyrim Game Data Path**: Leave this blank for a standard Steam install — N.P.C.2 will auto-detect it. If your game is in a non-standard location (Stock Game, Root Builder, etc.), point the **Browse...** button at your `Data` folder.
+* **Skyrim Game Data Path**: Leave this blank for a standard Steam install — N.P.C.2 will auto-detect it. If your game is in a non-standard location (for example a separate game copy), point the **Browse...** button at your `Data` folder.
 * **Skyrim Version**: Pick the edition you’re patching (e.g. SkyrimSE, SkyrimVR). Make sure this matches the game version you’re modding.
 * **Environment Status**: A live readout confirming that N.P.C.2 found a valid environment — the number of plugins in your load order, your data folder, your `plugins.txt`, and how many Creation Club plugins were detected. If something is wrong here, fix it before doing anything else.
 
@@ -163,7 +164,7 @@ Here you tell N.P.C.2 where to find your appearance mods.
 
 Here you control the files that N.P.C.2 generates.
 
-* **Output Directory**: Where the generated plugin and assets go. A simple name (e.g. `NPC Output`) creates that folder inside your Mods Folder; a full path sends output wherever you specify (use this if your Mods Folder isn’t your mod manager’s folder).
+* **Output Directory**: Where the generated plugin and assets go. A simple name (e.g. `NPC Output`) creates that folder inside your Mods Folder; a full path sends output wherever you specify (use this if your Mods Folder isn’t your Amethyst mods folder).
 * **Append Date/Time Stamp to Output Directory**: Adds a timestamp to the output folder name so you never overwrite a previous run.
 * **Output Plugin Name**: The name of the generated plugin (e.g. `NPC` → `NPC.esp`).
 * **Patching Mode**: The core behavior of the patcher (click the **?** for in-app help):
@@ -304,8 +305,7 @@ This setting controls **rendering, not displaying**. Renders you already have on
 
 NPCs that inherit their looks through the **Traits** template flag are rendered too: they own no face of their own, so N.P.C.2 follows the template chain (through *that mod’s* records, so two mods can disagree about it) and draws the face the game will actually give them — while still showing their own outfit. You’ll see the same face on the tile as on the NPC it inherits from, which is the point. Chains N.P.C.2 can’t follow — one ending in a leveled NPC, a missing record, or a loop — have no fixed appearance to show, so those tiles keep the placeholder.
 
-* **Renderer**: Which engine produces the renders — **Internal** or **Legacy** (more on this below).
-* **Max parallel renders**: How many mugshots may be generated at once, for either renderer (default 4, range 1–32). Higher values can finish faster on CPUs with many cores but use more RAM, and past the point where the CPU is saturated they slow everything down. Changes apply immediately: raising it starts queued renders right away, lowering it lets renders already in progress finish first.
+* **Max parallel renders**: How many mugshots may be generated at once (default 4, range 1–32). Higher values can finish faster on CPUs with many cores but use more RAM, and past the point where the CPU is saturated they slow everything down. Changes apply immediately: raising it starts queued renders right away, lowering it lets renders already in progress finish first.
 * **Auto-Generated Mugshots Folder**: Where the output images are saved (one subfolder per mod). **Reset** restores the default folder.
 * **Batch Generate Mugshots**: Render mugshots in bulk for **All** mods (or a subset). **Asset-Validated Only** skips NPCs whose required assets are missing.
 * **Camera / framing controls** (Camera Mode, Frame Top/Bottom, Yaw, Pitch, Hair pad, “Include hair / brows / mouth in framing”): Aim and frame the shot.
@@ -347,14 +347,6 @@ The remaining controls along the top adjust how the render *looks*. None of them
 * **Bloom** — a soft glow that bright highlights (like blonde hair) bleed into. The number beside it sets how strong the glow is.
 * **Wireframe missing-tex** — when a shape’s texture fails to load, draws it as a green wireframe so the problem is obvious rather than silently hidden.
 * **Shader Troubleshooting** — an experimental area for testing the renderer’s shader code. The defaults are fine for everyone; you can safely leave this alone.
-
-#### Internal vs. Legacy renderer
-
-The **Renderer** dropdown chooses which engine generates the mugshots. **Internal** is the modern, in-process renderer (with all the live preview and lighting controls described above) and is what you should use. **Legacy** is the older NPC Portrait Creator renderer, kept only for users who are attached to its particular visual style — it is **no longer being developed**. It lives in its own repository ([NPC-Portrait-Creator](https://github.com/Piranha91/NPC-Portrait-Creator)), and N.P.C.2 ships with a compiled copy bundled in.
-
-![Legacy vs Internal renderer comparison](docs/Screenshots/Settings/Internal_Vs_Legacy_Renderer_Comparison.png)
-
-*Legacy renderer (left) vs. Internal renderer (right) for the same mod.*
 
 #### Which outfit does the preview wear?
 
@@ -439,7 +431,7 @@ An optional diagnostic that reports how *heavy* each appearance’s FaceGen mesh
 Tools for moving appearance choices between N.P.C.2 and EasyNPC, including EasyNPC NEXT. (EasyNPC selects *plugins*, while N.P.C.2 selects *mods*, so the conversion does some matching.)
 
 * **Import NPC Appearance Choices from EasyNPC Profile**: Loads selections from an exported EasyNPC profile, preserving the exact appearance plugin within a mod that contains several candidates. FaceGen overrides match the profile's FaceMod name to a mod display name or source folder. If the FaceGen source can't be found or represented, the appearance plugin is still imported and the row says the override was not applied. When several mod entries provide the same plugin, the first one in your mod list is used (untick **Use first match for ambiguous NPCs** to skip those instead). NPCs with no matching mod are skipped.
-* **Import NPC Appearance Choices from EasyNPC Autosave**: Reads `%LOCALAPPDATA%\EasyNPC\Profile.log`, shared by original EasyNPC and NEXT, without modifying it. Uses the last saved value of each NPC field in file order. Damaged lines and incomplete selections are reported; NPCs absent from the file or skipped during validation keep their current choices. NEXT's separate `Exclusions.json` is not imported.
+* **Import NPC Appearance Choices from EasyNPC Autosave**: Reads the EasyNPC profile or autosave file you choose, shared by original EasyNPC and NEXT, without modifying it. Uses the last saved value of each NPC field in file order. Damaged lines and incomplete selections are reported; NPCs absent from the file or skipped during validation keep their current choices. NEXT's separate `Exclusions.json` is not imported.
 * **Export NPC Appearance Choices To New EasyNPC Profile**: Converts your mod selections into a fresh EasyNPC profile. Imported Default Plugins are retained; other defaults come from your conflict-winning records. FaceGen-only choices export the NPC's original appearance record plus a separate FaceMod source, identified by its mod folder name. These exports require exactly one source folder. Shared faces (using a different NPC's appearance) cannot be represented by EasyNPC and are reported and skipped.
 * **Update Existing EasyNPC Profile**: Like the export, but keeps the Default Plugins from the file you select and updates both the appearance plugin and FaceMod source. Untouched or unsupported entries keep their original lines. Selecting a normal plugin-based appearance clears the previous FaceGen override for that NPC. **Add Missing NPCs?** adds any NPCs you’ve chosen that weren’t already in that profile.
 * **NPC Default Plugin Exclusions**: Plugins checked here are excluded when choosing a new Default Plugin from the load order — useful if you don’t want Synthesis/zEdit outputs serving as defaults. Imported defaults and defaults preserved by **Update Existing** are retained, including excluded plugins.
@@ -464,7 +456,7 @@ Two lists that control N.P.C.2’s analysis of your mod folder, plus a viewer fo
 
 * **Non-Appearance Mods**: Mods that N.P.C.2 decided don’t add or change any NPC appearances. Mouse over an entry to see *why* it was excluded. If N.P.C.2 got it wrong (or a mod updated and now does provide NPCs), click the entry’s re-scan icon or the **X** to remove it so it gets re-analyzed on the next launch.
 * **Ignored Mods**: A list you control of mod folders to skip entirely during import. Use **Add Folder(s)...** to add them; remove a mod from the list to allow it back in.
-* **Rejected NPCs**: Individual NPCs that *were* found in your mods but didn’t make it into the NPCs menu — no FaceGen, a template chain ending in a Leveled NPC, a race that isn’t a playable-style NPC race, and so on. Expand this panel for a Mod → NPC tree; click a mod to see the breakdown of reasons for that mod, or an NPC to see its exact reason plus its EditorID / FormKey. The filter box searches mod names, NPC names, EditorIDs, FormKeys, and reason text, so you can answer “why isn’t *this* NPC in the list?” directly. This reads the **`Rejected NPCs`** folder next to the .exe, which is rewritten when your mods are analyzed — after a re-scan, click **Refresh**.
+* **Rejected NPCs**: Individual NPCs that *were* found in your mods but didn’t make it into the NPCs menu — no FaceGen, a template chain ending in a Leveled NPC, a race that isn’t a playable-style NPC race, and so on. Expand this panel for a Mod → NPC tree; click a mod to see the breakdown of reasons for that mod, or an NPC to see its exact reason plus its EditorID / FormKey. The filter box searches mod names, NPC names, EditorIDs, FormKeys, and reason text, so you can answer “why isn’t *this* NPC in the list?” directly. This reads the **`Rejected NPCs`** folder in the data folder, which is rewritten when your mods are analyzed — after a re-scan, click **Refresh**.
 
 ![Rejected NPCs viewer](docs/Screenshots/Settings/Rejected_NPCs_Viewer.png)
 
@@ -487,17 +479,17 @@ Diagnostic logging for troubleshooting.
 
 N.P.C. 2's diagnostic logs are written as **HTML files** — open them in any web browser. Each log page has a filter box, a "Problems only" toggle, and collapsible sections, and warnings/errors are color-coded.
 
-* **Log Activity**: Writes a general activity trace to **`EventLog.html`** in the application folder (the folder that holds the .exe).
-* **Log Startup**: Writes a phased startup trace — environment resolution and the full mod-loading pipeline — to **`StartupLog.html`** in the application folder. (You can also turn this on without opening Settings by dropping an empty file named **`LogStartup.txt`** next to the .exe.)
-* **Per-NPC Patch / Validation Logs**: For any NPC you add here, the Validator and Patcher write a complete per-NPC trace (every change to the record plus the dependency merge-in logic) to `NPC Logs\{NPC}.html` next to the app. Search by name, EditorID, or FormKey (the screenshot shows a FormKey typed in) and click a result to add it. This is the best tool for figuring out why a specific NPC didn’t come out right.
-* **Log Asset Provenance**: Writes **`AssetProvenance.csv`** next to the .exe on the next run — one row per asset file copied into your output, naming the NPC and mod it came for, the record that pulled it in, and whether it came from a loose file or a BSA. Open it in a spreadsheet and sort by any column. This is the tool for “why is *this* texture in my output?”
+* **Log Activity**: Writes a general activity trace to **`EventLog.html`** in the data folder.
+* **Log Startup**: Writes a phased startup trace — environment resolution and the full mod-loading pipeline — to **`StartupLog.html`** in the data folder. (You can also turn this on without opening Settings by dropping an empty file named **`LogStartup.txt`** next to the .exe.)
+* **Per-NPC Patch / Validation Logs**: For any NPC you add here, the Validator and Patcher write a complete per-NPC trace (every change to the record plus the dependency merge-in logic) to `NPC Logs\{NPC}.html` in the data folder. Search by name, EditorID, or FormKey (the screenshot shows a FormKey typed in) and click a result to add it. This is the best tool for figuring out why a specific NPC didn’t come out right.
+* **Log Asset Provenance**: Writes **`AssetProvenance.csv`** in the data folder on the next run — one row per asset file copied into your output, naming the NPC and mod it came for, the record that pulled it in, and whether it came from a loose file or a BSA. Open it in a spreadsheet and sort by any column. This is the tool for “why is *this* texture in my output?”
 * **Log Record Provenance**: The same idea for records rather than files. Writes **`RecordProvenance.csv`**, one row per non-NPC record merged into the output plugin, with the reference chain that dragged it in — so you can trace an unexpected record (or an unexpected master) back to the NPC that caused it. Pairs well with [Analyze Masters](#analyze-masters).
 
 Both provenance logs take effect on the next Run; no restart needed.
 
 ### Settings Backup
 
-All of N.P.C.2’s state — paths, per-mod settings, NPC selections and groups — lives in **`Settings.json`** next to the .exe. Saves are atomic (written to a temporary file, then swapped in), so a crash or power cut mid-save leaves the previous file intact, and the version before the latest save is kept as **`Settings.json.bak`**. If `Settings.json` can’t be read at startup, N.P.C.2 sets the unreadable file aside as `Settings.corrupt-<timestamp>.json` and loads the `.bak` instead.
+All of N.P.C.2’s state — paths, per-mod settings, NPC selections and groups — lives in **`Settings.json`** in the data folder. Saves are atomic (written to a temporary file, then swapped in), so a crash or power cut mid-save leaves the previous file intact, and the version before the latest save is kept as **`Settings.json.bak`**. If `Settings.json` can’t be read at startup, N.P.C.2 sets the unreadable file aside as `Settings.corrupt-<timestamp>.json` and loads the `.bak` instead.
 
 * **Back Up Settings...**: Saves the current settings and copies them to a file you choose.
 * **Restore Settings...**: Replaces all current settings with a backup file, then closes N.P.C.2; start it again to load them. The settings being replaced are kept as `Settings.json.bak`.
@@ -958,7 +950,7 @@ Mods that ship **several plugins** (a main .esp plus a USSEP-compatible variant,
 
 The display works like a filtered Mods tab: the left panel lists only mods with issues (with per-type counts), and clicking one shows mugshots of just the affected NPCs, each carrying the warning badge whose tooltip lists the specific missing files. From a tile you can jump to that NPC in the NPCs tab, and each row has a button to show the mod in the Mods tab. The results table is **grouped by file** by default — one row per distinct problem with an NPC count, since a single missing texture in a shared body mesh otherwise repeats for every NPC — and clicking a mugshot shows that NPC's individual rows (or untick *Group by file* for the flat list). Every finding lands in one of three severity tiers — **Issues** (visibly broken in game right now), **Warnings** (fine today but fragile: keep-activated dependencies, defects something currently masks; shown in amber in the table), and **Notes** (engine-inert or imperceptible) — and the **Show: Issues / Warnings / Notes** checkboxes filter the whole tab by tier, with Issues and Warnings on by default and Notes off. The **Issue Type** dropdown narrows both the mod list and the tiles to one problem class, **Export CSV** dumps everything for spreadsheet triage (with `Severity`, `ProvidedBy` and `Ignored` columns at the end), and **Ctrl+Shift+C** clears the search filters here like everywhere else.
 
-Results are cached to `ModIssuesCache.json` next to the executable, so the tab repopulates instantly on the next launch. **Scan** only re-examines mods whose files have changed since their last scan (rows that have drifted are marked as stale); **Rescan All** ignores the cache and starts fresh, and right-clicking a mod row rescans just that one. The searchable box next to the buttons picks what both of them cover: it defaults to **ALL**, and typing filters the mod list as you search — pick one mod to scan just it, or leave partial text to scan every mod whose name matches (useful for re-checking one mod you just fixed without paying for the rest). Eligible mods that have never been scanned are listed separately under the mod list — an empty list only means "no issues found in what was scanned". A scan takes a few minutes on a large library the first time — it runs in the background, so you can keep using the other tabs while it works — and later scans only pay for what changed.
+Results are cached to `ModIssuesCache.json` in the data folder, so the tab repopulates instantly on the next launch. **Scan** only re-examines mods whose files have changed since their last scan (rows that have drifted are marked as stale); **Rescan All** ignores the cache and starts fresh, and right-clicking a mod row rescans just that one. The searchable box next to the buttons picks what both of them cover: it defaults to **ALL**, and typing filters the mod list as you search — pick one mod to scan just it, or leave partial text to scan every mod whose name matches (useful for re-checking one mod you just fixed without paying for the rest). Eligible mods that have never been scanned are listed separately under the mod list — an empty list only means "no issues found in what was scanned". A scan takes a few minutes on a large library the first time — it runs in the background, so you can keep using the other tabs while it works — and later scans only pay for what changed.
 
 **For mod authors:** the scanner makes a good pre-release check for a replacer — point N.P.C.2 at your staging folder, scan just your mod, and you'll catch misspelled texture paths, files you forgot to pack, weight-sibling gaps and FaceGen/plugin mismatches before your users do.
 
@@ -1002,7 +994,7 @@ This tab holds the two verification tools: **Validate Output** and **Analyze Mas
 
 **Validate Output** inspects an *already-generated* output against your selections to confirm the deployed result really matches what you picked — invaluable when something in your load order might be overwriting N.P.C.2’s output.
 
-> **Important — refresh your mod manager first.** Validation reads the output exactly as your mod manager deploys it, so the freshly-generated files must be present in the mod manager’s virtual file system. After generating output you need to: **(1)** close N.P.C.2; **(2)** in your mod manager, enable the output mod and its plugin(s) (if you didn’t already in a previous session); and **(3)** relaunch N.P.C.2 **through your mod manager**, so it rebuilds the virtual file system with the new output included. If you validate immediately after generating without doing this, the check runs against a stale virtual file system that doesn’t contain your latest output, and the results will be misleading. N.P.C.2 enforces this for you: clicking **Validate Output** after running the patcher in the same session pops a confirmation explaining exactly this, so you can’t stumble into a misleading report by accident.
+> **Validating a fresh run:** with a VFS profile, deploy in Amethyst first so `view/Data` has the new output.
 
 First, choose whether to validate every NPC with a selection or a hand-picked subset:
 
@@ -1120,7 +1112,7 @@ A: This is the Description Provider connecting to UESP or The Elder Scrolls Wiki
 
 **Q: How do NPC Descriptions work for mod-added NPCs that aren’t in UESP?**
 
-A: By default, N.P.C.2 just won’t show descriptions for those NPCs. If you want to add them, you can go the the DescriptionOverrides folder (found in the same folder as the N.P.C.2 .exe file) and create a .json file containing descriptions for the new NPCs. You can find an example in the ExampleOverride.json file in that directory.
+A: By default, N.P.C.2 just won’t show descriptions for those NPCs. If you want to add them, you can go the the DescriptionOverrides folder (in the data folder) and create a .json file containing descriptions for the new NPCs. You can find an example in the ExampleOverride.json file in that directory.
 
 Before writing your own, check whether someone has already done the work — community-made description files are available online, such as [NPC Descriptions for NPC Plugin Chooser 2](https://www.nexusmods.com/skyrimspecialedition/mods/157339). And if you do write descriptions for a mod that isn’t covered yet, please consider sharing them so others can benefit — and try to keep them spoiler-free, since people read these to decide an appearance without necessarily knowing the character yet.
 
@@ -1148,7 +1140,7 @@ A: Set that mod’s **Antler Handling Mode** to *Remove*. That reaches antlers i
 
 **Q: Why can’t I see {some NPC} from {some mod}?**
 
-A: Open **Settings > Mod Import Settings > [Rejected NPCs](#mod-import-settings)** and type the NPC’s name (or EditorID / FormKey) into the filter box — it will tell you which mods discarded that NPC and why. The same information is in the raw `Rejected NPCs` subfolder next to the main .exe file, one log per mod.
+A: Open **Settings > Mod Import Settings > [Rejected NPCs](#mod-import-settings)** and type the NPC’s name (or EditorID / FormKey) into the filter box — it will tell you which mods discarded that NPC and why. The same information is in the raw `Rejected NPCs` subfolder in the data folder, one log per mod.
 
 If the reason concerns the **FaceGen Head flag**, that’s N.P.C.2 concluding the NPC has no customizable face. It judges that from the *race* record’s “FaceGen Head” flag — the game’s own signal for whether an actor gets a built head — rather than from the `ActorTypeNPC` keyword, and it reads it from the end of the NPC’s template chain rather than from the NPC’s own record (a templated NPC’s own race field is inert, which is why the vanilla data leaves junk in it).
 
@@ -1220,7 +1212,7 @@ Therefore, while the tools were genuinely helpful (and I don’t think I would h
 
 ## Building
 
-Clone with `git clone --recursive` (or run `git submodule update --init --recursive` afterwards) so `external/SkyRender` and `external/NiflySharp` are present.
+Build from source with `nix build .#npc2` or `nix build .#npc2-cli`, or work in `nix develop`. Clone with `git clone --recursive` (or run `git submodule update --init --recursive` afterwards) so `external/SkyRender` and `external/NiflySharp` are present.
 
 ## License
 

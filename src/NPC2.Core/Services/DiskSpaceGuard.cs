@@ -5,7 +5,7 @@ namespace NPC2.Core.Services;
 /// runs out of space, and tells the user why.
 ///
 /// <para>SkyRender reads BSA content by extracting each file into
-/// <c>&lt;exe-dir&gt;\SkyRenderCache</c> through <see cref="BsaHandler"/>. When that
+/// <c>&lt;data-folder&gt;/SkyRenderCache</c> through <see cref="BsaHandler"/>. When that
 /// drive is full every extraction fails, the renderer drops the asset and still
 /// returns a PNG: vanilla tiles came out as a bare loose-file body with no
 /// FaceGen head and no outfit, modded tiles lost eyes and hair. Nothing on the
@@ -30,10 +30,7 @@ public static class DiskSpaceGuard
     private static long _diskFullEvents;
     private static int _warningActive;
 
-    /// <summary>Test seam: when set, the warning text goes here instead of a
-    /// dialog. Unit tests must not depend on <c>Application.Current</c> being
-    /// null, because the integration fixture creates a process-wide WPF
-    /// Application that can be live while unit tests run in parallel.</summary>
+    /// <summary>Test seam: when set, the warning text goes here instead of UserNotification.</summary>
     internal static Action<string>? WarningSinkForTests;
 
     /// <summary>Test seam: ends the current low-space episode so the next

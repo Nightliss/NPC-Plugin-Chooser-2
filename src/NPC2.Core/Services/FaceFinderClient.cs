@@ -45,7 +45,7 @@ public class FaceFinderClient
     private static readonly HttpClient SharedHttpClient = new();
     private const string ApiBaseUrl = "https://npcfacefinder.com";
     public const string MetadataFileExtension = ".ffmeta.json";
-    // Anchored to the exe dir — the txt-era logger used a bare relative path, which under a
+    // Anchored to the data folder — the txt-era logger used a bare relative path, which under a
     // mod-manager launch could land in whatever the process working directory happened to be.
     private static readonly string LogFilePath =
         AppData.Combine("FaceFinderLog.html");
@@ -1014,7 +1014,7 @@ public class FaceFinderClient
     }
 
     /// <summary>
-    /// Trigger file (next to the exe) that forces the per-NPC face search back onto the v1
+    /// Trigger file (in the data folder) that forces the per-NPC face search back onto the v1
     /// "amalgamation" path. When absent — the normal case — the v2 endpoint is used. Mirrors
     /// the other file-keyed behaviour switches in the app (e.g. <c>LogBsaDiag.txt</c>,
     /// <c>LogStartup.txt</c>, <c>LogRenderTimings.txt</c>).
@@ -1029,7 +1029,7 @@ public class FaceFinderClient
     /// (<see cref="GetAllFaceDataForNpcV2Async"/>) by default, since it was verified equivalent
     /// to — and supersedes — the v1 amalgamation hack now that the server's page-1 divergence is
     /// fixed. Drops back to v1 (<see cref="GetAllFaceDataForNpcAsync"/>) only when
-    /// <c>FaceFinderSearchFallback.txt</c> is present next to the exe, so the old behaviour can
+    /// <c>FaceFinderSearchFallback.txt</c> is present in the data folder, so the old behaviour can
     /// be restored in the field without a UI toggle or a rebuild should the v2 endpoint regress.
     /// The file is re-checked per call, so the fallback takes effect without restarting the app.
     /// Both underlying methods remain callable directly.
@@ -1054,7 +1054,7 @@ public class FaceFinderClient
     /// Entry point for "every face registered for a mod". Uses the v2 endpoint
     /// (<see cref="GetAllFacesForModV2Async"/>) by default; reverts to v1
     /// (<see cref="GetAllFacesForModAsync"/>) when <c>FaceFinderSearchFallback.txt</c> is present
-    /// next to the exe. Both underlying methods remain callable directly.
+    /// in the data folder. Both underlying methods remain callable directly.
     /// </summary>
     public Task<List<FaceFinderModFaceResult>> SearchFacesForModAsync(int modId) =>
         UseSearchFallback()

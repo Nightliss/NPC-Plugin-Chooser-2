@@ -825,7 +825,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         // ConfigureAwait(false): this method is bridged over synchronously by
         // NpcChooserBsaProviderAdapter (EnsureAllArchivesOpened /
         // RefreshArchivesForMod, both .GetAwaiter().GetResult()).
-        // Called from a thread carrying a SynchronizationContext — the WPF
+        // Called from a thread carrying a SynchronizationContext — the UI
         // dispatcher — a context-capturing await here would try to resume on
         // the very thread the blocking call is holding and hang forever. The
         // call sites all wrap in Task.Run today, but that is convention, not

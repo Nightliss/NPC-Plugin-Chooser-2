@@ -6,7 +6,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// Per-run capture of every <see cref="FaceGenLadder"/> verdict, written to
-/// <c>FaceGenLadder.csv</c> next to the exe (or into a harness-supplied folder).
+/// <c>FaceGenLadder.csv</c> in the data folder (or into a harness-supplied folder).
 ///
 /// <para>Exists because the ladder's interesting rows are rare — a full run over ~3000 NPCs
 /// produced roughly fifty row-2 cases and a single row-3 — so reasoning about coverage from a
@@ -33,7 +33,7 @@ public static class FaceGenLadderDiag
     private static readonly ConcurrentDictionary<string, FaceGenLadderDecision> ByNpc =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Presence of <c>LogFaceGenLadder.txt</c> next to the exe force-enables the report.
+    /// <summary>Presence of <c>LogFaceGenLadder.txt</c> in the data folder force-enables the report.
     /// Call once at startup, before <see cref="SetEnabled"/>.</summary>
     public static void InitializeFromFileTrigger()
     {
@@ -81,7 +81,7 @@ public static class FaceGenLadderDiag
             .ToList();
 
     /// <summary>Writes the CSV. <paramref name="outputDirectory"/> lets the harness collect it
-    /// alongside its other artifacts; null writes next to the exe like the other diagnostics.</summary>
+    /// alongside its other artifacts; null writes in the data folder like the other diagnostics.</summary>
     public static string? Flush(string? outputDirectory = null)
     {
         if (!IsEnabled || ByNpc.IsEmpty)

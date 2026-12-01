@@ -5,7 +5,7 @@ using Xunit;
 namespace NPC2.Gui.Tests.Unit;
 
 /// <summary>
-/// Pins the cleanup contract for the two per-mod analysis log folders next to the .exe. These logs
+/// Pins the cleanup contract for the two per-mod analysis log folders in the data folder. These logs
 /// now back the Settings &gt; Mod Import Settings &gt; Rejected NPCs tree, so a file left behind is
 /// not just clutter — it shows up as a mod the user no longer has, with rejections that no longer
 /// happen. The rules under test: a full clear takes both folders, a per-mod clear takes exactly one

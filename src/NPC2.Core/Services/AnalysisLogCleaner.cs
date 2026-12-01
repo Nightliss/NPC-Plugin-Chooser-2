@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace NPC2.Core.Services;
 
 /// <summary>
-/// Deletes the per-mod analysis logs written next to the .exe, so that a rescan cannot leave
+/// Deletes the per-mod analysis logs written in the data folder, so that a rescan cannot leave
 /// entries behind for mods that no longer exist, were renamed, or no longer reject anything.
 ///
 /// <para>Two folders are covered, both keyed by the path-safe form of a mod's display name:

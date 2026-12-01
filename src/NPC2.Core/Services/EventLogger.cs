@@ -23,7 +23,7 @@ public class EventLogger
     public EventLogger(Settings settings)
     {
         _settings = settings;
-        // Anchored to the exe dir — the txt-era logger used a bare relative path, which under a
+        // Anchored to the data folder — the txt-era logger used a bare relative path, which under a
         // mod-manager launch could land in whatever the process working directory happened to be.
         _logPath = AppData.Combine(LogFileName);
         InitializeLog();

@@ -291,7 +291,7 @@ public class ModIssueScanResult
     public List<ModIssue> Issues { get; set; } = new();
 }
 
-/// <summary>Root of ModIssuesCache.json (written next to the exe).</summary>
+/// <summary>Root of ModIssuesCache.json (written in the data folder).</summary>
 public class ModIssuesCacheFile
 {
     /// <summary>Bump whenever the scan rules change so stale verdicts are

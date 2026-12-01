@@ -170,7 +170,7 @@ public sealed class RejectedModGroupViewModel : RejectedNodeViewModel
 /// Backs the Settings &gt; Mod Import Settings &gt; Rejected NPCs panel: a Mod -&gt; NPC tree of
 /// everything the mod analysis discarded, with the reason for the selected node beside it.
 ///
-/// The source of truth is the "Rejected NPCs" folder next to the .exe, rewritten per mod during
+/// The source of truth is the "Rejected NPCs" folder in the data folder, rewritten per mod during
 /// <c>ModSettingViewModel.RefreshNpcLists</c>. Nothing is read until the panel is first expanded (the
 /// folder can hold tens of thousands of lines), and Refresh re-reads it after a re-scan.
 /// </summary>
@@ -377,7 +377,7 @@ public sealed class RejectedNpcsViewModel : ReactiveObject
         {
             StatusText = Directory.Exists(_logDirectory)
                 ? "No rejection logs found — no NPCs were discarded during mod analysis."
-                : "No 'Rejected NPCs' folder yet. It is written next to the application when your mods are analyzed.";
+                : "No 'Rejected NPCs' folder yet. It is written in the data folder when your mods are analyzed.";
         }
         else if (filter.Length == 0)
         {

@@ -2329,7 +2329,7 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
             {
                 await _dialogService.ShowWarningAsync(
                     $"Could not generate a mugshot for {TargetDisplayName} from {ModName}." + Environment.NewLine +
-                    "The renderer produced no image — check the render log next to the exe for details.",
+                    "The renderer produced no image — check the render log in the data folder for details.",
                     "Mugshot Generation Failed");
             }
         }

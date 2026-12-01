@@ -77,7 +77,7 @@ public static class NpcWarningReporter
         Entries = new();
 
     /// <summary>The companion file holding the technical breakdown of the last run's warnings.
-    /// Next to the exe, like every other NPC2 log; overwritten per run, deleted when a run
+    /// In the data folder, like every other NPC2 log; overwritten per run, deleted when a run
     /// produces no warnings so a stale file cannot describe a clean run.</summary>
     public static string DetailedLogPath =>
         AppData.Combine("PatchWarnings.html");
@@ -594,7 +594,7 @@ public static class NpcWarningReporter
         return result;
     }
 
-    /// <summary>Writes the detailed HTML log beside the exe. Returns false on failure — a
+    /// <summary>Writes the detailed HTML log in the data folder. Returns false on failure — a
     /// diagnostic must never take a patch run down with it, and the caller then skips the
     /// pointer line.</summary>
     private static bool WriteDetailedLog(

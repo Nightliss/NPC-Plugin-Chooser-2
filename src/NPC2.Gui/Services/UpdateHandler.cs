@@ -23,7 +23,7 @@ public class UpdateHandler
     private readonly IUiThread _uiThread;
 
     /// <param name="archiveCacheFolders">Renderer extraction folders the 2.2.6 migration offers to
-    /// delete; null means the real ones next to the exe. Tests pass their own (or none), since the
+    /// delete; null means the real ones in the data folder. Tests pass their own (or none), since the
     /// test host's folder holds the integration tests' extractions.</param>
     public UpdateHandler(Settings settings, IDialogService dialogs, IUiThread uiThread,
         IReadOnlyList<string>? archiveCacheFolders = null)
@@ -999,7 +999,7 @@ public class UpdateHandler
     /// keep the new behavior, or keep extracting. Mugshots and the 3D preview both filled the
     /// folder, so its contents decide, not the mugshot renderer setting. Releases up to 2.2.5
     /// (CharacterViewer.Rendering) extracted to CharacterViewerCache, SkyRender builds to
-    /// SkyRenderCache; both sit next to the exe. The renderer's even older
+    /// SkyRenderCache; both sit in the data folder. The renderer's even older
     /// %TEMP%\SynthEBD_ViewerCache is left alone: SynthEBD's own preview shared it.
     /// </summary>
     private async Task OfferInMemoryArchiveAssets_Initial(SplashScreenViewModel? splashReporter)

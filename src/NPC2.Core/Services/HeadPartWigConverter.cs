@@ -16,12 +16,8 @@ namespace NPC2.Core.Services;
 /// per additional wig render shape, replaces the donor's Hair-type head parts
 /// with the parent on the patched NPC record, and hands the Patcher a bake
 /// instruction (<see cref="NifHandler.BakeWigIntoFaceGen"/>) that merges the wig
-/// scene into the copied FaceGen NIF after the asset copy completes. The record
-/// shape minted here is engine-proven — it ports
-/// <c>src/NPC2.Gui.Wpf.Tests/Unit/WigHeadPartSpikeGeneratorTests.GenerateSpikeModFolder</c>, the
-/// spike package the user validated in game (full SMP wig from facegen, tint
-/// correct). The engine invariants that shape every decision here (EDID == baked
-/// shape name, every baked part needs a Model, ExtraParts stripped recursively,
+/// scene into the copied FaceGen NIF after the asset copy completes. The engine invariants that shape every decision here
+/// (EDID == baked shape name, every baked part needs a Model, ExtraParts stripped recursively,
 /// …) are documented on <see cref="NifHandler.BakeWigIntoFaceGen"/>.
 ///
 /// <para>Mirrors <see cref="WigForwarder"/>'s lifecycle: <see cref="Apply"/> per

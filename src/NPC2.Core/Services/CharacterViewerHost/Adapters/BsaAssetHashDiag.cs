@@ -4,7 +4,7 @@ namespace NPC2.Core.Services.CharacterViewerHost.Adapters;
 
 /// <summary>
 /// Opt-in check that both BSA serving modes hand the renderer the same bytes: with a
-/// <c>LogBsaAssetHashes.txt</c> next to the exe, every archive file the adapter extracts or
+/// <c>LogBsaAssetHashes.txt</c> in the data folder, every archive file the adapter extracts or
 /// reads is logged to <c>BsaAssetHashes.csv</c> as <c>mode,bsa,subpath,length,sha256</c>, so an
 /// extract-mode run and a memory-mode run can be joined on (bsa, subpath). Hashing costs a
 /// full read per file, so leave it off for timing runs.

@@ -286,10 +286,7 @@ public class Auxilliary : IDisposable
     }
 
     /// <summary>
-    /// Returns a directory path safe to assign to a WPF file dialog's InitialDirectory.
-    /// The Vista-style common item dialog throws E_INVALIDARG ("Value does not fall within
-    /// the expected range") when InitialDirectory does not resolve to an existing folder,
-    /// so this returns the first path that exists (preferred -> fallback -> MyDocuments).
+    /// Returns the first existing of preferred, fallback, or MyDocuments, for a file picker's start folder.
     /// </summary>
     public static string GetSafeInitialDirectory(string? preferredPath, string? fallbackPath = null)
     {

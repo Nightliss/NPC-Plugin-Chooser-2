@@ -9,10 +9,8 @@ namespace NPC2.Gui.Tests.Unit;
 /// <summary>
 /// <see cref="EnumDescriptionConverter"/> is a display-only value converter. It must
 /// return an enum's [Description] (or its name as a fallback) and, critically, must never
-/// throw — a hard cast that failed would crash the whole window during layout. WPF can
-/// momentarily activate the binding against a non-enum value while a ComboBox selection
-/// box's ItemTemplate is instantiating (observed opening the Favorite Faces window on
-/// net10), so the non-enum path is exercised here explicitly.
+/// throw — a hard cast that failed would crash the whole window during layout. A ComboBox can bind a
+/// non-enum value while its ItemTemplate instantiates, so the non-enum path is tested.
 /// </summary>
 public class EnumDescriptionConverterTests
 {

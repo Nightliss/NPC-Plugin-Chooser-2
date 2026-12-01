@@ -12,7 +12,7 @@ using NPC2.Core.Services;
 namespace NPC2.Gui.Services;
 
 /// <summary>
-/// Developer verification harness: drop <c>PatchVerify.json</c> next to the exe, launch the app
+/// Developer verification harness: drop <c>PatchVerify.json</c> in the data folder, launch the app
 /// with the Data folder setting on the Amethyst profile's VFS view (so it sees the merged game, not the raw
 /// Steam Data), and it runs a full patch against the user's live settings, then writes everything needed to check the
 /// result in game — a <see cref="FaceGenLadderDiag"/> CSV, console spawn bats, and an HTML

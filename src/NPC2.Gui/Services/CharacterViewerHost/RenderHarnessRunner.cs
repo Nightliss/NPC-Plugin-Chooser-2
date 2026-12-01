@@ -181,7 +181,7 @@ public static class RenderHarnessRunner
         }
         catch (Exception ex)
         {
-            // No output dir known yet — fall back to a log next to the exe.
+            // No output dir known yet — fall back to a log in the data folder.
             File.WriteAllText(
                 AppData.Combine(Path.Combine("RenderHarness.log")),
                 $"FATAL: could not parse {TriggerFileName}: {ex.Message}");

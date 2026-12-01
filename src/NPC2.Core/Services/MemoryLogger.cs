@@ -6,7 +6,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// Opt-in per-NPC memory sampler for diagnosing the RAM growth users report in long sessions evaluating
-/// many NPCs. Disabled unless a <c>LogMemory.txt</c> trigger file sits next to the exe (same convention as
+/// many NPCs. Disabled unless a <c>LogMemory.txt</c> trigger file sits in the data folder (same convention as
 /// <see cref="StartupLogger"/> / <c>BsaContentsDiag</c>); when enabled it appends one table row to
 /// <c>MemoryLog.html</c> each time the NPC selection rebuilds its mugshot tiles.
 ///
@@ -35,7 +35,7 @@ public static class MemoryLogger
     public static bool IsEnabled => _isEnabled;
 
     /// <summary>
-    /// Enables the sampler if <c>LogMemory.txt</c> exists next to the exe. Call once at startup (alongside
+    /// Enables the sampler if <c>LogMemory.txt</c> exists in the data folder. Call once at startup (alongside
     /// the other file-trigger loggers in <c>App.OnStartup</c>).
     /// </summary>
     public static void InitializeFromFileTrigger()

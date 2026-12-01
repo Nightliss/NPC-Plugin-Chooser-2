@@ -26,12 +26,12 @@ namespace NPC2.Core.Services;
 /// <para>Disabled by default. End users enable it with the <b>"Log Asset Provenance"</b>
 /// checkbox in Settings &gt; Logging (persisted, applied at runtime — it takes effect on the
 /// next patch run, no restart needed). For a quick dev repro it can also be forced on by
-/// dropping a file named <c>LogAssetProvenance.txt</c> next to the exe (mirrors
+/// dropping a file named <c>LogAssetProvenance.txt</c> in the data folder (mirrors
 /// <see cref="BsaContentsDiag"/>/<c>StartupLogger</c>); when that file is present the log stays
 /// on regardless of the checkbox. When disabled, every call site is a single early-return on a
 /// static bool, so the record-keeping is skipped entirely.</para>
 ///
-/// <para>Writes to <c>&lt;exe-dir&gt;\AssetProvenance.csv</c>, overwritten each run (it is a
+/// <para>Writes to <c>&lt;data-folder&gt;/AssetProvenance.csv</c>, overwritten each run (it is a
 /// snapshot of the latest run, not a rolling trace).</para>
 /// </summary>
 public static class AssetProvenanceDiag
@@ -77,7 +77,7 @@ public static class AssetProvenanceDiag
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Call once during app startup, before <see cref="SetEnabled"/>. Presence of
-    /// <c>LogAssetProvenance.txt</c> next to the exe force-enables the log (a dev fallback).
+    /// <c>LogAssetProvenance.txt</c> in the data folder force-enables the log (a dev fallback).
     /// Safe to call multiple times.</summary>
     public static void InitializeFromFileTrigger()
     {

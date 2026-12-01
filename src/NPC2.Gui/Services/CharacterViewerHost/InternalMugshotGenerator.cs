@@ -374,7 +374,7 @@ public sealed class InternalMugshotGenerator : IDisposable
     }
 
     // --- Lightweight per-render phase profiling (opt-in, verbose-independent) ---
-    // Enabled by dropping a "LogRenderTimings.txt" file next to the exe (checked
+    // Enabled by dropping a "LogRenderTimings.txt" file in the data folder (checked
     // once at startup, mirroring BsaContentsDiag). Writes one CSV row per
     // completed render to RenderLogs/RenderTimings.csv. Deliberately separate
     // from LogRenderLogic so timings can be collected WITHOUT the verbose

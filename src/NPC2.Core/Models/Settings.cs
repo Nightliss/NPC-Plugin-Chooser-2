@@ -1244,7 +1244,7 @@ public sealed class InternalMugshotSettings
     public bool UseCompressedTextures { get; set; } = true;
 
     // When true (default), the renderer reads files out of BSA archives into memory instead
-    // of extracting them to SkyRenderCache next to the exe: nothing is written to disk, at
+    // of extracting them to SkyRenderCache in the data folder: nothing is written to disk, at
     // the cost of re-reading files once more than ArchiveMemoryBudgetMB of them were read
     // (measured 2026-10: render time on par with extraction). Same bytes either way, so the
     // images don't change and it isn't part of the settings hash. Off restores extraction.

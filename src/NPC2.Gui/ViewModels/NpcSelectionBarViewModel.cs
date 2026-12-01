@@ -2312,7 +2312,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             // ValidateTemplateChain → sourcePlugin.Npcs) aren't thread-safe and were
             // first opened from this thread during init. Task.Delay(1) — not Task.Yield —
             // is what lets the splash repaint and progress fire: Yield's continuation
-            // is scheduled at Normal priority, ahead of WPF's Render pass, and the
+            // is scheduled at Normal priority, ahead of the Render pass, and the
             // 100ms-Throttle on _progressSubject never clears its quiet window if we
             // emit faster than that. Task.Delay yields real wall-clock time.
             int processedCount = 0;
@@ -2533,7 +2533,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
                     // Bypass the splash's 100ms Throttle: continuous UI-thread emissions
                     // never clear its quiet window, so the bar would otherwise jump
                     // straight from 0 → 100. UpdateProgress writes ProgressValue
-                    // synchronously; Task.Delay then gives WPF time to render.
+                    // synchronously; Task.Delay then gives the UI time to render.
                     double pct = (double)processedCount / applicableNpcs.Count * 100.0;
                     splash.UpdateProgress(pct, string.Empty);
                     await Task.Delay(1);
@@ -4352,7 +4352,7 @@ public class NpcSelectionBarViewModel : ReactiveObject, IDisposable, ISearchFilt
             }
 
             // Uses the v2 search endpoint by default; drops back to the v1 amalgamation hack when
-            // FaceFinderSearchFallback.txt is present next to the exe (see SearchFacesForNpcAsync).
+            // FaceFinderSearchFallback.txt is present in the data folder (see SearchFacesForNpcAsync).
             List<FaceFinderNpcResult> faceFinderResults = await _faceFinderClient.SearchFacesForNpcAsync(targetNpcFormKey);
 
             var preLogging = faceFinderResults.Select(x => x.ModName + ": " + x.ImageUrl).ToList();

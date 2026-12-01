@@ -22,7 +22,7 @@ public sealed class PatchOptions : CommonOptions
         Prompts the GUI would show are answered without asking: wig and Recast-only warnings are logged
         and the run continues. Progress is printed as 'PROGRESS [n/total] text' lines. Exit code is 0 on
         success, 1 on failure or any 'ERROR:' line, 2 on bad usage, 130 on Ctrl+C.
-        Diagnostic files (PatchWarnings.html, per-NPC logs) are written next to the executable.
+        Diagnostic files (PatchWarnings.html, per-NPC logs) are written in the data folder.
         """;
 
     public string? OutputDirectory { get; private set; }

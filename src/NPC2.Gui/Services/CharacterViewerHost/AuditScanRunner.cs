@@ -16,7 +16,7 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// <summary>
 /// One-shot specimen scan for the outfit-rendering audit
 /// (<c>Docs/OutfitRenderingAudit-2026-07.md</c>). When an <c>AuditScan.json</c>
-/// file exists next to the exe, the app — after normal startup — walks every
+/// file exists in the data folder, the app — after normal startup — walks every
 /// NPC's default outfit in the effective load order, inspects the reachable
 /// ARMO/ARMA/TXST records and (once, deduplicated) their world-model NIFs, and
 /// writes <c>AuditScanReport.csv</c> listing concrete affected records/NPCs per

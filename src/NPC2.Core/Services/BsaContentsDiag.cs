@@ -12,14 +12,14 @@ namespace NPC2.Core.Services;
 /// <see cref="BsaHandler.PopulateBsaContentPathsAsync"/>).
 ///
 /// <para>Disabled by default. To re-enable: drop a file named
-/// <c>LogBsaDiag.txt</c> (contents irrelevant) next to the exe and
+/// <c>LogBsaDiag.txt</c> (contents irrelevant) in the data folder and
 /// restart. Mirrors <c>StartupLogger</c>'s <c>LogStartup.txt</c>
 /// trigger pattern so re-enabling for a one-off repro doesn't require
 /// rebuilding. When disabled, every call site in the codebase is a
 /// single early-return on a static bool — the stack walk and string
 /// formatting are skipped entirely.</para>
 ///
-/// <para>Writes to <c>&lt;exe-dir&gt;\BsaContentsDiag.html</c>, recreated on the
+/// <para>Writes to <c>&lt;data-folder&gt;/BsaContentsDiag.html</c>, recreated on the
 /// first logged event of each session and flushed per row, so a session that
 /// crashes or hangs still leaves a usable trail (browsers render the file
 /// without its closing tags). Each row includes timestamp, thread ID, the
@@ -40,7 +40,7 @@ public static class BsaContentsDiag
     public static bool IsEnabled { get; private set; }
 
     /// <summary>Call once during app startup, before any BSA-handler code
-    /// runs. Looks for <c>LogBsaDiag.txt</c> next to the exe; presence
+    /// runs. Looks for <c>LogBsaDiag.txt</c> in the data folder; presence
     /// flips <see cref="IsEnabled"/> on. Safe to call multiple times.</summary>
     public static void InitializeFromFileTrigger()
     {
