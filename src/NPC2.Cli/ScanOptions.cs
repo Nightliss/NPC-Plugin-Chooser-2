@@ -2,7 +2,7 @@ namespace NPC2.Cli;
 
 public sealed class ScanOptions : CommonOptions
 {
-    public const string Help = """
+    public const string Help = $$"""
         Usage: npc2-cli scan [options]
 
         Scans the Mods folder, analyses each mod for the NPCs it provides, and saves the result into Settings.json.
@@ -11,7 +11,7 @@ public sealed class ScanOptions : CommonOptions
         Options:
           -s, --settings <file>     Settings.json to read and update (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath for this run, not saved)
-          -l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)
+          {{LoadOrderAndIniUsage}}
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease for this run, not saved)
               --strict              Exit 1 without saving when the scan reports any warning
           -v, --verbose             Log routine narration and one line per mod (default: Settings.json LogVerbose)

@@ -32,10 +32,10 @@
             </StackPanel>
         </DataTemplate>
 
-        <DataTemplate DataType="wiz:AmethystPluginsStep" x:DataType="wiz:AmethystPluginsStep">
+        <DataTemplate DataType="wiz:PathFileStep" x:DataType="wiz:PathFileStep">
             <StackPanel>
-                <TextBlock Classes="label" Margin="0,10,0,2" Text="Profile plugins.txt (blank = let Mutagen find it):" />
-                <local:PathRow Margin="0,4" Text="{Binding Wizard.AmethystPluginsPath}" BrowseCommand="{Binding Wizard.BrowsePluginsCommand}" />
+                <TextBlock Classes="label" Margin="0,10,0,2" Text="{Binding Label}" />
+                <local:PathRow Margin="0,4" Text="{Binding Path}" BrowseCommand="{Binding BrowseCommand}" />
             </StackPanel>
         </DataTemplate>
 

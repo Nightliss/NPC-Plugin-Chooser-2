@@ -38,7 +38,7 @@ public class MasterAnalyzer
 
         try
         {
-            using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(pluginPath, _environmentStateProvider.SkyrimVersion);
+            using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(pluginPath, _environmentStateProvider.SkyrimVersion, _environmentStateProvider.ReadParameters);
             foreach (IMasterReferenceGetter masterRef in mod.ModHeader.MasterReferences)
             {
                 masters.Add(masterRef.Master);
@@ -80,7 +80,7 @@ public class MasterAnalyzer
         ISkyrimModGetter targetPlugin;
         try
         {
-            targetPlugin = SkyrimMod.CreateFromBinaryOverlay(targetPluginPath, _environmentStateProvider.SkyrimVersion);
+            targetPlugin = SkyrimMod.CreateFromBinaryOverlay(targetPluginPath, _environmentStateProvider.SkyrimVersion, _environmentStateProvider.ReadParameters);
         }
         catch (Exception ex)
         {

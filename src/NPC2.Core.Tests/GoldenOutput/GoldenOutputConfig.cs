@@ -25,6 +25,11 @@ internal sealed class GoldenOutputConfig
     /// <summary>The MO2 profile plugins file (active plugins marked with '*'). Optional; used to pick the active set.</summary>
     public string? PluginsFile { get; set; }
 
+    /// <summary>The profile's Skyrim.ini, whose archive list the environment uses. Optional; unset selects the vanilla archive list.</summary>
+    public string? SkyrimIniPath { get; set; }
+
+    public string? SkyrimIniOrNull => string.IsNullOrWhiteSpace(SkyrimIniPath) ? null : SkyrimIniPath;
+
     /// <summary>
     /// The active, non-vanilla plugins that must be present in the patch-time environment but live in mod-manager
     /// folders rather than the game Data folder (USSEP, AI Overhaul + addons). Listed in load order. The prior
@@ -99,6 +104,12 @@ internal sealed class GoldenOutputConfig
         if (!string.IsNullOrWhiteSpace(parsed.PluginsFile) && !File.Exists(parsed.PluginsFile))
         {
             skipReason = $"PluginsFile '{parsed.PluginsFile}' does not exist.";
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.SkyrimIniPath) && !File.Exists(parsed.SkyrimIniPath))
+        {
+            skipReason = $"SkyrimIniPath '{parsed.SkyrimIniPath}' does not exist.";
             return false;
         }
 

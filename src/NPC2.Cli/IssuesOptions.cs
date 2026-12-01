@@ -2,7 +2,7 @@ namespace NPC2.Cli;
 
 public sealed class IssuesOptions : CommonOptions
 {
-    public const string Help = """
+    public const string Help = $$"""
         Usage: npc2-cli issues -o <file.csv> [options]
 
         Scans every installed appearance mod in Settings.json for missing or broken assets, without
@@ -12,7 +12,7 @@ public sealed class IssuesOptions : CommonOptions
         Options:
           -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath for this run)
-          -l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)
+          {{LoadOrderAndIniUsage}}
           -o, --output <file>       CSV file to write (required)
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease for this run)
               --strict              Exit 1 when the run logs any warning

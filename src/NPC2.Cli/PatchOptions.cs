@@ -2,7 +2,7 @@ namespace NPC2.Cli;
 
 public sealed class PatchOptions : CommonOptions
 {
-    public const string Help = """
+    public const string Help = $$"""
         Usage: npc2-cli patch [options]
 
         Runs the same patch as the GUI's Run tab, using the selections saved in Settings.json.
@@ -10,7 +10,7 @@ public sealed class PatchOptions : CommonOptions
         Options:
           -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath)
-          -l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)
+          {{LoadOrderAndIniUsage}}
           -o, --output <dir>        Output mod folder, absolute (overrides OutputDirectory). Its contents
                                     are cleared at the start of the run.
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease)

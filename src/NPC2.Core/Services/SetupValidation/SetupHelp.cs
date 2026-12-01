@@ -13,6 +13,12 @@ public static class SetupHelp
         "process does not see the load order Amethyst exposes only to the processes it launches, so N.P.C.2 reads this " +
         "file instead. Leave blank to use the plugins.txt Mutagen finds.";
 
+    public const string SkyrimIni =
+        "Your Amethyst profile's Skyrim.ini (<instance>/profiles/<profile>/ini files/skyrim.ini; the CLI's --ini option). Its " +
+        "sResourceArchiveList decides which archives are loaded, including the ones mods add. Leave blank to use " + VanillaArchiveList + ".";
+
+    public const string VanillaArchiveList = "the vanilla archive list";
+
     public const string ModsFolder =
         "The 'mods' folder of your Amethyst profile (<instance>/profiles/<profile>/mods), where your appearance mods are installed.";
 

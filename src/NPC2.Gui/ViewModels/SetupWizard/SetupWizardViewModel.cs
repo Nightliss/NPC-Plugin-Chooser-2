@@ -26,6 +26,7 @@ public sealed record SetupWizardDraft
     public SkyrimRelease SkyrimRelease { get; init; } = SkyrimRelease.SkyrimSE;
     public string SkyrimGamePath { get; init; } = string.Empty;
     public string AmethystPluginsPath { get; init; } = string.Empty;
+    public string SkyrimIniPath { get; init; } = string.Empty;
     public string ModsFolder { get; init; } = string.Empty;
     public bool FilterByActiveMods { get; init; }
     public string ModlistPath { get; init; } = string.Empty;
@@ -60,6 +61,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         SkyrimRelease = initial.SkyrimRelease;
         SkyrimGamePath = initial.SkyrimGamePath;
         AmethystPluginsPath = initial.AmethystPluginsPath;
+        SkyrimIniPath = initial.SkyrimIniPath;
         ModsFolder = initial.ModsFolder;
         FilterByActiveMods = initial.FilterByActiveMods;
         ModlistPath = initial.ModlistPath;
@@ -81,6 +83,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
             new InstallLocationStep(this),
             new GameVersionStep(this),
             new AmethystPluginsStep(this),
+            new SkyrimIniStep(this),
             new GameDataStep(this),
             new ModsFolderStep(this),
             new ModlistFilterStep(this),
@@ -105,6 +108,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         BrowseFolderCommand = ReactiveCommand.CreateFromTask<string>(BrowseFolderAsync).DisposeWith(_disposables);
         BrowseModlistCommand = ReactiveCommand.CreateFromTask(BrowseModlistAsync).DisposeWith(_disposables);
         BrowsePluginsCommand = ReactiveCommand.CreateFromTask(BrowsePluginsAsync).DisposeWith(_disposables);
+        BrowseSkyrimIniCommand = ReactiveCommand.CreateFromTask(BrowseSkyrimIniAsync).DisposeWith(_disposables);
         OpenLinkCommand = ReactiveCommand.Create<string>(OpenLink).DisposeWith(_disposables);
         TestFaceFinderCommand = ReactiveCommand.CreateFromTask(TestFaceFinderAsync).DisposeWith(_disposables);
 
@@ -134,6 +138,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     [Reactive] public SkyrimRelease SkyrimRelease { get; set; }
     [Reactive] public string SkyrimGamePath { get; set; }
     [Reactive] public string AmethystPluginsPath { get; set; }
+    [Reactive] public string SkyrimIniPath { get; set; }
     [Reactive] public string ModsFolder { get; set; }
     [Reactive] public bool FilterByActiveMods { get; set; }
     [Reactive] public string ModlistPath { get; set; }
@@ -170,6 +175,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         SkyrimRelease = SkyrimRelease,
         SkyrimGamePath = SkyrimGamePath?.Trim() ?? string.Empty,
         AmethystPluginsPath = AmethystPluginsPath?.Trim() ?? string.Empty,
+        SkyrimIniPath = SkyrimIniPath?.Trim() ?? string.Empty,
         ModsFolder = ModsFolder?.Trim() ?? string.Empty,
         FilterByActiveMods = FilterByActiveMods,
         ModlistPath = ModlistPath ?? string.Empty,
@@ -202,6 +208,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     public ReactiveCommand<string, Unit> BrowseFolderCommand { get; }
     public ReactiveCommand<Unit, Unit> BrowseModlistCommand { get; }
     public ReactiveCommand<Unit, Unit> BrowsePluginsCommand { get; }
+    public ReactiveCommand<Unit, Unit> BrowseSkyrimIniCommand { get; }
     public ReactiveCommand<string, Unit> OpenLinkCommand { get; }
     public ReactiveCommand<Unit, Unit> TestFaceFinderCommand { get; }
 
@@ -262,23 +269,20 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         }
     }
 
-    private async Task BrowseModlistAsync()
+    private async Task PickInto(string title, string fileName, string? current, Action<string> set)
     {
-        string? picked = await _filePicker.PickTxtAsync("Select modlist.txt", "modlist.txt", ModlistPath);
+        string? picked = await _filePicker.PickTxtAsync(title, fileName, current);
         if (picked != null)
         {
-            ModlistPath = picked;
+            set(picked);
         }
     }
 
-    private async Task BrowsePluginsAsync()
-    {
-        string? picked = await _filePicker.PickTxtAsync("Select the profile's plugins.txt", "plugins.txt", AmethystPluginsPath);
-        if (picked != null)
-        {
-            AmethystPluginsPath = picked;
-        }
-    }
+    private Task BrowseModlistAsync() => PickInto("Select modlist.txt", "modlist.txt", ModlistPath, p => ModlistPath = p);
+
+    private Task BrowsePluginsAsync() => PickInto("Select the profile's plugins.txt", "plugins.txt", AmethystPluginsPath, p => AmethystPluginsPath = p);
+
+    private Task BrowseSkyrimIniAsync() => PickInto("Select the profile's skyrim.ini", "skyrim.ini", SkyrimIniPath, p => SkyrimIniPath = p);
 
     private static void OpenLink(string url)
     {

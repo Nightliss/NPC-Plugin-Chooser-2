@@ -53,6 +53,7 @@ public static partial class SettingsPathCheck
         Check(nameof(Settings.AutogenMugshotsFolder), settings.AutogenMugshotsFolder);
         Check(nameof(Settings.MO2ModlistPath), settings.MO2ModlistPath);
         Check(nameof(Settings.AmethystPluginsPath), settings.AmethystPluginsPath);
+        Check(nameof(Settings.SkyrimIniPath), settings.SkyrimIniPath);
         Check(nameof(Settings.SkyrimGamePath), settings.SkyrimGamePath);
         Check(nameof(Settings.OutputDirectory), settings.OutputDirectory);
         foreach (string ignored in settings.IgnoredMods ?? new())

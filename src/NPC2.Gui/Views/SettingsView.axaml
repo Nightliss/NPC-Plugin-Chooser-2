@@ -109,6 +109,12 @@
                     <TextBlock Classes="error" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding AmethystPluginsError}"
                                IsVisible="{Binding AmethystPluginsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
+                    <local:PathRow Margin="0,0,0,2" Label="Profile skyrim.ini:" LabelGroup="GameEnvLabel" CommitOnLostFocus="True"
+                                   Text="{Binding SkyrimIniPath, Mode=TwoWay}" BrowseCommand="{Binding SelectSkyrimIniCommand}"
+                                   Tip="{x:Static help:SetupHelp.SkyrimIni}" />
+                    <TextBlock Classes="error" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding SkyrimIniError}"
+                               IsVisible="{Binding SkyrimIniError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
                     <TextBlock Text="Environment Status:" FontWeight="Bold" Margin="0,5,0,2" />
                     <WrapPanel>
                         <TextBlock Text="Mutagen Environment Status: " />
@@ -139,6 +145,10 @@
                             </MultiBinding>
                         </TextBlock.IsVisible>
                     </TextBlock>
+
+                    <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource StatusWarningForeground}"
+                               Text="{Binding EnvironmentArchiveListWarning}"
+                               IsVisible="{Binding EnvironmentArchiveListWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                     <StackPanel IsVisible="{Binding EnvironmentErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <TextBlock Classes="error" Text="{Binding EnvironmentErrorText}"

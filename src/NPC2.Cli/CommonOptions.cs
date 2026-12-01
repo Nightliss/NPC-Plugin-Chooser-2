@@ -1,17 +1,23 @@
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Services.SetupValidation;
 
 namespace NPC2.Cli;
 
 public abstract class CommonOptions
 {
+    protected const string LoadOrderAndIniUsage =
+        "-l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)\n" +
+        "              --ini <file>          Skyrim.ini whose archive list is used (default: Settings.json SkyrimIniPath; unset uses " + SetupHelp.VanillaArchiveList + ")";
+
     private static readonly HashSet<string> AllCommon = new()
     {
-        "-h", "--help", "--strict", "-v", "--verbose", "-s", "--settings", "-d", "--data", "-l", "--load-order", "-r", "--release",
+        "-h", "--help", "--strict", "-v", "--verbose", "-s", "--settings", "-d", "--data", "-l", "--load-order", "--ini", "-r", "--release",
     };
 
     public string? SettingsPath { get; private set; }
     public string? DataFolder { get; private set; }
     public string? LoadOrderFile { get; private set; }
+    public string? SkyrimIniFile { get; private set; }
     public SkyrimRelease? Release { get; private set; }
     public bool Strict { get; private set; }
     public bool Verbose { get; private set; }
@@ -117,6 +123,9 @@ public abstract class CommonOptions
                 break;
             case "-l" or "--load-order":
                 LoadOrderFile = value;
+                break;
+            case "--ini":
+                SkyrimIniFile = value;
                 break;
             default:
                 if (!Enum.TryParse(value, ignoreCase: true, out SkyrimRelease release))

@@ -32,16 +32,13 @@ internal sealed class CliEnvironment : IDisposable
         params string[] extraLines)
     {
         var host = new ConsolePatchHost(options.Verbose || settings.LogVerbose, options.Strict);
-        string? loadOrderFile = EnvironmentStateProvider.ResolveLoadOrderFile(options.LoadOrderFile, settings);
-        if (loadOrderFile != null &&
-            SetupValidators.PluginsFile(loadOrderFile).FirstOrDefault(f => f.Severity == SetupSeverity.Error) is { } missing)
+        if (!TryResolve(host, options.LoadOrderFile, settings.AmethystPluginsPath, "-l", nameof(Settings.AmethystPluginsPath), SetupValidators.PluginsFile, out string? loadOrderFile) ||
+            !TryResolve(host, options.SkyrimIniFile, settings.SkyrimIniPath, "--ini", nameof(Settings.SkyrimIniPath), ini => SetupValidators.SkyrimIni(ini, settings.SkyrimRelease), out string? skyrimIni))
         {
-            string source = string.IsNullOrWhiteSpace(options.LoadOrderFile) ? "Settings.json AmethystPluginsPath" : "-l";
-            host.Log($"ERROR: {missing.Message} (from {source})", true);
             return null;
         }
 
-        var environment = new EnvironmentStateProvider { LoadOrderFileOverride = loadOrderFile };
+        var environment = new EnvironmentStateProvider { LoadOrderFileOverride = loadOrderFile, SkyrimIniOverride = skyrimIni };
         environment.SetEnvironmentTarget(settings.SkyrimRelease, settings.SkyrimGamePath,
             string.IsNullOrWhiteSpace(settings.OutputPluginName) ? EnvironmentStateProvider.DefaultPluginName : settings.OutputPluginName,
             outputModFolder);
@@ -62,7 +59,25 @@ internal sealed class CliEnvironment : IDisposable
         }
 
         host.Log($"Load order: {environment.NumActivePlugins} active of {environment.NumPlugins} plugins from {environment.LoadOrderFilePath}", forceLog: true);
+        if (environment.ArchiveListWarning.Length > 0)
+        {
+            host.Log((environment.ArchiveListBlocker != null ? "WARNING: " : string.Empty) + environment.ArchiveListWarning, forceLog: true);
+        }
+
         return new CliEnvironment(host, environment);
+    }
+
+    private static bool TryResolve(ConsolePatchHost host, string? explicitPath, string settingValue, string option, string setting,
+        Func<string?, List<SetupFinding>> validate, out string? resolved)
+    {
+        resolved = EnvironmentStateProvider.ResolveAbsolute(explicitPath, settingValue);
+        if (validate(resolved).FirstOrDefault(f => f.Severity == SetupSeverity.Error) is not { } error)
+        {
+            return true;
+        }
+
+        host.Log($"ERROR: {error.Message} (from {(string.IsNullOrWhiteSpace(explicitPath) ? "Settings.json " + setting : option)})", true);
+        return false;
     }
 
     public void Dispose()

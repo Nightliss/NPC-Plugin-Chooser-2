@@ -208,8 +208,8 @@ public class PluginProvider : IDisposable
         {
             DiscoveryMetrics.Add(DiscoveryMetrics.Counter.PluginLoads);
             plugin = asReadOnly
-                ? SkyrimMod.CreateFromBinaryOverlay(path, _environmentStateProvider.SkyrimVersion)
-                : SkyrimMod.CreateFromBinary(path, _environmentStateProvider.SkyrimVersion);
+                ? SkyrimMod.CreateFromBinaryOverlay(path, _environmentStateProvider.SkyrimVersion, _environmentStateProvider.ReadParameters)
+                : SkyrimMod.CreateFromBinary(path, _environmentStateProvider.SkyrimVersion, _environmentStateProvider.ReadParameters);
 
             return plugin != null;
         }

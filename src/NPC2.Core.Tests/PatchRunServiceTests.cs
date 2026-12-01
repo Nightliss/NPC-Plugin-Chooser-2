@@ -146,6 +146,28 @@ public sealed class PatchRunServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UnusableArchiveListStopsThePatchBeforeAnythingIsWritten()
+    {
+        WriteGame();
+        Settings settings = NewSettings();
+        string ini = SkyrimIniTestSupport.WriteIni(_root, "[General]\nsLanguage=ENGLISH\n");
+        var env = new EnvironmentStateProvider { LoadOrderFileOverride = LoadOrderFile, SkyrimIniOverride = ini };
+        env.SetEnvironmentTarget(settings.SkyrimRelease, settings.SkyrimGamePath, settings.OutputPluginName, OutputFolder);
+        env.UpdateEnvironment();
+        env.Status.Should().Be(EnvironmentStateProvider.EnvironmentStatus.Valid, env.EnvironmentBuilderError);
+
+        var host = new ConsolePatchHost(verbose: true, strict: false);
+        using Autofac.IContainer container = CliComposition.Build(settings, env, host);
+
+        PatchRunOutcome outcome = await container.Resolve<PatchRunService>().RunAsync(Patcher.AllNpcsGroup, host, CancellationToken.None);
+
+        outcome.Should().Be(PatchRunOutcome.ArchiveListUnusable);
+        host.ErrorCount.Should().Be(1);
+        _console.ToString().Should().Contain(ArchiveIniListings.NoArchiveKeysWarning(ini));
+        Directory.Exists(OutputFolder).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task SelfSelectionWritesOutputPluginFromTheGivenDataFolderAndLoadOrder()
     {
         FormKey npcKey = WriteGame();

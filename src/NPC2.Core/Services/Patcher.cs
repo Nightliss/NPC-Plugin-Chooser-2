@@ -2590,7 +2590,7 @@ public class Patcher : OptionalUIModule
 
             try
             {
-                using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(filePath, _environmentStateProvider.SkyrimVersion);
+                using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(filePath, _environmentStateProvider.SkyrimVersion, _environmentStateProvider.ReadParameters);
                 foreach (IMajorRecordGetter rec in mod.EnumerateMajorRecords())
                 {
                     // Only records mastered to this split file were created in the output plugin

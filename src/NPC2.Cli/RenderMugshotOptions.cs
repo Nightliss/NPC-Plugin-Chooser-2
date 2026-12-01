@@ -4,7 +4,7 @@ namespace NPC2.Cli;
 
 public sealed class RenderMugshotOptions : CommonOptions
 {
-    public const string Help = """
+    public const string Help = $$"""
         Usage: npc2-cli render-mugshot --npc <FormKey> --mod <name> -o <file.png> [options]
 
         Renders one NPC's mugshot, as the named mod gives it, through the offscreen OpenGL renderer.
@@ -13,7 +13,7 @@ public sealed class RenderMugshotOptions : CommonOptions
         Options:
           -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath for this run)
-          -l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)
+          {{LoadOrderAndIniUsage}}
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease for this run)
               --npc <FormKey>       The NPC record, as 01347A:Skyrim.esm (required)
               --mod <name>          Display name of the mod in Settings.json, e.g. "Base Game" (required)

@@ -1710,7 +1710,7 @@ public class ModSettingViewModel : ReactiveObject, IDisposable, IReorderTarget
         var npcsActuallyInSelectedPlugin = new HashSet<FormKey>();
         try
         {
-            using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(pluginFilePath, _skyrimRelease);
+            using ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(pluginFilePath, _skyrimRelease, _environmentStateProvider.ReadParameters);
             foreach (INpcGetter npcGetter in mod.Npcs)
             {
                 npcsActuallyInSelectedPlugin.Add(npcGetter.FormKey);

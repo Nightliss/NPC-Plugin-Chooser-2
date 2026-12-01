@@ -15,6 +15,7 @@
     <ItemGroup>
         <Compile Include="..\NPC2.Core.Tests\TempDir.cs" Link="TestSupport\TempDir.cs" />
         <Compile Include="..\NPC2.Core.Tests\TestModuleInitializer.cs" Link="TestSupport\TestModuleInitializer.cs" />
+        <Compile Include="..\NPC2.Core.Tests\SkyrimIniTestSupport.cs" Link="TestSupport\SkyrimIniTestSupport.cs" />
         <Compile Include="..\NPC2.Core.Tests\StaticStateGuard.cs" Link="TestSupport\StaticStateGuard.cs" />
         <Compile Include="..\NPC2.Core.Tests\Reflect.cs" Link="TestSupport\Reflect.cs" />
         <Compile Include="..\NPC2.Core.Tests\MutagenFixtures.cs" Link="TestSupport\MutagenFixtures.cs" />

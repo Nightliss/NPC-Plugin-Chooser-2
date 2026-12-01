@@ -1,5 +1,6 @@
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
@@ -35,8 +36,13 @@ internal static class GoldenEnvironmentBuilder
     public static EnvironmentStateProvider BaseProvider(string outputModFolderPath, string outputPluginName = "NPC")
     {
         bool hasMap = GoldenOutputConfig.TryLoad(out GoldenOutputConfig? config, out _);
-        var provider = new EnvironmentStateProvider { LoadOrderFileOverride = hasMap ? config!.PluginsFile : null };
-        provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, hasMap ? config!.GameDataFolder : string.Empty, outputPluginName, outputModFolderPath);
+        return BaseProvider(hasMap ? config : null, hasMap ? config!.SkyrimIniOrNull : null, outputModFolderPath, outputPluginName);
+    }
+
+    public static EnvironmentStateProvider BaseProvider(GoldenOutputConfig? config, string? skyrimIni, string outputModFolderPath, string outputPluginName = "NPC")
+    {
+        var provider = new EnvironmentStateProvider { LoadOrderFileOverride = config?.PluginsFile, SkyrimIniOverride = skyrimIni };
+        provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, config?.GameDataFolder ?? string.Empty, outputPluginName, outputModFolderPath);
         return provider;
     }
 
@@ -62,6 +68,7 @@ internal static class GoldenEnvironmentBuilder
         // discovered by Mutagen with the extras appended.
         List<ModKey>? desiredOrder = TryReadProfileOrder(config, outputKey, extraByKey.Keys.ToHashSet());
 
+        BinaryReadParameters extraReadParameters = ArchiveIniFileSystem.ReadParameters(ArchiveIniFileSystem.Create(GameRelease.SkyrimSE, config.SkyrimIniOrNull));
         var injected = new List<ModKey>();
         var missing = new List<ModKey>();
 
@@ -90,7 +97,7 @@ internal static class GoldenEnvironmentBuilder
                 if (extraByKey.TryGetValue(key, out string? folder))
                 {
                     string path = Path.Combine(folder, key.FileName);
-                    ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
+                    ISkyrimModDisposableGetter mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE, extraReadParameters);
                     result.Add(new ModListing<ISkyrimModGetter>(key, mod, enabled: true));
                     injected.Add(key);
                 }
@@ -109,8 +116,7 @@ internal static class GoldenEnvironmentBuilder
 
         try
         {
-            var provider = new EnvironmentStateProvider { LoadOrderFileOverride = config.PluginsFile };
-            provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, config.GameDataFolder, outputPluginName, outputModFolderPath);
+            EnvironmentStateProvider provider = BaseProvider(config, config.SkyrimIniOrNull, outputModFolderPath, outputPluginName);
             provider.UpdateEnvironmentForTest(Transform);
 
             if (provider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid

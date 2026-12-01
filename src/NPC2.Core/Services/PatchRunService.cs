@@ -23,6 +23,7 @@ public enum PatchRunOutcome
 {
     Completed,
     NoModSettings,
+    ArchiveListUnusable,
     DeclinedByUser
 }
 
@@ -88,6 +89,12 @@ public class PatchRunService
         CaseInsensitivePath.Warn = message => host.Log($"WARNING: {message}", forceLog: true);
         try
         {
+            if (_environmentStateProvider.ArchiveListBlocker is { } blocker)
+            {
+                host.Log($"ERROR: {blocker} Aborting.", true);
+                return PatchRunOutcome.ArchiveListUnusable;
+            }
+
             if (_settings.ModSettings == null || _settings.ModSettings.Count == 0)
             {
                 host.Log("ERROR: No Mod Settings configured. Aborting.", true);

@@ -10,6 +10,7 @@ internal static class TestModuleInitializer
     internal static void Init()
     {
         FormKeyTypeConverter.Register();
+        SkyrimIniTestSupport.UseFakeDocuments();
         RxAppBuilder.CreateReactiveUIBuilder().WithCoreServices().BuildApp();
     }
 }

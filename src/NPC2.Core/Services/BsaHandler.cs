@@ -148,7 +148,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
         try
         {
             // Important: This should be the only call to Archive.GetApplicableArchivePaths in the entire application
-            return Archive.GetApplicableArchivePaths(gameRelease, directory, modKey)
+            return Archive.GetApplicableArchivePaths(gameRelease, directory, modKey, _environmentStateProvider.ArchiveFileSystem)
                 .Select(x => x.Path)
                 .ToHashSet();
         }

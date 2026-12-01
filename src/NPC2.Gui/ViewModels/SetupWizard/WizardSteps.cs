@@ -122,19 +122,44 @@ public sealed class GameVersionStep : WizardStep
     }
 }
 
-public sealed class AmethystPluginsStep : WizardStep
+public abstract class PathFileStep : WizardStep
 {
-    public AmethystPluginsStep(SetupWizardViewModel wizard) : base(wizard) { }
+    protected PathFileStep(SetupWizardViewModel wizard, IObservable<string> pathChanges) : base(wizard) =>
+        pathChanges.Subscribe(_ => this.RaisePropertyChanged(nameof(Path)));
+
+    public abstract string Label { get; }
+    public abstract string? Path { get; set; }
+    public abstract ReactiveCommand<Unit, Unit> BrowseCommand { get; }
+}
+
+public sealed class AmethystPluginsStep : PathFileStep
+{
+    public AmethystPluginsStep(SetupWizardViewModel wizard) : base(wizard, wizard.WhenAnyValue(w => w.AmethystPluginsPath)) { }
     public override string Title => "Profile plugins.txt";
     public override string Explanation =>
         SetupHelp.PluginsFile;
+    public override string Label => "Profile plugins.txt (blank = let Mutagen find it):";
+    public override string? Path { get => Wizard.AmethystPluginsPath; set => Wizard.AmethystPluginsPath = value ?? string.Empty; }
+    public override ReactiveCommand<Unit, Unit> BrowseCommand => Wizard.BrowsePluginsCommand;
 
     protected override Task<List<SetupFinding>> ValidateAsync() => Done(SetupValidators.PluginsFile(Wizard.AmethystPluginsPath?.Trim()));
 }
 
+public sealed class SkyrimIniStep : PathFileStep
+{
+    public SkyrimIniStep(SetupWizardViewModel wizard) : base(wizard, wizard.WhenAnyValue(w => w.SkyrimIniPath)) { }
+    public override string Title => "Profile Skyrim.ini";
+    public override string Explanation => SetupHelp.SkyrimIni;
+    public override string Label => $"Profile skyrim.ini (blank = {SetupHelp.VanillaArchiveList}):";
+    public override string? Path { get => Wizard.SkyrimIniPath; set => Wizard.SkyrimIniPath = value ?? string.Empty; }
+    public override ReactiveCommand<Unit, Unit> BrowseCommand => Wizard.BrowseSkyrimIniCommand;
+
+    protected override Task<List<SetupFinding>> ValidateAsync() => Done(SetupValidators.SkyrimIni(Wizard.SkyrimIniPath, Wizard.SkyrimRelease));
+}
+
 public sealed class GameDataStep : WizardStep
 {
-    private (SkyrimRelease, string, string)? _probedFor;
+    private (SkyrimRelease, string, string, string)? _probedFor;
 
     public GameDataStep(SetupWizardViewModel wizard) : base(wizard) { }
 
@@ -152,13 +177,14 @@ public sealed class GameDataStep : WizardStep
             return findings;
         }
 
-        (SkyrimRelease SkyrimRelease, string, string) key = (Wizard.SkyrimRelease, Wizard.SkyrimGamePath ?? string.Empty, Wizard.AmethystPluginsPath?.Trim() ?? string.Empty);
+        (SkyrimRelease SkyrimRelease, string, string, string) key = (Wizard.SkyrimRelease, Wizard.SkyrimGamePath ?? string.Empty, Wizard.AmethystPluginsPath?.Trim() ?? string.Empty, Wizard.SkyrimIniPath?.Trim() ?? string.Empty);
         if (_probedFor != key || Wizard.LastProbe == null)
         {
             SkyrimRelease release = Wizard.SkyrimRelease;
             string? path = Wizard.SkyrimGamePath;
             string? plugins = Wizard.AmethystPluginsPath?.Trim();
-            Wizard.LastProbe = await Task.Run(() => EnvironmentProbe.Run(release, path, plugins));
+            string? ini = Wizard.SkyrimIniPath?.Trim();
+            Wizard.LastProbe = await Task.Run(() => EnvironmentProbe.Run(release, path, plugins, ini));
             _probedFor = key;
         }
         findings.AddRange(Wizard.LastProbe.Findings);
@@ -431,6 +457,7 @@ public sealed class SummaryStep : WizardStep
             new("Skyrim version", d.SkyrimRelease.ToString()),
             new("Game Data folder", string.IsNullOrEmpty(d.SkyrimGamePath) ? $"(auto) {Wizard.LastProbe?.DataFolderPath}" : d.SkyrimGamePath),
             new("Profile plugins.txt", string.IsNullOrEmpty(d.AmethystPluginsPath) ? "(auto)" : d.AmethystPluginsPath),
+            new("Profile Skyrim.ini", string.IsNullOrEmpty(d.SkyrimIniPath) ? $"({SetupHelp.VanillaArchiveList})" : d.SkyrimIniPath),
             new("Mods folder", d.ModsFolder),
             new("Active mods filter", d.FilterByActiveMods ? d.ModlistPath : "Off"),
             new("Mugshot sources", string.Join(", ", sources)),

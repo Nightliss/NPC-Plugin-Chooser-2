@@ -1,15 +1,18 @@
 using System.Diagnostics.CodeAnalysis;
+using System.IO.Abstractions;
 using System.Reactive;
 using System.Reactive.Subjects;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Environments;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Allocators;
+using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Plugins.Order.DI;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
+using NPC2.Core.Services.SetupValidation;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -49,14 +52,48 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     // output plugin that a mod manager has enabled in the load order.
     public string? OutputModFolderPath { get; private set; }
 
-    public static string? ResolveLoadOrderFile(string? explicitPath, NPC2.Core.Models.Settings? settings)
+    public static string? ResolveAbsolute(string? explicitPath, string? settingValue)
     {
-        string? value = string.IsNullOrWhiteSpace(explicitPath) ? settings?.AmethystPluginsPath : explicitPath;
+        string? value = string.IsNullOrWhiteSpace(explicitPath) ? settingValue : explicitPath;
         return string.IsNullOrWhiteSpace(value) ? null : Path.GetFullPath(value.Trim());
     }
 
+    public static string? ResolveLoadOrderFile(string? explicitPath, NPC2.Core.Models.Settings? settings) =>
+        ResolveAbsolute(explicitPath, settings?.AmethystPluginsPath);
+
+    public static string? ResolveSkyrimIni(string? explicitPath, NPC2.Core.Models.Settings? settings) =>
+        ResolveAbsolute(explicitPath, settings?.SkyrimIniPath);
+
     /// <summary>Plugins.txt-style load order file used in place of Mutagen's per-OS discovery.</summary>
     public string? LoadOrderFileOverride { get; set; }
+
+    /// <summary>The archive list comes from this Skyrim.ini or the vanilla list, never from the Documents or Proton-prefix INI.</summary>
+    public string? SkyrimIniOverride { get; set; }
+
+    private (SkyrimRelease Release, string? Ini, BinaryReadParameters Parameters)? _readParameters;
+
+    public BinaryReadParameters ReadParameters
+    {
+        get
+        {
+            (SkyrimRelease Release, string? Ini, BinaryReadParameters Parameters)? cached = _readParameters;
+            if (cached is { } c && c.Release == SkyrimVersion && c.Ini == SkyrimIniOverride)
+            {
+                return c.Parameters;
+            }
+
+            BinaryReadParameters fresh = ArchiveIniFileSystem.ReadParameters(ArchiveIniFileSystem.Create(SkyrimVersion.ToGameRelease(), SkyrimIniOverride));
+            _readParameters = (SkyrimVersion, SkyrimIniOverride, fresh);
+            return fresh;
+        }
+    }
+
+    public IFileSystem ArchiveFileSystem => ReadParameters.FileSystem!;
+
+    [Reactive] public string ArchiveListWarning { get; private set; } = string.Empty;
+
+    /// <summary>Why the archive list cannot be trusted for a patch run; null when it can.</summary>
+    public string? ArchiveListBlocker { get; private set; }
 
     // Additional properties (for logging and diagnostics)
     [Reactive] public string CreationClubListingsFilePath { get; set; } = string.Empty;
@@ -162,14 +199,27 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
         Func<IEnumerable<IModListingGetter<ISkyrimModGetter>>, IEnumerable<IModListingGetter<ISkyrimModGetter>>> modListingTransform)
     {
         EnvironmentBuilderError = string.Empty;
+        ArchiveListWarning = string.Empty;
+        ArchiveListBlocker = null;
         Status = EnvironmentStatus.Pending;
+
+        List<SetupFinding> archiveFindings = SetupValidators.SkyrimIni(SkyrimIniOverride, SkyrimVersion);
+        ArchiveListWarning = archiveFindings.FirstOrDefault(f => f.Severity != SetupSeverity.Info)?.Message ?? string.Empty;
+        ArchiveListBlocker = archiveFindings.FirstOrDefault(f => f.Severity == SetupSeverity.Error || (f.Severity == SetupSeverity.Warning && SkyrimIniOverride != null))?.Message;
+        if (archiveFindings.FirstOrDefault(f => f.Severity == SetupSeverity.Error) is { } archiveError)
+        {
+            EnvironmentBuilderError = archiveError.Message;
+            Status = EnvironmentStatus.Invalid;
+            _environmentUpdatedSubject.OnNext(Unit.Default);
+            return;
+        }
 
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder = GameEnvironment.Typical.Builder<ISkyrimMod, ISkyrimModGetter>(SkyrimVersion.ToGameRelease());
         if (!_targetDataFolderPath.IsNullOrWhitespace() && UserRoots.DirectoryExists(_targetDataFolderPath))
         {
             builder = builder.WithTargetDataFolder(_targetDataFolderPath);
         }
-        builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride);
+        builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride, ArchiveFileSystem);
 
         string validatedName = Path.GetFileNameWithoutExtension(OutputPluginName);
 
@@ -368,20 +418,21 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     // supplying a different game's CC list.
     internal static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithCreationClubListingsPath(
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath)
-        => WithInjections(builder, cccPath, null);
+        => WithInjections(builder, cccPath, null, null);
 
     internal static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithInjections(
-        GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath, string? loadOrderFile)
+        GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath, string? loadOrderFile,
+        IFileSystem? fileSystem)
     {
-        if (cccPath == null && loadOrderFile == null)
-        {
-            return builder;
-        }
-
         // The resolver is consulted for every DI component the builder constructs; returning
         // null for the others leaves Mutagen's defaults in place.
         CreationClubListingsPathInjection? cccInjection = cccPath == null ? null : new CreationClubListingsPathInjection(new FilePath(cccPath));
         PluginListingsPathInjection? loadOrderInjection = loadOrderFile == null ? null : new PluginListingsPathInjection(new FilePath(loadOrderFile));
+        if (fileSystem != null)
+        {
+            builder = builder.WithFileSystem(fileSystem);
+        }
+
         return builder.WithResolver(type =>
         {
             if (cccInjection != null && type == typeof(ICreationClubListingsPathProvider))
@@ -548,7 +599,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
             {
                 builder = builder.WithTargetDataFolder(_targetDataFolderPath);
             }
-            builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride);
+            builder = WithInjections(builder, FindCreationClubListingsNextToDataFolder(), LoadOrderFileOverride, ArchiveFileSystem);
 
             // Only OnlyEnabledAndExisting() — the set the game actually loads. No
             // TrimDependentPlugins, no WithOutputMod: the deployed output plugin and any

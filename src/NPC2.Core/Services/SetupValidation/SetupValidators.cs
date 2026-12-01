@@ -1,3 +1,5 @@
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Inis;
 using Mutagen.Bethesda.Skyrim;
 
 namespace NPC2.Core.Services.SetupValidation;
@@ -116,6 +118,9 @@ public static class SetupValidators
 
     // ---------------------------------------------------------------- profile plugins.txt
 
+    private static SetupFinding? MissingFile(string path) =>
+        UserRoots.FileExists(path) ? null : SetupFinding.Error($"The file {path} does not exist.");
+
     public static List<SetupFinding> PluginsFile(string? pluginsFile)
     {
         pluginsFile = pluginsFile?.Trim();
@@ -124,9 +129,48 @@ public static class SetupValidators
             return new() { SetupFinding.Info("Left blank: N.P.C.2 reads the load order the way Mutagen finds it, which a native process cannot do for an Amethyst profile.") };
         }
 
-        return UserRoots.FileExists(pluginsFile)
-            ? new() { SetupFinding.Info($"Load order file: {pluginsFile}") }
-            : new() { SetupFinding.Error($"The file {pluginsFile} does not exist.") };
+        return new() { MissingFile(pluginsFile) ?? SetupFinding.Info($"Load order file: {pluginsFile}") };
+    }
+
+    // ---------------------------------------------------------------- Skyrim.ini
+
+    public static List<SetupFinding> SkyrimIni(string? skyrimIni, SkyrimRelease release)
+    {
+        skyrimIni = skyrimIni?.Trim();
+        var gameRelease = release.ToGameRelease();
+        if (Ini.TryGetTypicalPath(gameRelease) == null)
+        {
+            return new() { SetupFinding.Error(ArchiveIniListings.NoDocumentsMessage) };
+        }
+
+        if (string.IsNullOrWhiteSpace(skyrimIni))
+        {
+            return new()
+            {
+                ArchiveIniListings.Vanilla(gameRelease) == null
+                    ? SetupFinding.Error(ArchiveIniListings.NoBuiltInListMessage(gameRelease))
+                    : SetupFinding.Warning(ArchiveIniListings.NoIniWarning),
+            };
+        }
+
+        if (MissingFile(skyrimIni) is { } missing)
+        {
+            return new() { missing };
+        }
+
+        try
+        {
+            return new()
+            {
+                ArchiveIniListings.HasArchiveList(gameRelease, skyrimIni)
+                    ? SetupFinding.Info($"Skyrim.ini: {skyrimIni}")
+                    : SetupFinding.Warning(ArchiveIniListings.NoArchiveKeysWarning(skyrimIni)),
+            };
+        }
+        catch (Exception ex)
+        {
+            return new() { SetupFinding.Error($"The file {skyrimIni} could not be read: {ex.Message}") };
+        }
     }
 
     // ---------------------------------------------------------------- mods folder

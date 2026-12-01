@@ -356,7 +356,7 @@ public static class PatchVerifyRunner
 
         try
         {
-            var mod = SkyrimMod.CreateFromBinary(pluginPath, env.SkyrimVersion);
+            var mod = SkyrimMod.CreateFromBinary(pluginPath, env.SkyrimVersion, env.ReadParameters);
             int renamed = 0;
 
             foreach (Npc npc in mod.Npcs)

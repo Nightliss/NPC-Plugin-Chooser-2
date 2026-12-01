@@ -19,6 +19,9 @@
   // Game Data folder with vanilla, DLC and Creation Club plugins (required; Skyrim.ccc is read from its parent).
   "GameDataFolder": "C:\\Path\\To\\Skyrim Special Edition\\Data",
 
+  // The profile's Skyrim.ini (Amethyst: "<profile>/ini files/skyrim.ini"). Optional; unset uses the vanilla archive list.
+  "SkyrimIniPath": "C:\\Path\\To\\MO2\\profiles\\Blank\\skyrim.ini",
+
   // The mod-manager profile that was active when the references were generated. Optional but recommended:
   // they let the test reproduce the exact active load order (and assert NPC.esp is trimmed).
   "LoadOrderFile": "C:\\Path\\To\\MO2\\profiles\\Blank\\loadorder.txt",

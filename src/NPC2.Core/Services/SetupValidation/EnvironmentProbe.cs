@@ -63,7 +63,7 @@ public sealed class EnvironmentProbe
     private const string EnderalMasterFileName = "Enderal - Forgotten Stories.esm";
     private const uint EnderalSESteamAppId = 976620;
 
-    public static EnvironmentProbe Run(SkyrimRelease release, string? dataFolder, string? pluginsFile = null)
+    public static EnvironmentProbe Run(SkyrimRelease release, string? dataFolder, string? pluginsFile = null, string? skyrimIni = null)
     {
         try
         {
@@ -74,7 +74,8 @@ public sealed class EnvironmentProbe
             }
             builder = EnvironmentStateProvider.WithInjections(builder,
                 EnvironmentStateProvider.FindCreationClubListingsNextTo(dataFolder),
-                EnvironmentStateProvider.ResolveLoadOrderFile(pluginsFile, null));
+                EnvironmentStateProvider.ResolveLoadOrderFile(pluginsFile, null),
+                ArchiveIniFileSystem.Create(release.ToGameRelease(), EnvironmentStateProvider.ResolveSkyrimIni(skyrimIni, null)));
 
             using IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env = builder
                 .TransformModListings(x => x.OnlyEnabledAndExisting())

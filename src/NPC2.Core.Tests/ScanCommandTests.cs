@@ -161,30 +161,102 @@ public sealed class ScanCommandTests : IDisposable
         exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
     }
 
-    [Fact]
-    public async Task MissingSettingsPluginsPathFailsNamingThePathAndTheSetting()
+    private string WriteIni(string archiveLines) => SkyrimIniTestSupport.WriteIni(_root, "[Archive]\n" + archiveLines);
+
+    private void WriteSettingsWithIni(string iniPath)
     {
-        WriteGame();
-        string missing = Path.Combine(_root, "missing", "plugins.txt");
-        WriteSettingsWithPluginsPath(missing);
-
-        int exit = await ScanWithoutLoadOrderOption();
-
-        exit.Should().Be(Cli.Cli.ExitFailure);
-        _console.ToString().Should().Contain(missing).And.Contain("Settings.json AmethystPluginsPath");
+        WriteSettings();
+        Settings settings = SkyrimIniTestSupport.WithIni(SettingsLoader.Load(SettingsFile, out _), iniPath);
+        JSONhandler.SaveJSONFile(settings, SettingsFile, out _, out _);
     }
 
     [Fact]
-    public async Task MissingExplicitLoadOrderFailsNamingThePathAndTheOption()
+    public async Task UnsetSkyrimIniIsLoggedWithoutAWarningSoStrictPasses()
     {
         WriteGame();
         WriteSettings();
-        string missing = Path.Combine(_root, "missing", "plugins.txt");
 
-        int exit = await ScanWithoutLoadOrderOption("-l", missing);
+        int exit = await Scan("--strict");
+
+        exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
+        _console.ToString().Should().Contain(ArchiveIniListings.NoIniWarning).And.NotContain("WARNING: " + ArchiveIniListings.NoIniWarning);
+    }
+
+    [Fact]
+    public async Task SkyrimIniFallsBackToTheSettingsPath()
+    {
+        WriteGame();
+        WriteSettingsWithIni(WriteIni("sResourceArchiveList=Skyrim - Misc.bsa\n"));
+
+        int exit = await Scan();
+
+        exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
+        _console.ToString().Should().NotContain("No Skyrim.ini set").And.NotContain("no sResourceArchiveList");
+    }
+
+    [Fact]
+    public async Task ExplicitSkyrimIniWinsOverTheSettingsPath()
+    {
+        WriteGame();
+        WriteSettingsWithIni(Path.Combine(_root, "missing", "skyrim.ini"));
+
+        int exit = await Scan("--ini", WriteIni("sResourceArchiveList=Skyrim - Misc.bsa\n"));
+
+        exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
+    }
+
+    [Fact]
+    public async Task SkyrimIniWithoutArchiveKeysIsFlaggedAsAWarning()
+    {
+        WriteGame();
+        WriteSettings();
+
+        int exit = await Scan("--ini", WriteIni("bLoadArchiveInMemory=1\n"));
+
+        exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
+        _console.ToString().Should().Contain("WARNING: ").And.Contain("has no sResourceArchiveList");
+    }
+
+    [Fact]
+    public async Task ReleaseWithoutAVanillaListFailsUntilAnIniIsSet()
+    {
+        WriteGame();
+        WriteSettings();
+
+        int exit = await Scan("-r", "SkyrimLE");
 
         exit.Should().Be(Cli.Cli.ExitFailure);
-        _console.ToString().Should().Contain(missing).And.Contain("(from -l)");
+        _console.ToString().Should().Contain("ERROR: " + ArchiveIniListings.NoBuiltInListMessage(GameRelease.SkyrimLE));
+    }
+
+    [Theory]
+    [InlineData("-l", false, "plugins.txt", "(from -l)")]
+    [InlineData("-l", true, "plugins.txt", "Settings.json AmethystPluginsPath")]
+    [InlineData("--ini", false, "skyrim.ini", "(from --ini)")]
+    [InlineData("--ini", true, "skyrim.ini", "Settings.json SkyrimIniPath")]
+    public async Task MissingFileFailsNamingThePathAndItsSource(string option, bool viaSettings, string fileName, string source)
+    {
+        WriteGame();
+        string missing = Path.Combine(_root, "missing", fileName);
+        WriteSettings();
+        Settings settings = SettingsLoader.Load(SettingsFile, out _);
+        if (viaSettings && option == "-l")
+        {
+            settings.AmethystPluginsPath = missing;
+        }
+        else if (viaSettings)
+        {
+            SkyrimIniTestSupport.WithIni(settings, missing);
+        }
+
+        JSONhandler.SaveJSONFile(settings, SettingsFile, out _, out _);
+
+        int exit = viaSettings
+            ? await ScanWithoutLoadOrderOption()
+            : await ScanWithoutLoadOrderOption(option, missing);
+
+        exit.Should().Be(Cli.Cli.ExitFailure);
+        _console.ToString().Should().Contain(missing).And.Contain(source);
     }
 
     [Fact]
