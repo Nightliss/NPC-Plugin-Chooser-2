@@ -43,7 +43,7 @@ If you’re already using EasyNPC and you’re happy with it, there’s not real
 * Wig and antler handling
     * Some appearance mods deliver hair as a *wig* — an armor worn in the hair slot, or a hair mesh carried in the NPC’s skin — rather than as a normal head part, which usually means the hair vanishes the moment the NPC’s outfit changes. N.P.C.2 detects wigs and can move them into the NPC’s skin so they always show, add them to the outfit the NPC actually wears, or (experimentally) bake them into the FaceGen so they become real hair. Antlers are controlled separately, and can be **removed** outright.
 * Not-In-Load-Order Mod Sources
-    * I personally hate, hate, hate enabling and disabling plugins in my mod manager just for patching. So, NPC doesn’t require mods to be active in your load order. In fact, they don’t even have to be enabled at all. In fact, they don’t even have to be in the same mod manager installation. You can launch N.P.C.2 from C:\LoreRim, and tell it your mods folder is in C:\MO2InstallationForAppearanceMods\mods, and use those appearance mods to patch your LoreRim install.
+    * NPC doesn’t require mods to be active in your load order, or even enabled, or in the same Amethyst instance: point it at any mods folder and use those appearance mods to patch your install.
 * Create Mode
     * N.P.C.2 offers two modes: “Create”, or “Create And Patch”. “Create And Patch” is like EasyNPC: it patches your load order to your selected appearance mods. “Create” is how I used to like doing things: it ignores your load order and just splices together the mods you suggested exactly as they are. The idea is you treat the generated output just like you would any other appearance mod: put it up high in your plugin load order, low in your asset order, and then use something like Synthesis FaceFixer to forward the NPC appearances into your mod list. 
 * SkyPatcher Mode
@@ -58,7 +58,7 @@ If you’re already using EasyNPC and you’re happy with it, there’s not real
 
 # Installation
 
-N.P.C.2 is theoretically compatible with both MO2 and Vortex, but I’ve only ever tested with MO2.
+N.P.C.2 is Linux-only and set up for Amethyst Mod Manager profiles.
 
 Install like you would any other similar utility such as EasyNPC. Extract the contents of the zip file to the location of your choice. Add the .exe as an executable in your mod manager, and run it from your mod manager.
 
@@ -75,12 +75,12 @@ The first time you launch N.P.C.2 (when there is no `Settings.json` next to the 
 
 The wizard asks for one setting per page and checks each answer for the problems users most often run into before going on:
 
-1. **Mod manager**: MO2, Vortex or other (only used to tailor the advice on later pages).
-2. **Install location**: warns if N.P.C.2 sits inside the game or Mods folder, under Program Files or OneDrive, can't write to its own folder, or wasn't launched through MO2.
-3. **Skyrim version**: lists the installs found and checks the game exe matches the version you picked (e.g. a VR folder with SE selected).
-4. **Game Data folder**: suggests Stock Game / Root Builder copies found near N.P.C.2, then test-loads your load order and shows the result before anything is saved: plugin count, where `plugins.txt` and `Skyrim.ccc` were found, the "only base-game plugins" sign of not launching through your mod manager, inactive Creation Club plugins, and the name of the plugin that broke the load if one did.
-5. **Mods folder**: recognizes MO2 mods folders and Vortex staging folders, and stops you picking the Data folder, a game folder or a single mod.
-6. **Active mods filter**: offers your MO2 profiles' `modlist.txt` files and shows how many mods each one enables, so the filter is in place before the first scan.
+1. **Install location**: warns if N.P.C.2 sits inside the game or Mods folder or can't write to its own folder.
+2. **Skyrim version**: lists the installs found and checks the game exe matches the version you picked (e.g. a VR folder with SE selected).
+3. **Profile plugins.txt**: your Amethyst profile's `plugins.txt`, which a native process cannot see otherwise; a missing file blocks the page.
+4. **Game Data folder**: suggests Stock Game / Root Builder copies found near N.P.C.2, then test-loads your load order and shows the result before anything is saved: plugin count, where `plugins.txt` and `Skyrim.ccc` were found, the "only base-game plugins" sign of a missing profile `plugins.txt`, inactive Creation Club plugins, and the name of the plugin that broke the load if one did.
+5. **Mods folder**: recognizes an Amethyst profile's mods folder, and stops you picking the Data folder, a game folder or a single mod.
+6. **Active mods filter**: offers your Amethyst profiles' `modlist.txt` files and shows how many mods each one enables, so the filter is in place before the first scan.
 7. **Mugshot sources**: downloaded packs (with links to the packs listed in the [FAQ](#faq)), FaceFinder, auto-generation and live tiles.
 8. **Mugshots folder**: flags unextracted archives, an extra folder level, a single mod's folder picked by mistake, and how many mugshot folders match your mods by name.
 9. **FaceFinder** and 10. **Auto-generation**: cache/output folders, a FaceFinder connection test, and the renderer.
@@ -98,9 +98,7 @@ A red **X** finding blocks **Next**; a yellow **!** warning needs you to tick "I
 2. In the **Settings** tab, set the Skyrim version that you’re patching from the dropdown.
 3. If you’re using a non-standard data directory (e.g. RootBuilder or Stock Game), set its data folder as the Game Data Path.
 4. Select your **Mods Folder** and wait for analysis to complete (this takes longer the first time you select the mods folder than in subsequent launches).
-    * If MO2, this will be your mo2\mods folder.
-    * If Vortex, this will be your staging folder.
-    * The mods folder can be, but does not have to be, the same one that’s used by the mod manager you’re using to launch the .exe. It should be the one to which your appearance mods are installed. This can be a completely separate MO2 or Vortex directory if you so choose.
+    * This is your Amethyst profile's `mods` folder; it can also be any other folder your appearance mods are installed in.
 5. Select your **Mugshots Folder** and wait for the mugshots to be linked to your mods. (If you don’t have mugshots for some mods, N.P.C.2 can generate them — see [Mugshot Settings](#mugshot-settings).)
 6. Select your **Output Directory**.
     * If you just type in a name, you’ll get that folder created as a subfolder within the mods folder from step 4.
@@ -140,13 +138,13 @@ These settings tell the program how your Skyrim installation is set up.
 
 ![No mod plugins warning](docs/Screenshots/Settings/Environment_Status_No_Mod_Plugins_Warning.png)
 
-If the status turns amber and reads **Valid (no mod plugins found)**, N.P.C.2 resolved a perfectly working environment that happens to contain nothing but base-game and Creation Club plugins. That almost always means one thing: **N.P.C.2 wasn’t launched through your mod manager.**
+If the status turns amber and reads **Valid (no mod plugins found)**, N.P.C.2 resolved a perfectly working environment that happens to contain nothing but base-game and Creation Club plugins. That almost always means one thing: **N.P.C.2 is not reading your profile’s load order.**
 
-N.P.C.2 reads your load order from Windows’ own `Plugins.txt`. MO2 and Vortex redirect that file to the active profile’s load order — but only for programs launched *through* them. Launch the .exe directly and you get the Skyrim launcher’s own list instead, which is usually just the vanilla masters.
+A native process does not see the load order Amethyst exposes only to the processes it launches, so the **Profile plugins.txt** setting (the CLI’s `-l`) must point at your profile’s `plugins.txt`. Without it you get the Skyrim launcher’s own list, which is usually just the vanilla masters.
 
 The confusing part is that nothing looks broken: your appearance mods still show up, because those are read straight out of the Mods folder. What quietly breaks is everything downstream of the load order — the patcher won’t be patching against the right conflict winners, and the NPCs menu will only ever show you base-game and Creation Club NPCs.
 
-The fix is to relaunch N.P.C.2 from your mod manager, and to check that the **Skyrim Game Data Path** above matches the one your mod manager is set to.
+The fix is to set **Profile plugins.txt**, and to check that the **Skyrim Game Data Path** above matches your profile (its `.amethyst-vfs/view/Data` when the VFS is on).
 
 
 ### Mod Environment
@@ -155,8 +153,8 @@ The fix is to relaunch N.P.C.2 from your mod manager, and to check that the **Sk
 
 Here you tell N.P.C.2 where to find your appearance mods.
 
-* **Mods Folder**: The root folder where your mods are installed (for MO2 this is the `mods` folder; for Vortex it’s your staging folder). This **does not** have to be the same folder used by the mod manager you launched N.P.C.2 from — you can point it at a completely separate mod directory if you want to keep your appearance mods elsewhere.
-* **Filter by active mods (MO2)**: If checked, only mods that are enabled in MO2 are considered — both newly found mod folders and mods already in your list. Disabled mods are hidden, not forgotten: their per-mod settings are kept, and they reappear when re-enabled or when the filter is turned off. Changing the checkbox or the modlist.txt offers to reload the mod list right away. Leave it unchecked if you want to see appearance mods even when they’re disabled. (Vortex users can write their own modlist.txt: one `+FolderName` line per enabled staging folder, matched case-insensitively against the folders in your Mods folder; other lines are ignored.)
+* **Mods Folder**: The root folder where your mods are installed (your Amethyst profile’s `mods` folder). It can also be a separate mod directory if you keep your appearance mods elsewhere.
+* **Filter by active mods (modlist.txt)**: If checked, only mods that are enabled in the selected Amethyst profile’s `modlist.txt` are considered — both newly found mod folders and mods already in your list. Disabled mods are hidden, not forgotten: their per-mod settings are kept, and they reappear when re-enabled or when the filter is turned off. Changing the checkbox or the modlist.txt offers to reload the mod list right away. Leave it unchecked if you want to see appearance mods even when they’re disabled.
 
 
 ### Output Settings
@@ -1158,7 +1156,7 @@ The practical effect is that humanoid-shaped automatons, skeletons and monsters 
 
 **Q: The NPCs menu only shows me vanilla NPCs, but my appearance mods are clearly there. What happened?**
 
-A: Look at the Environment Status in the Settings tab. If it says **Valid (no mod plugins found)** in amber, N.P.C.2 is reading the Skyrim launcher’s load order instead of your mod manager’s, which means it can only see base-game and Creation Club NPCs. Relaunch it through your mod manager — see [“Valid (no mod plugins found)”](#valid-no-mod-plugins-found).
+A: Look at the Environment Status in the Settings tab. If it says **Valid (no mod plugins found)** in amber, N.P.C.2 is reading the Skyrim launcher’s load order instead of your profile’s, which means it can only see base-game and Creation Club NPCs. Set the Profile plugins.txt — see [“Valid (no mod plugins found)”](#valid-no-mod-plugins-found).
 
 **Q: The validator says an NPC “inherits its appearance” and tells me to select a different NPC. Why can’t I just select this one?**
 

@@ -207,7 +207,7 @@ public sealed partial class ModScanService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Error reading MO2 modlist: {ExceptionLogger.GetExceptionStack(ex)}");
+            Debug.WriteLine($"Error reading modlist: {ExceptionLogger.GetExceptionStack(ex)}");
             return null;
         }
     }

@@ -114,6 +114,21 @@ public static class SetupValidators
         return findings;
     }
 
+    // ---------------------------------------------------------------- profile plugins.txt
+
+    public static List<SetupFinding> PluginsFile(string? pluginsFile)
+    {
+        pluginsFile = pluginsFile?.Trim();
+        if (string.IsNullOrWhiteSpace(pluginsFile))
+        {
+            return new() { SetupFinding.Info("Left blank: N.P.C.2 reads the load order the way Mutagen finds it, which a native process cannot do for an Amethyst profile.") };
+        }
+
+        return File.Exists(pluginsFile)
+            ? new() { SetupFinding.Info($"Load order file: {pluginsFile}") }
+            : new() { SetupFinding.Error($"The file {pluginsFile} does not exist.") };
+    }
+
     // ---------------------------------------------------------------- mods folder
 
     public static List<SetupFinding> ModsFolder(string? modsFolder, string? dataFolder)

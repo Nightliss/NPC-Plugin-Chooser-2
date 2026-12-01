@@ -9,6 +9,7 @@ using NPC2.Core.Models;
 using NPC2.Core.Services;
 using NPC2.Core.Services.SetupValidation;
 using NPC2.Core.Services.Ui;
+using NPC2.Gui.Services;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 
@@ -22,12 +23,12 @@ namespace NPC2.Gui.ViewModels.SetupWizard;
 /// </summary>
 public sealed record SetupWizardDraft
 {
-    public SetupModManager ModManager { get; init; } = SetupModManager.MO2;
     public SkyrimRelease SkyrimRelease { get; init; } = SkyrimRelease.SkyrimSE;
     public string SkyrimGamePath { get; init; } = string.Empty;
+    public string AmethystPluginsPath { get; init; } = string.Empty;
     public string ModsFolder { get; init; } = string.Empty;
-    public bool FilterByActiveModsMO2 { get; init; }
-    public string MO2ModlistPath { get; init; } = string.Empty;
+    public bool FilterByActiveMods { get; init; }
+    public string ModlistPath { get; init; } = string.Empty;
     public bool UseCuratedMugshots { get; init; } = true;
     public bool UseFaceFinder { get; init; }
     public bool UseAutoGeneration { get; init; }
@@ -48,9 +49,6 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     private readonly Func<Task<int>> _testFaceFinder;
     private readonly IFilePickerService _filePicker;
 
-    private static readonly IReadOnlyList<FileTypeFilter> ModlistFilters =
-        new[] { new FileTypeFilter("Text files (modlist.txt)", new[] { "modlist.txt" }), FileTypeFilter.AllFiles };
-
     public SetupWizardViewModel(SetupWizardDraft initial, string? appliedModsFolder, int existingModCount,
         Func<Task<int>> testFaceFinder, IFilePickerService filePicker)
     {
@@ -59,12 +57,12 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         AppliedModsFolder = appliedModsFolder;
         ExistingModCount = existingModCount;
 
-        ModManager = initial.ModManager;
         SkyrimRelease = initial.SkyrimRelease;
         SkyrimGamePath = initial.SkyrimGamePath;
+        AmethystPluginsPath = initial.AmethystPluginsPath;
         ModsFolder = initial.ModsFolder;
-        FilterByActiveModsMO2 = initial.FilterByActiveModsMO2;
-        MO2ModlistPath = initial.MO2ModlistPath;
+        FilterByActiveMods = initial.FilterByActiveMods;
+        ModlistPath = initial.ModlistPath;
         UseCuratedMugshots = initial.UseCuratedMugshots;
         UseFaceFinder = initial.UseFaceFinder;
         UseAutoGeneration = initial.UseAutoGeneration;
@@ -80,9 +78,9 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
 
         Steps = new List<WizardStep>
         {
-            new ModManagerStep(this),
             new InstallLocationStep(this),
             new GameVersionStep(this),
+            new AmethystPluginsStep(this),
             new GameDataStep(this),
             new ModsFolderStep(this),
             new ModlistFilterStep(this),
@@ -106,6 +104,7 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
         CancelCommand = ReactiveCommand.Create(() => Close(false)).DisposeWith(_disposables);
         BrowseFolderCommand = ReactiveCommand.CreateFromTask<string>(BrowseFolderAsync).DisposeWith(_disposables);
         BrowseModlistCommand = ReactiveCommand.CreateFromTask(BrowseModlistAsync).DisposeWith(_disposables);
+        BrowsePluginsCommand = ReactiveCommand.CreateFromTask(BrowsePluginsAsync).DisposeWith(_disposables);
         OpenLinkCommand = ReactiveCommand.Create<string>(OpenLink).DisposeWith(_disposables);
         TestFaceFinderCommand = ReactiveCommand.CreateFromTask(TestFaceFinderAsync).DisposeWith(_disposables);
 
@@ -132,12 +131,12 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
 
     // ---------------------------------------------------------------- draft values
 
-    [Reactive] public SetupModManager ModManager { get; set; }
     [Reactive] public SkyrimRelease SkyrimRelease { get; set; }
     [Reactive] public string SkyrimGamePath { get; set; }
+    [Reactive] public string AmethystPluginsPath { get; set; }
     [Reactive] public string ModsFolder { get; set; }
-    [Reactive] public bool FilterByActiveModsMO2 { get; set; }
-    [Reactive] public string MO2ModlistPath { get; set; }
+    [Reactive] public bool FilterByActiveMods { get; set; }
+    [Reactive] public string ModlistPath { get; set; }
     [Reactive] public bool UseCuratedMugshots { get; set; }
     [Reactive] public bool UseFaceFinder { get; set; }
     [Reactive] public bool UseAutoGeneration { get; set; }
@@ -151,7 +150,6 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     [Reactive] public OutputBackend OutputBackend { get; set; }
     [Reactive] public RecastMode RecastMode { get; set; }
 
-    public IReadOnlyList<SetupModManager> ModManagers { get; } = Enum.GetValues<SetupModManager>();
     public IReadOnlyList<SkyrimRelease> SkyrimReleases { get; } = SkyrimReleaseChoices.All;
     public IReadOnlyList<PatchingMode> PatchingModes { get; } = Enum.GetValues<PatchingMode>();
     public IReadOnlyList<OutputBackend> OutputBackends { get; } = Enum.GetValues<OutputBackend>();
@@ -169,12 +167,12 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
 
     public SetupWizardDraft ToDraft() => new()
     {
-        ModManager = ModManager,
         SkyrimRelease = SkyrimRelease,
         SkyrimGamePath = SkyrimGamePath?.Trim() ?? string.Empty,
+        AmethystPluginsPath = AmethystPluginsPath?.Trim() ?? string.Empty,
         ModsFolder = ModsFolder?.Trim() ?? string.Empty,
-        FilterByActiveModsMO2 = FilterByActiveModsMO2 && ModManager != SetupModManager.Other,
-        MO2ModlistPath = MO2ModlistPath ?? string.Empty,
+        FilterByActiveMods = FilterByActiveMods,
+        ModlistPath = ModlistPath ?? string.Empty,
         UseCuratedMugshots = UseCuratedMugshots,
         UseFaceFinder = UseFaceFinder,
         UseAutoGeneration = UseAutoGeneration,
@@ -203,8 +201,11 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     public ReactiveCommand<Unit, Unit> CancelCommand { get; }
     public ReactiveCommand<string, Unit> BrowseFolderCommand { get; }
     public ReactiveCommand<Unit, Unit> BrowseModlistCommand { get; }
+    public ReactiveCommand<Unit, Unit> BrowsePluginsCommand { get; }
     public ReactiveCommand<string, Unit> OpenLinkCommand { get; }
     public ReactiveCommand<Unit, Unit> TestFaceFinderCommand { get; }
+
+    internal void GoTo(WizardStep step) => CurrentStep = step;
 
     private List<WizardStep> ApplicableSteps => Steps.Where(s => s.IsApplicable).ToList();
 
@@ -263,17 +264,19 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
 
     private async Task BrowseModlistAsync()
     {
-        string? initialDirectory = !string.IsNullOrWhiteSpace(MO2ModlistPath) && File.Exists(MO2ModlistPath)
-            ? Path.GetDirectoryName(MO2ModlistPath)
-            : null;
-
-        string? picked = await _filePicker.OpenFileAsync(
-            "Select MO2 modlist.txt",
-            ModlistFilters,
-            initialDirectory);
+        string? picked = await _filePicker.PickTxtAsync("Select modlist.txt", "modlist.txt", ModlistPath);
         if (picked != null)
         {
-            MO2ModlistPath = picked;
+            ModlistPath = picked;
+        }
+    }
+
+    private async Task BrowsePluginsAsync()
+    {
+        string? picked = await _filePicker.PickTxtAsync("Select the profile's plugins.txt", "plugins.txt", AmethystPluginsPath);
+        if (picked != null)
+        {
+            AmethystPluginsPath = picked;
         }
     }
 
@@ -281,7 +284,6 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     {
         try
         {
-            // Shell-executing a URL silently does nothing when launched under MO2; OpenUrl goes through Explorer.
             Auxilliary.OpenUrl(url);
         }
         catch (Exception ex)
@@ -304,11 +306,4 @@ public sealed class SetupWizardViewModel : DialogViewModelBase, IDisposable
     }
 
     public void Dispose() => _disposables.Dispose();
-}
-
-public enum SetupModManager
-{
-    MO2,
-    Vortex,
-    Other,
 }

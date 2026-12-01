@@ -63,7 +63,7 @@ public sealed class EnvironmentProbe
     private const string EnderalMasterFileName = "Enderal - Forgotten Stories.esm";
     private const uint EnderalSESteamAppId = 976620;
 
-    public static EnvironmentProbe Run(SkyrimRelease release, string? dataFolder)
+    public static EnvironmentProbe Run(SkyrimRelease release, string? dataFolder, string? pluginsFile = null)
     {
         try
         {
@@ -72,8 +72,9 @@ public sealed class EnvironmentProbe
             {
                 builder = builder.WithTargetDataFolder(dataFolder);
             }
-            builder = EnvironmentStateProvider.WithCreationClubListingsPath(builder,
-                EnvironmentStateProvider.FindCreationClubListingsNextTo(dataFolder));
+            builder = EnvironmentStateProvider.WithInjections(builder,
+                EnvironmentStateProvider.FindCreationClubListingsNextTo(dataFolder),
+                EnvironmentStateProvider.ResolveLoadOrderFile(pluginsFile, null));
 
             using IGameEnvironment<ISkyrimMod, ISkyrimModGetter> env = builder
                 .TransformModListings(x => x.OnlyEnabledAndExisting())
@@ -125,7 +126,7 @@ public sealed class EnvironmentProbe
         {
             probe.Findings.Add(SetupFinding.Error(
                 $"Your load order file (plugins.txt) was not found{(string.IsNullOrEmpty(loadOrderFile) ? "" : $" at {loadOrderFile}")}. " +
-                "Point N.P.C.2 at your Amethyst profile's plugins.txt (the CLI's -l option); a native process does not see a " +
+                "Set your Amethyst profile's plugins.txt in Settings (the CLI's -l option or Settings.json AmethystPluginsPath); a native process does not see a " +
                 "load order that Amethyst only exposes to the processes it launches."));
             return probe;
         }

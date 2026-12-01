@@ -10,7 +10,7 @@ public sealed class PatchOptions : CommonOptions
         Options:
           -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath)
-          -l, --load-order <file>   Plugins.txt-style load order file (overrides Mutagen's lookup)
+          -l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)
           -o, --output <dir>        Output mod folder, absolute (overrides OutputDirectory). Its contents
                                     are cleared at the start of the run.
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease)

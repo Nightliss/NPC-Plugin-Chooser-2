@@ -1,5 +1,6 @@
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.SetupValidation;
 
 namespace NPC2.Cli;
 
@@ -31,10 +32,16 @@ internal sealed class CliEnvironment : IDisposable
         params string[] extraLines)
     {
         var host = new ConsolePatchHost(options.Verbose || settings.LogVerbose, options.Strict);
-        var environment = new EnvironmentStateProvider
+        string? loadOrderFile = EnvironmentStateProvider.ResolveLoadOrderFile(options.LoadOrderFile, settings);
+        if (loadOrderFile != null &&
+            SetupValidators.PluginsFile(loadOrderFile).FirstOrDefault(f => f.Severity == SetupSeverity.Error) is { } missing)
         {
-            LoadOrderFileOverride = options.LoadOrderFile == null ? null : Path.GetFullPath(options.LoadOrderFile)
-        };
+            string source = string.IsNullOrWhiteSpace(options.LoadOrderFile) ? "Settings.json AmethystPluginsPath" : "-l";
+            host.Log($"ERROR: {missing.Message} (from {source})", true);
+            return null;
+        }
+
+        var environment = new EnvironmentStateProvider { LoadOrderFileOverride = loadOrderFile };
         environment.SetEnvironmentTarget(settings.SkyrimRelease, settings.SkyrimGamePath,
             string.IsNullOrWhiteSpace(settings.OutputPluginName) ? EnvironmentStateProvider.DefaultPluginName : settings.OutputPluginName,
             outputModFolder);

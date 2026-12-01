@@ -104,6 +104,7 @@ public class Settings
 
     public bool FilterByActiveModsMO2 { get; set; }
     public string MO2ModlistPath { get; set; } = string.Empty;
+    public string AmethystPluginsPath { get; set; } = string.Empty;
     public Dictionary<string, string> CachedNonAppearanceMods { get; set; } = new(); // These have been examined and determined to not have NPC mods. Used to speed up startup
     // Path -> list of master plugin filenames that were not found in any mod folder
     // at scan time. Subset of CachedNonAppearanceMods (every key here is also a key

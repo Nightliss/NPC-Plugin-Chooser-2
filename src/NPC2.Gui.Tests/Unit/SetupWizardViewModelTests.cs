@@ -72,11 +72,11 @@ public class SetupWizardViewModelTests
     [Fact]
     public async Task BrowseModlistCancelledKeepsValue()
     {
-        using SetupWizardViewModel vm = Make(new StubFilePicker(), new SetupWizardDraft { MO2ModlistPath = "/old/modlist.txt" });
+        using SetupWizardViewModel vm = Make(new StubFilePicker(), new SetupWizardDraft { ModlistPath = "/old/modlist.txt" });
 
         await vm.BrowseModlistCommand.Execute();
 
-        vm.MO2ModlistPath.Should().Be("/old/modlist.txt");
+        vm.ModlistPath.Should().Be("/old/modlist.txt");
     }
 
     [Fact]
@@ -87,8 +87,8 @@ public class SetupWizardViewModelTests
 
         await vm.BrowseModlistCommand.Execute();
 
-        vm.MO2ModlistPath.Should().Be("/p/modlist.txt");
-        picker.LastTitle.Should().Be("Select MO2 modlist.txt");
+        vm.ModlistPath.Should().Be("/p/modlist.txt");
+        picker.LastTitle.Should().Be("Select modlist.txt");
         picker.LastFilters.Should().HaveCount(2);
         picker.LastFilters![0].Patterns.Should().Equal("modlist.txt");
         picker.LastFilters[1].Should().Be(FileTypeFilter.AllFiles);
@@ -102,7 +102,7 @@ public class SetupWizardViewModelTests
         using var dir = new TempDir();
         string file = dir.Combine("modlist.txt");
         await File.WriteAllTextAsync(file, string.Empty);
-        using SetupWizardViewModel vm = Make(picker, new SetupWizardDraft { MO2ModlistPath = file });
+        using SetupWizardViewModel vm = Make(picker, new SetupWizardDraft { ModlistPath = file });
 
         await vm.BrowseModlistCommand.Execute();
 

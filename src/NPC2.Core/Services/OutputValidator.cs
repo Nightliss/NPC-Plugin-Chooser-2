@@ -354,7 +354,7 @@ public class OutputValidator
         {
             return $"This app's output plugin ('{outputPluginFileName}') is not active in your current load order.\n\n" +
                    "Validation checks the real, deployed game state, so the output must be installed and enabled in your " +
-                   "mod manager first. Deploy the generated output (and sort/activate the plugin), then re-run Validate Output.";
+                   "Amethyst profile first. Deploy the generated output (and sort/activate the plugin), then re-run Validate Output.";
         }
 
         if (_settings.UsesSkyPatcherAppearance && !File.Exists(npc2IniPath))
@@ -775,7 +775,7 @@ public class OutputValidator
                         ? $"Out-of-scope assets: {group.Files.Count} loose file(s) the output references but did " +
                           $"not copy are supplied by mod {ModsFolderAssetLocator.FormatProviderList(group.Providers)} " +
                           "in your mods folder — that mod must stay activated." +
-                          (group.Providers.Count > 1 ? " (Several mod folders ship these files; your mod manager's order decides which wins.)" : string.Empty)
+                          (group.Providers.Count > 1 ? " (Several mod folders ship these files; your Amethyst profile's mod order decides which wins.)" : string.Empty)
                         : canAttribute
                             ? $"Out-of-scope assets: {group.Files.Count} loose file(s) the output references but did " +
                               "not copy are installed directly in your Data folder (no folder in your mods folder ships them)."

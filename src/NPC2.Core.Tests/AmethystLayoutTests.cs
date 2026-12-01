@@ -1,4 +1,5 @@
 using FluentAssertions;
+using NPC2.Core.Services;
 using NPC2.Core.Services.SetupValidation;
 using Xunit;
 
@@ -157,6 +158,38 @@ public sealed class AmethystLayoutTests : IDisposable
 
         Directory.CreateDirectory(Path.Combine(instance, "overwrite"));
         AmethystLayout.IsInstance(instance).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ResolveLoadOrderFileUsesExplicitThenSettingThenNull()
+    {
+        var settings = new NPC2.Core.Models.Settings { AmethystPluginsPath = " /from/settings/plugins.txt " };
+
+        EnvironmentStateProvider.ResolveLoadOrderFile("/explicit/plugins.txt", settings).Should().Be("/explicit/plugins.txt");
+        EnvironmentStateProvider.ResolveLoadOrderFile(null, settings).Should().Be("/from/settings/plugins.txt");
+        EnvironmentStateProvider.ResolveLoadOrderFile("  ", settings).Should().Be("/from/settings/plugins.txt");
+        EnvironmentStateProvider.ResolveLoadOrderFile(null, new NPC2.Core.Models.Settings()).Should().BeNull();
+        EnvironmentStateProvider.ResolveLoadOrderFile("", null).Should().BeNull();
+    }
+
+    [Fact]
+    public void PluginsFileTrimsItsInput()
+    {
+        string file = Path.Combine(_root, "plugins.txt");
+        File.WriteAllText(file, "");
+
+        SetupValidators.PluginsFile(file + " ").Should().ContainSingle(f => f.Severity == SetupSeverity.Info);
+    }
+
+    [Fact]
+    public void PluginsFileBlankIsInfoAndMissingIsError()
+    {
+        SetupValidators.PluginsFile("").Should().ContainSingle(f => f.Severity == SetupSeverity.Info);
+        SetupValidators.PluginsFile(Path.Combine(_root, "none", "plugins.txt")).Should().ContainSingle(f => f.Severity == SetupSeverity.Error);
+
+        string file = Path.Combine(_root, "plugins.txt");
+        File.WriteAllText(file, "");
+        SetupValidators.PluginsFile(file).Should().ContainSingle(f => f.Severity == SetupSeverity.Info);
     }
 
     [Fact]

@@ -2,7 +2,7 @@ namespace NPC2.Core.Services;
 
 /// <summary>
 /// Detects a data directory (<see cref="AppData.Directory"/>) inside the game's Data folder or the
-/// mod manager's Mods folder, where other tools' files of the same name can collide with Settings.json.
+/// Amethyst profile's mods folder, where other tools' files of the same name can collide with Settings.json.
 /// </summary>
 public static class InstallLocationCheck
 {

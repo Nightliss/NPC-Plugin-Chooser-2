@@ -8,6 +8,7 @@ using NPC2.Core.Services.Ui;
 using NPC2.Gui.Services.CharacterViewerHost;
 using NPC2.Gui.Services.CharacterViewerHost.Adapters;
 using NPC2.Gui.ViewModels;
+using NPC2.Gui.ViewModels.SetupWizard;
 using NPC2.Gui.Views;
 using ReactiveUI;
 using ReactiveUI.Avalonia;
@@ -133,6 +134,7 @@ public static class GuiComposition
         builder.RegisterType<PluginSwitchSuggestionWindow>().As<IViewFor<PluginSwitchSuggestionsViewModel>>();
         builder.RegisterType<OverrideRootSelectorWindow>().As<IViewFor<OverrideRootSelectorViewModel>>();
         builder.RegisterType<ValidationScopeWindow>().As<IViewFor<ValidationScopeWindowViewModel>>();
+        builder.RegisterType<SetupWizardWindow>().As<IViewFor<SetupWizardViewModel>>();
         builder.RegisterType<ResourcePluginSelectorWindow>().As<IViewFor<ResourcePluginSelectorViewModel>>();
         builder.RegisterType<MasterSelectionWindow>().As<IViewFor<MasterSelectionWindowViewModel>>();
         builder.RegisterType<ModFaceFinderLinkerWindow>().As<IViewFor<ModFaceFinderLinkerViewModel>>();

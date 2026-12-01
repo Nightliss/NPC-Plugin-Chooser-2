@@ -8,7 +8,7 @@
     <StackPanel Margin="10" Orientation="Horizontal" VerticalAlignment="Top" Spacing="15">
         <Button Name="ValidateOutputButton" Content="Validate Output" Command="{Binding ValidateOutputCommand}"
                 MinWidth="150" Padding="10,5" VerticalAlignment="Center"
-                ToolTip.Tip="Checks that your generated output actually wins in-game for each NPC you've selected an appearance for: the conflict-winning record, the deployed FaceGen .nif, and any SkyPatcher overrides. Requires the output to be installed and active in your mod manager first. Findings are shown in a table you can copy to Excel." />
+                ToolTip.Tip="Checks that your generated output actually wins in-game for each NPC you've selected an appearance for: the conflict-winning record, the deployed FaceGen .nif, and any SkyPatcher overrides. Requires the output to be installed and enabled in your Amethyst profile (and deployed) first. Findings are shown in a table you can copy to Excel." />
         <Button Name="AnalyzeMastersButton" Content="Analyze Masters" Command="{Binding AnalyzeMastersCommand}"
                 Padding="10,5" VerticalAlignment="Center"
                 ToolTip.Tip="Analyze why specific masters are required by a plugin file. Findings are shown in a table you can copy to Excel." />

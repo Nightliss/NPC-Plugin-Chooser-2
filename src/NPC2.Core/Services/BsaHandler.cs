@@ -1009,7 +1009,7 @@ public class BsaHandler : OptionalUIModule, IDisposable
     /// but has no FaceGen therefore had its archives invisible to the renderer, so an
     /// outfit distributed onto an NPC by SkyPatcher / SPID / the conflict winner rendered
     /// as nothing. Loose files from the same mods resolved fine, because the vanilla
-    /// scope probes the Data folder directly and MO2's VFS merges every enabled mod into
+    /// scope probes the Data folder directly and an Amethyst VFS view merges every enabled mod into
     /// it — the asymmetry that made this look intermittent for a long time.</para>
     ///
     /// <para>Callers pass the plugins that actually define the records being depicted

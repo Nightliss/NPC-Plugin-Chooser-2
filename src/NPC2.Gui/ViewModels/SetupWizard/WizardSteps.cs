@@ -82,21 +82,6 @@ public abstract class WizardStep : ReactiveObject
     protected static Task<List<SetupFinding>> Done(List<SetupFinding> findings) => Task.FromResult(findings);
 }
 
-public sealed class ModManagerStep : WizardStep
-{
-    public ModManagerStep(SetupWizardViewModel wizard) : base(wizard) { }
-    public override string Title => "Mod Manager";
-    public override string Explanation =>
-        "Which mod manager do you launch N.P.C.2 from? This tailors the advice on the following pages; it is not saved.";
-
-    protected override Task<List<SetupFinding>> ValidateAsync() => Done(Wizard.ModManager switch
-    {
-        SetupModManager.MO2 => new() { SetupFinding.Info("Add npc2.exe to MO2's executables list and always launch it from there.") },
-        SetupModManager.Vortex => new() { SetupFinding.Info("Add npc2.exe as a Vortex tool and launch it from the Dashboard. N.P.C.2 has been tested mostly with MO2.") },
-        _ => new() { SetupFinding.Warning("N.P.C.2 reads your load order the way MO2 and Vortex present it. Without one, make sure your plugins.txt lists the plugins you play with.") },
-    });
-}
-
 public sealed class InstallLocationStep : WizardStep
 {
     public InstallLocationStep(SetupWizardViewModel wizard) : base(wizard) { }
@@ -137,16 +122,25 @@ public sealed class GameVersionStep : WizardStep
     }
 }
 
+public sealed class AmethystPluginsStep : WizardStep
+{
+    public AmethystPluginsStep(SetupWizardViewModel wizard) : base(wizard) { }
+    public override string Title => "Profile plugins.txt";
+    public override string Explanation =>
+        SetupHelp.PluginsFile;
+
+    protected override Task<List<SetupFinding>> ValidateAsync() => Done(SetupValidators.PluginsFile(Wizard.AmethystPluginsPath?.Trim()));
+}
+
 public sealed class GameDataStep : WizardStep
 {
-    private (SkyrimRelease, string)? _probedFor;
+    private (SkyrimRelease, string, string)? _probedFor;
 
     public GameDataStep(SetupWizardViewModel wizard) : base(wizard) { }
 
     public override string Title => "Game Data Folder";
     public override string Explanation =>
-        "Leave blank for a standard Steam or GOG install. If you play from a Stock Game or Root Builder copy (most " +
-        "modlists do), select that copy's Data folder. N.P.C.2 checks the result by loading your load order.";
+        SetupHelp.GameData + "\nLeave blank for a standard Steam or GOG install. N.P.C.2 checks the result by loading your load order.";
 
     protected override async Task<List<SetupFinding>> ValidateAsync()
     {
@@ -158,12 +152,13 @@ public sealed class GameDataStep : WizardStep
             return findings;
         }
 
-        (SkyrimRelease SkyrimRelease, string) key = (Wizard.SkyrimRelease, Wizard.SkyrimGamePath ?? string.Empty);
+        (SkyrimRelease SkyrimRelease, string, string) key = (Wizard.SkyrimRelease, Wizard.SkyrimGamePath ?? string.Empty, Wizard.AmethystPluginsPath?.Trim() ?? string.Empty);
         if (_probedFor != key || Wizard.LastProbe == null)
         {
             SkyrimRelease release = Wizard.SkyrimRelease;
             string? path = Wizard.SkyrimGamePath;
-            Wizard.LastProbe = await Task.Run(() => EnvironmentProbe.Run(release, path));
+            string? plugins = Wizard.AmethystPluginsPath?.Trim();
+            Wizard.LastProbe = await Task.Run(() => EnvironmentProbe.Run(release, path, plugins));
             _probedFor = key;
         }
         findings.AddRange(Wizard.LastProbe.Findings);
@@ -176,8 +171,7 @@ public sealed class ModsFolderStep : WizardStep
     public ModsFolderStep(SetupWizardViewModel wizard) : base(wizard) { }
     public override string Title => "Mods Folder";
     public override string Explanation =>
-        "Select the folder your appearance mods are installed in — MO2: the instance's 'mods' folder; Vortex: the staging " +
-        "folder. It does not have to belong to the mod manager you launch N.P.C.2 from. The first scan of a new folder can take a while.";
+        SetupHelp.ModsFolder + " The first scan of a new folder can take a while.";
 
     protected override Task<List<SetupFinding>> ValidateAsync() =>
         Done(SetupValidators.ModsFolder(Wizard.ModsFolder, Wizard.EffectiveDataFolder));
@@ -189,17 +183,15 @@ public sealed class ModlistFilterStep : WizardStep
     {
         UseModlistCommand = ReactiveCommand.Create<string>(path =>
         {
-            Wizard.MO2ModlistPath = path;
-            Wizard.FilterByActiveModsMO2 = true;
+            Wizard.ModlistPath = path;
+            Wizard.FilterByActiveMods = true;
         });
     }
 
     public ReactiveCommand<string, Unit> UseModlistCommand { get; }
-    public override bool IsApplicable => Wizard.ModManager != SetupModManager.Other;
     public override string Title => "Active Mods Filter";
     public override string Explanation =>
-        "Optionally list only the mods that are enabled in a mod manager profile, using its modlist.txt. You can turn this " +
-        "on or change it later in Settings. Vortex has no modlist.txt; you can write one yourself (one +FolderName line per mod).";
+        SetupHelp.Modlist + " You can turn this on or change it later in Settings.";
 
     [Reactive] public IReadOnlyList<string> ProfileModlists { get; private set; } = Array.Empty<string>();
     [Reactive] public bool HasProfileModlists { get; private set; }
@@ -208,11 +200,11 @@ public sealed class ModlistFilterStep : WizardStep
     {
         ProfileModlists = SetupValidators.FindProfileModlists(Wizard.ModsFolder);
         HasProfileModlists = ProfileModlists.Count > 0;
-        if (!Wizard.FilterByActiveModsMO2)
+        if (!Wizard.FilterByActiveMods)
         {
             return Done(new() { SetupFinding.Info("Every mod in your mods folder will be scanned, whether or not it is enabled.") });
         }
-        return Done(SetupValidators.ModlistFilter(Wizard.MO2ModlistPath, Wizard.ModsFolder));
+        return Done(SetupValidators.ModlistFilter(Wizard.ModlistPath, Wizard.ModsFolder));
     }
 }
 
@@ -355,7 +347,7 @@ public sealed class PatchingModeStep : WizardStep
     {
         var findings = new List<SetupFinding>
         {
-            SetupFinding.Info("Tip: you can leave your appearance mods DISABLED in your mod manager. N.P.C.2 reads them straight from the " +
+            SetupFinding.Info("Tip: you can leave your appearance mods DISABLED in your Amethyst profile. N.P.C.2 reads them straight from the " +
                               "mods folder, and keeping them disabled stops their plugins becoming masters of the output."),
         };
         if (Wizard.PatchingMode == PatchingMode.Create)
@@ -438,8 +430,9 @@ public sealed class SummaryStep : WizardStep
         {
             new("Skyrim version", d.SkyrimRelease.ToString()),
             new("Game Data folder", string.IsNullOrEmpty(d.SkyrimGamePath) ? $"(auto) {Wizard.LastProbe?.DataFolderPath}" : d.SkyrimGamePath),
+            new("Profile plugins.txt", string.IsNullOrEmpty(d.AmethystPluginsPath) ? "(auto)" : d.AmethystPluginsPath),
             new("Mods folder", d.ModsFolder),
-            new("Active mods filter", d.FilterByActiveModsMO2 ? d.MO2ModlistPath : "Off"),
+            new("Active mods filter", d.FilterByActiveMods ? d.ModlistPath : "Off"),
             new("Mugshot sources", string.Join(", ", sources)),
         };
         if (d.UseCuratedMugshots)

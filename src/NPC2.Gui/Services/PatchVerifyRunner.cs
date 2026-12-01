@@ -13,8 +13,8 @@ namespace NPC2.Gui.Services;
 
 /// <summary>
 /// Developer verification harness: drop <c>PatchVerify.json</c> next to the exe, launch the app
-/// THROUGH MO2 (so it sees the real virtual file system, not the raw Steam load order), and it
-/// runs a full patch against the user's live settings, then writes everything needed to check the
+/// with the Data folder setting on the Amethyst profile's VFS view (so it sees the merged game, not the raw
+/// Steam Data), and it runs a full patch against the user's live settings, then writes everything needed to check the
 /// result in game — a <see cref="FaceGenLadderDiag"/> CSV, console spawn bats, and an HTML
 /// manifest pairing each spawned NPC with the mugshot the app showed when the mod was chosen.
 ///
@@ -668,7 +668,7 @@ public static class PatchVerifyRunner
         sb.AppendLine(CultureInfo.InvariantCulture, $"<p>Generated {DateTime.Now:yyyy-MM-dd HH:mm}. Mode: <b>{(skyPatcherMode ? "SkyPatcher" : "Record")}</b>. " +
                       $"Templated NPCs: <b>{settings.TemplateHandlingMode}</b>. " +
                       $"Output mod: <code>{Esc(outDir)}</code></p>");
-        sb.AppendLine("<p>Enable the output mod in MO2 (and <b>disable your real NPC output</b> so the two do not " +
+        sb.AppendLine("<p>Enable the output mod in your Amethyst profile (and <b>disable your real NPC output</b> so the two do not " +
                       "both patch), load a save, then run each bat from the console. Click a spawned NPC to see its " +
                       "name. Compare its face to the reference mugshot — that is the image the app showed you when " +
                       "you picked the mod. Run <code>tai</code> again afterwards to restore AI.</p>");

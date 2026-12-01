@@ -7,6 +7,7 @@ using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Models;
 using NPC2.Core.Services;
+using NPC2.Core.Services.SetupValidation;
 using NPC2.Core.Services.Ui;
 using ReactiveUI;
 
@@ -100,20 +101,20 @@ public class ValidateViewModel : ReactiveObject, IDisposable
             return;
         }
 
-        // A patch run in this session wrote output the mod manager's VFS hasn't picked up yet,
+        // A patch run in this session wrote output an Amethyst VFS view hasn't picked up yet,
         // so the validator would be reading a stale Data folder. Warned about BEFORE the deploy
-        // readiness probe below: with a stale VFS that probe is itself unreliable (it can fail
+        // readiness probe below: with a stale view that probe is itself unreliable (it can fail
         // to see the just-written plugin and blame the user for not installing it).
         if (_outputWrittenThisSession && !_staleOutputWarningAcknowledged)
         {
             bool proceed = await _dialogs.ConfirmAsync(
                 "The patcher has been run since N.P.C.2 was launched.\n\n" +
-                "If you launched N.P.C.2 through a mod manager (MO2, Vortex, etc.), the mod manager built " +
-                "its virtual file system when the app started, so the output this run just wrote is not " +
-                "yet visible to N.P.C.2. Validating now can report problems — missing FaceGen, a missing " +
-                "output plugin, lost conflicts — that don't actually exist in your game.\n\n" +
-                "To validate reliably: close N.P.C.2, make sure the generated output is installed and " +
-                "enabled in your mod manager, then relaunch N.P.C.2 through the mod manager and validate.\n\n" +
+                $"If your Data folder is an Amethyst VFS view ({SetupHelp.VfsDataFolder}), the view is only " +
+                "rebuilt when Amethyst deploys, so the output this run just wrote is not yet visible to N.P.C.2. " +
+                "Validating now can report problems — missing FaceGen, a missing output plugin, lost conflicts — " +
+                "that don't actually exist in your game.\n\n" +
+                "To validate reliably: enable the generated output mod in your Amethyst profile, deploy, " +
+                "relaunch N.P.C.2 and validate.\n\n" +
                 "Validate anyway?",
                 "Validate Output", DialogIcon.Warning);
 

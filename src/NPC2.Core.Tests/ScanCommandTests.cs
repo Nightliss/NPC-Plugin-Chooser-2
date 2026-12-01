@@ -127,6 +127,66 @@ public sealed class ScanCommandTests : IDisposable
         _console.ToString().Should().Contain("Scan: ").And.Contain("NPC(s) in total");
     }
 
+    private void WriteSettingsWithPluginsPath(string pluginsPath)
+    {
+        WriteSettings();
+        Settings settings = SettingsLoader.Load(SettingsFile, out _);
+        settings.AmethystPluginsPath = pluginsPath;
+        JSONhandler.SaveJSONFile(settings, SettingsFile, out _, out _);
+    }
+
+    private Task<int> ScanWithoutLoadOrderOption(params string[] extra) =>
+        ScanCommand.RunAsync(new[] { "-s", SettingsFile, "-d", DataFolder }.Concat(extra).ToArray());
+
+    [Fact]
+    public async Task LoadOrderFallsBackToTheSettingsPluginsPath()
+    {
+        WriteGame();
+        WriteSettingsWithPluginsPath(LoadOrderFile);
+
+        int exit = await ScanWithoutLoadOrderOption();
+
+        exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
+        _console.ToString().Should().Contain(LoadOrderFile);
+    }
+
+    [Fact]
+    public async Task ExplicitLoadOrderWinsOverTheSettingsPluginsPath()
+    {
+        WriteGame();
+        WriteSettingsWithPluginsPath(Path.Combine(_root, "missing", "plugins.txt"));
+
+        int exit = await ScanWithoutLoadOrderOption("-l", LoadOrderFile);
+
+        exit.Should().Be(Cli.Cli.ExitOk, _console.ToString());
+    }
+
+    [Fact]
+    public async Task MissingSettingsPluginsPathFailsNamingThePathAndTheSetting()
+    {
+        WriteGame();
+        string missing = Path.Combine(_root, "missing", "plugins.txt");
+        WriteSettingsWithPluginsPath(missing);
+
+        int exit = await ScanWithoutLoadOrderOption();
+
+        exit.Should().Be(Cli.Cli.ExitFailure);
+        _console.ToString().Should().Contain(missing).And.Contain("Settings.json AmethystPluginsPath");
+    }
+
+    [Fact]
+    public async Task MissingExplicitLoadOrderFailsNamingThePathAndTheOption()
+    {
+        WriteGame();
+        WriteSettings();
+        string missing = Path.Combine(_root, "missing", "plugins.txt");
+
+        int exit = await ScanWithoutLoadOrderOption("-l", missing);
+
+        exit.Should().Be(Cli.Cli.ExitFailure);
+        _console.ToString().Should().Contain(missing).And.Contain("(from -l)");
+    }
+
     [Fact]
     public async Task ModlistFilterHidesModsThatAreNotEnabled()
     {

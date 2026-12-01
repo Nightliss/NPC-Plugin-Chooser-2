@@ -13,7 +13,7 @@ public sealed class RenderMugshotOptions : CommonOptions
         Options:
           -s, --settings <file>     Settings.json to read (default: ${XDG_DATA_HOME:-~/.local/share}/npc2/Settings.json)
           -d, --data <dir>          Skyrim Data folder (overrides SkyrimGamePath for this run)
-          -l, --load-order <file>   Plugins.txt-style load order file (overrides Mutagen's lookup)
+          -l, --load-order <file>   Plugins.txt-style load order file (default: Settings.json AmethystPluginsPath)
           -r, --release <release>   Game release, e.g. SkyrimSE (overrides SkyrimRelease for this run)
               --npc <FormKey>       The NPC record, as 01347A:Skyrim.esm (required)
               --mod <name>          Display name of the mod in Settings.json, e.g. "Base Game" (required)

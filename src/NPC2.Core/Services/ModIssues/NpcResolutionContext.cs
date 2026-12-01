@@ -56,7 +56,7 @@ public sealed class NpcResolutionContext
     /// (RS Children overriding child races) otherwise gets compared against the
     /// scanned mod's own NIF and files a guaranteed false mismatch under the
     /// scanned mod's name. Origin mode also makes those verdicts independent of
-    /// the live load order (stable inside vs outside MO2).
+    /// the live load order (stable across VFS and physical deploys).
     /// <para>For base-game FormKeys "the defining plugin" means the vanilla-master
     /// FAMILY, winner-first (see RecordHandler.OriginFamilyWinnerFirst): the DLC are
     /// guaranteed present and canonically override earlier masters — Dawnguard

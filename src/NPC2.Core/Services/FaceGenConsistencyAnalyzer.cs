@@ -553,7 +553,7 @@ public sealed class FaceGenConsistencyAnalyzer
                         "Plugin conflict — NPC2's output plugin may be overwritten in your load order. " +
                         "Make sure it is enabled and loads after every other plugin that edits this NPC.");
                     list.Add(
-                        "Asset conflict — NPC2's FaceGen .nif may be overwritten in your mod manager. " +
+                        "Asset conflict — NPC2's FaceGen .nif may be overwritten by another mod in your Amethyst profile. " +
                         "Make sure NPC2's output assets are enabled and win all file conflicts.");
                     list.Add(
                         "If the record and the .nif do both come from the selected mod, the mod itself might have a bug or " +

@@ -49,6 +49,12 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
     // output plugin that a mod manager has enabled in the load order.
     public string? OutputModFolderPath { get; private set; }
 
+    public static string? ResolveLoadOrderFile(string? explicitPath, NPC2.Core.Models.Settings? settings)
+    {
+        string? value = string.IsNullOrWhiteSpace(explicitPath) ? settings?.AmethystPluginsPath : explicitPath;
+        return string.IsNullOrWhiteSpace(value) ? null : Path.GetFullPath(value.Trim());
+    }
+
     /// <summary>Plugins.txt-style load order file used in place of Mutagen's per-OS discovery.</summary>
     public string? LoadOrderFileOverride { get; set; }
 
@@ -364,7 +370,7 @@ public class EnvironmentStateProvider : ReactiveObject, IDisposable
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath)
         => WithInjections(builder, cccPath, null);
 
-    private static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithInjections(
+    internal static GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> WithInjections(
         GameEnvironmentBuilder<ISkyrimMod, ISkyrimModGetter> builder, string? cccPath, string? loadOrderFile)
     {
         if (cccPath == null && loadOrderFile == null)

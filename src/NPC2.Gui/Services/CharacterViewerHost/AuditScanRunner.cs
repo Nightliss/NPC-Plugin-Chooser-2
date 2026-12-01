@@ -20,9 +20,9 @@ namespace NPC2.Gui.Services.CharacterViewerHost;
 /// NPC's default outfit in the effective load order, inspects the reachable
 /// ARMO/ARMA/TXST records and (once, deduplicated) their world-model NIFs, and
 /// writes <c>AuditScanReport.csv</c> listing concrete affected records/NPCs per
-/// audit finding (AUD-1..AUD-7). Run it THROUGH MO2 so record resolution and
-/// NIF disk resolution see the real modlist via the VFS; a direct launch scans
-/// only the raw Data folder + vanilla BSAs.
+/// audit finding (AUD-1..AUD-7). Point the Data folder setting at the Amethyst
+/// profile's VFS view so record resolution and NIF disk resolution see the real
+/// modlist; a vanilla Data folder scans only itself + vanilla BSAs.
 ///
 /// Config shape (all fields optional):
 /// <code>

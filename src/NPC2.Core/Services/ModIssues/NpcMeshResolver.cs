@@ -2121,7 +2121,7 @@ public class NpcMeshResolver
     /// armor mod that is active in the load order but carries no faces had its archives
     /// invisible, and an outfit SkyPatcher/SPID distributed from it rendered as nothing.
     /// (Its LOOSE files resolved fine all along, because the vanilla scope probes the
-    /// Data folder directly and MO2's VFS merges every enabled mod into it — which is why
+    /// Data folder directly and an Amethyst VFS view merges every enabled mod into it — which is why
     /// the failure looked intermittent and mod-specific for so long.)</para>
     ///
     /// <para>Masters are included one level deep: a plugin's records routinely reference
@@ -2246,11 +2246,11 @@ public class NpcMeshResolver
     /// proportional pass demonstrably missed something.</para>
     ///
     /// <para><b>Probe fidelity.</b> The probe mirrors where the renderer will look for a
-    /// fallback-eligible asset: loose under the Data folder (which under MO2's VFS spans
+    /// fallback-eligible asset: loose under the Data folder (which under an Amethyst VFS view spans
     /// every enabled mod's loose files) and the broadcast archive index
     /// (<see cref="BsaHandler.LocateAllInBsas"/>). A rebased (absolute) path is reachable
     /// by construction. The one thing it can't see — a loose file in a render-scope mod
-    /// folder outside MO2 — only costs a harmless extra sweep, never a skipped one, and
+    /// folder outside the VFS view — only costs a harmless extra sweep, never a skipped one, and
     /// per-plugin memoization inside
     /// <see cref="BsaHandler.EnsureDataFolderArchivesIndexed"/> keeps even a persistent
     /// miss (a genuinely absent asset) from paying the sweep twice in a session.</para>
