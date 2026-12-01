@@ -62,9 +62,9 @@ If you’re already using EasyNPC and you’re happy with it, there’s not real
 
 N.P.C.2 runs on Linux x64 only and is set up for Amethyst Mod Manager profiles.
 
-GUI: `nix run github:Nightliss/NPC-Plugin-Chooser-2/headless-cli#npc2`
+GUI: `nix run github:Nightliss/NPC-Plugin-Chooser-2/main-linux#npc2`
 
-Headless CLI: `nix run github:Nightliss/NPC-Plugin-Chooser-2/headless-cli#npc2-cli -- --help`
+Headless CLI: `nix run github:Nightliss/NPC-Plugin-Chooser-2/main-linux#npc2-cli -- --help`
 
 The data folder is `$XDG_DATA_HOME/npc2`, default `~/.local/share/npc2`.
 
