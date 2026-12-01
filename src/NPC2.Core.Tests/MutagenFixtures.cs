@@ -1,6 +1,8 @@
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
+using NPC2.Core.Services;
 
 namespace NPC2.Core.Tests;
 
@@ -18,6 +20,32 @@ public static class MutagenFixtures
     public static SkyrimMod NewMod(string? name = null) =>
         new(name is null ? ModKey.Null : ModKey.FromFileName(name.EndsWith(".esp", StringComparison.Ordinal) ? name : name + ".esp"),
             Release);
+
+    /// <summary>A provider whose load order is exactly <paramref name="mods"/>, all enabled; needs no game.</summary>
+    public static EnvironmentStateProvider InMemoryEnv(params SkyrimMod[] mods)
+    {
+        var loadOrder = new LoadOrder<IModListingGetter<ISkyrimModGetter>>();
+        foreach (SkyrimMod mod in mods)
+        {
+            loadOrder.Add(new ModListing<ISkyrimModGetter>(mod, enabled: true));
+        }
+
+        var env = new EnvironmentStateProvider();
+        env.UseInMemoryLoadOrderForTest(loadOrder);
+        return env;
+    }
+
+    /// <summary>A provider with no resolved environment (Status Invalid, LinkCache null).</summary>
+    public static EnvironmentStateProvider InvalidEnv(bool setTarget = true, string outputPluginName = "NPCTest")
+    {
+        var env = new EnvironmentStateProvider();
+        if (setTarget)
+        {
+            env.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, outputPluginName);
+        }
+
+        return env;
+    }
 
     /// <summary>Parses a FormKey from "001234:Some.esp".</summary>
     public static FormKey Fk(string s) => FormKey.Factory(s);

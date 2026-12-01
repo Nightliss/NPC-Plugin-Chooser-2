@@ -22,7 +22,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 /// <para>Reuses the golden suite's environment (vanilla + USSEP + AI Overhaul from the local
 /// environment map).</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class RealLoadOrderTemplateCrossCheckTests : IClassFixture<GoldenEnvFixture>
 {
     private readonly GoldenEnvFixture _env;

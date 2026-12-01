@@ -1933,7 +1933,7 @@ public class ModsViewModel : ReactiveObject, ISearchFilterHost, IDisposable, IZo
             // handler). The membership re-check keeps a re-added instance from being disposed out
             // from under the list.
             ModSettingViewModel vmToDispose = modSettingToRemove;
-            RxApp.MainThreadScheduler.Schedule(() =>
+            _ui.Post(() =>
             {
                 if (!_allModSettingsInternal.Contains(vmToDispose))
                 {

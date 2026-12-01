@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using NPC2.Core.Services;
 using ReactiveUI.Builder;
 
-namespace NPC2.Gui.Tests.TestSupport;
+namespace NPC2.Core.Tests;
 
 internal static class TestModuleInitializer
 {

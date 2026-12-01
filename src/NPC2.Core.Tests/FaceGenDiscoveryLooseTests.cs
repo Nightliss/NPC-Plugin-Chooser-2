@@ -13,7 +13,7 @@ namespace NPC2.Core.Tests;
 /// enumerated or retained. <see cref="DiscoveryMetrics"/> counters are process-wide, so the class shares the
 /// serial collection with every other test that runs a scan.
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class FaceGenDiscoveryLooseTests
 {
     private const string Geom = "Meshes/actors/character/FaceGenData/FaceGeom";

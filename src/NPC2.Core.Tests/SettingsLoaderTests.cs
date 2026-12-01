@@ -15,7 +15,6 @@ public sealed class SettingsLoaderTests : IDisposable
     [Fact]
     public void SavedSettingsReadBackWithFormKeyKeysAndColors()
     {
-        FormKeyTypeConverter.Register();
         var npc = FormKey.Factory("000800:Some.esp");
         var saved = new Settings
         {
@@ -74,5 +73,33 @@ public sealed class SettingsLoaderTests : IDisposable
         ok.Should().BeTrue(error);
         string saved = File.ReadAllText(_path);
         saved.Should().Contain("\"SelectedCameraMode\"").And.Contain("\"CamYaw\"").And.Contain("\"ImageXRes\"");
+    }
+
+    [Fact]
+    public void RemovedPortraitCreatorFieldsLoadKeepTheirValuesAndRoundTrip()
+    {
+        File.WriteAllText(_path, """
+            {
+              "OutputPluginName": "Out",
+              "SelectedCameraMode": "Relative",
+              "SelectedRenderer": "LegacyPortraitCreator",
+              "ImageXRes": 640,
+              "ImageYRes": 480,
+              "CamYaw": 12.5,
+              "VerticalFOV": 40
+            }
+            """);
+
+        Settings loaded = SettingsLoader.Load(_path, out bool fresh);
+        JSONhandler.SaveJSONFile<Settings>(loaded, _path, out bool ok, out string? error);
+
+        fresh.Should().BeFalse();
+        loaded.OutputPluginName.Should().Be("Out");
+        loaded.ExtensionData.Should().ContainKeys("SelectedCameraMode", "SelectedRenderer", "ImageXRes", "ImageYRes", "CamYaw", "VerticalFOV");
+        loaded.ExtensionData!["SelectedCameraMode"].ToString().Should().Be("Relative");
+        ok.Should().BeTrue(error);
+        string saved = File.ReadAllText(_path);
+        saved.Should().Contain("\"SelectedCameraMode\": \"Relative\"").And.Contain("LegacyPortraitCreator").And.Contain("12.5");
+        SettingsLoader.Load(_path, out _).ExtensionData.Should().ContainKey("SelectedCameraMode");
     }
 }

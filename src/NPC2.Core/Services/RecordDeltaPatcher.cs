@@ -547,8 +547,8 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
         _currentModKeyContext = modKeyContext;
         string logContext = $"[{Auxilliary.GetLogString(recordContext, _settings.LocalizationLanguage, true)} | {modKeyContext}]";
 
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull((object?)source);
+        ArgumentNullException.ThrowIfNull((object?)target);
 
         var differences = new List<PropertyDiff>();
         Type sourceType = source.GetType(); Type targetType = target.GetType();
@@ -699,7 +699,7 @@ public class RecordDeltaPatcher : OptionalUIModule // Assuming OptionalUIModule 
         _currentModKeyContext = modKeyContext;
         string logContext = $"[{Auxilliary.GetLogString(recordContext, _settings.LocalizationLanguage, true)} | {modKeyContext}]";
 
-        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull((object?)destination);
         ArgumentNullException.ThrowIfNull(diffs);
 
         if (destination is not MajorRecord concreteDestination) { _internalLog.Add($"{logContext} Error: Destination for ApplyPropertyDiffs must be a MajorRecord. Got {destination.GetType().FullName}"); return; }

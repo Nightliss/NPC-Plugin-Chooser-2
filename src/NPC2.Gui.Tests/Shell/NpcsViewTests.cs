@@ -12,9 +12,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Models;
-using NPC2.Core.Services;
-using NPC2.Core.Services.Ui;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using NPC2.Gui.Views;
@@ -40,22 +37,20 @@ public sealed class NpcsViewTests : IDisposable
         return (view, vm);
     }
 
-    private NpcsMenuSelectionViewModel NewNpc(NpcSelectionBarViewModel vm, string name, uint id)
+    private NpcsMenuMugshotViewModel NewTile(FormKey key)
     {
-        IContainer c = Container;
-        return new NpcsMenuSelectionViewModel(new FormKey(ModKey.FromNameAndExtension("Skyrim.esm"), id), c.Resolve<EnvironmentStateProvider>(),
-            vm, c.Resolve<Auxilliary>(), c.Resolve<Settings>(), c.Resolve<IClipboardService>())
-        {
-            DisplayName = name,
-        };
+        NpcsMenuMugshotViewModel tile = Container.Resolve<NpcSelectionBarViewModel.AppearanceModFactory>()("Some Mod", "Lydia", key, key, null, null);
+        tile.ImageWidth = 200;
+        tile.ImageHeight = 240;
+        return tile;
     }
 
     [AvaloniaFact]
     public void NpcListShowsTheFilteredNpcsAndSelectionReachesTheViewModel()
     {
         (NpcsView view, NpcSelectionBarViewModel vm) = Show();
-        NpcsMenuSelectionViewModel first = NewNpc(vm, "Lydia", 0xA2C8E);
-        NpcsMenuSelectionViewModel second = NewNpc(vm, "Ulfric", 0x13BBF);
+        NpcsMenuSelectionViewModel first = _harness.NewNpc(vm, "Lydia", 0xA2C8E);
+        NpcsMenuSelectionViewModel second = _harness.NewNpc(vm, "Ulfric", 0x13BBF);
         vm.FilteredNpcs.Add(first);
         vm.FilteredNpcs.Add(second);
         Dispatcher.UIThread.RunJobs();
@@ -106,11 +101,8 @@ public sealed class NpcsViewTests : IDisposable
     public void MugshotTilesRenderSizedAndModifierClicksToggleCompare()
     {
         (NpcsView view, _) = Show();
-        NpcSelectionBarViewModel.AppearanceModFactory factory = Container.Resolve<NpcSelectionBarViewModel.AppearanceModFactory>();
         var key = new FormKey(ModKey.FromNameAndExtension("Skyrim.esm"), 0xA2C8E);
-        NpcsMenuMugshotViewModel tile = factory("Some Mod", "Lydia", key, key, null, null);
-        tile.ImageWidth = 200;
-        tile.ImageHeight = 240;
+        NpcsMenuMugshotViewModel tile = NewTile(key);
         ItemsControl grid = view.FindControl<ItemsControl>("AppearanceModsItemsControl")!;
         grid.ItemsSource = new[] { tile };
         Dispatcher.UIThread.RunJobs();
@@ -137,12 +129,9 @@ public sealed class NpcsViewTests : IDisposable
         BindingAssert.AssertNoBindingErrors(() =>
         {
             (NpcsView view, NpcSelectionBarViewModel vm) = Show();
-            NpcsMenuSelectionViewModel npc = NewNpc(vm, "Lydia", 0xA2C8E);
+            NpcsMenuSelectionViewModel npc = _harness.NewNpc(vm, "Lydia", 0xA2C8E);
             vm.FilteredNpcs.Add(npc);
-            NpcSelectionBarViewModel.AppearanceModFactory factory = Container.Resolve<NpcSelectionBarViewModel.AppearanceModFactory>();
-            NpcsMenuMugshotViewModel tile = factory("Some Mod", "Lydia", npc.NpcFormKey, npc.NpcFormKey, null, null);
-            tile.ImageWidth = 200;
-            tile.ImageHeight = 240;
+            NpcsMenuMugshotViewModel tile = NewTile(npc.NpcFormKey);
             view.FindControl<ItemsControl>("AppearanceModsItemsControl")!.ItemsSource = new[] { tile };
             Dispatcher.UIThread.RunJobs();
 
@@ -208,8 +197,8 @@ public sealed class NpcsViewTests : IDisposable
     public void AltArrowNavigatesThroughTheNpcCommands()
     {
         (NpcsView view, NpcSelectionBarViewModel vm) = Show();
-        NpcsMenuSelectionViewModel first = NewNpc(vm, "Lydia", 0xA2C8E);
-        NpcsMenuSelectionViewModel second = NewNpc(vm, "Ulfric", 0x13BBF);
+        NpcsMenuSelectionViewModel first = _harness.NewNpc(vm, "Lydia", 0xA2C8E);
+        NpcsMenuSelectionViewModel second = _harness.NewNpc(vm, "Ulfric", 0x13BBF);
         vm.FilteredNpcs.Add(first);
         vm.FilteredNpcs.Add(second);
         vm.SelectedNpc = first;

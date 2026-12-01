@@ -24,7 +24,7 @@ namespace NPC2.Core.Tests.GoldenOutput;
 /// </list>
 /// FormKey leaves are normalized to EditorID so merged-in records (remapped FormKeys) compare correctly.
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class SourceOracleTests : IClassFixture<GoldenEnvFixture>
 {
     private readonly GoldenEnvFixture _fixture;

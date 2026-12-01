@@ -1057,11 +1057,11 @@ public class HeadPartWigConverter
                     lock (_lock)
                     {
                         string baseName = wigId;
-                        string candidate = Path.Combine(PhysicsXmlOutputFolder, baseName + ".xml");
+                        string candidate = PhysicsXmlOutputFolder + "\\" + baseName + ".xml";
                         if (_usedPhysicsXmlRelPaths.Contains(candidate))
                         {
-                            candidate = Path.Combine(PhysicsXmlOutputFolder,
-                                baseName + "_" + wigKey.ID.ToString("X8", CultureInfo.InvariantCulture) + ".xml");
+                            candidate = PhysicsXmlOutputFolder + "\\" +
+                                baseName + "_" + wigKey.ID.ToString("X8", CultureInfo.InvariantCulture) + ".xml";
                         }
                         _usedPhysicsXmlRelPaths.Add(candidate);
                         xmlNewRel = candidate;

@@ -20,7 +20,7 @@ namespace NPC2.Core.Tests;
 ///
 /// <para>Skips gracefully without a local Skyrim SE install (same fixture as the golden suite).</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class AppearanceRaceRuleTests : IClassFixture<GoldenEnvFixture>
 {
     private readonly GoldenEnvFixture _env;

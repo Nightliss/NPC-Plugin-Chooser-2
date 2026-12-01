@@ -26,7 +26,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 /// <para>These need a real link cache, so they run against the fixture environment and skip
 /// gracefully without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class OutfitDisplayInventoryTemplateTests
 {
     private readonly ITestOutputHelper _output;

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace NPC2.Core.Tests;
 
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class ModScanFaceGenReplacerTests
 {
     private static readonly FormKey Npc = FormKey.Factory("000800:Source.esp");

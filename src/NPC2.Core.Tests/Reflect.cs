@@ -34,6 +34,20 @@ public static class Reflect
         return (T)f.GetValue(target)!;
     }
 
+    /// <summary>Gets a private/internal static field of <paramref name="owner"/> by name.</summary>
+    public static T GetStaticField<T>(Type owner, string name)
+    {
+        FieldInfo f = FindField(owner, name) ?? throw new MissingFieldException(owner.FullName, name);
+        return (T)f.GetValue(null)!;
+    }
+
+    /// <summary>Gets a private/internal instance field or property by name; for members of private nested types.</summary>
+    public static T GetMember<T>(object target, string name)
+    {
+        PropertyInfo? p = target.GetType().GetProperty(name, All);
+        return p != null ? (T)p.GetValue(target)! : GetField<T>(target, name);
+    }
+
     /// <summary>Invokes a private/internal instance method by name.</summary>
     public static T? Invoke<T>(object target, string name, params object?[] args)
     {

@@ -280,8 +280,7 @@ internal sealed class WigRouteFixture : IDisposable
             return listings;
         }
 
-        var provider = new EnvironmentStateProvider();
-        provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutDir);
+        EnvironmentStateProvider provider = GoldenEnvironmentBuilder.BaseProvider(envOutDir);
         provider.UpdateEnvironmentForTest(Transform);
 
         if (provider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)

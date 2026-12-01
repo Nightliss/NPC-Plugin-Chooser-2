@@ -325,7 +325,7 @@ internal static class FaceGenDiscovery
         {
             foreach (string folderName in folders)
             {
-                if (!reader.TryGetFolder(folderName, out IArchiveFolder? folder))
+                if (!reader.TryGetFolder(folderName.Replace('\\', Path.DirectorySeparatorChar), out IArchiveFolder? folder))
                 {
                     return null;
                 }
@@ -407,7 +407,8 @@ internal static class FaceGenDiscovery
     /// "absent" on metadata it could not validate.</para>
     ///
     /// <para>Folder names are decoded the way Mutagen 0.54 decodes them (Windows-1252 for SE, UTF-7 for LE,
-    /// separators normalized to '\'), so they can be handed straight to <see cref="IArchiveReader.TryGetFolder"/>.</para>
+    /// separators normalized to '\'). Mutagen's lookup key uses <see cref="Path.DirectorySeparatorChar"/>, so
+    /// <c>TryReadFaceGenFolders</c> converts them before calling <see cref="IArchiveReader.TryGetFolder"/>.</para>
     /// </summary>
     internal static ArchiveFolderProbe ProbeArchiveFolders(string bsaPath)
     {

@@ -24,7 +24,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 ///
 /// <para>Skips gracefully without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class SkyPatcherTemplatedScreeningTests
 {
     private readonly ITestOutputHelper _output;

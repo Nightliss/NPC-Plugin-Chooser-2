@@ -24,7 +24,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 ///
 /// <para>Skips gracefully without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class ForwardedWigOutfitMergeTests
 {
     private readonly ITestOutputHelper _output;
@@ -132,8 +132,7 @@ public class ForwardedWigOutfitMergeTests
             }
 
             Directory.CreateDirectory(envOutDir);
-            using var provider = new EnvironmentStateProvider();
-            provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutDir);
+            using EnvironmentStateProvider provider = GoldenEnvironmentBuilder.BaseProvider(envOutDir);
             provider.UpdateEnvironmentForTest(Transform);
 
             if (provider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)

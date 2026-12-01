@@ -1081,8 +1081,15 @@ public class NpcsMenuMugshotViewModel : ReactiveObject, IDisposable, IHasMugshot
             OriginalDipHeight = dipHeight;
             OriginalDipDiagonal = Math.Sqrt(dipWidth * dipWidth + dipHeight * dipHeight);
 
-            ImageWidth = OriginalDipWidth;
-            ImageHeight = OriginalDipHeight;
+            // The load runs on a pool thread; the UI thread serialises this check with the packer's and zoom's writes.
+            _uiThread.Post(() =>
+            {
+                if (ImageWidth == 0 && ImageHeight == 0)
+                {
+                    ImageWidth = OriginalDipWidth;
+                    ImageHeight = OriginalDipHeight;
+                }
+            });
 
             Debug.WriteLine($"[NpcPerf] T+{NpcSelectionBarViewModel.SelectionPerfSw.ElapsedMilliseconds}ms MugshotSource SET {ModName}");
 

@@ -1,7 +1,10 @@
 using Autofac;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Models;
+using NPC2.Core.Services;
+using NPC2.Core.Services.Ui;
 using NPC2.Gui.Services;
 using NPC2.Gui.ViewModels;
 using ReactiveUI;
@@ -44,6 +47,31 @@ internal sealed class GuiHarness : IDisposable
         Window = new Window { Width = 1200, Height = 800, Content = view };
         Window.Show();
         return (view, vm);
+    }
+
+    public NpcsMenuSelectionViewModel NewNpc(NpcSelectionBarViewModel bar, string name, uint id) =>
+        new(new FormKey(ModKey.FromNameAndExtension("Skyrim.esm"), id), Container.Resolve<EnvironmentStateProvider>(),
+            bar, Container.Resolve<Auxilliary>(), Container.Resolve<Settings>(), Container.Resolve<IClipboardService>())
+        {
+            DisplayName = name,
+        };
+
+    public ModSettingViewModel AddMod(ModsViewModel mods, string name)
+    {
+        ModSettingViewModel mod = Container.Resolve<ModSettingViewModel.FromModelFactory>()(new ModSetting { DisplayName = name }, mods);
+        Reflect.GetField<List<ModSettingViewModel>>(mods, "_allModSettingsInternal").Add(mod);
+        return mod;
+    }
+
+    public static bool WaitUntil(Func<bool> condition, int timeoutMs = 5000)
+    {
+        for (int waited = 0; !condition() && waited < timeoutMs; waited += 25)
+        {
+            Thread.Sleep(25);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        return condition();
     }
 
     public static void Settle(NpcSelectionBarViewModel vm)

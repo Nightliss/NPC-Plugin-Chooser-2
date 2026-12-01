@@ -10,7 +10,7 @@ namespace NPC2.Core.Tests.GoldenOutput;
 /// plugin, a token file and assets. Proves the full pipeline (env -&gt; screening -&gt; RunPatchingLogic -&gt;
 /// asset copy -&gt; save) works headlessly before the full comparison suite relies on it.
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class GoldenPatchSmokeTests
 {
     private readonly ITestOutputHelper _output;

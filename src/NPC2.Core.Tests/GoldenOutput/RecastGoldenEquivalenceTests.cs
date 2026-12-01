@@ -29,7 +29,7 @@ namespace NPC2.Core.Tests.GoldenOutput;
 /// <item>FaceGen and other assets match by content.</item>
 /// </list>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class RecastGoldenEquivalenceTests : IClassFixture<GoldenEnvFixture>
 {
     private readonly GoldenEnvFixture _fixture;

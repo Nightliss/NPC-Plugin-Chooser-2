@@ -15,7 +15,7 @@ namespace NPC2.Core.Tests.GoldenOutput;
 /// (08, 11) have references captured before the ChildClothes01 fix, so they assert the fix and tolerate
 /// exactly that deviation. Skips gracefully without the local map / a Skyrim SE install.
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class PatcherGoldenOutputTests : IClassFixture<GoldenEnvFixture>
 {
     private readonly GoldenEnvFixture _fixture;

@@ -1,11 +1,10 @@
 using FluentAssertions;
-using Mutagen.Bethesda.Plugins;
 using NPC2.Core.Services;
 using Xunit;
 
 namespace NPC2.Core.Tests;
 
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public sealed class LooseFileAccessTests : IDisposable
 {
     private const string FaceMeshGamePath = @"meshes\actors\character\facegendata\facegeom\foo.esp\0001a2b3.nif";
@@ -123,31 +122,8 @@ public sealed class LooseFileAccessTests : IDisposable
             .Should().Be(string.Join(Path.DirectorySeparatorChar, "meshes", "a", "b", "c.nif"));
     }
 
-    [Fact]
-    public void FaceGenSubPathsStayLowercaseGamePathsThatConvertToDiskPaths()
-    {
-        (string mesh, string tex) = Auxilliary.GetFaceGenSubPathStrings(FormKey.Factory("0001A2:Foo.esp"));
 
-        mesh.Should().Be(@"actors\character\facegendata\facegeom\foo.esp\000001a2.nif");
-        tex.Should().Be(@"actors\character\facegendata\facetint\foo.esp\000001a2.dds");
-        GamePath.ToDiskRelative(mesh).Should().NotContain("\\");
-    }
 
-    [Fact]
-    public void RegularizedFaceGenSubPathsCarryTheTypeFolder()
-    {
-        (string mesh, string tex) = Auxilliary.GetFaceGenSubPathStrings(FormKey.Factory("0001A2:Foo.esp"), regularized: true);
-
-        mesh.Should().Be(@"meshes\actors\character\facegendata\facegeom\foo.esp\000001a2.nif");
-        tex.Should().Be(@"textures\actors\character\facegendata\facetint\foo.esp\000001a2.dds");
-    }
-
-    [Fact]
-    public void TopFolderByExtensionKeepsBackslashGamePaths()
-    {
-        Auxilliary.AddTopFolderByExtension(@"foo\bar.dds").Should().Be(@"Textures\foo\bar.dds");
-        Auxilliary.AddTopFolderByExtension(@"foo\bar.nif").Should().Be(@"Meshes\foo\bar.nif");
-    }
 
     [Fact]
     public void IsolationPrefixGoesUnderTheAssetTypeRootAsBackslashGamePath()

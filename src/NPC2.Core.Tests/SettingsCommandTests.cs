@@ -8,7 +8,7 @@ using CliApp = NPC2.Cli.Cli;
 
 namespace NPC2.Core.Tests;
 
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public sealed class SettingsCommandTests : IDisposable
 {
     private static readonly FormKey Existing = FormKey.Factory("000800:Some.esp");
@@ -29,7 +29,6 @@ public sealed class SettingsCommandTests : IDisposable
         _choicesPath = Path.Combine(_root, "choices.json");
         Console.SetOut(_console);
         Console.SetError(_console);
-        FormKeyTypeConverter.Register();
         var settings = new Settings
         {
             ModsFolder = _root,

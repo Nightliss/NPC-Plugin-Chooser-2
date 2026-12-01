@@ -33,7 +33,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 /// <para>Needs a real link cache, so it runs against the fixture environment and
 /// skips gracefully without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class AntlerIdentityStampTests
 {
     private readonly ITestOutputHelper _output;

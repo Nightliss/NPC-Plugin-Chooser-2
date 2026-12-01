@@ -5,7 +5,7 @@ using Xunit;
 
 namespace NPC2.Core.Tests;
 
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public sealed class SettingsPathCheckTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"Npc2SettingsPaths_{Guid.NewGuid():N}.json");
@@ -116,7 +116,6 @@ public sealed class SettingsPathCheckTests : IDisposable
     [Fact]
     public void LoadingSettingsWarnsPerPathAndCountsThem()
     {
-        FormKeyTypeConverter.Register();
         var saved = new Settings { ModsFolder = @"C:\mods", SkyrimGamePath = @"C:\Skyrim\Data", OutputDirectory = "/out" };
         JSONhandler.SaveJSONFile<Settings>(saved, _path, out bool ok, out string? error);
         ok.Should().BeTrue(error);

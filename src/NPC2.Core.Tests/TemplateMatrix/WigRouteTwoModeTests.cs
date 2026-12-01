@@ -45,7 +45,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 ///
 /// <para>All of these skip gracefully without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class WigRouteTwoModeTests
 {
     private static readonly string[] BodyAndWigAddons = { "NPC2Route_BodyAA", "NPC2Route_WigAA" };

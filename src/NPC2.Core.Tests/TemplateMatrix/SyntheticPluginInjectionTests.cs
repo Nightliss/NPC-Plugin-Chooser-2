@@ -25,7 +25,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 ///
 /// <para>Skips gracefully without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class SyntheticPluginInjectionTests
 {
     private readonly ITestOutputHelper _output;
@@ -116,8 +116,7 @@ public class SyntheticPluginInjectionTests
                 return result;
             }
 
-            using var provider = new EnvironmentStateProvider();
-            provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutDir);
+            using EnvironmentStateProvider provider = GoldenEnvironmentBuilder.BaseProvider(envOutDir);
             provider.UpdateEnvironmentForTest(Transform);
 
             if (provider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid)

@@ -20,7 +20,7 @@ namespace NPC2.Core.Tests.TemplateMatrix;
 /// all invariants in one place so these tests and the HTML report cannot disagree. Skips gracefully
 /// without a Skyrim SE install.</para>
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public class TemplatedNpcMatrixTests : IClassFixture<TemplateMatrixFixture>
 {
     private readonly TemplateMatrixFixture _fixture;

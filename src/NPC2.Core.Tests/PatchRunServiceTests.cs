@@ -16,7 +16,7 @@ namespace NPC2.Core.Tests;
 /// a Data folder holding a one-record Skyrim.esm and one NPC plugin, a plugins.txt, no registry
 /// and no Skyrim install. Pins the -d / -l / -o seams and that a headless patch writes a plugin.
 /// </summary>
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public sealed class PatchRunServiceTests : IDisposable
 {
     private static readonly ModKey SkyrimEsm = ModKey.FromFileName("Skyrim.esm");

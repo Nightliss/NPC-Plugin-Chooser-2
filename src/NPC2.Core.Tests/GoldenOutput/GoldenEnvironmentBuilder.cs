@@ -31,6 +31,15 @@ internal static class GoldenEnvironmentBuilder
     private static readonly ModKey[] BaseMasters =
         Implicits.Get(GameRelease.SkyrimSE).BaseMasters.ToArray();
 
+    /// <summary>A provider aimed at the golden map's game Data folder; falls back to auto-detection without the map.</summary>
+    public static EnvironmentStateProvider BaseProvider(string outputModFolderPath, string outputPluginName = "NPC")
+    {
+        bool hasMap = GoldenOutputConfig.TryLoad(out GoldenOutputConfig? config, out _);
+        var provider = new EnvironmentStateProvider { LoadOrderFileOverride = hasMap ? config!.PluginsFile : null };
+        provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, hasMap ? config!.GameDataFolder : string.Empty, outputPluginName, outputModFolderPath);
+        return provider;
+    }
+
     public static bool TryBuild(GoldenOutputConfig config, string outputModFolderPath, string outputPluginName,
         out GoldenEnvironment? environment, out string skipReason)
     {

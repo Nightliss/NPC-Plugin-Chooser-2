@@ -12,7 +12,7 @@ using Xunit.Abstractions;
 
 namespace NPC2.Core.Tests;
 
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public sealed class IssuesCommandTests : IDisposable
 {
     private static readonly ModKey SkyrimEsm = ModKey.FromFileName("Skyrim.esm");

@@ -3,18 +3,17 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Skyrim;
 using NPC2.Core.Services;
+using NPC2.Core.Tests.GoldenOutput;
 
 namespace NPC2.Core.Tests.TemplateMatrix;
 
 /// <summary>
-/// Stands up an <see cref="EnvironmentStateProvider"/> holding vanilla + Creation Club (auto-detected
-/// from the game install) plus the synthetic fixture plugins, injected through the
+/// Stands up an <see cref="EnvironmentStateProvider"/> holding vanilla + Creation Club (from the golden map's
+/// game Data folder) plus the synthetic fixture plugins, injected through the
 /// <c>UpdateEnvironmentForTest</c> seam exactly as <c>GoldenEnvironmentBuilder</c> injects USSEP.
 ///
-/// <para>Deliberately does NOT read the machine's mod-manager profile: the fixture is self-contained,
-/// so the only external requirement is a resolvable Skyrim SE install (which
-/// <c>UpdateEnvironmentCore</c> hard-requires — it needs a real load-order file and Skyrim.esm).
-/// Without one, <see cref="SkipReason"/> is set and the suite skips.</para>
+/// <para>The fixture is self-contained: only vanilla and Creation Club plugins are taken from the game.
+/// Without the golden map or game, <see cref="SkipReason"/> is set and the suite skips.</para>
 /// </summary>
 internal sealed class TemplateMatrixEnvironment
 {
@@ -69,8 +68,7 @@ internal sealed class TemplateMatrixEnvironment
                 result.SkipReason = "SIMULATED: no Skyrim SE install (NPC2_SIMULATE_NO_SKYRIM=1).";
                 return result;
             }
-            var provider = new EnvironmentStateProvider();
-            provider.SetEnvironmentTarget(SkyrimRelease.SkyrimSE, string.Empty, "NPC", envOutputFolder);
+            EnvironmentStateProvider provider = GoldenEnvironmentBuilder.BaseProvider(envOutputFolder);
             provider.UpdateEnvironmentForTest(Transform);
 
             if (provider.Status != EnvironmentStateProvider.EnvironmentStatus.Valid

@@ -13,14 +13,10 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
 using Mutagen.Bethesda.Plugins;
-using NPC2.Core.Models;
-using NPC2.Gui.Services;
 using NPC2.Gui.Tests.TestSupport;
 using NPC2.Gui.ViewModels;
 using NPC2.Gui.Views;
 using ReactiveUI;
-using SkyRender.Offscreen;
-using Splat;
 using Xunit;
 
 namespace NPC2.Gui.Tests.Shell;
@@ -28,28 +24,19 @@ namespace NPC2.Gui.Tests.Shell;
 [Collection(StaticStateGroup.Name)]
 public sealed class ModsViewTests : IDisposable
 {
-    private readonly StaticStateGuard _guard = new(immediateSchedulers: false);
-    private readonly IDependencyResolver _originalLocator = (IDependencyResolver)Locator.Current;
-    private readonly AvaloniaUiThread _ui = new();
+    private readonly GuiHarness _harness = new();
+
     private IContainer? _container;
 
-    public void Dispose()
-    {
-        _container?.Dispose();
-        Locator.SetLocator(_originalLocator);
-        _guard.Dispose();
-    }
+    public void Dispose() => _harness.Dispose();
 
     private (ModsView View, ModsViewModel Vm, Window Window) Open(params string[] modNames)
     {
-        var recording = new RecordingWindowService(new WindowService(_ui));
-        _container = GuiComposition.Build(new Settings(), _ui, recording, new DialogService(recording),
-            builder => builder.RegisterType<StubOffscreenRenderer>().As<IOffscreenRenderer>().SingleInstance());
+        _container = _harness.Build();
         ModsViewModel vm = _container.Resolve<ModsViewModel>();
-        ModSettingViewModel.FromModelFactory factory = _container.Resolve<ModSettingViewModel.FromModelFactory>();
         foreach (string name in modNames)
         {
-            Reflect.GetField<List<ModSettingViewModel>>(vm, "_allModSettingsInternal").Add(factory(new ModSetting { DisplayName = name }, vm));
+            _harness.AddMod(vm, name);
         }
 
         vm.ApplyFilters();

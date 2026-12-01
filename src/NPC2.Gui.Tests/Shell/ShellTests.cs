@@ -2,6 +2,7 @@ using Autofac;
 using Autofac.Core;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
@@ -47,6 +48,9 @@ public sealed class ShellTests : IDisposable
         }
     }
 
+    private static bool IsUnderlined(RadioButton tab) =>
+        tab.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Bar").BorderBrush is not null and not ISolidColorBrush { Color.A: 0 };
+
     [AvaloniaFact]
     public void MainWindowOpensWithItsTabs()
     {
@@ -61,6 +65,7 @@ public sealed class ShellTests : IDisposable
         tabs.Select(t => t.Content).Should().Equal("NPCs", "Mods", "Mod Issues", "Summary", "Settings", "Run", "Validate");
         tabs.Single(t => (string?)t.Content == "Settings").IsChecked.Should().BeTrue();
         tabs.Where(t => (string?)t.Content != "Settings").Should().OnlyContain(t => !t.IsEnabled);
+        tabs.Where(IsUnderlined).Select(t => t.Content).Should().Equal("Settings");
         window.GetVisualDescendants().OfType<SettingsView>().Should().ContainSingle();
         window.Close();
     }

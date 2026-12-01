@@ -7,7 +7,7 @@ using Xunit;
 
 namespace NPC2.Core.Tests;
 
-[Collection("CaseInsensitivePath")]
+[Collection(StaticStateGroup.Name)]
 public sealed class ModScanServiceTests
 {
     private const string TokenFileName = "NPC_Token.json";
