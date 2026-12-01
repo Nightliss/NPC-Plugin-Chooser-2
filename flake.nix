@@ -19,8 +19,11 @@
         libxext
         libxfixes
         libxi
+        libxinerama
         libxkbcommon
         libxrandr
+        libxrender
+        libxxf86vm
         wayland
       ];
       libraryPath = lib.makeLibraryPath nativeLibs;
@@ -32,50 +35,89 @@
         export LD_LIBRARY_PATH=${libraryPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
         exec dotnet run --project src/NPC2.Cli -- "$@"
       '';
-      npc2-cli = pkgs.buildDotnetModule {
-        pname = "npc2-cli";
+      commonFileset = [
+        ./src/NPC2.Core
+        ./Directory.Build.props
+        ./Directory.Packages.props
+        ./global.json
+        ./.editorconfig
+        ./external/Directory.Build.props
+        ./external/Directory.Build.targets
+        ./external/Directory.Packages.props
+        ./external/.editorconfig
+        ./external/SkyRender/Directory.Build.props
+        ./external/SkyRender/global.json
+        ./external/SkyRender/.editorconfig
+        ./external/SkyRender/src/SkyRender
+        ./external/SkyRender/src/SkyRender.Character
+        ./external/SkyRender/src/SkyRender.Character.Core
+        ./external/NiflySharp/NiflySharp
+        ./external/NiflySharp/NiflySharp.Generator
+        ./external/NiflySharp/nifxml
+      ];
+      mkNpc2 = { pname, projectFile, extraFileset, description, extraArgs ? { } }: pkgs.buildDotnetModule ({
+        inherit pname projectFile;
         version = "0-unstable";
         src = lib.fileset.toSource {
           root = ./.;
-          fileset = lib.fileset.unions [
-            ./src/NPC2.Core
-            ./src/NPC2.Cli
-            ./Directory.Build.props
-            ./Directory.Packages.props
-            ./global.json
-            ./.editorconfig
-            ./external/Directory.Build.props
-            ./external/Directory.Build.targets
-            ./external/Directory.Packages.props
-            ./external/.editorconfig
-            ./external/SkyRender/Directory.Build.props
-            ./external/SkyRender/global.json
-            ./external/SkyRender/.editorconfig
-            ./external/SkyRender/src/SkyRender
-            ./external/SkyRender/src/SkyRender.Character
-            ./external/SkyRender/src/SkyRender.Character.Core
-            ./external/NiflySharp/NiflySharp
-            ./external/NiflySharp/NiflySharp.Generator
-            ./external/NiflySharp/nifxml
-          ];
+          fileset = lib.fileset.unions (commonFileset ++ extraFileset);
         };
-        projectFile = "src/NPC2.Cli/NPC2.Cli.csproj";
         nugetDeps = ./nix/deps.json;
         dotnet-sdk = dotnetSdk;
         dotnet-runtime = dotnetRuntime;
-        executables = [ "npc2-cli" ];
+        executables = [ pname ];
         runtimeDeps = nativeLibs;
-        makeWrapperArgs = [ "--suffix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ pkgs.mesa ]}" ];
+        makeWrapperArgs = [ "--suffix LD_LIBRARY_PATH : /run/opengl-driver/lib:${lib.makeLibraryPath [ pkgs.mesa ]}" ];
         meta = {
-          description = "Headless N.P.C.2 CLI";
+          inherit description;
           license = lib.licenses.gpl3Plus;
           platforms = [ "x86_64-linux" ];
-          mainProgram = "npc2-cli";
+          mainProgram = pname;
         };
+      } // extraArgs);
+      cliFileset = [ ./src/NPC2.Cli ];
+      guiFileset = [ ./src/NPC2.Gui ./external/SkyRender/src/SkyRender.Avalonia ];
+      npc2-cli = mkNpc2 {
+        pname = "npc2-cli";
+        projectFile = "src/NPC2.Cli/NPC2.Cli.csproj";
+        extraFileset = cliFileset;
+        description = "Headless N.P.C.2 CLI";
+      };
+      npc2 = mkNpc2 {
+        pname = "npc2";
+        projectFile = "src/NPC2.Gui/NPC2.Gui.csproj";
+        extraFileset = guiFileset;
+        description = "N.P.C.2 desktop GUI";
+        extraArgs = {
+          nativeBuildInputs = [ pkgs.copyDesktopItems pkgs.imagemagick ];
+          desktopItems = [
+            (pkgs.makeDesktopItem {
+              name = "npc2";
+              exec = "npc2";
+              icon = "npc2";
+              startupWMClass = "npc2";
+              desktopName = "NPC Plugin Chooser 2";
+              categories = [ "Game" "Utility" ];
+            })
+          ];
+          postInstall = ''
+            ico="src/NPC2.Gui/Resources/NPC Logo.ico"
+            frame=$(magick identify -format '%[fx:w*h] %s\n' "$ico" | sort -n | tail -1 | cut -d' ' -f2)
+            mkdir -p $out/share/icons/hicolor/256x256/apps
+            magick "$ico[$frame]" -resize 256x256 $out/share/icons/hicolor/256x256/apps/npc2.png
+          '';
+        };
+      };
+      npc2-lock = mkNpc2 {
+        pname = "npc2-lock";
+        projectFile = [ "src/NPC2.Gui/NPC2.Gui.csproj" "src/NPC2.Cli/NPC2.Cli.csproj" ];
+        extraFileset = cliFileset ++ guiFileset;
+        description = "Lock generator for nix/deps.json";
       };
     in {
       packages.x86_64-linux = {
-        inherit npc2-cli;
+        inherit npc2 npc2-cli;
+        update-deps = npc2-lock.fetch-deps;
         default = npc2-cli;
       };
       devShells.x86_64-linux.default = pkgs.mkShell {

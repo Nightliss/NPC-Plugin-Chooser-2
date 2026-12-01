@@ -32,9 +32,9 @@ the full end-user feature walkthrough and UI semantics.
   `nix develop -c dotnet format NPC2.slnx --verify-no-changes --exclude src/NPC2.Gui.Wpf src/NPC2.Gui.Wpf.Tests external`.
   Run the GUI with `nix develop -c npc2-gui-dev` and the CLI with `nix develop -c npc2-cli-dev <command>` (they set the native library path).
   `render-mugshot` needs OpenGL and an X11 display; headless, run it under `xvfb-run` with `LIBGL_ALWAYS_SOFTWARE=1 __GLX_VENDOR_LIBRARY_NAME=mesa`.
-- **Nix package:** `nix build .#npc2-cli`.
-- **Nix deps lock:** after changing a package reference in the CLI, Core or `external/` projects, run `nix build .#npc2-cli.passthru.fetch-deps --print-out-paths --no-link` and the printed script with `nix/deps.json` as its argument.
-- **Nix footgun:** new files must be `git add`ed (the flake reads only tracked files); `InternalsVisibleTo` in `NPC2.Core` must match the CLI `AssemblyName` (`npc2-cli`).
+- **Nix packages:** `nix build .#npc2` (GUI) and `nix build .#npc2-cli`.
+- **Nix deps lock:** one `nix/deps.json` serves both packages; after changing a package reference in the GUI, CLI, Core or `external/` projects, run `nix build .#update-deps --print-out-paths --no-link` and the printed script with `nix/deps.json` as its argument.
+- **Nix footgun:** new files must be `git add`ed (the flake reads only tracked files); `InternalsVisibleTo` in `NPC2.Core` must match the CLI `AssemblyName` (`npc2-cli`); a new project reference needs its source dir added to `commonFileset` or the package's `extraFileset`.
 - **App data:** everything the app writes or reads as state (logs, caches, FormKey allocator, `Settings.json`) goes through `AppData` (`src/NPC2.Core/Services/AppData.cs`); the GUI keeps the exe directory, the CLI uses the `Settings.json` directory. Only shipped read-only files (`Resources/`) use `AppContext.BaseDirectory`.
 - `external/SkyRender` is the Nightliss fork of SkyRender (the offscreen OpenGL renderer; adds `SkyRender.Character.Core`) as a git submodule, referenced by `ProjectReference`; clone with `--recursive`. Its GLSL shaders must be ASCII-only (non-ASCII comments fail with a misleading "unexpected $end"). It keeps its own build props (the `external/` files stop N.P.C.2's analyzers and central package versions reaching it), and `dotnet format` excludes it.
 - Nifly is the `external/NiflySharp` submodule (upstream `ousnius/NiflySharp`); `external/Directory.Build.targets` points the SkyRender projects at it instead of their Nifly package.

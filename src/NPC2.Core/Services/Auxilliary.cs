@@ -1989,6 +1989,7 @@ public class Auxilliary : IDisposable
     private static void XdgOpen(string target)
     {
         var startInfo = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+        startInfo.Environment.Remove("LD_LIBRARY_PATH");
         startInfo.ArgumentList.Add(target);
         try
         {
